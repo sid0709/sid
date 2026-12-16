@@ -118,6 +118,11 @@ use crate::{
 };
 
 pub(crate) struct BrowserWindow {
+    /// The browser view, kept between frames while only its rings turn (docs/ui-cpu.md, step 4).
+    browser_part: Entity<agent_home::part::Part<BrowserWindow>>,
+    /// The places of the rings that turn in the browser view, and the layer over it that draws them.
+    rings: crate::chrome::rings::Rings,
+    motion: Entity<crate::chrome::rings::Motion>,
     pub(crate) address: Entity<AddressBar>,
     pub(crate) home_search: Entity<AddressBar>,
     pub(crate) popup_input: Entity<AddressBar>,

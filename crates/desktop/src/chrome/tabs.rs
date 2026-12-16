@@ -5,7 +5,6 @@ mod transitions;
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use agent_home::frame::turning;
 use browser_core::{GroupColor, Tab, TabId, container_color};
 use gpui::{
     AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton,
@@ -23,7 +22,7 @@ use crate::{
     },
 };
 
-use super::{popup::Popup, workspace_style};
+use super::{popup::Popup, rings::turning, workspace_style};
 
 pub(crate) use horizontal::{HorizontalTabScroll, horizontal, horizontal_height};
 pub(crate) use rail::{collapsed, flyout, vertical};
@@ -162,9 +161,7 @@ fn tab_icon(
     let round_icon = loading && favicon.is_some();
     let glyph = match favicon {
         Some(image) => gpui::img(image).size(px(size)).into_any_element(),
-        None if loading => {
-            turning(icon("spinner", size, accent), Duration::from_millis(900)).into_any_element()
-        }
+        None if loading => turning("spinner", size, accent, Duration::from_millis(900)),
         None => site_icon(&tab.address, size, color, palette.dark),
     };
     div()
@@ -174,7 +171,9 @@ fn tab_icon(
         .child(glyph)
         .when(round_icon, |icon_box| {
             icon_box.child(div().absolute().top(px(-3.)).left(px(-3.)).child(turning(
-                icon("loading-arc", size + 6., accent),
+                "loading-arc",
+                size + 6.,
+                accent,
                 Duration::from_millis(900),
             )))
         })

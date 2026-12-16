@@ -15,14 +15,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use agent_home::frame::turning;
 use engine_cef::Viewport;
 use gpui::{
     AnyElement, Context, DragMoveEvent, FontWeight, IntoElement, Render, SharedString, Window,
     canvas, div, img, prelude::*, px, rgb,
 };
 
-use crate::{icons::icon, lively::Palette, window::BrowserWindow};
+use crate::{chrome::rings::turning, icons::icon, lively::Palette, window::BrowserWindow};
 
 use super::{ViewportState, devtools::DIVIDER};
 
@@ -164,7 +163,9 @@ impl ViewportState {
             .child(place)
             .when(waiting, |body| {
                 body.child(turning(
-                    icon("spinner", 20., palette.muted),
+                    "spinner",
+                    20.,
+                    palette.muted,
                     Duration::from_millis(900),
                 ))
             });

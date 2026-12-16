@@ -60,7 +60,14 @@ impl BrowserWindow {
         engine.set_web_preferences(&profile.preferences.web);
         engine.set_limits(&profile.preferences.performance.limits());
         engine.set_download_preferences(&profile.preferences.downloads);
+        // Made with the window, not while it is drawn (`agent_home::part`).
+        let rings = crate::chrome::rings::Rings::default();
+        let motion = cx.new(|_| crate::chrome::rings::Motion::new(rings.clone()));
+        let browser_part = agent_home::part::Part::new(cx, super::view::draw_browser);
         let mut browser = Self {
+            browser_part,
+            rings,
+            motion,
             home_search: cx.new(|cx| {
                 AddressBar::with_placeholder(cx, "", crate::locale::t("Search or enter an address"))
             }),

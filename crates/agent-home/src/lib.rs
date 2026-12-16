@@ -5,6 +5,7 @@ mod geometry;
 mod home;
 mod named;
 mod paint;
+pub mod part;
 mod profile;
 mod prompt;
 #[cfg(test)]
