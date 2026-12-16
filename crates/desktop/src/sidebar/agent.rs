@@ -90,6 +90,7 @@ impl Run {
         profile: &browser_core::Profile,
         store: Option<crate::private_data::Store>,
         kit: Receiver<Kit>,
+        full: bool,
     ) -> Result<Self, String> {
         let hub = hub.clone();
         let preferences = profile.preferences.clone();
@@ -108,7 +109,7 @@ impl Run {
                     Err("Stopped.".into())
                 } else {
                     guard::guarded(|| {
-                        let job = job(&hub, goal, chat, &preferences, store, &kit, &events)?;
+                        let job = job(&hub, goal, chat, &preferences, store.clone(), &kit, &events)?;
                         let lines = conduct::Lines {
                             teller: teller(&events),
                             commands: commands_rx,
@@ -118,6 +119,8 @@ impl Run {
                                 cancelled: stop.clone(),
                                 kit,
                                 gate: None,
+                                store,
+                                view: if full { "full" } else { "sidebar" },
                                 hand: Some(browser_hand),
                             }),
                             on_call: Some(crate::agent_settings::stop_calls_with),

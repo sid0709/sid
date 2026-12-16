@@ -40,8 +40,8 @@ impl BrowserWindow {
             return;
         };
         match action {
-            Action::ConnectGoogle { gmail, calendar } => {
-                self.connect_google(store, gmail, calendar, window, cx)
+            Action::ConnectGoogle { gmail, calendar, sheets } => {
+                self.connect_google(store, gmail, calendar, sheets, window, cx)
             }
             Action::CancelGoogle => {
                 self.google_sign_in.take();
@@ -57,13 +57,14 @@ impl BrowserWindow {
         store: Store,
         gmail: bool,
         calendar: bool,
+        sheets: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.google_sign_in.is_some() {
             return;
         }
-        let sign_in = match SignIn::begin(gmail, calendar) {
+        let sign_in = match SignIn::begin(gmail, calendar, sheets) {
             Ok(sign_in) => sign_in,
             Err(error) => {
                 self.internal_pages.status(error, true);

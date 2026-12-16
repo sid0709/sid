@@ -190,8 +190,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Addresses" => "주소",
         // Connected apps.
         "Connect Google" => "Google 연결",
-        "Choose the services Sid may read. Google asks you to approve each permission." => {
-            "Sid가 읽을 수 있는 서비스를 선택하세요. Google에서 각 권한을 승인하라는 메시지가 표시됩니다."
+        "Choose which permissions to grant. Gmail and Calendar are read-only. Sheets can create and update files used with Sid." => {
+            "허용할 권한을 선택하세요. Gmail과 캘린더는 읽기 전용입니다. Google Sheets에서는 Sid로 사용하는 파일을 만들고 수정할 수 있습니다."
         }
         "Google" => "Google",
         "Manage Google access for this profile." => "이 프로필의 Google 액세스 권한을 관리합니다.",

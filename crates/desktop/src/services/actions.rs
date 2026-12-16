@@ -8,6 +8,7 @@ pub(crate) enum Action {
     ConnectGoogle {
         gmail: bool,
         calendar: bool,
+        sheets: bool,
     },
     CancelGoogle,
     GoogleData {

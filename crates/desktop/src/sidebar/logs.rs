@@ -2,6 +2,9 @@
 //! in Downloads with the conversation in words, the thread the agent was told of, and the
 //! folders its runs kept (what it saw and answered at each step).
 
+#[path = "log_summary.rs"]
+mod summary;
+
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -95,7 +98,7 @@ impl BrowserWindow {
         let settings = hub.settings();
         let info = format!(
             "Sid {}\nSystem: {} {}\nDriving model: {}\nPlanning model: {}\nDecision model: {}\n\
-             Decides on its own: {}\nRead only: {}\nRun in progress: {}\nPrivate window: {}\n\n\
+             Decides on its own: {}\nRead only: {}\nRun in progress: {}\nPrivate window: {}\nView at export: {}\nRun diagnostics: diagnostics.jsonl (v1) and diagnostics-summary.json\n\n\
              The folder holds the page text and pictures the agent saw, so look it over before \
              you send it to anyone. Keys are never written to it.\n",
             env!("CARGO_PKG_VERSION"),
@@ -108,6 +111,11 @@ impl BrowserWindow {
             settings.read_only,
             self.sidebar.has_run(),
             self.kind.is_private(),
+            if self.shows_in_full_agent() {
+                "full"
+            } else {
+                "sidebar"
+            },
         );
         let export = Export {
             parent: dirs::download_dir()
@@ -220,6 +228,10 @@ fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
             fs::copy(entry.path(), target)?;
         }
     }
+    // A partially written stream must never prevent export of the original logs.
+    if to.join("diagnostics.jsonl").is_file() {
+        let _ = summary::write(to);
+    }
     Ok(())
 }
 
@@ -247,6 +259,11 @@ mod tests {
         fs::create_dir_all(mine.join("step")).unwrap();
         fs::write(mine.join("task.md"), "Find a flight").unwrap();
         fs::write(mine.join("step/001.json"), "{}").unwrap();
+        let events = r#"{"phase":"browser.start","view":"full","timeMs":5}
+{"phase":"research.open","requested":40,"timeMs":10}
+{"phase":"research.wave.start","readers":5,"timeMs":15}
+{"phase":"sheets.editor","reason":"selection_mismatch","timeMs":20}"#;
+        fs::write(mine.join("step/diagnostics.jsonl"), events).unwrap();
         let other = runs.path().join("20261207-110000-ffff");
         fs::create_dir_all(&other).unwrap();
         fs::write(other.join("task.md"), "Another chat's task").unwrap();
@@ -269,6 +286,20 @@ mod tests {
         );
         assert!(folder.join("info.txt").exists());
         let kept = folder.join("runs/20261207-100000-abcd");
+        assert_eq!(
+            fs::read_to_string(kept.join("step/diagnostics.jsonl")).unwrap(),
+            events
+        );
+        let report: serde_json::Value =
+            serde_json::from_slice(&fs::read(kept.join("step/diagnostics-summary.json")).unwrap())
+                .unwrap();
+        assert_eq!(report["view"], "full");
+        assert_eq!(report["maxTabsRequested"], 40);
+        assert_eq!(report["maxReadersScheduled"], 5);
+        assert_eq!(
+            report["failureCounts"]["sheets.editor.selection_mismatch"],
+            1
+        );
         assert_eq!(
             fs::read_to_string(kept.join("task.md")).unwrap(),
             "Find a flight"

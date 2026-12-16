@@ -142,6 +142,7 @@ impl BrowserWindow {
             &self.profile,
             self.private_store(),
             kit,
+            self.shows_in_full_agent(),
         ) {
             Ok(mut run) => {
                 // The tabs the run works in show as a group of their own while it works.

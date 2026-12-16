@@ -18,6 +18,7 @@ pub(super) fn apps(snap: &PageSnapshot) -> String {
     let choices = [
         r#"<label><input type="checkbox" name="gmail"> Gmail</label>"#,
         r#"<label><input type="checkbox" name="calendar"> Google Calendar</label>"#,
+        r#"<label><input type="checkbox" name="sheets"> Google Sheets</label>"#,
     ]
     .concat();
     let connect = if snap.google_pending {
@@ -34,7 +35,7 @@ pub(super) fn apps(snap: &PageSnapshot) -> String {
     } else {
         row(
             "Google",
-            "Choose the services Sid may read. Google asks you to approve each permission.",
+            "Choose which permissions to grant. Gmail and Calendar are read-only. Sheets can create and update files used with Sid.",
             &form(
                 "service-google",
                 "connected-apps",

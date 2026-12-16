@@ -1,4 +1,5 @@
 mod calendar;
+pub(crate) mod sheets;
 mod data;
 mod identity;
 pub(super) mod loopback;
@@ -22,6 +23,7 @@ const AUTHORIZATION: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
 const USER_INFO: &str = "https://openidconnect.googleapis.com/v1/userinfo";
 const REVOKE: &str = "https://oauth2.googleapis.com/revoke";
+const SHEETS: &str = "https://www.googleapis.com/auth/drive.file";
 const GMAIL: &str = "https://www.googleapis.com/auth/gmail.readonly";
 const CALENDAR: &str = "https://www.googleapis.com/auth/calendar.readonly";
 
@@ -48,7 +50,7 @@ impl Drop for Tokens {
 
 impl Account {
     pub(crate) fn access_label(&self) -> String {
-        [("Gmail", GMAIL), ("Calendar", CALENDAR)]
+        [("Gmail", GMAIL), ("Calendar", CALENDAR), ("Sheets", SHEETS)]
             .into_iter()
             .filter(|(_, scope)| self.has_scope(scope))
             .map(|(label, _)| label)
@@ -168,7 +170,7 @@ pub(crate) struct SignIn {
 }
 
 impl SignIn {
-    pub(crate) fn begin(gmail: bool, calendar: bool) -> Result<Self, String> {
+    pub(crate) fn begin(gmail: bool, calendar: bool, sheets: bool) -> Result<Self, String> {
         let client = Client::configured()?;
         let callback = loopback::Callback::bind()?;
         let state = random_text()?;
@@ -180,6 +182,9 @@ impl SignIn {
         }
         if calendar {
             scopes.push(CALENDAR);
+        }
+        if sheets {
+            scopes.push(SHEETS);
         }
         let mut url = url::Url::parse(AUTHORIZATION)
             .map_err(|_| "Google's authorization address is invalid.")?;

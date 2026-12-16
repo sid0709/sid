@@ -17,7 +17,12 @@ pub(super) fn action(action: &str, field: Field<'_>) -> Option<Action> {
         "service-google" => {
             let gmail = field("gmail") == "on";
             let calendar = field("calendar") == "on";
-            (gmail || calendar).then_some(Action::ConnectGoogle { gmail, calendar })
+            let sheets = field("sheets") == "on";
+            (gmail || calendar || sheets).then_some(Action::ConnectGoogle {
+                gmail,
+                calendar,
+                sheets,
+            })
         }
         "service-google-cancel" => Some(Action::CancelGoogle),
         "service-google-data" if matches!(field("value"), "gmail" | "calendar") => {

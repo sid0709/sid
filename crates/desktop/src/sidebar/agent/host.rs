@@ -23,6 +23,8 @@ pub(super) struct TabHost {
     pub cancelled: Arc<AtomicBool>,
     /// What the run was handed of the profile's memory vault, which its browser types from.
     pub kit: Kit,
+    pub store: Option<crate::private_data::Store>,
+    pub view: &'static str,
     /// What holds a scheduled run's browser to its sites, and asks the owner first.
     pub gate: Option<Gate>,
     /// The person's hand on the run's tab; a scheduled run's is never taken.
@@ -40,17 +42,26 @@ impl RunHost for TabHost {
     }
 
     fn browser(&self, tabs: bool, read_only: bool) -> Box<dyn RunBrowser> {
-        Box::new(
-            tab_browser(
-                self.events.clone(),
-                self.cancelled.clone(),
-                self.gate.clone(),
-                self.hand.clone(),
-            )
-            .with_tabs(tabs)
-            .with_vault(self.kit.run.clone(), self.kit.secrets.clone())
-            .reading_only(read_only),
+        let mut browser = tab_browser(
+            self.events.clone(),
+            self.cancelled.clone(),
+            self.gate.clone(),
+            self.hand.clone(),
         )
+        .with_tabs(tabs)
+        .with_vault(self.kit.run.clone(), self.kit.secrets.clone())
+        .reading_only(read_only)
+        .with_view(self.view);
+        if let Some(store) = self
+            .store
+            .clone()
+            .filter(|_| !read_only && self.gate.is_none())
+        {
+            browser = browser.with_sheets(Box::new(move |call| {
+                crate::services::google::sheets::request(&store, call)
+            }));
+        }
+        Box::new(browser)
     }
 
     /// By the rule the scheduled run's gate holds its browser to (`browser_core::judge`).
@@ -83,6 +94,8 @@ mod tests {
             events,
             cancelled: Arc::default(),
             kit: Kit::default(),
+            store: None,
+            view: "sidebar",
             gate: None,
             hand: None,
         };
