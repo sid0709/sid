@@ -44,7 +44,17 @@ impl Engine {
         if told.get(&window) == Some(&now) {
             return;
         }
-        if windows::layout(window, &now.0, now.1, now.2) {
+        let told_now = windows::layout(window, &now.0, now.1, now.2);
+        crate::diagnostics::line(
+            "windows",
+            &format!(
+                "window {window}: {} pages told, one in front {}, focused {}, taken {told_now}",
+                now.0.len(),
+                now.1 != 0,
+                now.2
+            ),
+        );
+        if told_now {
             if now.0.is_empty() {
                 told.remove(&window);
             } else {

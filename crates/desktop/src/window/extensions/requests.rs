@@ -19,6 +19,7 @@ impl BrowserWindow {
         if self.kind.is_private() {
             return;
         }
+        self.run_waiting_press(window, cx);
         for request in self.engine.take_extension_requests() {
             match request {
                 ExtensionRequest::OpenPanel { extension, path } => {

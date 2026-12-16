@@ -4,6 +4,7 @@
 
 pub(crate) mod access;
 mod actions;
+mod all_tabs;
 mod bar;
 mod button;
 mod requests;

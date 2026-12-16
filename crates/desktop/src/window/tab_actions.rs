@@ -106,10 +106,11 @@ impl BrowserWindow {
     }
 
     /// Starts a link opened in the background, so that it loads while the page in front stays
-    /// there. Without a window handle or a ready engine the tab loads when it is opened.
-    pub(crate) fn preload_link(&mut self, id: TabId, address: &str, window: &Window) {
+    /// there. Without a window handle or a ready engine the tab loads when it is opened. False
+    /// when its page cannot be made.
+    pub(crate) fn preload_link(&mut self, id: TabId, address: &str, window: &Window) -> bool {
         let Ok(parent) = HasWindowHandle::window_handle(window) else {
-            return;
+            return false;
         };
         let viewport = self.viewport.bounds().unwrap_or_else(|| {
             let size = window.viewport_size();
@@ -123,7 +124,9 @@ impl BrowserWindow {
         });
         if let Err(error) = self.engine.preload(id, address, parent, viewport) {
             eprintln!("Sid: could not load a background tab: {error}");
+            return false;
         }
+        true
     }
 
     pub(crate) fn preload_agent_tab(

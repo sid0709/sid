@@ -125,6 +125,11 @@ impl BrowserWindow {
             self.close_extension_popup(cx);
             return;
         }
+        // The extension finds every tab of the window, as in Chrome: tabs not opened yet get
+        // their pages first, and the press runs once they are there.
+        if !self.tabs_ready_for_extension(&id, window) {
+            return;
+        }
         let Some(extension) = self
             .extension_bar
             .all()
