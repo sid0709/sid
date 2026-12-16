@@ -1,0 +1,26 @@
+diff --git extensions/browser/api/storage/storage_frontend.cc extensions/browser/api/storage/storage_frontend.cc
+--- extensions/browser/api/storage/storage_frontend.cc
++++ extensions/browser/api/storage/storage_frontend.cc
+@@ -21,6 +21,7 @@
+ #include "base/strings/string_util.h"
+ #include "base/strings/stringprintf.h"
+ #include "base/trace_event/trace_event.h"
++#include "cef/libcef/browser/sid/sid_hooks.h"
+ #include "components/value_store/value_store_factory.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_thread.h"
+@@ -652,6 +653,14 @@
+   TRACE_EVENT1("browser", "StorageFrontend::OnSettingsChanged", "extension_id",
+                extension_id);
+ 
++  // Sid: an extension's chrome.storage.sync changed (by the extension, or by
++  // Sid's own sync writing into it). Sid carries the sync area to the
++  // account's other devices as Chrome Sync does, so it learns which
++  // extensions to read again (cef/libcef/browser/sid). Before the check for
++  // listeners below, which returns early when the extension has none.
++  sid::OnExtensionStorageChanged(browser_context_, extension_id,
++                                 storage_area == StorageAreaNamespace::kSync);
++
+   // Alias extension_id for investigation of shutdown hangs. crbug.com/1154997
+   // Extension IDs are exactly 32 characters in length.
+   constexpr size_t kExtensionsIdLength = 32;

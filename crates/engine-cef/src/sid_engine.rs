@@ -19,6 +19,7 @@
 
 pub mod actions;
 pub mod install;
+pub mod storage;
 
 use std::sync::OnceLock;
 
@@ -35,6 +36,10 @@ pub const EXTENSION_ACTIONS: &str = "extension-actions";
 /// The engine can install an extension from the Chrome Web Store as Chrome Sync does (see
 /// [`install`]).
 pub const EXTENSION_INSTALL: &str = "extension-install";
+
+/// The engine can read and write an extension's `chrome.storage` and say which extensions changed
+/// their sync area (see [`storage`]).
+pub const EXTENSION_STORAGE: &str = "extension-storage";
 
 /// The longest text taken for an engine's description; a real one is a hundred bytes.
 const MAX_INFO_BYTES: usize = 16 * 1024;

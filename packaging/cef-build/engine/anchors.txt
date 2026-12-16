@@ -106,3 +106,17 @@ third_party/blink/renderer/core/frame/screen.cc :: Screen::GetRect
 third_party/blink/renderer/modules/webaudio/realtime_analyser.cc :: GetFloatFrequencyData
 third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc :: kUnmaskedRendererWebgl
 base/check.cc :: GetDumpSeverity
+#
+# Extension storage (sid_extension_storage.cc, patches/common/chromium/extension_storage_changes.patch)
+extensions/browser/api/storage/storage_frontend.h :: static StorageFrontend\* Get\(content::BrowserContext\* context\)
+extensions/browser/api/storage/storage_frontend.h :: void GetValues\(scoped_refptr<const Extension> extension,
+extensions/browser/api/storage/storage_frontend.h :: void Set\(scoped_refptr<const Extension> extension,
+extensions/browser/api/storage/storage_frontend.h :: void Remove\(scoped_refptr<const Extension> extension,
+extensions/browser/api/storage/storage_frontend.h :: struct ResultStatus
+extensions/browser/api/storage/storage_frontend.h :: std::optional<base::DictValue> data;
+extensions/browser/api/storage/storage_frontend.cc :: void StorageFrontend::OnSettingsChanged\(
+extensions/browser/api/storage/storage_area_namespace.h :: kSync,
+extensions/browser/api/storage/storage_area_namespace.h :: kLocal,
+extensions/browser/extension_registry.h :: const Extension\* GetInstalledExtension\(const std::string& id\) const;
+base/json/json_reader.h :: JSON_PARSE_RFC
+base/json/json_reader.h :: static std::optional<ListValue> ReadList\(

@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 // The revision of Sid's engine patches (a whole number, raised with every change that Sid's Rust side could notice).
-#define SID_ENGINE_REVISION 2
+#define SID_ENGINE_REVISION 3
 
 // What `sid_engine_extension_action_run` answers.
 #define SID_ACTION_FAILED (-1)            // no such page or extension, not on the UI thread, or the page has no action runner
@@ -30,6 +30,11 @@ extern "C" {
 #define SID_INSTALL_FAILED 0      // no such page, not an extension id, a private profile, or not on the UI thread
 #define SID_INSTALL_STARTED 1     // Chromium fetches it from the Chrome Web Store and installs it (or was already going to)
 #define SID_INSTALL_INSTALLED 2   // the profile has it already
+
+// What `sid_engine_extension_storage_read` and `sid_engine_extension_storage_write` answer.
+#define SID_STORAGE_FAILED 0    // no such page or extension, an area other than "sync" or "local", a private profile, bad JSON, or
+                                // not on the UI thread; `done` is never called
+#define SID_STORAGE_STARTED 1   // the engine reads or writes, and calls `done` once on the UI thread when it has
 
 #if defined(SID_ENGINE_IMPLEMENTATION)
 #if defined(_WIN32)
@@ -80,6 +85,33 @@ SID_ENGINE_EXPORT void sid_engine_extension_popup_detach(int popup_browser_id);
 // on this computer had it (may be empty): the extension gets its permissions at install only when the Store gives that version;
 // otherwise it is installed and kept off until the person allows them, as in Chrome. Returns one of the SID_INSTALL_ values.
 SID_ENGINE_EXPORT int sid_engine_extension_install(int browser_id, const char* extension_id, const char* version);
+
+// Called once on CEF's UI thread when a read or a write of an extension's storage is over. `json` is, for a read, the area's items
+// as a JSON object ({"key": <value>, ...}); for a write, "{}"; null when it failed. The text is the engine's and lives only during
+// the call. `context` is what the caller passed.
+typedef void (*sid_engine_storage_done)(void* context, const char* json);
+
+// Reads every item in the storage area `area` ("sync" for chrome.storage.sync, "local" for chrome.storage.local) of the installed
+// extension `extension_id`, in the profile of the page `browser_id` shows. Returns SID_STORAGE_STARTED and calls `done(context, json)`
+// later, or SID_STORAGE_FAILED.
+SID_ENGINE_EXPORT int sid_engine_extension_storage_read(int browser_id, const char* extension_id, const char* area,
+                                                        sid_engine_storage_done done, void* context);
+
+// Sets the items of `set_json` (a JSON object, or null or "" for none), then removes the keys of `remove_json` (a JSON array of
+// strings, or null or "" for none), in the area, as `chrome.storage.<area>.set` and `.remove` do: the extension's
+// `storage.onChanged` fires, and Chrome's quotas of the sync area apply. `done` may be null. Returns one of the SID_STORAGE_ values.
+SID_ENGINE_EXPORT int sid_engine_extension_storage_write(int browser_id, const char* extension_id, const char* area,
+                                                         const char* set_json, const char* remove_json,
+                                                         sid_engine_storage_done done, void* context);
+
+// The ids of the extensions whose sync area changed (by the extension itself, or by a write above) in the profile of the page
+// `browser_id` shows, since the last call for that profile, as a JSON array (["<id>", ...], may be empty), or null. Sid reads these
+// areas again. Free the text with `sid_engine_free_string`.
+SID_ENGINE_EXPORT char* sid_engine_extension_storage_changes(int browser_id);
+
+// A number that goes up with every change `sid_engine_extension_storage_changes` lists, in any profile: Sid reads it on its own tick
+// and asks for the list only when it changed. 0 before the first change.
+SID_ENGINE_EXPORT int sid_engine_extension_storage_serial(void);
 
 // Frees a string the engine returned.
 SID_ENGINE_EXPORT void sid_engine_free_string(char* text);

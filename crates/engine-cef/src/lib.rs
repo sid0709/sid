@@ -56,6 +56,9 @@ pub use scheme::{Extension, InternalPage, InternalRequest};
 pub use session_fetch::SessionRequest;
 pub use sid_engine::actions::{ActionSnapshot, ExtensionAction, RunOutcome};
 pub use sid_engine::install::InstallOutcome;
+pub use sid_engine::storage::{
+    Items as ExtensionStorageItems, StorageArea as ExtensionStorageArea,
+};
 
 #[cfg(target_os = "linux")]
 pub use offscreen::{InputModifiers, PaintFrame, PaintFrames, PointerButton, PointerState};

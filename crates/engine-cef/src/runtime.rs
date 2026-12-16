@@ -11,6 +11,7 @@ mod energy;
 mod extension_actions;
 mod extension_install;
 mod extension_panel;
+mod extension_storage;
 mod extensions;
 mod identity;
 mod layout;
