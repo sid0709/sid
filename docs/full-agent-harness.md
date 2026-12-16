@@ -712,10 +712,10 @@ Rules for every lane:
 ## 10. Decisions for the owner
 
 1. **Reminders:** a kind of scheduled task (recommended: reuses `Repeat::Once`, the scheduler and the notifications; Aside does the same), or a separate list? **Decided 2026-12-15: a kind of scheduled task.** Done in app 49ff8d3 (1.73.0) and 37a1d01 (1.74.0), on harness 202a3f2 and c29b5a5: `ScheduleKind::Reminder` (no sites, never runs), `ScheduleState::reminded` (told once, Done, snooze an hour or to 9:00 tomorrow, told again when a snooze ends), a notification when one comes (late or not), Settings > Agent adds and edits them, Full Agent's Today lists one that came under Needs you (Done, In 1 hour, Tomorrow, Make it a mission) and the others under Reminders, and a run is given `browser-reminders` and `browser-reminder-add` (asked first) for "remind me…". Not yet: the iPhone (it keeps no schedules), and an inline ＋ on the rail.
-2. **Messages while Sid works:** Steer by default (recommended: today's behavior, and the run already takes them mid-step), or Queue by default like Aside?
+2. **Messages while Sid works:** Steer by default (recommended: today's behavior, and the run already takes them mid-step), or Queue by default like Aside? **Decided 2026-12-15: they go to the mission the conversation shows (steer); New mission starts another beside it (§12.2).**
 3. **When the host window closes during a mission:** pause it as Interrupted and resume it in another window (recommended: simple and safe), or keep a hidden host window so it goes on?
 4. **Driving model transport:** when both a key and the Claude plan are set, use the key for driving (recommended for speed: 2.7 s vs 6.8 s a call) and the plan for the rest, or the plan for everything?
-5. **The animated hero and the neural canvas:** keep them as a small avatar in the top bar with a still backdrop (recommended: battery and CPU), or keep the full stage?
+5. **The animated hero and the neural canvas:** keep them as a small avatar in the top bar with a still backdrop (recommended: battery and CPU), or keep the full stage? **Decided 2026-12-15: the stage stays, as the board of §12; it gives room to the conversation and folds to one line.**
 6. **Order:** Phase 0 first (recommended), or the workspace layout first, for its look, on today's loop?
 
 ## 11. 2026-12-15: the owner's four asks, on the harness-first core
@@ -790,6 +790,59 @@ Read from `docs.aside.com`: `help/tasks.md`, `help/how-aside-works.md`, `help/br
 | W5 ✅ | Today rail (WP3.2, WP3.4) | L | The agenda's merge and order tests pass in the harness; the desktop's left rail draws Needs you, Running, Upcoming and Routines from real data; the demo data stays behind `SID_DEMO=1`. **Done** in harness 284489e and app 7def0a7 (1.70.0) and 9a61831 (1.71.0), not yet run in the app: `mission::agenda::today` merges a host's missions with the `Feed` a platform hands in (scheduled tasks, their runs and the actions they wait on, calendar events) into Needs you (a mission's oldest open question, approval, detail, yes-or-no or handoff, one line a mission; oldest first), Running (newest first), Upcoming (the next 48 h, by time) and Routines (next run first, paused last); questions keep `asked_ms` for the order. The desktop feeds the profile's tasks and `app::schedules::state` (`sidebar/today.rs`), and reads Google Calendar in the background while Full Agent shows the rail, every 15 min (2 after a failure), in memory only and never in a private window (`sidebar/today/calendar.rs`, `Account::upcoming_events`). The window asks again every 2 s while Full Agent is shown. Lines offer Open (the mission's card, or its chat in the panel on its tab), Stop (through `act_on_mission`), Allow and Skip, Run now, Pause and Resume (as Settings does), and Prepare (fills the prompt); empty sections link to Settings > Agent or Settings > Connected apps. The hero now sits between the rail and the missions. Reminders came after, by §10.1 (1.73.0, 1.74.0). Left out: Interrupted (the panel's chats are not kept as missions yet), drag to reorder, the Needs-you badge on the toolbar and in the Dock, and the iPhone's Today (it has no schedules yet) |
 
 Reminders (§10.1) and Queue (§10.2) wait for the owner's decisions. W5 does not need them: it lists the scheduled tasks that exist. With a left rail and a right pane the center is narrower, so W5 shrinks the hero to fit; §10.5 decides whether it becomes a small avatar in the top bar.
+
+## 12. 2026-12-15: the board (the owner's redesign), drawn from the harness
+
+The owner looked at three designs on the canvas (claude.ai/artifact/DcsJDRUvLUrD1PG9Ncwvfg) and chose the third, "the board": the three columns stay (Today left, Sid and his links in the middle, Missions right), the first state is clean, the links are drawn as a circuit. They asked for it to be built for real on the harness, with the tab preview and the person's part in a run (take over, give back, answers) working.
+
+### 12.1 The rule
+
+**`sid-harness` is the brain.** Full Agent, the agent panel and the phone's views are views of it. Nothing that decides for the agent lives in a view: when a new design needs new agent behaviour (the person stepping into a run, what a typed word means, which resource is in use), the harness changes, and every view gets it. A view draws what the harness says and sends back what the person did.
+
+What follows from it here:
+
+- Full Agent draws each mission from its `MissionSnapshot` (the harness's reducer, `mission::apply`), not from a second model built by replaying changes in the view. The view's own state is what is only on screen: which card is picked, which panel is open, a hover, a scroll.
+- What the person does goes back as the harness's `Intent`, to the mission it is for, and `mission::intend` decides what it means. The composer sends `Intent::Type`; a card sends `Intent::Answer`, `Skip`, `Fact`, `Keep`, `Continue`, `Stop`, `TakeOver`, `GiveBack`.
+- What every view of missions-as-cards needs is derived once, in the harness: `mission::board` (12.3).
+- The demo (`SID_DEMO=1`) is removed: it was a pretend agent in the view (it classified orders and played plans), and the old screen with it. **Decided by the owner 2026-12-15.** The sloth clips go with it; Sid is the product's mark (the face, no tile) until the new animation comes.
+- **No picking of resources by hand** (the owner, 2026-12-15): which memory, skill or app a mission uses is the agent's choice. A node shows what it is and its state; it is not a control.
+
+### 12.2 Decided on the way
+
+- **Lines:** circuit (orthogonal, rounded corners). The synapse style of the prototype is not built.
+- **§10.2, messages while Sid works:** the conversation shows one mission, the one picked, and the composer speaks to it: while its run goes on the words steer it or answer its question (`Intent::Type`, today's behaviour), and after it ended they begin its next run. **New mission** starts another one beside it. **Decided by the owner 2026-12-15.**
+- **Several missions at once:** each Full Agent mission is the chat of a tab of its own, as before; the window now keeps a list of them where it kept one.
+- **§10.5, the hero:** the stage stays, as the board. It gives room to the conversation as that grows, and folds to one line on request.
+- **Humor** leaves the top bar: it only changed the demo's replies.
+
+### 12.3 `mission::board` (harness)
+
+One module, pure functions over snapshots, serializable as it is for the phones:
+
+- `card(&MissionSnapshot) -> Card`: the state every view words the same way (`Idle`, `Working`, `NeedsYou`, `Taken`, `Done`, `Failed`, `Stopped`, by the rule the agenda already uses for Needs you), the step it is at, the stages done of the plan, whether the tab can be taken over or the run stopped, the trail (each step with the resources used under it), and whether it is only talk so far.
+- `wires(&MissionSnapshot) -> Vec<Wire>`: each resource of the mission and its state: `Asking` (an open question asks leave to use it: a vault detail, a tool grant), `Active` (begun and not ended, in a run at work), `Used`.
+- `mood(missions) -> Mood`: what Sid's own line says across missions: needs you, waits (the tab is taken), works (and at what), idle.
+- `MissionSnapshot::can_take_over`, which `intend` uses too.
+
+### 12.4 The view (`crates/agent-home`) and the window (`crates/desktop`)
+
+- The window hands the view its Full Agent missions whenever one changes: for each its key (the chat's number), its snapshot, the picture of its tab at the run's last look, and the pictures its run made. The view asks for nothing else of a mission.
+- Top bar: the Today and Missions toggles at its ends, Sid, **Agent | Browser**, Calm, Dark, the profile.
+- Today (left) and Missions (right) fold away. Today opens when something in it needs the person; Missions when there is a mission. The first state shows Sid, his line and the composer.
+- The board: Sid's mark, the resources of the profile as nodes in two staggered columns (memory and details left, skills and apps right), a trace from each resource of the missions in view to Sid (lit and flowing while in use, amber while Sid asks leave), a trunk to Missions while a run is on, a trunk from Today while something there waits. A hover says what a node is.
+- Conversation: the picked mission's lines as the harness keeps them: the person, Sid, a question's card (open, or one line once answered), an offer to keep, a yes-or-no, a picture. The composer is under it.
+- Mission cards: one open at a time (the picked one, else the first that waits or works): the tab's picture, Take over or Give back, Open tab, Stop, the trail. A finished card shows its result, Run again and Dismiss.
+
+### 12.5 Steps
+
+| Step | What | Done when |
+|---|---|---|
+| B1 | Harness: `mission::board`, `can_take_over`, the agenda's rule shared | Its tests pass; the 16 known failures of the harness are the same |
+| B2 | The view rewritten on snapshots, the demo removed; the window keeps several Full Agent missions and hands their snapshots in | It builds; the crate's and the desktop's tests pass |
+| B3 | The board (mark, nodes, circuit, fold), mission cards with the preview and the hand, Today restyled | It builds; geometry and state tests pass |
+| B4 | Docs, the canvas brought in line (no picking, circuit only, the mark) | Done |
+
+Not checked by running the app: the owner checks by hand (§7).
 
 ## Appendix A: how the numbers were measured
 
