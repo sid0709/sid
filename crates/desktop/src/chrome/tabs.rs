@@ -153,24 +153,31 @@ fn tab_icon(
     palette: Palette,
     show_ring: bool,
 ) -> Div {
-    // While the page loads, a ring turns where its icon goes; then the site's own icon, as in
-    // Chrome's tabs.
-    let glyph = if tab.navigation.loading {
-        turning(
-            icon("spinner", size, crate::chrome::accent(palette)),
-            Duration::from_millis(900),
-        )
-        .into_any_element()
-    } else if let Some(image) = browser.favicon(tab) {
-        gpui::img(image).size(px(size)).into_any_element()
-    } else {
-        site_icon(&tab.address, size, color, palette.dark)
+    // While the page loads, as in Chrome's tabs, an arc turns round the site's icon when Sid has
+    // it (the one the page sent, or the one the window has from the site), and a ring turns where
+    // the icon goes when it has none.
+    let loading = tab.navigation.loading;
+    let accent = crate::chrome::accent(palette);
+    let favicon = browser.favicon(tab);
+    let round_icon = loading && favicon.is_some();
+    let glyph = match favicon {
+        Some(image) => gpui::img(image).size(px(size)).into_any_element(),
+        None if loading => {
+            turning(icon("spinner", size, accent), Duration::from_millis(900)).into_any_element()
+        }
+        None => site_icon(&tab.address, size, color, palette.dark),
     };
     div()
         .relative()
         .size(px(size))
         .flex_none()
         .child(glyph)
+        .when(round_icon, |icon_box| {
+            icon_box.child(div().absolute().top(px(-3.)).left(px(-3.)).child(turning(
+                icon("loading-arc", size + 6., accent),
+                Duration::from_millis(900),
+            )))
+        })
         .when(tab.inactive && show_ring, |icon| {
             icon.child(
                 div()

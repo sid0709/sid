@@ -264,6 +264,11 @@ const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<path d="M12 3a9 9 0 1 1-9 9" opacity=".28"/><path d="M3 12a9 9 0 0 1 9-9"/>"#,
         ),
     ),
+    // The arc that turns round a loading tab's icon, clear of the icon at a ring 6 px wider than it.
+    (
+        "loading-arc",
+        (2., r#"<path d="M12 1.2a10.8 10.8 0 0 1 10.8 10.8"/>"#),
+    ),
     (
         "question",
         (
