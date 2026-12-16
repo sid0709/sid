@@ -25,6 +25,8 @@ pub(super) fn write(folder: &Path) -> io::Result<()> {
     let (mut first, mut last, mut last_phase, mut view) = (None, None, String::new(), None);
     let (mut invalid, mut truncated, mut max_readers, mut max_tabs) = (0, false, 0, 0);
     let mut evidence = Vec::new();
+    let mut deliveries = Vec::new();
+    let mut partial_delivery = false;
     for line in io::BufReader::new(file).lines() {
         let Ok(event) = serde_json::from_str::<Value>(&line?) else {
             invalid += 1;
@@ -69,6 +71,13 @@ pub(super) fn write(folder: &Path) -> io::Result<()> {
         }
         match phase {
             "browser.start" => view = event["view"].as_str().map(str::to_owned),
+            "research.delivered" => partial_delivery = event["partial"] == true,
+            "sheets.verified" => {
+                deliveries.push(json!({"step":step,"route":event["route"],"rows":event["rows"],
+                    "columns":event["columns"],"changed":event["changed"],"research":event["research"],
+                    "missingCells":event["missingCells"],
+                    "elapsedSinceStartMs":first.zip(last).map(|(a,b)|b.saturating_sub(a))}));
+            }
             "research.open" => {
                 max_tabs = max_tabs.max(event["requested"].as_u64().unwrap_or_default())
             }
@@ -120,7 +129,7 @@ pub(super) fn write(folder: &Path) -> io::Result<()> {
     let summary = json!({"schema":1,"view":view,"lastPhase":last_phase,
         "observedWallMs":first.zip(last).map(|(a,b)|b.saturating_sub(a)),
         "phaseTotalsIncludeOverlappingWork":true,"phases":phases,"failureCounts":problems,
-        "maxTabsRequested":max_tabs,"maxReadersScheduled":max_readers,"researchBatches":evidence,
+        "maxTabsRequested":max_tabs,"maxReadersScheduled":max_readers,"researchBatches":evidence,"verifiedWrites":deliveries,"partialDelivery":partial_delivery,
         "invalidLines":invalid,"truncated":truncated});
     fs::write(
         folder.join("diagnostics-summary.json"),
@@ -140,6 +149,8 @@ mod tests {
 {"phase":"research.page","elapsedMs":30,"timeMs":130}
 {"phase":"research.page","elapsedMs":35,"timeMs":135}
 {"phase":"sheets.editor","reason":"name_box_missing","timeMs":140,"text":"secret"}
+{"phase":"sheets.verified","timeMs":140,"route":"session","rows":31,"columns":6,"research":true,"missingCells":["B26","C30"],"url":"secret"}
+{"phase":"research.delivered","partial":true,"timeMs":140}
 {"unfinished":"#,
         )
         .unwrap();
@@ -153,6 +164,12 @@ mod tests {
             1
         );
         assert_eq!(summary["invalidLines"], 1);
+        assert_eq!(summary["partialDelivery"], true);
+        assert_eq!(summary["verifiedWrites"][0]["elapsedSinceStartMs"], 40);
+        assert_eq!(
+            summary["verifiedWrites"][0]["missingCells"],
+            json!(["B26", "C30"])
+        );
         assert!(!raw.contains("secret"));
     }
 }
