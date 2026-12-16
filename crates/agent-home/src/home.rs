@@ -311,6 +311,11 @@ impl AgentHome {
         }
     }
 
+    /// Only request live frames while the selected mission card is visible.
+    pub fn preview_key(&self) -> Option<u64> {
+        self.open_key().filter(|_| self.right.is_open())
+    }
+
     /// The mission whose card is open: the one the conversation shows, which stays open while the person begins a
     /// new one.
     pub(crate) fn open_key(&self) -> Option<u64> {

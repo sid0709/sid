@@ -22,7 +22,7 @@ pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
 pub(crate) use event::{DataAsk, Event, tab_state, teller};
 pub(crate) use options::on_by_default;
-pub(crate) use pictures::Picture;
+pub(crate) use pictures::{Picture, preview};
 pub(crate) use scheduled::Started;
 pub(crate) use sid_harness::mission::{RunCommand, Told};
 pub(crate) use talk::Picked;

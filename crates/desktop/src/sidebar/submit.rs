@@ -26,7 +26,7 @@ impl BrowserWindow {
                 self.sidebar
                     .input
                     .update(cx, |input, cx| input.set_text("", cx));
-                self.ask_about_history(question.chars().take(300).collect(), window, cx);
+                self.ask_about_history(question.chars().take(sid_harness::TEXT_CHARS).collect(), window, cx);
             }
             cx.notify();
             return;

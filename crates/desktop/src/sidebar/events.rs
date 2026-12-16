@@ -50,7 +50,7 @@ impl BrowserWindow {
                 }
                 Event::ResearchPreload(pages) => {
                     for (tab, address) in pages {
-                        self.preload_link(tab, &address, window);
+                        self.prepare_research_page(tab, &address, window);
                     }
                 }
                 Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply, cx),

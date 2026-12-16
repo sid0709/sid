@@ -244,7 +244,7 @@ fn tab(mission: &Shown, theme: SfTheme, cx: &Context<AgentHome>) -> Div {
                     img(picture)
                         .w(px(WIDTH))
                         .h(px(WIDTH * 0.625))
-                        .object_fit(ObjectFit::Cover),
+                        .object_fit(ObjectFit::Contain),
                 )
         }))
         .child(

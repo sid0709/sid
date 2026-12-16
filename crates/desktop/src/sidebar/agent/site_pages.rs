@@ -15,7 +15,7 @@ use super::Event;
 pub(super) const OPENING: &str = "The site's page is still opening.";
 
 /// The most pages a run keeps: one opened past these closes the oldest.
-const MOST: usize = 6;
+const MOST: usize = sid_harness::model::MAX_READ_PAGES;
 
 #[derive(Default)]
 pub(super) struct SitePages {

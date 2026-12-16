@@ -24,6 +24,18 @@ impl BrowserWindow {
         })
     }
 
+    /// Research sources and signed-in skill pages have reserved ids, with no entry in
+    /// the person's tab strip. Give them the same rendering lifetime as a mission.
+    pub(crate) fn prepare_research_page(&mut self, id: TabId, address: &str, window: &Window) {
+        let Ok(parent) = HasWindowHandle::window_handle(window) else {
+            return;
+        };
+        let viewport = self.parking_viewport(window);
+        if let Err(error) = self.engine.prepare_background(id, address, parent, viewport) {
+            eprintln!("Sid: could not load a research page: {error}");
+        }
+    }
+
     /// Parks the page of each run of the agent panel's chats that is not shown. A run whose page
     /// cannot be parked is stopped, and its chat says why.
     pub(super) fn park_agent_runs(&mut self, window: &Window, shown: &[Option<TabId>]) {

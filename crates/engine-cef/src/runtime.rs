@@ -312,6 +312,9 @@ impl Engine {
     pub fn hand_to_agent(&mut self, id: TabId) {
         if let Some(page) = self.pages.get(&id) {
             page.stop_store_words();
+            if self.background.contains(&id) {
+                page.agent_frames(true);
+            }
         }
     }
 

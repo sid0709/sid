@@ -216,6 +216,15 @@ impl Sidebar {
             .collect()
     }
 
+    pub(super) fn running_tab(&self, serial: u64) -> Option<TabId> {
+        let run = if self.serial == serial {
+            self.run.as_ref()
+        } else {
+            self.parked.iter().find(|chat| chat.serial == serial)?.run.as_ref()
+        };
+        run.map(|run| run.tab)
+    }
+
     /// Whether the chat numbered `serial`, on screen or waiting, has a run going on.
     pub(super) fn chat_running(&self, serial: u64) -> bool {
         (self.serial == serial && self.run.is_some())

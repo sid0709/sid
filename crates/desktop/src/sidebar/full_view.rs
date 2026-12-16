@@ -5,6 +5,8 @@
 //! does there comes back as the harness's intent for one mission and goes through the one rule of both views
 //! (`mission.rs`). The window's own part is the tabs: where a mission begins, and which tab the person is shown.
 
+mod live;
+
 use std::{collections::HashMap, sync::Arc};
 
 use agent_home::{LiveMission, LiveRequest};
@@ -22,6 +24,7 @@ pub(crate) struct FullMissions {
     /// Each mission's tab as its run last saw it, and which look that was, counted.
     previews: HashMap<u64, (Arc<RenderImage>, u64)>,
     looks: u64,
+    live: live::Capture,
     /// What the view was last handed: each mission's number, how far its snapshot was and when it last changed,
     /// and the look its preview was.
     shown: Vec<Shown>,

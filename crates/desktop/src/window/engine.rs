@@ -366,7 +366,7 @@ impl BrowserWindow {
         let agent_pages = self.sidebar.run_pages();
         let runs = &self.runs;
         self.engine
-            .retain_background(|tab| runs.owns(tab) || agent_pages.contains(&tab));
+            .retain_background(|tab| runs.owns(tab) || agent_pages.contains(&tab) || self.sidebar.research_owns(tab));
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
@@ -388,6 +388,8 @@ impl BrowserWindow {
         // The panel's chats, the Full Agent's missions among them, are heard in one place; the
         // Full Agent is then handed its missions as they are now.
         self.poll_agent(window, cx);
+        let visible = self.full_agent && !self.out_of_sight && !self.private_lock.locked();
+        self.poll_full_preview(visible, window, cx);
         self.sync_full_missions(cx);
         // The Full Agent's Today rail, while it is shown.
         self.poll_today(cx);

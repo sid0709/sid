@@ -186,7 +186,14 @@ impl PageRequest {
                 json!({ "format": "jpeg", "quality": 80, "fromSurface": true, "captureBeyondViewport": false }),
             ),
             Self::Measure(world) => evaluate(world, "measure", Value::Null),
-            Self::Snapshot(world) => evaluate(world, "snapshot", Value::Null),
+            Self::Snapshot(world) => {
+                let (method, mut params) = evaluate(world, "snapshot", Value::Null);
+                let snapshot = params["expression"].as_str().unwrap();
+                let frame = include_str!("automation/next_frame.js");
+                params["expression"] = json!(format!("({frame})(() => {snapshot})"));
+                params["awaitPromise"] = json!(true);
+                (method, params)
+            }
             Self::Cursor(world, point) => evaluate(world, "cursor", json!(point)),
             Self::Scroll(world, scroll) => evaluate(world, "scroll", scroll),
             Self::Target(world, id, reveal) => evaluate(world, "target", json!([id, reveal])),
