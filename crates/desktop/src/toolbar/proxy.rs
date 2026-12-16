@@ -3,9 +3,10 @@
 
 use std::time::Duration;
 
+use agent_home::frame::turning;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, Context, Div, FontWeight, SharedString, Stateful,
-    TextRun, Transformation, Window, canvas, div, percentage, prelude::*, px, rgb,
+    AnyElement, Context, Div, FontWeight, SharedString, Stateful, TextRun, Window, canvas, div,
+    prelude::*, px, rgb,
 };
 
 use crate::{
@@ -142,12 +143,9 @@ pub(super) fn chip(
 
 /// The Mac's mini spinner, turning.
 fn spinner(tones: Tones) -> AnyElement {
-    icon("spinner", 12., tones.ink_secondary)
-        .flex_none()
-        .with_animation(
-            "proxy-checking",
-            Animation::new(Duration::from_secs(1)).repeat(),
-            |spinner, turn| spinner.with_transformation(Transformation::rotate(percentage(turn))),
-        )
-        .into_any_element()
+    turning(
+        icon("spinner", 12., tones.ink_secondary).flex_none(),
+        Duration::from_secs(1),
+    )
+    .into_any_element()
 }

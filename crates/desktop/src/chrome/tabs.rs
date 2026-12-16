@@ -5,11 +5,12 @@ mod transitions;
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
+use agent_home::frame::turning;
 use browser_core::{GroupColor, Tab, TabId, container_color};
 use gpui::{
-    Animation, AnimationExt as _, AppContext as _, ClickEvent, Context, Div, FontWeight,
-    IntoElement, MouseButton, MouseDownEvent, Render, SharedString, Stateful, Transformation,
-    Window, WindowId, div, percentage, prelude::*, px, rgb, rgba,
+    AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton,
+    MouseDownEvent, Render, SharedString, Stateful, Window, WindowId, div, prelude::*, px, rgb,
+    rgba,
 };
 
 use crate::{
@@ -155,13 +156,11 @@ fn tab_icon(
     // While the page loads, a ring turns where its icon goes; then the site's own icon, as in
     // Chrome's tabs.
     let glyph = if tab.navigation.loading {
-        icon("spinner", size, crate::chrome::accent(palette))
-            .with_animation(
-                ("tab-loading", tab.id.value()),
-                Animation::new(Duration::from_millis(900)).repeat(),
-                |ring, turn| ring.with_transformation(Transformation::rotate(percentage(turn))),
-            )
-            .into_any_element()
+        turning(
+            icon("spinner", size, crate::chrome::accent(palette)),
+            Duration::from_millis(900),
+        )
+        .into_any_element()
     } else if let Some(image) = browser.favicon(tab) {
         gpui::img(image).size(px(size)).into_any_element()
     } else {

@@ -3,9 +3,10 @@
 
 use std::{sync::Arc, time::Duration};
 
+use agent_home::frame::turning;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, Div, FontWeight, RenderImage, SharedString, Stateful,
-    Transformation, div, img, percentage, prelude::*, px, rgb, rgba,
+    AnyElement, Div, FontWeight, RenderImage, SharedString, Stateful, div, img, prelude::*, px,
+    rgb, rgba,
 };
 
 use crate::{
@@ -166,10 +167,9 @@ pub(super) fn working(doing: Option<String>, accent: u32, palette: Palette) -> A
                 .justify_center()
                 .rounded_full()
                 .bg(rgba((accent << 8) | 0x1f))
-                .child(icon("spinner", 15., accent).with_animation(
-                    "ask-anywhere-spinner",
-                    Animation::new(Duration::from_millis(900)).repeat(),
-                    |ring, turn| ring.with_transformation(Transformation::rotate(percentage(turn))),
+                .child(turning(
+                    icon("spinner", 15., accent),
+                    Duration::from_millis(900),
                 )),
         )
         .child(

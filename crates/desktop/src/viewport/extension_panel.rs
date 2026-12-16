@@ -15,11 +15,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+use agent_home::frame::turning;
 use engine_cef::Viewport;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, Context, DragMoveEvent, FontWeight, IntoElement,
-    Render, SharedString, Transformation, Window, canvas, div, img, percentage, prelude::*, px,
-    rgb,
+    AnyElement, Context, DragMoveEvent, FontWeight, IntoElement, Render, SharedString, Window,
+    canvas, div, img, prelude::*, px, rgb,
 };
 
 use crate::{icons::icon, lively::Palette, window::BrowserWindow};
@@ -163,10 +163,9 @@ impl ViewportState {
             .justify_center()
             .child(place)
             .when(waiting, |body| {
-                body.child(icon("spinner", 20., palette.muted).with_animation(
-                    "extension-panel-waiting",
-                    Animation::new(Duration::from_millis(900)).repeat(),
-                    |ring, turn| ring.with_transformation(Transformation::rotate(percentage(turn))),
+                body.child(turning(
+                    icon("spinner", 20., palette.muted),
+                    Duration::from_millis(900),
                 ))
             });
         let title = div()

@@ -1,5 +1,6 @@
 mod assets;
 mod cards;
+pub mod frame;
 mod geometry;
 mod home;
 mod named;
