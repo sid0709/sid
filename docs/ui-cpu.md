@@ -102,3 +102,23 @@ Chromium's and does not change.
   when its owner is notified.
 - The owner checks by hand in Activity Monitor: a loading tab, Full Agent idle and working, tab
   drag, toolbar menus, the address bar, hovering tabs.
+
+## Status
+
+Built on 2026-12-16, on `feat/helpmesid-domain`, not pushed. Not yet checked in the running app.
+
+| Step | Version | What |
+| --- | --- | --- |
+| 1 | 1.84.2 | `agent_home::frame`: rings turn 30 times a second on a timer |
+| 1, 2 | 1.84.3 | Full Agent still with nothing at work (`home/motion.rs`); board strokes kept (`paint/strokes.rs`) |
+| 3 | 1.85.0 | Site icon with an arc while a tab loads; icons kept per site (`window/favicons.rs`) |
+| 4 | 1.85.1 | `agent_home::part::Part`; the browser view cached, rings on the motion layer (`chrome/rings.rs`) |
+| 4 | 1.85.2 | Full Agent: backdrop (ground, board, Sid) behind a cached content part; a minute beat for "how long ago" |
+
+Two things learned on the way:
+
+- A part made while a frame is drawn is never drawn again for its owner: GPUI records a cached view for
+  invalidation only when its own drawing is the first thing in the frame to touch it. Parts are made with their
+  owner (`BrowserWindow::new`, `AgentHome::new`).
+- With nothing drawn while nothing moves, text that tells time ("5 min ago") no longer refreshed itself through
+  the idle frames. Full Agent draws its content again once a minute for it.
