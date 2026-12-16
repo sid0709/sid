@@ -20,6 +20,7 @@ mod diary;
 pub(crate) mod downloads;
 mod engine;
 mod extension_settings;
+mod extension_windows;
 pub(crate) mod extensions;
 mod favicons;
 mod find;

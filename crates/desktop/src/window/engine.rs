@@ -52,6 +52,7 @@ impl BrowserWindow {
         let extensions_changed = self.refresh_extensions(false);
         self.watch_extension_settings();
         self.answer_extension_requests(window, cx);
+        self.publish_window_layout(window);
         if extensions_changed {
             // An extension brought from Chrome was just installed: its Chrome data goes in.
             let brought = self.put_chrome_extension_data();

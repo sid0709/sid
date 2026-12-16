@@ -143,3 +143,19 @@ extensions/common/manifest_constants.h :: kActionCommandEvent
 extensions/common/manifest_constants.h :: kBrowserActionCommandEvent
 extensions/common/manifest_constants.h :: kPageActionCommandEvent
 ui/base/accelerators/command.h :: const ui::Accelerator& accelerator\(\) const
+#
+# Sid's windows as extensions see them (sid_extension_windows.cc, patches/common/chromium/extension_windows.patch)
+chrome/browser/extensions/browser_extension_window_controller.cc :: int BrowserExtensionWindowController::GetWindowId\(\) const
+chrome/browser/extensions/browser_extension_window_controller.cc :: BrowserExtensionWindowController::CreateTabList\(
+chrome/browser/extensions/browser_extension_window_controller.h :: static BrowserExtensionWindowController\* From\(
+chrome/browser/extensions/extension_tab_util.cc :: int ExtensionTabUtil::GetWindowIdOfTab\(
+chrome/browser/extensions/api/tabs/tabs_api.cc :: bool TabsQueryFunction::MatchesWindow\(
+chrome/browser/extensions/api/tabs/tabs_api.cc :: base::ListValue TabsQueryFunction::BuildTabList\(
+chrome/browser/extensions/api/tabs/windows_api.cc :: ExtensionFunction::ResponseAction WindowsGetLastFocusedFunction::Run\(\)
+chrome/browser/extensions/api/tabs/windows_api.cc :: ExtensionFunction::ResponseAction WindowsGetAllFunction::Run\(\)
+chrome/browser/extensions/api/tabs/tabs_windows_api.h :: WindowsEventRouter\* windows_event_router\(\);
+chrome/browser/extensions/api/tabs/windows_event_router.h :: void OnActiveWindowChanged\(WindowController\* window_controller\);
+components/tabs/public/tab_interface.h :: static TabInterface\* MaybeGetFromContents\(content::WebContents\* web_contents\);
+components/tabs/public/tab_interface.h :: virtual BrowserWindowInterface\* GetBrowserWindowInterface\(\) = 0;
+extensions/browser/extension_event_histogram_value.h :: TABS_ON_ACTIVATED
+extensions/browser/extension_event_histogram_value.h :: TABS_ON_HIGHLIGHTED

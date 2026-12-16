@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 // The revision of Sid's engine patches (a whole number, raised with every change that Sid's Rust side could notice).
-#define SID_ENGINE_REVISION 4
+#define SID_ENGINE_REVISION 5
 
 // What `sid_engine_extension_action_run` answers.
 #define SID_ACTION_FAILED (-1)            // no such page or extension, not on the UI thread, or the page has no action runner
@@ -136,6 +136,14 @@ SID_ENGINE_EXPORT char* sid_engine_extension_side_panel_path(int browser_id, con
 // ("action": true) was not, Sid presses the button itself. Null when they are no extension's. Free the text with
 // `sid_engine_free_string`.
 SID_ENGINE_EXPORT char* sid_engine_extension_key(int browser_id, int key_code, int shift, int control, int alt, int command);
+
+// Sid's window `window` (a number Sid gives each of its windows, above 0) shows the pages `browser_ids` (`count` of them, in the order
+// of its tab strip), `active_browser_id` in front, and has the keyboard focus (`focused` 1) or not. Extensions then see it as one
+// normal window of Chrome's with those tabs (`chrome.windows`, `chrome.tabs`: window id, index, active, `currentWindow`,
+// `lastFocusedWindow`), and get `tabs.onActivated` when the page in front changes and `windows.onFocusChanged` when the window takes
+// the focus; a page of Sid's is otherwise a popup window of its own to Chromium. `count` 0 forgets the window. Returns 1, or 0 when
+// not on the UI thread or for a bad argument.
+SID_ENGINE_EXPORT int sid_engine_window_layout(int window, const int* browser_ids, int count, int active_browser_id, int focused);
 
 // Frees a string the engine returned.
 SID_ENGINE_EXPORT void sid_engine_free_string(char* text);

@@ -13,6 +13,7 @@ mod extension_install;
 mod extension_panel;
 mod extension_requests;
 mod extension_storage;
+mod extension_windows;
 mod extensions;
 mod identity;
 mod layout;
