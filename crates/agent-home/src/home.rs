@@ -6,6 +6,7 @@
 
 mod act;
 mod day;
+mod motion;
 mod panel;
 mod resources;
 
@@ -16,23 +17,16 @@ pub(crate) use panel::Panel;
 pub use resources::ResourceInfo;
 pub(crate) use resources::{Node, Shape, combined, nodes};
 
-use std::{
-    cell::Cell,
-    collections::HashMap,
-    path::PathBuf,
-    rc::Rc,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{cell::Cell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc, time::Instant};
 
 use gpui::{
     App, AppContext as _, Bounds, Context, Entity, Focusable as _, IntoElement, Pixels, Render,
-    RenderImage, ScrollHandle, SharedString, Timer, Window,
+    RenderImage, ScrollHandle, SharedString, Window,
 };
 use sid_harness::mission::{
     Ask, AskKind, AskState, MissionSnapshot,
     agenda::{Section, Source},
-    board::{self, Card, Standing},
+    board::{self, Card},
 };
 
 use crate::{profile::ProfileBadge, prompt::AgentPrompt, theme::SfTheme};
@@ -46,8 +40,6 @@ const ROOM_FOR_BOTH: f32 = 1180.0;
 const NOTE_MS: f64 = 3200.0;
 const NOTE_LETTER_MS: f64 = 45.0;
 const NOTE_MOST_MS: f64 = 12_000.0;
-/// How often the view is drawn while only its slow motion goes on (Sid's breath, the drift of the ground).
-const AMBIENT: Duration = Duration::from_millis(33);
 
 /// A mission of the window, as the window hands it in.
 pub struct LiveMission {
@@ -123,10 +115,16 @@ pub struct AgentHome {
     pub(crate) note: Option<(SharedString, f64)>,
     /// The room the board had when it was last laid out.
     pub(crate) stage: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// The board's strokes, built for its room and kept for the next frames.
+    pub(crate) strokes: Rc<std::cell::RefCell<crate::paint::Strokes>>,
     pub(crate) chat_scroll: ScrollHandle,
     chat_mark: (Option<u64>, usize),
-    /// A slow frame is on its way (`breathe`).
-    ticking: bool,
+    /// The frame `breathe` has on its way: its number and when it is due.
+    tick: Option<(u64, Instant)>,
+    ticks: u64,
+    /// The board's clock (`motion_ms`): the time it ran before, and since when it runs now.
+    motion_banked: f64,
+    motion_since: Option<Instant>,
     on_browser: Option<BrowserOpener>,
     profile: Option<ProfileSource>,
     on_profile_menu: Option<BrowserOpener>,
@@ -160,9 +158,13 @@ impl AgentHome {
             trail: None,
             note: None,
             stage: Rc::default(),
+            strokes: Rc::default(),
             chat_scroll: ScrollHandle::new(),
             chat_mark: (None, 0),
-            ticking: false,
+            tick: None,
+            ticks: 0,
+            motion_banked: 0.0,
+            motion_since: None,
             on_browser: None,
             profile: None,
             on_profile_menu: None,
@@ -381,45 +383,6 @@ impl AgentHome {
                 item.section == Section::NeedsYou && !matches!(item.source, Source::Mission { .. })
             })
             .count()
-    }
-
-    /// Whether something moves now that is to be drawn at every frame: a panel that slides, the flow along the
-    /// traces of a run at work.
-    pub(crate) fn moving(&self) -> bool {
-        if self.calm {
-            return false;
-        }
-        let now = self.now_ms();
-        let flows = self
-            .missions
-            .iter()
-            .any(|mission| mission.card.standing == Standing::Working);
-        self.left.sliding(now) || self.right.sliding(now) || flows
-    }
-
-    /// How far open a side panel is drawn, from 0 to 1: it slides, or is simply there when nothing is to move.
-    pub(crate) fn panel_shown(&self, panel: &Panel) -> f32 {
-        if self.calm {
-            return if panel.is_open() { 1.0 } else { 0.0 };
-        }
-        panel.shown(self.now_ms())
-    }
-
-    /// Draws the view again in a moment, for what moves slowly by itself (Sid's breath, the drift of the ground)
-    /// and for the note, which goes when its time is over. One such frame is on its way at a time.
-    pub(crate) fn breathe(&mut self, cx: &mut Context<Self>) {
-        if self.ticking || (self.calm && self.note.is_none()) {
-            return;
-        }
-        self.ticking = true;
-        cx.spawn(async move |home, cx| {
-            Timer::after(AMBIENT).await;
-            let _ = home.update(cx, |home, cx| {
-                home.ticking = false;
-                cx.notify();
-            });
-        })
-        .detach();
     }
 
     /// Brings what follows from the state up to date before a frame is drawn: which panels are open, which question

@@ -32,13 +32,13 @@ pub(crate) fn render(
     crate::named::begin();
     let width = window.viewport_size().width.to_f64() as f32;
     home.settle(width, cx);
-    if home.moving() {
+    home.follow_motion();
+    if home.sliding() {
         window.request_animation_frame();
-    } else {
-        home.breathe(cx);
     }
+    home.breathe(cx);
     let theme = home.theme();
-    let now = home.now_ms();
+    let now = home.motion_ms();
     let (left, right) = (home.panel_shown(&home.left), home.panel_shown(&home.right));
     let today = (left > 0.001).then(|| today::render(home, theme, cx).into_any_element());
     let missions = (right > 0.001).then(|| missions::render(home, theme, cx).into_any_element());

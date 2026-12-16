@@ -1,7 +1,14 @@
 //! What Full Agent paints by hand: the wash of its ground, and on the board the grid, the circuit's traces with what
 //! flows along them, and the ring round Sid. Where things stand is `geometry`'s; this draws them at the board's scale.
 
-use std::{cell::Cell, f32::consts::TAU, rc::Rc};
+mod strokes;
+
+pub(crate) use strokes::Strokes;
+
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui::{
     Bounds, Corners, IntoElement, Path, PathBuilder, Pixels, Rgba, Styled, Window, canvas, fill,
@@ -102,6 +109,8 @@ pub(crate) struct Board {
     pub theme: SfTheme,
     /// Where the board's room is remembered, for the elements laid out over it in the next frame.
     pub stage: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// The strokes built for the room, which the next frames paint again.
+    pub strokes: Rc<RefCell<Strokes>>,
 }
 
 /// The board's painted layer, filling its room.
@@ -156,24 +165,34 @@ fn paint_board(board: &Board, bounds: Bounds<Pixels>, window: &mut Window) {
         y += step;
     }
 
-    for trace in &board.traces {
-        let mut points: Vec<(f32, f32)> = trace.points.iter().map(|point| at(*point)).collect();
-        // A trunk runs on across the gap to the panel beside the board.
-        match trace.reach {
-            Some(true) => {
-                if let Some(last) = points.last_mut() {
-                    last.0 = left + w + GAP;
+    let lines: Vec<Vec<(f32, f32)>> = board
+        .traces
+        .iter()
+        .map(|trace| {
+            let mut points: Vec<(f32, f32)> = trace.points.iter().map(|point| at(*point)).collect();
+            // A trunk runs on across the gap to the panel beside the board.
+            match trace.reach {
+                Some(true) => {
+                    if let Some(last) = points.last_mut() {
+                        last.0 = left + w + GAP;
+                    }
                 }
-            }
-            Some(false) => {
-                if let Some(first) = points.first_mut() {
-                    first.0 = left - GAP;
+                Some(false) => {
+                    if let Some(first) = points.first_mut() {
+                        first.0 = left - GAP;
+                    }
                 }
+                None => {}
             }
-            None => {}
-        }
-        if let Some(path) = rounded(&points, trace.width, CORNER * scale) {
-            window.paint_path(path, trace.color);
+            points
+        })
+        .collect();
+    let widths: Vec<f32> = board.traces.iter().map(|trace| trace.width).collect();
+    let mut strokes = board.strokes.borrow_mut();
+    let paths = strokes.traces(&lines, &widths, CORNER * scale, rounded);
+    for ((trace, points), path) in board.traces.iter().zip(&lines).zip(paths) {
+        if let Some(path) = path {
+            window.paint_path(path.clone(), trace.color);
         }
         if let Some(back) = trace.flow {
             let part = if board.calm {
@@ -182,9 +201,9 @@ fn paint_board(board: &Board, bounds: Bounds<Pixels>, window: &mut Window) {
                 ((board.now_ms % FLOW_MS) / FLOW_MS) as f32
             };
             let mut along = FLOW_GAP * if back { 1.0 - part } else { part };
-            let total = geometry::length(&points);
+            let total = geometry::length(points);
             while along < total {
-                if let Some((x, y)) = geometry::along(&points, along) {
+                if let Some((x, y)) = geometry::along(points, along) {
                     dot(window, x, y, trace.width + 1.2, theme.acc);
                 }
                 along += FLOW_GAP;
@@ -205,8 +224,9 @@ fn paint_board(board: &Board, bounds: Bounds<Pixels>, window: &mut Window) {
         Ring::NeedsYou => (12.0, theme.acc, 3),
         Ring::Waiting => (12.0, theme.warn, 3),
     };
-    let turn = (t / period) * TAU - std::f32::consts::FRAC_PI_2;
-    paint_conic_ring(window, cx, cy, radius, 2.5, turn, 72, |f| {
+    // The segments stay where they were built; turning gives each the colour of the place it has come to.
+    let shift = strokes::shift(t / period);
+    let colour_at = |f: f32| {
         let alpha = if arcs == 3 {
             let part = (f * 3.0).fract();
             if part < 0.26 { 1.0 } else { 0.0 }
@@ -223,7 +243,16 @@ fn paint_board(board: &Board, bounds: Bounds<Pixels>, window: &mut Window) {
             a: color.a * alpha,
             ..color
         }
-    });
+    };
+    for (place, segment) in strokes.ring(cx, cy, radius, 2.5).iter().enumerate() {
+        let col = colour_at(strokes::colour_at(place, shift));
+        if col.a <= 0.005 {
+            continue;
+        }
+        if let Some(path) = segment {
+            window.paint_path(path.clone(), col);
+        }
+    }
 }
 
 /// A filled dot.
@@ -262,40 +291,4 @@ fn rounded(points: &[(f32, f32)], width: f32, corner: f32) -> Option<Path<Pixels
     }
     path.line_to(to(last));
     path.build().ok()
-}
-
-/// Paints a ring as short strokes round a centre, each in the colour `color_at` gives its place (0 to 1).
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn paint_conic_ring(
-    window: &mut Window,
-    cx: f32,
-    cy: f32,
-    radius: f32,
-    thickness: f32,
-    angle_offset: f32,
-    segments: usize,
-    color_at: impl Fn(f32) -> Rgba,
-) {
-    let step = TAU / segments as f32;
-    for i in 0..segments {
-        let f = i as f32 / segments as f32;
-        let col = color_at(f);
-        if col.a <= 0.005 {
-            continue;
-        }
-        let a0 = angle_offset + i as f32 * step;
-        let a1 = a0 + step * 1.15; // slight overlap avoids hairline seams
-        let mut pb = PathBuilder::stroke(px(thickness));
-        pb.move_to(point(
-            px(cx + radius * a0.cos()),
-            px(cy + radius * a0.sin()),
-        ));
-        pb.line_to(point(
-            px(cx + radius * a1.cos()),
-            px(cy + radius * a1.sin()),
-        ));
-        if let Ok(path) = pb.build() {
-            window.paint_path(path, col);
-        }
-    }
 }

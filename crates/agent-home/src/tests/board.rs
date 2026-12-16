@@ -152,3 +152,51 @@ fn a_narrow_window_keeps_one_side_panel_and_the_dark_theme_draws() {
     assert!(stage.home.read_with(stage.cx, |home, _| home.dark));
     assert!(stage.shows(&done));
 }
+
+#[test]
+fn the_board_moves_only_while_a_mission_works() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    // The stage opens calm; here the board may move.
+    stage.home.update(stage.cx, |home, cx| home.toggle_calm(cx));
+    stage.cx.run_until_parked();
+    let still = stage.home.update(stage.cx, |home, _| {
+        assert!(!home.lively());
+        assert_eq!(
+            home.next_beat(),
+            None,
+            "nothing at work and no note: no frame is due"
+        );
+        home.motion_ms()
+    });
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    stage.cx.run_until_parked();
+    stage.home.update(stage.cx, |home, _| {
+        assert_eq!(
+            home.motion_ms(),
+            still,
+            "the board's clock stands while nothing works"
+        );
+    });
+
+    let key = stage.begin("Find the invoice from Hanbit");
+    stage.home.update(stage.cx, |home, _| {
+        assert!(home.lively());
+        assert_eq!(home.next_beat(), Some(crate::frame::STEP));
+    });
+
+    let done = Change::Finished {
+        answered: true,
+        text: "It is in the mail of 3 December.".into(),
+        sources: Vec::new(),
+    };
+    stage.run_says(key, done);
+    stage.home.update(stage.cx, |home, cx| {
+        assert!(!home.lively());
+        assert_eq!(home.next_beat(), None);
+        // A note is drawn away once, when its time is over.
+        home.say("Kept in your vault", cx);
+        let beat = home.next_beat().expect("the note's end");
+        assert!(beat > std::time::Duration::from_secs(3), "{beat:?}");
+    });
+}

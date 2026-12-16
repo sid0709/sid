@@ -141,7 +141,7 @@ pub(super) fn render(
     });
     let (scale, dx, dy) = geometry::fit(room.0, room.1);
     let at = |point: (f32, f32)| (dx + point.0 * scale, dy + point.1 * scale);
-    let now = home.now_ms();
+    let now = home.motion_ms();
     let breath = if home.calm {
         1.0
     } else {
@@ -168,6 +168,7 @@ pub(super) fn render(
         calm: home.calm,
         theme,
         stage: home.stage.clone(),
+        strokes: home.strokes.clone(),
     }))
     .child(
         div()
