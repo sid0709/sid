@@ -54,12 +54,9 @@ impl Engine {
                 now.2
             ),
         );
+        // An empty window is remembered too: it is told once, not at every tick.
         if told_now {
-            if now.0.is_empty() {
-                told.remove(&window);
-            } else {
-                told.insert(window, now);
-            }
+            told.insert(window, now);
         }
     }
 }
