@@ -35,6 +35,9 @@ impl BrowserWindow {
             return None;
         }
         self.apply_internal_pages(window, cx);
+        if self.internal_pages.snapshot_put_off() {
+            self.publish_internal_pages(cx);
+        }
         self.front_carried(window, cx);
         self.watch_account(cx);
         self.watch_account_google_tab();

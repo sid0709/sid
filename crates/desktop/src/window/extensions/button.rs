@@ -126,10 +126,19 @@ impl BrowserWindow {
             return;
         }
         // The extension finds every tab of the window, as in Chrome: tabs not opened yet get
-        // their pages first, and the press runs once they are there.
-        if !self.tabs_ready_for_extension(&id, window) {
-            return;
+        // their pages first, and the press runs once they are there (`all_tabs.rs`).
+        if self.tabs_ready_for_extension(&id, window) {
+            self.press_extension_now(id, window, cx);
         }
+    }
+
+    /// The press itself, once the window's tabs are there for the extension.
+    pub(in crate::window) fn press_extension_now(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(extension) = self
             .extension_bar
             .all()

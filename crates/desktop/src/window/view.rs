@@ -16,7 +16,10 @@ use banner::{debugging_banner, with_debugging_banner};
 
 impl Render for BrowserWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        self.publish_internal_pages(cx);
+        // At most twice a second; one put off is taken by the window's tick (`pages/mod.rs`).
+        if self.internal_pages.render_takes_snapshot() {
+            self.publish_internal_pages(cx);
+        }
         // The window shows something other than the browser: a toolbar menu's panel goes.
         #[cfg(target_os = "macos")]
         if self.private_lock.locked()

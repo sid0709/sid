@@ -79,7 +79,16 @@ struct State {
     agent_requests: Vec<AgentRequest>,
     vault_requests: Vec<crate::vault::Asked>,
     download_drag: Option<(u32, std::time::Instant)>,
+    /// When the snapshot was last taken, and whether a render of the window put one off since.
+    published_at: Option<std::time::Instant>,
+    publish_put_off: bool,
 }
+
+/// How often a render of the window takes the snapshot (`render_takes_snapshot`). A window draws
+/// again whenever anything on it changes (an extension's badge counting what it blocks redraws the
+/// toolbar many times a second), and the snapshot reads the whole profile; what the pages show
+/// does not need it more often. The changes the pages act on publish at once themselves.
+const RENDER_SNAPSHOT_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
 
 #[derive(Clone)]
 pub(crate) struct Pages(Arc<Mutex<State>>);
@@ -120,6 +129,8 @@ impl Pages {
             agent_requests: Vec::new(),
             vault_requests: Vec::new(),
             download_drag: None,
+            published_at: None,
+            publish_put_off: false,
         })));
         pages.lock().snapshot.web_risk = engine.web_risk();
         let provider = pages.clone();
@@ -142,6 +153,8 @@ impl Pages {
         energy_saver: Option<engine_cef::EnergySaver>,
     ) {
         let mut state = self.lock();
+        state.published_at = Some(std::time::Instant::now());
+        state.publish_put_off = false;
         state.snapshot.system_light = system_light;
         if !state.pending {
             let status = state.snapshot.status.take();
@@ -303,6 +316,30 @@ impl Pages {
 
     pub(crate) fn update_private_rows(&self, rows: Vec<crate::private_data::Summary>) {
         self.lock().snapshot.private_rows = rows;
+    }
+
+    /// A render of the window: whether it takes the snapshot now. Within
+    /// `RENDER_SNAPSHOT_EVERY` of the last one it is put off, for the window's tick to take
+    /// (`snapshot_put_off`).
+    pub(crate) fn render_takes_snapshot(&self) -> bool {
+        let mut state = self.lock();
+        if state
+            .published_at
+            .is_some_and(|at| at.elapsed() < RENDER_SNAPSHOT_EVERY)
+        {
+            state.publish_put_off = true;
+            return false;
+        }
+        true
+    }
+
+    /// Whether a render put off the snapshot and it is due now.
+    pub(crate) fn snapshot_put_off(&self) -> bool {
+        let state = self.lock();
+        state.publish_put_off
+            && state
+                .published_at
+                .is_none_or(|at| at.elapsed() >= RENDER_SNAPSHOT_EVERY)
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {

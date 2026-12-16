@@ -14,12 +14,33 @@ impl BrowserWindow {
         if self.kind.is_private() {
             return;
         }
-        let Ok(number) = i32::try_from(window.window_handle().window_id().as_u64()) else {
-            return;
-        };
+        let number = window_number(window.window_handle().window_id().as_u64());
         let order: Vec<_> = self.tabs.iter().map(|tab| tab.id).collect();
         let active = self.tabs.active().map(|tab| tab.id);
         self.engine
             .publish_window_layout(number, &order, active, window.is_window_active());
+    }
+}
+
+/// The number the engine knows a window by, above 0. A window id of GPUI's is a slot's version in
+/// its high 32 bits and its index in the low ones; the index is what tells open windows apart (a
+/// whole id does not fit the engine's `int`).
+fn window_number(id: u64) -> i32 {
+    i32::try_from(id & 0x7fff_ffff)
+        .unwrap_or(0)
+        .saturating_add(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::window_number;
+
+    #[test]
+    fn a_window_id_of_gpui_becomes_a_small_positive_number() {
+        // Version 1, index 0 and index 3: what GPUI gives its first windows.
+        assert_eq!(window_number(1 << 32), 1);
+        assert_eq!(window_number((1 << 32) | 3), 4);
+        assert_eq!(window_number((7 << 32) | 3), 4);
+        assert!(window_number(u64::MAX) > 0);
     }
 }
