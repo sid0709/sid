@@ -844,8 +844,8 @@ One module, pure functions over snapshots, serializable as it is for the phones:
 | Step | What | Done when | State |
 |---|---|---|---|
 | B1 | Harness: `mission::board`, `can_take_over`, the agenda's rule shared | Its tests pass; the 16 known failures of the harness are the same | done: harness 10c8415 |
-| B2 | The view rewritten on snapshots, the demo removed; the window keeps several Full Agent missions and hands their snapshots in | It builds; the crate's and the desktop's tests pass | done: 1.77.0 |
-| B3 | The board (mark, nodes, circuit, fold), mission cards with the preview and the hand, Today restyled | It builds; geometry and state tests pass | done: 1.77.0 |
+| B2 | The view rewritten on snapshots, the demo removed; the window keeps several Full Agent missions and hands their snapshots in | It builds; the crate's and the desktop's tests pass | done: 6649af1 (1.77.0) |
+| B3 | The board (mark, nodes, circuit, fold), mission cards with the preview and the hand, Today restyled | It builds; geometry and state tests pass | done: 6649af1 (1.77.0) |
 | B4 | Docs, the canvas brought in line (no picking, circuit only, the mark) | Done | done 2026-12-16 |
 
 How it was checked (2026-12-16), with no app run (§7):
