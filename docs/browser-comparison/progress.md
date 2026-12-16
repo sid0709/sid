@@ -177,7 +177,7 @@ The tables below this line are the state of 2026-12-04 and 2026-12-05 on the `fe
 | Full Agent microphone button outside the demo | done (hidden) | Demo only |
 | Full Agent "Sound" toggle that nothing reads | done (hidden) | Removed |
 | Full Agent "Today" panel empty outside the demo | done (hidden) | Demo only; real data would need a calendar source |
-| "Show demo" missions and memories are fixed fake data | done (hidden) | Offered only with `SID_DEMO=1` |
+| "Show demo" missions and memories are fixed fake data | done (removed) | Hidden behind `SID_DEMO=1` at first; removed 2026-12-16 (1.77.0): Full Agent draws only the harness's missions |
 
 ## Missing basics (17)
 

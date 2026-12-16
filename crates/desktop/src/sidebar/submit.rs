@@ -227,10 +227,7 @@ impl BrowserWindow {
         if let Some(elapsed) = elapsed {
             self.record_agent_run(full, browser_core::RunOutcome::Stopped, elapsed);
         }
-        // The Full Agent, when this chat is its mission, says it stopped too.
-        if full {
-            self.end_full_mission(Err(message.to_owned()), cx);
-        }
+        // The Full Agent, when this chat is its mission, shows the stop from the mission's snapshot.
         cx.notify();
     }
 }

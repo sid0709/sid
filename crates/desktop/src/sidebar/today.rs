@@ -144,21 +144,11 @@ impl BrowserWindow {
         let Some(serial) = self.sidebar.serial_of(mission) else {
             return;
         };
-        if self.full_mission == Some(serial) {
-            if let Some(home) = &self.agent {
-                home.update(cx, |home, cx| home.show_live_mission(cx));
-            }
+        if self.show_in_full_agent(serial, cx) {
             return;
         }
         let tab = self
-            .with_chat(serial, |browser| {
-                let sidebar = &browser.sidebar;
-                sidebar
-                    .run
-                    .as_ref()
-                    .map(|run| run.tab)
-                    .or_else(|| sidebar.belongs.last().copied())
-            })
+            .with_chat(serial, |browser| browser.sidebar.shown_tab())
             .flatten();
         self.show_browser(window, cx);
         if let Some(tab) = tab {

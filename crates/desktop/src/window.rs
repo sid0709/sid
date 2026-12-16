@@ -203,9 +203,9 @@ pub(crate) struct BrowserWindow {
     pub(crate) annotations: annotations::AnnotationState,
     /// Set when this window is a web app's: a site in a window of its own, with no tabs or toolbar.
     pub(crate) web_app: Option<web_app::WebAppMode>,
-    /// The chat of the panel the Full Agent shows as its mission, by its number: a mission is a
-    /// chat of the panel with a view of its own, not a run of its own (`sidebar/full_view.rs`).
-    pub(crate) full_mission: Option<u64>,
+    /// The chats of the panel the Full Agent shows as its missions: a mission is a chat of the
+    /// panel with a view of its own, not a run of its own (`sidebar/full_view.rs`).
+    pub(crate) full: crate::sidebar::FullMissions,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,

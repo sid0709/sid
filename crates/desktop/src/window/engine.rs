@@ -385,9 +385,10 @@ impl BrowserWindow {
         self.checkpoint_session();
         self.poll_scheduled(window, cx);
         self.poll_parallel_runs(cx);
-        // The panel's chats, the Full Agent's mission among them, are heard in one place.
+        // The panel's chats, the Full Agent's missions among them, are heard in one place; the
+        // Full Agent is then handed its missions as they are now.
         self.poll_agent(window, cx);
-        self.sync_full_mission(window, cx);
+        self.sync_full_missions(cx);
         // The Full Agent's Today rail, while it is shown.
         self.poll_today(cx);
         if self.sidebar.tick() {

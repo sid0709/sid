@@ -169,6 +169,44 @@ impl Sidebar {
         self.parked.iter().position(|chat| chat.serial == serial)
     }
 
+    /// The mission of the chat numbered `serial`, on screen or waiting, as the harness keeps it.
+    pub(super) fn snapshot_of(
+        &self,
+        serial: u64,
+    ) -> Option<&sid_harness::mission::MissionSnapshot> {
+        let mission = if self.serial == serial {
+            &self.mission
+        } else {
+            &self
+                .parked
+                .iter()
+                .find(|chat| chat.serial == serial)?
+                .mission
+        };
+        self.missions.snapshot(mission)
+    }
+
+    /// The tab a run of the chat on screen begins in: the tab in front when it is the chat's, as it is in the
+    /// panel; else the last of the chat's tabs that is open, as for a mission of the Full Agent whose chat waits
+    /// out of sight.
+    pub(super) fn run_tab(&self, tabs: &browser_core::Tabs) -> Option<TabId> {
+        let front = tabs.active().map(|tab| tab.id);
+        front
+            .filter(|tab| self.belongs.is_empty() || self.claims(*tab))
+            .or_else(|| {
+                let open = |tab: &&TabId| tabs.iter().any(|page| page.id == **tab);
+                self.belongs.iter().rev().find(open).copied()
+            })
+    }
+
+    /// The tab the person is shown for the chat on screen: the one its run works in, else the last of its tabs.
+    pub(super) fn shown_tab(&self) -> Option<TabId> {
+        self.run
+            .as_ref()
+            .map(|run| run.tab)
+            .or_else(|| self.belongs.last().copied())
+    }
+
     /// The serial numbers of the waiting chats with a run going on.
     pub(super) fn parked_runs(&self) -> Vec<u64> {
         self.parked

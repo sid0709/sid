@@ -122,7 +122,7 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 - ~~Full Agent microphone button outside the demo~~ Shown only in the demo.
 - ~~Full Agent 'Sound' toggle that nothing reads~~ Removed.
 - ~~Full Agent 'Today' panel with data only in the demo~~ Shown only in the demo.
-- ~~'Show demo' missions and memories are fixed fake data~~ Show demo is offered only with `SID_DEMO=1`.
+- ~~'Show demo' missions and memories are fixed fake data~~ Show demo is removed (2026-12-16, 1.77.0): Full Agent draws only the harness's missions.
 
 ## Sid weaknesses
 

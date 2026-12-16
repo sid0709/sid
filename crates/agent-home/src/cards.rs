@@ -3,6 +3,7 @@
 //! panel and Full Agent each put it on their own surface, in their own colours and words, and send its answer their own
 //! way; what it shows, and in what order, is the same in both.
 
+use crate::named::Named as _;
 use std::rc::Rc;
 
 use gpui::{Context, Div, FontWeight, Rgba, SharedString, Window, div, prelude::*, px};
@@ -85,8 +86,10 @@ pub fn choice_card<V: 'static>(
             .enumerate()
             .map(|(at, choice)| {
                 let chosen = card.answered == Some(choice.label.as_ref());
+                let name = format!("{}-choice-{at}", card.key);
                 let row = div()
-                    .id(SharedString::from(format!("{}-choice-{at}", card.key)))
+                    .id(SharedString::from(name.clone()))
+                    .named(move || name)
                     .flex()
                     .flex_col()
                     .gap(px(2.0))
@@ -174,6 +177,10 @@ pub fn choice_card<V: 'static>(
         body = body.child(
             div()
                 .id(SharedString::from(format!("{}-other", card.key)))
+                .named({
+                    let name = format!("{}-other", card.key);
+                    move || name
+                })
                 .px(px(11.0))
                 .py(px(8.0))
                 .rounded(px(10.0))

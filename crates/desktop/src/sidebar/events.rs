@@ -77,7 +77,7 @@ impl BrowserWindow {
         // records it.
         if let Event::Preview(image) = event {
             if full {
-                self.show_preview_in_full_agent(image, cx);
+                self.keep_full_preview(image);
             }
             return;
         }

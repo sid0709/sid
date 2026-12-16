@@ -804,7 +804,7 @@ What follows from it here:
 - Full Agent draws each mission from its `MissionSnapshot` (the harness's reducer, `mission::apply`), not from a second model built by replaying changes in the view. The view's own state is what is only on screen: which card is picked, which panel is open, a hover, a scroll.
 - What the person does goes back as the harness's `Intent`, to the mission it is for, and `mission::intend` decides what it means. The composer sends `Intent::Type`; a card sends `Intent::Answer`, `Skip`, `Fact`, `Keep`, `Continue`, `Stop`, `TakeOver`, `GiveBack`.
 - What every view of missions-as-cards needs is derived once, in the harness: `mission::board` (12.3).
-- The demo (`SID_DEMO=1`) is removed: it was a pretend agent in the view (it classified orders and played plans), and the old screen with it. **Decided by the owner 2026-12-15.** The sloth clips go with it; Sid is the product's mark (the face, no tile) until the new animation comes.
+- Full Agent's demo is removed (it was offered with `SID_DEMO=1`): it was a pretend agent in the view (it classified orders and played plans), and the old screen with it. **Decided by the owner 2026-12-15.** The sloth clips go with it; Sid is the product's mark (the face, no tile) until the new animation comes. `SID_DEMO=1` still gives a first run its sample tabs and bookmarks (`window/profile.rs`): that is the browser's, and no agent.
 - **No picking of resources by hand** (the owner, 2026-12-15): which memory, skill or app a mission uses is the agent's choice. A node shows what it is and its state; it is not a control.
 
 ### 12.2 Decided on the way
@@ -814,6 +814,11 @@ What follows from it here:
 - **Several missions at once:** each Full Agent mission is the chat of a tab of its own, as before; the window now keeps a list of them where it kept one.
 - **§10.5, the hero:** the stage stays, as the board. It gives room to the conversation as that grows, and folds to one line on request.
 - **Humor** leaves the top bar: it only changed the demo's replies.
+- **A mission's next run begins in its own tab.** Words typed after a mission ended, and a detail or a yes-or-no answered after its run ended, begin a run in the mission's chat (the harness says so, `Effects::begin`). The window brings the mission's tab to the front behind the view first, so that the run begins in the tab in front as every run does; a run it begins from Full Agent takes none of the tabs given to the panel as reference.
+- **Take over shows the tab with its chat beside it:** the browser comes forward on the run's tab with the agent panel open, where Give back is. The card in Full Agent gives it back too.
+- **A card leaves by its ×,** once no run of its mission goes on. Its chat stays with its tab. A mission whose tab closed, or whose chat began anew in the panel, leaves the list by itself.
+- **What was not done is said in a line at the foot of the screen:** the harness's refusal (words typed where a decision's buttons are meant, a private value that is entered on the page), or why a run could not begin. Words that could not begin a run are put back in the composer.
+- **Calm** stills everything: nothing drifts, flows or slides.
 
 ### 12.3 `mission::board` (harness)
 
@@ -830,19 +835,24 @@ One module, pure functions over snapshots, serializable as it is for the phones:
 - Top bar: the Today and Missions toggles at its ends, Sid, **Agent | Browser**, Calm, Dark, the profile.
 - Today (left) and Missions (right) fold away. Today opens when something in it needs the person; Missions when there is a mission. The first state shows Sid, his line and the composer.
 - The board: Sid's mark, the resources of the profile as nodes in two staggered columns (memory and details left, skills and apps right), a trace from each resource of the missions in view to Sid (lit and flowing while in use, amber while Sid asks leave), a trunk to Missions while a run is on, a trunk from Today while something there waits. A hover says what a node is.
-- Conversation: the picked mission's lines as the harness keeps them: the person, Sid, a question's card (open, or one line once answered), an offer to keep, a yes-or-no, a picture. The composer is under it.
-- Mission cards: one open at a time (the picked one, else the first that waits or works): the tab's picture, Take over or Give back, Open tab, Stop, the trail. A finished card shows its result, Run again and Dismiss.
+- Conversation: the picked mission's lines as the harness keeps them: the person, Sid, a question (its card while it is open; once it is answered, Sid's question and the person's answer are two lines), an offer to keep, a yes-or-no, a picture, the answer a web search drafted (while it is checked on its page, and once the page held it), and the pages an answer drew on, which open in the browser. An answer can be copied. The composer is under it, and says whom its words go to: the mission shown, a question whose card sent the person there for their own words, or a new mission.
+- Mission cards: one open at a time (the one the conversation shows; while the person begins a new mission, the one that most wants them): the tab's picture, Take over or Give back, Continue, Open tab, Stop, the trail. A card of a mission that ended shows its last words, Open tab, and Run again (Try again after a failure or a stop).
+- The window (`sidebar/full_view.rs`) keeps the numbers of its Full Agent missions and each one's last preview. At every tick it compares how far each snapshot is with what it last handed in (`sync_full_missions`), so a change from anywhere reaches the view: the run, the panel, the Today rail, a tab closed. `LiveRequest::Tell { mission, intent }` goes to `act_on_mission_with` in the mission's chat; the rest of a request is the window's own (a new mission in a blank tab, showing a tab, opening a link, taking a card away).
 
 ### 12.5 Steps
 
-| Step | What | Done when |
-|---|---|---|
-| B1 | Harness: `mission::board`, `can_take_over`, the agenda's rule shared | Its tests pass; the 16 known failures of the harness are the same |
-| B2 | The view rewritten on snapshots, the demo removed; the window keeps several Full Agent missions and hands their snapshots in | It builds; the crate's and the desktop's tests pass |
-| B3 | The board (mark, nodes, circuit, fold), mission cards with the preview and the hand, Today restyled | It builds; geometry and state tests pass |
-| B4 | Docs, the canvas brought in line (no picking, circuit only, the mark) | Done |
+| Step | What | Done when | State |
+|---|---|---|---|
+| B1 | Harness: `mission::board`, `can_take_over`, the agenda's rule shared | Its tests pass; the 16 known failures of the harness are the same | done: harness 10c8415 |
+| B2 | The view rewritten on snapshots, the demo removed; the window keeps several Full Agent missions and hands their snapshots in | It builds; the crate's and the desktop's tests pass | done: 1.77.0 |
+| B3 | The board (mark, nodes, circuit, fold), mission cards with the preview and the hand, Today restyled | It builds; geometry and state tests pass | done: 1.77.0 |
+| B4 | Docs, the canvas brought in line (no picking, circuit only, the mark) | Done | done 2026-12-16 |
 
-Not checked by running the app: the owner checks by hand (§7).
+How it was checked (2026-12-16), with no app run (§7):
+
+- The view is drawn in a window with no screen and used through its own buttons and fields (`crates/agent-home/src/tests`, 12 tests): the first state, a card's Take over, Give back, Stop and Open tab, the composer speaking to the mission shown and New mission, each kind of question's card, a yes-or-no, an offer to keep, a mission that ended (its sources, Run again, the ×), the board's nodes and fold, the Today rail, a narrow window and the dark theme. The test plays the window: each intent the view sends goes to `MissionHost::intend`, and the mission is handed in again.
+- Geometry (no two traces of a side cross), the resources' states, the panels and the rail's words have unit tests of their own (25).
+- Not checked: the look on a real screen, the run's tab previews, and the window's part in `sidebar/full_view.rs` with a real run (a follow-up run in the mission's tab, Take over into the browser). The owner checks these by hand.
 
 ## Appendix A: how the numbers were measured
 
@@ -858,6 +868,8 @@ Everything comes from `~/Library/Application Support/SID/runs/<run>/<leg>/` (rea
 Wall time is from `session.json` `started` to `state.json` `savedAt`. Driving time is the sum of `latencyMs` of the non-decision calls, which may overlap a little with background summaries. `agent.json` (no keys read) said `subscription: claude`, `driving: anthropic/claude-haiku-5.5`, `effort: medium`, `view: hybrid`. `python3 packaging/agent_runs.py` prints these numbers (WP0.1); `--since YYYYMMDD` compares the runs before and after a change.
 
 ## Appendix B: today's Full Agent flow (for WP1.2)
+
+*This is the flow at the time of the plan (2026-12-11). Since 1.77.0 the view asks with `LiveRequest::Tell { mission, intent }` and is handed its missions' snapshots (`sync_full_missions`): §12.4. Steps 4 and 5 below are the old way.*
 
 1. The toolbar's Full Agent button (`toolbar/trailing.rs`) calls `show_full_agent` (`window/panes.rs`). That creates `AgentHome` (`agent-home`) and subscribes to its `LiveRequest`. The whole window then draws `AgentHome` (`window/view.rs`).
 2. `LiveRequest::Start` → `handle_full_agent` (`window/agent.rs`) → `full_agent_request` (`sidebar/full_view.rs`) → the panel's `begin_run` in a blank tab's chat (`sidebar/submit.rs`) → `Run::start` (`sidebar/agent.rs`). (Before 1.48.0 it called `Run::start` itself, with `full_chat`.) That spawns the `sid-agent` thread: `job()` → `conduct::conduct` (`sidebar/agent/conduct.rs`), which does the following in order:

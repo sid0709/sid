@@ -1,0 +1,201 @@
+//! The first state, the missions' cards and the composer.
+
+use gpui::TestAppContext;
+use sid_harness::mission::{Change, Intent, RunCommand, Source};
+
+use super::Stage;
+use crate::LiveRequest;
+
+const FLIGHT: &str = "Find a morning flight to Jeju";
+
+fn tell(mission: u64, intent: Intent) -> Vec<LiveRequest> {
+    vec![LiveRequest::Tell { mission, intent }]
+}
+
+#[test]
+fn the_first_state_is_sid_and_the_composer_and_words_begin_a_mission() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    // No conversation and no Missions yet: the board, the composer and a few ways to begin.
+    assert!(stage.shows("fa-send") && stage.shows("fa-starter-0"));
+    assert!(!stage.shows("fa-new-mission") && !stage.shows("fa-new-mission-panel"));
+    stage.send(FLIGHT);
+    assert_eq!(
+        stage.asked(),
+        [LiveRequest::Start {
+            goal: FLIGHT.into()
+        }]
+    );
+    // Return in the composer sends too, and empty words send nothing.
+    stage.write("  ");
+    stage.click("fa-send");
+    assert_eq!(stage.asked(), []);
+    stage.write(FLIGHT);
+    stage
+        .home
+        .clone()
+        .update_in(stage.cx, |home, window, cx| home.focus_prompt(window, cx));
+    stage.cx.simulate_keystrokes("enter");
+    assert_eq!(
+        stage.asked(),
+        [LiveRequest::Start {
+            goal: FLIGHT.into()
+        }]
+    );
+    stage.click("fa-starter-0");
+    let start = LiveRequest::Start {
+        goal: "What can you do?".into(),
+    };
+    assert_eq!(stage.asked(), [start]);
+}
+
+#[test]
+fn a_mission_at_work_has_its_card_and_the_person_takes_its_tab_and_gives_it_back() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    let key = stage.begin(FLIGHT);
+    // The conversation and Missions are there now, and the card offers what a run at work allows.
+    assert!(stage.shows("fa-new-mission") && stage.shows("fa-new-mission-panel"));
+    assert!(stage.shows("fa-take-1") && stage.shows("fa-stop-1") && stage.shows("fa-tab-1"));
+    assert!(!stage.shows("fa-give-1") && !stage.shows("fa-dismiss-1"));
+    stage.click("fa-tab-1");
+    assert_eq!(stage.asked(), [LiveRequest::OpenTab { mission: key }]);
+
+    stage.click("fa-take-1");
+    assert_eq!(stage.asked.borrow().as_slice(), tell(key, Intent::TakeOver));
+    assert_eq!(stage.carry_out().taken, Some(true));
+    assert!(stage.snapshot(key).taken);
+    assert!(stage.shows("fa-give-1") && !stage.shows("fa-take-1"));
+
+    stage.click("fa-give-1");
+    assert_eq!(stage.asked.borrow().as_slice(), tell(key, Intent::GiveBack));
+    assert_eq!(stage.carry_out().taken, Some(false));
+    assert!(stage.shows("fa-take-1") && !stage.shows("fa-give-1"));
+
+    // Stop is the harness's to allow; the window then stops the run, and the card shows how it ended.
+    stage.click("fa-stop-1");
+    assert!(stage.carry_out().stop);
+    let stopped = Change::Stopped {
+        message: "Stopped.".into(),
+    };
+    stage.run_says(key, stopped);
+    assert!(!stage.shows("fa-stop-1") && !stage.shows("fa-take-1"));
+    assert!(stage.shows("fa-again-1") && stage.shows("fa-dismiss-1"));
+}
+
+#[test]
+fn the_composer_speaks_to_the_mission_shown_and_new_mission_begins_another() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    let key = stage.begin(FLIGHT);
+    // While its run works, words steer it.
+    stage.send("Only direct flights");
+    let steer = Intent::Type {
+        text: "Only direct flights".into(),
+    };
+    assert_eq!(stage.asked.borrow().as_slice(), tell(key, steer));
+    let told = stage.carry_out().commands;
+    let message = RunCommand::Message {
+        text: "Only direct flights".into(),
+    };
+    assert_eq!(told, [message]);
+    // New mission: the conversation is put away and the words begin another, beside the first.
+    stage.click("fa-new-mission");
+    assert!(!stage.shows("fa-new-mission") && stage.shows("fa-take-1"));
+    stage.send("Summarize my unread mail");
+    let start = LiveRequest::Start {
+        goal: "Summarize my unread mail".into(),
+    };
+    assert_eq!(stage.asked(), [start]);
+    let second = stage.begin("Summarize my unread mail");
+    // The mission that just began is the one shown: words go to it.
+    stage.send("Only today’s");
+    let steer = Intent::Type {
+        text: "Only today’s".into(),
+    };
+    assert_eq!(stage.asked(), tell(second, steer));
+    // A click on the first card brings its conversation back, and the words go there.
+    stage.click("fa-mission-head-1");
+    stage.send("Before nine");
+    let steer = Intent::Type {
+        text: "Before nine".into(),
+    };
+    assert_eq!(stage.asked(), tell(key, steer));
+}
+
+#[test]
+fn a_mission_that_ended_shows_its_result_its_sources_and_goes_on_or_leaves() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    let key = stage.begin(FLIGHT);
+    stage.run_says(
+        key,
+        Change::Step {
+            text: "Comparing three airlines".into(),
+        },
+    );
+    let source = Source {
+        label: "Korean Air".into(),
+        url: "https://www.koreanair.com/".into(),
+    };
+    let done = Change::Finished {
+        answered: true,
+        text: "KE1201 leaves Gimpo at 07:05.".into(),
+        sources: vec![source],
+    };
+    stage.run_says(key, done);
+    assert!(!stage.shows("fa-stop-1") && !stage.shows("fa-take-1"));
+    assert!(
+        stage.shows("fa-again-1") && stage.shows("fa-dismiss-1") && stage.shows("fa-ended-tab-1")
+    );
+    // The lines are the person's, the step, Sid's answer, its sources and how long it took: the sources open.
+    stage.click("fa-source-1-3-0");
+    let link = LiveRequest::OpenLink {
+        address: "https://www.koreanair.com/".into(),
+    };
+    assert_eq!(stage.asked(), [link]);
+    // The trail opens and closes on the card.
+    stage.click("fa-trail-1");
+    stage.click("fa-trail-1");
+    // Words after the end go on with the mission: the harness says a run begins on them.
+    stage.send("And the way back on Sunday?");
+    let begun = stage.carry_out().begin;
+    assert_eq!(begun.as_deref(), Some("And the way back on Sunday?"));
+    // Run again sends the first words again.
+    stage.click("fa-again-1");
+    let again = Intent::Type {
+        text: FLIGHT.into(),
+    };
+    assert_eq!(stage.asked(), tell(key, again));
+    // Dismiss takes the card away: the window lets the mission go, and the first state is back.
+    stage.click("fa-dismiss-1");
+    assert_eq!(stage.asked(), [LiveRequest::Dismiss { mission: key }]);
+    stage.missions.clear();
+    stage.hand_in();
+    assert!(!stage.shows("fa-new-mission") && stage.shows("fa-starter-0"));
+}
+
+#[test]
+fn with_none_picked_the_mission_that_waits_on_the_person_is_the_one_shown() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    let first = stage.begin(FLIGHT);
+    let second = stage.begin("Summarize my unread mail");
+    // The first stops for the person; the second, which began last, is still the one shown.
+    let handoff = Change::Handoff {
+        message: "Sign in to the airline, then continue.".into(),
+    };
+    stage.run_says(first, handoff);
+    assert!(!stage.shows("fa-continue-handoff-1"));
+    // Once the second leaves, the one that waits is shown, with what it waits for.
+    stage.missions.retain(|(key, _)| *key != second);
+    stage.hand_in();
+    assert!(stage.shows("fa-continue-handoff-1"));
+    stage.click("fa-continue-handoff-1");
+    assert_eq!(
+        stage.asked.borrow().as_slice(),
+        tell(first, Intent::Continue)
+    );
+    assert_eq!(stage.carry_out().commands, [RunCommand::Continue]);
+    assert!(!stage.shows("fa-continue-handoff-1"));
+}

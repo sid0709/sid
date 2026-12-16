@@ -464,9 +464,7 @@ impl Sidebar {
                     browser.act_on_mission(sid_harness::mission::Intent::GiveBack, cx);
                 })),
             );
-        } else if self.run.is_some()
-            && mission.is_some_and(|mission| mission.run == sid_harness::mission::RunState::Working)
-        {
+        } else if self.run.is_some() && mission.is_some_and(|mission| mission.can_take_over()) {
             flow = flow.child(
                 text_button(
                     "sid-take-over".into(),
