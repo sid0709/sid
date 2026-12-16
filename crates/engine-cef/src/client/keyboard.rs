@@ -101,6 +101,9 @@ wrap_keyboard_handler! {
             if let Some(taken) = recording(browser, event) {
                 return taken;
             }
+            if extension_shortcut(browser, event) {
+                return 1;
+            }
             let loading = browser.is_loading() == 1;
             let default = shortcut(event, loading, cfg!(target_os = "macos"));
             let chosen = if matches!(event.type_, KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN) {
@@ -139,6 +142,47 @@ wrap_keyboard_handler! {
             1
         }
     }
+}
+
+/// Keys that are an extension's shortcut (`chrome.commands`), as Chrome takes them before its own:
+/// Sid's own engine runs a named command itself, and a command that presses the extension's button
+/// goes to the window, which presses it as a click would. True when the keys were an extension's.
+fn extension_shortcut(browser: &mut Browser, event: &KeyEvent) -> bool {
+    if !matches!(
+        event.type_,
+        KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN
+    ) {
+        return false;
+    }
+    let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
+    let (command, control, alt) = (
+        down(Flags::EVENTFLAG_COMMAND_DOWN),
+        down(Flags::EVENTFLAG_CONTROL_DOWN),
+        down(Flags::EVENTFLAG_ALT_DOWN),
+    );
+    if !(command || control || alt) {
+        return false;
+    }
+    let browser_id = browser.identifier();
+    let Some(pressed) = crate::sid_engine::panels::key(
+        browser_id,
+        event.windows_key_code,
+        down(Flags::EVENTFLAG_SHIFT_DOWN),
+        control,
+        alt,
+        command,
+    ) else {
+        return false;
+    };
+    if pressed.action {
+        crate::runtime::keep_extension_request(
+            browser_id,
+            crate::ExtensionRequest::PressButton {
+                extension: pressed.extension,
+            },
+        );
+    }
+    true
 }
 
 /// While Settings records a shortcut (`key_record.rs`), the chord pressed goes to the page as

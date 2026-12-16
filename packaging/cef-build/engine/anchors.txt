@@ -120,3 +120,26 @@ extensions/browser/api/storage/storage_area_namespace.h :: kLocal,
 extensions/browser/extension_registry.h :: const Extension\* GetInstalledExtension\(const std::string& id\) const;
 base/json/json_reader.h :: JSON_PARSE_RFC
 base/json/json_reader.h :: static std::optional<ListValue> ReadList\(
+#
+# Side panels and keyboard shortcuts (sid_extension_panels.cc, patches/common/chromium/extension_side_panel.patch)
+chrome/browser/extensions/api/side_panel/side_panel_service.h :: static SidePanelService\* Get\(content::BrowserContext\* context\)
+chrome/browser/extensions/api/side_panel/side_panel_service.h :: api::side_panel::PanelOptions GetOptions\(const Extension& extension,
+chrome/browser/extensions/api/side_panel/side_panel_service.cc :: SidePanelService::OpenSidePanelForTab\(
+chrome/browser/extensions/api/side_panel/side_panel_service.cc :: SidePanelService::OpenSidePanelForWindow\(
+chrome/browser/extensions/api/side_panel/side_panel_service.cc :: SidePanelService::CloseSidePanelForTab\(
+chrome/browser/extensions/api/side_panel/side_panel_service.cc :: SidePanelService::CloseSidePanelForWindow\(
+chrome/browser/extensions/window_controller.h :: virtual content::WebContents\* GetActiveTab\(\) const = 0;
+chrome/browser/extensions/commands/command_service.h :: static CommandService\* Get\(content::BrowserContext\* context\);
+chrome/browser/extensions/commands/command_service.h :: bool GetNamedCommands\(const ExtensionId& extension_id,
+chrome/browser/extensions/commands/command_service.h :: bool GetExtensionActionCommand\(const ExtensionId& extension_id,
+chrome/browser/extensions/commands/command_service.h :: ANY_SCOPE
+chrome/browser/extensions/extension_tab_util.h :: static ScrubTabBehavior GetScrubTabBehavior\(const Extension\* extension,
+chrome/browser/extensions/extension_tab_util.h :: static api::tabs::Tab CreateTabObject\(content::WebContents\* web_contents,
+cef/libcef/browser/browser_host_base.h :: GetBrowserForContents
+extensions/browser/permissions/active_tab_permission_granter.h :: void GrantIfRequested\(
+extensions/browser/extension_event_histogram_value.h :: COMMANDS_ON_COMMAND
+extensions/browser/event_router.h :: enum class UserGestureState
+extensions/common/manifest_constants.h :: kActionCommandEvent
+extensions/common/manifest_constants.h :: kBrowserActionCommandEvent
+extensions/common/manifest_constants.h :: kPageActionCommandEvent
+ui/base/accelerators/command.h :: const ui::Accelerator& accelerator\(\) const

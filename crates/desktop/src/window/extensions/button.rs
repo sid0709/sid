@@ -223,7 +223,19 @@ impl BrowserWindow {
         let Ok(parent) = HasWindowHandle::window_handle(window) else {
             return;
         };
-        if let Err(error) = self.engine.toggle_extension_panel(id, parent) {
+        // The page the extension set for this tab (`chrome.sidePanel.setOptions`), where Sid's
+        // own engine says; else the manifest's.
+        let path = self
+            .tabs
+            .active()
+            .and_then(|tab| self.engine.extension_panel_path(tab.id, id));
+        let shown = if self.engine.extension_panel_id().as_deref() == Some(id) {
+            self.engine.toggle_extension_panel(id, parent)
+        } else {
+            self.engine
+                .show_extension_panel(id, path.as_deref(), parent)
+        };
+        if let Err(error) = shown {
             drop(window.prompt(
                 gpui::PromptLevel::Warning,
                 crate::locale::t("Could not open the side panel"),

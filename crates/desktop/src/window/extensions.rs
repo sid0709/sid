@@ -6,6 +6,7 @@ pub(crate) mod access;
 mod actions;
 mod bar;
 mod button;
+mod requests;
 
 pub(crate) use bar::ExtensionBar;
 pub(crate) use button::button;

@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 // The revision of Sid's engine patches (a whole number, raised with every change that Sid's Rust side could notice).
-#define SID_ENGINE_REVISION 3
+#define SID_ENGINE_REVISION 4
 
 // What `sid_engine_extension_action_run` answers.
 #define SID_ACTION_FAILED (-1)            // no such page or extension, not on the UI thread, or the page has no action runner
@@ -112,6 +112,30 @@ SID_ENGINE_EXPORT char* sid_engine_extension_storage_changes(int browser_id);
 // A number that goes up with every change `sid_engine_extension_storage_changes` lists, in any profile: Sid reads it on its own tick
 // and asks for the list only when it changed. 0 before the first change.
 SID_ENGINE_EXPORT int sid_engine_extension_storage_serial(void);
+
+// What extensions asked of their side panels with `chrome.sidePanel.open()` and `.close()` since the last call, oldest first, as a
+// JSON array (may be empty), or null: [{"browser":<the id of the page it was asked for>,"extension":"<id>",
+//   "path":"<the panel's page in the extension, as set for that tab; empty for a close>","open":true|false}, ...]. A page of Sid's has
+// no side panel of Chrome's window, so the engine keeps the request and Sid shows (or closes) its own panel. Free the text with
+// `sid_engine_free_string`.
+SID_ENGINE_EXPORT char* sid_engine_extension_side_panel_requests(void);
+
+// A number that goes up with every request `sid_engine_extension_side_panel_requests` lists: Sid reads it on its own tick and asks
+// for the list only when it changed. 0 before the first request.
+SID_ENGINE_EXPORT int sid_engine_extension_side_panel_serial(void);
+
+// The page of extension `extension_id`'s side panel for the page `browser_id` shows: the path `chrome.sidePanel.setOptions` set for
+// that tab, else the extension's own; null when it has none there or turned it off. Sid opens this page when the extension's button
+// asks for the panel (SID_ACTION_TOGGLE_SIDE_PANEL). Free the text with `sid_engine_free_string`.
+SID_ENGINE_EXPORT char* sid_engine_extension_side_panel_path(int browser_id, const char* extension_id);
+
+// The keys `key_code` (a Windows virtual key code, as CefKeyEvent::windows_key_code) with these modifiers (each 0 or 1) were pressed
+// on the page `browser_id` shows. When they are an enabled extension's shortcut (`chrome.commands`, as Chromium assigned it), answers
+// {"extension":"<id>","command":"<name>","action":true|false}: a named command was run as Chrome runs it (`activeTab` granted on the
+// page, `chrome.commands.onCommand` fired with the page's tab, as a user gesture); the command that presses the extension's button
+// ("action": true) was not, Sid presses the button itself. Null when they are no extension's. Free the text with
+// `sid_engine_free_string`.
+SID_ENGINE_EXPORT char* sid_engine_extension_key(int browser_id, int key_code, int shift, int control, int alt, int command);
 
 // Frees a string the engine returned.
 SID_ENGINE_EXPORT void sid_engine_free_string(char* text);

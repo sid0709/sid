@@ -11,6 +11,7 @@ mod energy;
 mod extension_actions;
 mod extension_install;
 mod extension_panel;
+mod extension_requests;
 mod extension_storage;
 mod extensions;
 mod identity;
@@ -29,6 +30,8 @@ mod startup;
 mod transfer;
 mod web_app;
 
+pub use extension_requests::ExtensionRequest;
+pub(crate) use extension_requests::keep as keep_extension_request;
 pub use extensions::ExtensionsPage;
 pub use network::ProxyRoute;
 pub use page_tools::BrowserTask;
