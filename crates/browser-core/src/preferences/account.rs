@@ -31,6 +31,11 @@ pub struct AccountPreferences {
     /// so that one the person removes here does not come back by itself.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub offered_extensions: BTreeSet<String>,
+    /// Extensions whose `chrome.storage` was brought from Chrome on this computer into their copy
+    /// here. The first bringing puts in all of Chrome's items; later ones (each "Sync now") add
+    /// only the keys the extension here does not have, so that what it changed here stays.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub brought_extension_data: BTreeSet<String>,
 }
 
 /// An extension waiting to be installed, as it was where it came from.

@@ -1,10 +1,11 @@
 //! Chrome on this computer, brought along when sync turns on, as Chrome's own sign-in brings an
 //! account's data. Google keeps Chrome Sync's servers to Google Chrome, so what Chrome holds comes
 //! from its profile folder here: the profile signed in to the same Google account (else the one
-//! Chrome used last), with its bookmarks, history, Chrome Web Store extensions and saved
-//! passwords. Sid's own encrypted sync then carries them to the person's other devices.
+//! Chrome used last), with its bookmarks, history, Chrome Web Store extensions (and what they keep
+//! in `chrome.storage`) and saved passwords. Sid's own encrypted sync then carries them to the person's other devices.
 
 mod addresses;
+mod extension_storage;
 mod extensions;
 #[cfg(target_os = "macos")]
 mod passwords;
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 use browser_core::{Bookmark, Link};
 
 pub(crate) use addresses::fingerprint as address_fingerprint;
+pub(crate) use extension_storage::ExtensionData;
 pub(crate) use extensions::Extension;
 
 use crate::private_data::{Address, Login};
@@ -26,6 +28,8 @@ pub(crate) struct Brought {
     pub(crate) history: Vec<Link>,
     /// Chrome Web Store extensions the person installed and kept on.
     pub(crate) extensions: Vec<Extension>,
+    /// What those extensions keep in `chrome.storage` in Chrome, by id (those with none left out).
+    pub(crate) extension_data: std::collections::BTreeMap<String, ExtensionData>,
     /// Saved sign-ins, already left out when the vault has the same site and username.
     pub(crate) logins: Vec<Login>,
     /// Saved addresses, already left out when the vault has the same one.
@@ -115,6 +119,14 @@ fn read_from(root: &Path, email: Option<&str>, saved: Option<&Saved>) -> Option<
         brought.errors.extend(imported.errors);
     }
     brought.extensions = extensions::installed(&folder);
+    let ids: Vec<String> = brought
+        .extensions
+        .iter()
+        .map(|extension| extension.id.clone())
+        .collect();
+    let (extension_data, errors) = extension_storage::read(&folder, &ids);
+    brought.extension_data = extension_data;
+    brought.errors.extend(errors);
     #[cfg(target_os = "macos")]
     if let Some(saved) = saved.and_then(|saved| saved.sign_ins.as_deref()) {
         match passwords::read(&folder, saved) {

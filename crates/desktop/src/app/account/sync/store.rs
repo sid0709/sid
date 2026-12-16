@@ -201,6 +201,21 @@ impl Store {
         rows.observed = observed;
     }
 
+    /// Whether this device captured the record `id` of `collection` the last time it looked.
+    pub(super) fn observed(&self, collection: Collection, id: &str) -> bool {
+        self.collections
+            .get(&collection)
+            .is_some_and(|rows| rows.observed.contains_key(id))
+    }
+
+    /// Whether the record `id` of `collection` is a tombstone: removed here or on another device.
+    pub(super) fn removed(&self, collection: Collection, id: &str) -> bool {
+        self.collections
+            .get(&collection)
+            .and_then(|rows| rows.entries.get(id))
+            .is_some_and(|entry| entry.record.deleted)
+    }
+
     pub(super) fn remember_applied(&mut self, collection: Collection, items: &[PlainRecord]) {
         self.collections.entry(collection).or_default().observed = items
             .iter()

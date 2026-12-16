@@ -48,6 +48,7 @@ impl Profile {
             preferences.account.bring_chrome,
             preferences.account.pending_extensions,
             preferences.account.offered_extensions,
+            preferences.account.brought_extension_data,
             preferences.home_url,
             preferences.open_startup_pages,
             preferences.startup_pages,

@@ -49,7 +49,22 @@ impl BrowserWindow {
         self.publish_tasks();
         self.sync_annotations(window, cx);
         self.sync_web_app(window, cx);
-        if self.refresh_extensions(false) | self.refresh_extension_actions() {
+        let extensions_changed = self.refresh_extensions(false);
+        self.watch_extension_settings();
+        if extensions_changed {
+            // An extension brought from Chrome was just installed: its Chrome data goes in.
+            let brought = self.put_chrome_extension_data();
+            if brought > 0 {
+                self.internal_pages.status(
+                    crate::locale::phrase(
+                        "The data of {} extensions came along from Chrome.",
+                        &[&brought],
+                    ),
+                    false,
+                );
+            }
+        }
+        if extensions_changed | self.refresh_extension_actions() {
             cx.notify();
         }
         // An extension was just installed: the menu of the puzzle piece opens in the window being

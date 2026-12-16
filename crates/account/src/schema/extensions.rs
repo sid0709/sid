@@ -25,6 +25,37 @@ impl Schema for ExtensionRecord {
     }
 }
 
+/// One item of an extension's `chrome.storage.sync`, as Chrome Sync's extension settings carry it:
+/// a record an item (the id is keyed by the extension and the item's key), so that a change on one
+/// device reaches that item on the others and a removed item is removed there. It shares the
+/// collection with [`ExtensionRecord`]; an older Sid reads neither shape as the other and leaves
+/// these alone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtensionSettingRecord {
+    /// The extension's id.
+    pub extension: String,
+    /// The item's key in the extension's sync area.
+    pub key: String,
+    /// The item's value, as the extension set it.
+    pub value: serde_json::Value,
+}
+
+impl ExtensionSettingRecord {
+    /// The natural key of the item `key` of extension `extension`. It cannot be an extension id,
+    /// so it never names an [`ExtensionRecord`].
+    pub fn key_of(extension: &str, key: &str) -> String {
+        format!("storage.sync/{extension}/{key}")
+    }
+}
+
+impl Schema for ExtensionSettingRecord {
+    const COLLECTION: Collection = Collection::Extensions;
+
+    fn natural_key(&self) -> Option<String> {
+        Some(Self::key_of(&self.extension, &self.key))
+    }
+}
+
 /// Whether `id` is an extension id of the Chrome kind: 32 letters from `a` to `p`.
 pub fn is_extension_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|byte| (b'a'..=b'p').contains(&byte))

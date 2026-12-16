@@ -44,6 +44,52 @@ impl Engine {
             .is_some_and(|browser| storage::write(browser, id, area, set, remove, done))
     }
 
+    /// Puts `items` into the `area` of extension `id`: all of them when `replace`, otherwise only
+    /// the keys the area does not have yet, so that what the extension changed here stays. False
+    /// when it cannot start (then `done` is never called); otherwise `done` gets how many items
+    /// were written, or None when the read or the write failed.
+    pub fn bring_into_extension_storage(
+        &self,
+        id: &str,
+        area: StorageArea,
+        items: Items,
+        replace: bool,
+        done: impl FnOnce(Option<usize>) + 'static,
+    ) -> bool {
+        if self.guest || items.is_empty() {
+            return false;
+        }
+        let Some(browser) = self.any_page_browser_id() else {
+            return false;
+        };
+        if replace {
+            let count = items.len();
+            return storage::write(browser, id, area, &items, &[], move |written| {
+                done(written.then_some(count));
+            });
+        }
+        let extension = id.to_owned();
+        storage::read(browser, id, area, move |current| {
+            let Some(current) = current else {
+                done(None);
+                return;
+            };
+            let missing = storage::missing_from(&current, items);
+            if missing.is_empty() {
+                done(Some(0));
+                return;
+            }
+            let count = missing.len();
+            let started =
+                storage::write(browser, &extension, area, &missing, &[], move |written| {
+                    done(written.then_some(count));
+                });
+            // A write that cannot start (the page went away) leaves `done` with the engine: it is
+            // dropped unanswered, which the caller treats as nothing written.
+            let _ = started;
+        })
+    }
+
     /// The extensions whose sync area changed in this window's profile since the last call for it.
     pub fn changed_extension_storage(&self) -> Option<Vec<String>> {
         if self.guest {

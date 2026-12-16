@@ -234,6 +234,14 @@ pub fn serial() -> i32 {
     api().map_or(0, |api| unsafe { (api.serial)() })
 }
 
+/// The items of `brought` whose keys `current` does not have.
+pub fn missing_from(current: &Items, brought: Items) -> Items {
+    brought
+        .into_iter()
+        .filter(|(key, _)| !current.contains_key(key))
+        .collect()
+}
+
 /// An area's items from the engine's JSON object; None for anything else.
 pub fn parse_items(text: &str) -> Option<Items> {
     match serde_json::from_str(text).ok()? {
@@ -297,6 +305,15 @@ mod tests {
             Some(vec!["abc".to_owned(), "def".to_owned()])
         );
         assert!(parse_ids("{}").is_none());
+    }
+
+    #[test]
+    fn only_keys_the_area_lacks_are_brought_again() {
+        let current = parse_items(r#"{"kept":"here","both":1}"#).unwrap();
+        let brought = parse_items(r#"{"both":2,"new":[1]}"#).unwrap();
+        let missing = missing_from(&current, brought);
+        assert_eq!(missing.len(), 1);
+        assert_eq!(missing.get("new"), Some(&Value::from(vec![1])));
     }
 
     #[test]

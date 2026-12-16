@@ -1,7 +1,8 @@
 //! Chrome on this computer, brought into the profile once the first sync after "Yes, I'm in" is
 //! done (`app::account::chrome`), with no import step of its own: bookmarks and history into the
 //! profile, saved passwords into the vault, Chrome Web Store extensions onto the list of those to
-//! install. The next sync carries them to the account's other devices.
+//! install, and what those extensions keep in `chrome.storage` into their copies here
+//! (`chrome_extension_data.rs`). The next sync carries them to the account's other devices.
 
 use std::sync::Mutex;
 
@@ -169,6 +170,7 @@ impl BrowserWindow {
             }
         }
         let extensions = pending.len() - before;
+        let extension_data = self.bring_chrome_extension_data(brought.extension_data);
         let (bookmarks, history) =
             self.profile
                 .bring_browser_data("Chrome".into(), brought.bookmarks, brought.history);
@@ -177,6 +179,13 @@ impl BrowserWindow {
             "Brought from Chrome: {} bookmarks, {} history entries, {} extensions, {} passwords and {} addresses.",
             &[&bookmarks, &history, &extensions, &passwords, &addresses],
         );
+        if extension_data > 0 {
+            message.push('\n');
+            message.push_str(&crate::locale::phrase(
+                "The data of {} extensions came along from Chrome.",
+                &[&extension_data],
+            ));
+        }
         if extensions > 0 && !self.engine.installs_synced_extensions() {
             // This build of the engine cannot add them by itself, as Chrome Sync does: each waits
             // under Sync status, with its Chrome Web Store page.

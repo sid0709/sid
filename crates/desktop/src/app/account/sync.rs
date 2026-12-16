@@ -2,6 +2,7 @@
 //! app thread, against the snapshot they were based on, through the ordinary profile commit.
 
 mod bookmarks;
+pub(crate) mod extension_settings;
 mod extensions;
 mod links;
 mod look;
@@ -67,6 +68,8 @@ pub(crate) struct Input {
     pub(crate) windows: Vec<TabWindow>,
     /// The Chrome Web Store extensions installed in this profile.
     pub(crate) extensions: Vec<SyncedExtension>,
+    /// Their `chrome.storage.sync`, as the engine read it (None for one not read yet).
+    pub(crate) extension_settings: extension_settings::Areas,
 }
 
 pub(crate) struct Output {
@@ -77,6 +80,8 @@ pub(crate) struct Output {
     base_look: Option<ProfileLook>,
     incoming: BTreeMap<Collection, Vec<PlainRecord>>,
     local_extension_ids: Vec<String>,
+    /// What to write into the extensions here: the account's items of their sync areas.
+    pub(crate) extension_settings: BTreeMap<String, extension_settings::Change>,
 }
 
 #[derive(Clone)]
@@ -256,11 +261,19 @@ pub(super) fn run(
                 vault_records.insert(collection, observed);
                 records
             }
-            Collection::Extensions => extensions::capture(
-                &input.extensions,
-                &input.profile.preferences.account.pending_extensions,
-                &ids,
-            ),
+            Collection::Extensions => {
+                let mut records = extensions::capture(
+                    &input.extensions,
+                    &input.profile.preferences.account.pending_extensions,
+                    &ids,
+                );
+                records.extend(extension_settings::capture(
+                    &input.extension_settings,
+                    &ids,
+                    &store,
+                ));
+                records
+            }
             Collection::Tabs => tabs_record(&state, &input.windows, now)
                 .into_iter()
                 .collect(),
@@ -273,6 +286,7 @@ pub(super) fn run(
     let mut engine = SyncEngine::new(account.clone(), store);
     let mut incoming = BTreeMap::new();
     let mut error = None;
+    let syncs_extensions = enabled.contains(&Collection::Extensions);
     for collection in enabled {
         if !has_consent() {
             break;
@@ -305,6 +319,11 @@ pub(super) fn run(
             }
         }
     }
+    let extension_settings = if syncs_extensions && has_consent() {
+        extension_settings::changes(&input.extension_settings, &ids, engine.store())
+    } else {
+        BTreeMap::new()
+    };
     let last_sync = if error.is_none() && has_consent() {
         let last_sync = ms_now() / 1000;
         let file = File::for_data(folder, account, "sync-status")?;
@@ -328,6 +347,7 @@ pub(super) fn run(
             .into_iter()
             .map(|extension| extension.id)
             .collect(),
+        extension_settings,
     })
 }
 

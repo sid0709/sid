@@ -6,6 +6,7 @@ mod agent;
 mod agent_files;
 mod aliases;
 mod chrome_along;
+mod chrome_extension_data;
 mod synced_extensions;
 mod command_line;
 mod folders;
