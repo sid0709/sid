@@ -11,13 +11,13 @@ use std::{
 };
 
 use gpui::{
-    Bounds, Corners, IntoElement, Path, PathBuilder, Pixels, Rgba, Styled, Window, canvas, fill,
-    point, px, size,
+    App, Bounds, Corners, IntoElement, Path, PathBuilder, Pixels, Rgba, Styled,
+    TransformationMatrix, Window, canvas, fill, point, px, size,
 };
 
 use crate::{
-    assets::blobs,
-    geometry::{self, BOARD, CORNER, RING, SID},
+    assets::{ASSET_PREFIX, blobs},
+    geometry::{self, BOARD, CORNER, RING, SID, SID_RADIUS},
     theme::SfTheme,
 };
 
@@ -107,28 +107,70 @@ pub(crate) struct Board {
     pub now_ms: f64,
     pub calm: bool,
     pub theme: SfTheme,
-    /// Where the board's room is remembered, for the elements laid out over it in the next frame.
-    pub stage: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// The strokes built for the room, which the next frames paint again.
     pub strokes: Rc<RefCell<Strokes>>,
+    /// How much bigger than at rest Sid is drawn, as he breathes.
+    pub breath: f32,
 }
 
-/// The board's painted layer, filling its room.
-pub(crate) fn board(board: Board) -> impl IntoElement {
-    let stage = board.stage.clone();
+/// The room the stage leaves for the board, which it records in `stage` for the backdrop (`board`) and for the
+/// elements laid out over the board in the next frame.
+pub(crate) fn place(stage: Rc<Cell<Option<Bounds<Pixels>>>>) -> impl IntoElement {
     canvas(
         move |bounds, window, _| {
-            // The nodes over this layer were placed for the room of the frame before: draw once more for a new one.
+            // The nodes over the board were placed for the room of the frame before: draw once more for a new one.
             if stage.get() != Some(bounds) {
                 stage.set(Some(bounds));
                 window.request_animation_frame();
             }
         },
-        move |bounds, _, window, _| paint_board(&board, bounds, window),
+        |_, _, _, _| {},
     )
     .absolute()
     .inset_0()
     .size_full()
+}
+
+/// The board and Sid on it, painted behind the rest of the screen in the room the stage left (`place`).
+pub(crate) fn board(board: Board, stage: Rc<Cell<Option<Bounds<Pixels>>>>) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |_, _, window, cx| {
+            // Read as it is painted: the stage's room in this frame, which every element has its place in by now.
+            if let Some(bounds) = stage.get() {
+                paint_board(&board, bounds, window);
+                paint_sid(&board, bounds, window, cx);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
+}
+
+/// Sid in the middle of the board, as big as his breath has him.
+fn paint_sid(board: &Board, bounds: Bounds<Pixels>, window: &mut Window, cx: &App) {
+    let (w, h) = (
+        bounds.size.width.to_f64() as f32,
+        bounds.size.height.to_f64() as f32,
+    );
+    let (scale, dx, dy) = geometry::fit(w, h);
+    let side = SID_RADIUS * 2.0 * scale * board.breath;
+    let (x, y) = (
+        bounds.origin.x.to_f64() as f32 + dx + SID.0 * scale,
+        bounds.origin.y.to_f64() as f32 + dy + SID.1 * scale,
+    );
+    let at = Bounds::new(
+        point(px(x - side / 2.0), px(y - side / 2.0)),
+        size(px(side), px(side)),
+    );
+    let _ = window.paint_svg(
+        at,
+        format!("{ASSET_PREFIX}mark").into(),
+        TransformationMatrix::unit(),
+        board.theme.ink.into(),
+        cx,
+    );
 }
 
 fn paint_board(board: &Board, bounds: Bounds<Pixels>, window: &mut Window) {

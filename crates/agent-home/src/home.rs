@@ -29,7 +29,7 @@ use sid_harness::mission::{
     board::{self, Card},
 };
 
-use crate::{profile::ProfileBadge, prompt::AgentPrompt, theme::SfTheme};
+use crate::{part::Part, profile::ProfileBadge, prompt::AgentPrompt, theme::SfTheme};
 
 type BrowserOpener = Box<dyn Fn(&mut Window, &mut App)>;
 type ProfileSource = Box<dyn Fn(&App) -> Option<ProfileBadge>>;
@@ -77,6 +77,12 @@ impl Shown {
 }
 
 pub struct AgentHome {
+    /// The screen but what moves by itself, kept between frames while only the backdrop moves (`view::render`).
+    pub(crate) content: Entity<Part<AgentHome>>,
+    /// The ground's wash, and the board with Sid on it.
+    pub(crate) backdrop: Entity<Part<AgentHome>>,
+    /// The minute of the clock the content was last drawn again for (`motion.rs`), for what says how long ago.
+    drawn_minute: u64,
     started: Instant,
     pub(crate) dark: bool,
     /// Nothing moves by itself.
@@ -134,7 +140,13 @@ impl AgentHome {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let prompt = cx.new(|cx| AgentPrompt::new(cx, "Ask Sid anything, or give him a mission"));
         let detail = cx.new(|cx| AgentPrompt::new(cx, "Type it here"));
+        // Made with the view, not while it is drawn (`crate::part`).
+        let content = Part::new(cx, crate::view::draw_content);
+        let backdrop = Part::new(cx, crate::view::draw_backdrop);
         let home = Self {
+            content,
+            backdrop,
+            drawn_minute: 0,
             started: Instant::now(),
             dark: false,
             calm: false,

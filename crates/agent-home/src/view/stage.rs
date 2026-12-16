@@ -5,7 +5,8 @@
 
 use crate::named::Named as _;
 use gpui::{
-    Context, Div, FontWeight, Rgba, SharedString, Transformation, div, prelude::*, px, radians,
+    AnyElement, Context, Div, FontWeight, Rgba, SharedString, Transformation, div, prelude::*, px,
+    radians,
 };
 use sid_harness::mission::{
     agenda::{Section, Source},
@@ -20,7 +21,7 @@ use super::parts::panel;
 use crate::{
     AgentHome,
     assets::{mark, sf_icon},
-    geometry::{self, BOARD, LINE_Y, SID, SID_RADIUS},
+    geometry::{self, BOARD, LINE_Y},
     home::{Node, combined, nodes},
     paint::{self, Ring, Trace},
     theme::SfTheme,
@@ -123,6 +124,32 @@ fn traces(home: &AgentHome, nodes: &[Node], theme: SfTheme) -> Vec<Trace> {
     traces
 }
 
+/// The board with Sid on it, while the stage shows it: painted behind the rest of the screen, which is kept from
+/// the frame before while only they move (`view::draw_backdrop`).
+pub(super) fn backdrop(home: &AgentHome, theme: SfTheme) -> Option<AnyElement> {
+    if !home.quiet() && home.folded {
+        return None;
+    }
+    let nodes = board_nodes(home);
+    let said = line(home, theme);
+    let now = home.motion_ms();
+    let breath = if home.calm {
+        1.0
+    } else {
+        1.0 + 0.018 * ((now / 5000.0) as f32 * std::f32::consts::TAU).sin()
+    };
+    let board = paint::Board {
+        traces: traces(home, &nodes, theme),
+        ring: said.ring,
+        now_ms: now,
+        calm: home.calm,
+        theme,
+        strokes: home.strokes.clone(),
+        breath,
+    };
+    Some(paint::board(board, home.stage.clone()).into_any_element())
+}
+
 /// The board. In the first state it has a room of its own size; beside a conversation it takes the room that is
 /// left, never less than it needs to be read.
 pub(super) fn render(
@@ -141,14 +168,6 @@ pub(super) fn render(
     });
     let (scale, dx, dy) = geometry::fit(room.0, room.1);
     let at = |point: (f32, f32)| (dx + point.0 * scale, dy + point.1 * scale);
-    let now = home.motion_ms();
-    let breath = if home.calm {
-        1.0
-    } else {
-        1.0 + 0.018 * ((now / 5000.0) as f32 * std::f32::consts::TAU).sin()
-    };
-    let size = SID_RADIUS * 2.0 * scale * breath;
-    let (cx_sid, cy_sid) = at(SID);
     let area = div().relative().w_full();
     let area = if first {
         area.flex_none().h(px(BOARD.1))
@@ -161,75 +180,61 @@ pub(super) fn render(
     let hovered = home
         .hover_node
         .and_then(|index| nodes.get(index).map(|node| (index, node)));
-    area.child(paint::board(paint::Board {
-        traces: traces(home, &nodes, theme),
-        ring: said.ring,
-        now_ms: now,
-        calm: home.calm,
-        theme,
-        stage: home.stage.clone(),
-        strokes: home.strokes.clone(),
-    }))
-    .child(
-        div()
-            .absolute()
-            .left(px(cx_sid - size / 2.0))
-            .top(px(cy_sid - size / 2.0))
-            .child(mark(size, theme.ink)),
-    )
-    .child(
-        div()
-            .absolute()
-            .left_0()
-            .right_0()
-            .top(px(dy + LINE_Y * scale - 16.0))
-            .flex()
-            .justify_center()
-            .child(
-                div()
-                    .h(px(32.))
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .pl(px(11.))
-                    .pr(px(13.))
-                    .rounded_full()
-                    .bg(theme.card)
-                    .border_1()
-                    .border_color(theme.hair)
-                    .shadow(theme.panel_shadow())
-                    .text_size(px(13.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .whitespace_nowrap()
-                    .child(div().size(px(8.)).rounded_full().bg(said.dot))
-                    .child(said.main)
-                    .child(
-                        div()
-                            .max_w(px(280.))
-                            .truncate()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(theme.ink3)
-                            .child(said.sub),
-                    ),
-            ),
-    )
-    .children(nodes.iter().enumerate().flat_map(|(index, node)| {
-        let spot = at(geometry::slot(node.left, node.index, node.count));
-        let lit = node.state.is_some() || home.hover_node == Some(index);
-        [
-            Some(node_mark(index, node, spot, first, theme, cx)),
-            lit.then(|| label(node, spot, theme)),
-        ]
-        .into_iter()
-        .flatten()
-    }))
-    .children(hovered.map(|(_, node)| {
-        tip(
-            node,
-            at(geometry::slot(node.left, node.index, node.count)),
-            theme,
+    // The board and Sid are painted behind the screen where this room is (`backdrop`), as they move.
+    area.child(paint::place(home.stage.clone()))
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(dy + LINE_Y * scale - 16.0))
+                .flex()
+                .justify_center()
+                .child(
+                    div()
+                        .h(px(32.))
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .pl(px(11.))
+                        .pr(px(13.))
+                        .rounded_full()
+                        .bg(theme.card)
+                        .border_1()
+                        .border_color(theme.hair)
+                        .shadow(theme.panel_shadow())
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .child(div().size(px(8.)).rounded_full().bg(said.dot))
+                        .child(said.main)
+                        .child(
+                            div()
+                                .max_w(px(280.))
+                                .truncate()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(theme.ink3)
+                                .child(said.sub),
+                        ),
+                ),
         )
-    }))
+        .children(nodes.iter().enumerate().flat_map(|(index, node)| {
+            let spot = at(geometry::slot(node.left, node.index, node.count));
+            let lit = node.state.is_some() || home.hover_node == Some(index);
+            [
+                Some(node_mark(index, node, spot, first, theme, cx)),
+                lit.then(|| label(node, spot, theme)),
+            ]
+            .into_iter()
+            .flatten()
+        }))
+        .children(hovered.map(|(_, node)| {
+            tip(
+                node,
+                at(geometry::slot(node.left, node.index, node.count)),
+                theme,
+            )
+        }))
 }
 
 /// The bar over the board: what its marks stand for, and the button that folds it away.

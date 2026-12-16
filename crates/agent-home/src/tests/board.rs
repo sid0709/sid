@@ -160,12 +160,14 @@ fn the_board_moves_only_while_a_mission_works() {
     // The stage opens calm; here the board may move.
     stage.home.update(stage.cx, |home, cx| home.toggle_calm(cx));
     stage.cx.run_until_parked();
+    // 10 s into a minute.
+    let wall = 3_600_000 + 10_000;
     let still = stage.home.update(stage.cx, |home, _| {
         assert!(!home.lively());
         assert_eq!(
-            home.next_beat(),
-            None,
-            "nothing at work and no note: no frame is due"
+            home.next_beat_at(wall),
+            std::time::Duration::from_millis(50_020),
+            "nothing at work and no note: drawn again when the next minute begins, for what says how long ago"
         );
         home.motion_ms()
     });
@@ -182,7 +184,7 @@ fn the_board_moves_only_while_a_mission_works() {
     let key = stage.begin("Find the invoice from Hanbit");
     stage.home.update(stage.cx, |home, _| {
         assert!(home.lively());
-        assert_eq!(home.next_beat(), Some(crate::frame::STEP));
+        assert_eq!(home.next_beat_at(wall), crate::frame::STEP);
     });
 
     let done = Change::Finished {
@@ -193,10 +195,38 @@ fn the_board_moves_only_while_a_mission_works() {
     stage.run_says(key, done);
     stage.home.update(stage.cx, |home, cx| {
         assert!(!home.lively());
-        assert_eq!(home.next_beat(), None);
-        // A note is drawn away once, when its time is over.
+        // A note is drawn away once, when its time is over, before the next minute.
         home.say("Kept in your vault", cx);
-        let beat = home.next_beat().expect("the note's end");
-        assert!(beat > std::time::Duration::from_secs(3), "{beat:?}");
+        let beat = home.next_beat_at(3_600_000);
+        assert!(
+            beat > std::time::Duration::from_secs(3) && beat < std::time::Duration::from_secs(13),
+            "{beat:?}"
+        );
     });
+}
+
+#[test]
+fn a_step_of_the_board_draws_the_backdrop_and_keeps_the_rest() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    stage.home.update(stage.cx, |home, cx| home.toggle_calm(cx));
+    stage.begin("Find the invoice from Hanbit");
+    let drawn = || crate::view::CONTENT_DRAWN.with(|drawn| drawn.get());
+    let moved = || crate::view::BACKDROP_DRAWN.with(|drawn| drawn.get());
+    // The first beat draws the content for the minute it is in.
+    stage.cx.executor().advance_clock(crate::frame::STEP);
+    stage.cx.run_until_parked();
+    let (before, backdrop) = (drawn(), moved());
+    for _ in 0..6 {
+        stage.cx.executor().advance_clock(crate::frame::STEP);
+        stage.cx.run_until_parked();
+    }
+    assert_eq!(
+        moved(),
+        backdrop + 6,
+        "the backdrop takes a step at each beat"
+    );
+    // At most once more, should a minute of the wall clock begin meanwhile.
+    assert!(drawn() <= before + 1, "{} then {}", before, drawn());
+    assert!(stage.shows("fa-send"), "what was kept still answers");
 }

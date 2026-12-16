@@ -13,23 +13,31 @@ mod today;
 mod top_bar;
 
 use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, Window, div, prelude::*, px, relative,
+    AnyElement, Context, Div, FontWeight, IntoElement, StyleRefinement, Window, div, prelude::*,
+    px, relative,
 };
 
-use crate::{AgentHome, paint, prompt::PromptSubmit, theme::SfTheme};
+use crate::{AgentHome, paint, part::Part, prompt::PromptSubmit, theme::SfTheme};
+
+#[cfg(test)]
+thread_local! {
+    /// How often the content was drawn, for the tests.
+    pub(crate) static CONTENT_DRAWN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static BACKDROP_DRAWN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 /// The widths of the side panels, and the room round the columns.
 const LEFT: f32 = 320.0;
 const RIGHT: f32 = 340.0;
 const PAD: f32 = 24.0;
 
+/// The screen: the backdrop that moves (the ground, the board and Sid on it) behind the rest, which is a part kept
+/// from the frame before while only the backdrop moves (docs/ui-cpu.md, step 4).
 pub(crate) fn render(
     home: &mut AgentHome,
     window: &mut Window,
     cx: &mut Context<AgentHome>,
 ) -> impl IntoElement {
-    #[cfg(test)]
-    crate::named::begin();
     let width = window.viewport_size().width.to_f64() as f32;
     home.settle(width, cx);
     home.follow_motion();
@@ -38,7 +46,54 @@ pub(crate) fn render(
     }
     home.breathe(cx);
     let theme = home.theme();
-    let now = home.motion_ms();
+    div()
+        .relative()
+        .size_full()
+        .overflow_hidden()
+        .bg(theme.bg)
+        .text_color(theme.ink)
+        .font_family(".SystemUIFont")
+        .text_size(px(14.))
+        .line_height(relative(1.45))
+        .on_action(cx.listener(|home, _: &PromptSubmit, window, cx| home.submit(window, cx)))
+        .child(home.backdrop.clone())
+        .child(Part::view(
+            &home.content,
+            StyleRefinement::default().size_full(),
+        ))
+}
+
+/// What moves by itself: the ground's wash, and the board with Sid on it where the stage left room for it.
+pub(crate) fn draw_backdrop(
+    home: &mut AgentHome,
+    _: &mut Window,
+    _: &mut Context<AgentHome>,
+) -> AnyElement {
+    #[cfg(test)]
+    BACKDROP_DRAWN.with(|drawn| drawn.set(drawn.get() + 1));
+    let theme = home.theme();
+    div()
+        .absolute()
+        .inset_0()
+        .child(paint::ground(home.motion_ms(), home.calm, theme))
+        .children(stage::backdrop(home, theme))
+        .into_any_element()
+}
+
+/// The rest of the screen: the top bar, the side panels, the stage's nodes and line, the conversation and the
+/// composer.
+pub(crate) fn draw_content(
+    home: &mut AgentHome,
+    window: &mut Window,
+    cx: &mut Context<AgentHome>,
+) -> AnyElement {
+    #[cfg(test)]
+    {
+        crate::named::begin();
+        CONTENT_DRAWN.with(|drawn| drawn.set(drawn.get() + 1));
+    }
+    let width = window.viewport_size().width.to_f64() as f32;
+    let theme = home.theme();
     let (left, right) = (home.panel_shown(&home.left), home.panel_shown(&home.right));
     let today = (left > 0.001).then(|| today::render(home, theme, cx).into_any_element());
     let missions = (right > 0.001).then(|| missions::render(home, theme, cx).into_any_element());
@@ -47,14 +102,6 @@ pub(crate) fn render(
         .size_full()
         .flex()
         .flex_col()
-        .overflow_hidden()
-        .bg(theme.bg)
-        .text_color(theme.ink)
-        .font_family(".SystemUIFont")
-        .text_size(px(14.))
-        .line_height(relative(1.45))
-        .on_action(cx.listener(|home, _: &PromptSubmit, window, cx| home.submit(window, cx)))
-        .child(paint::ground(now, home.calm, theme))
         .child(top_bar::render(home, width, theme, window, cx))
         .child(
             div()
@@ -69,6 +116,7 @@ pub(crate) fn render(
                 .child(side(RIGHT, false, right, missions)),
         )
         .children(note(home, theme))
+        .into_any_element()
 }
 
 /// A side panel's place: as wide as the panel is open, with the panel itself at its full width inside, so that it
