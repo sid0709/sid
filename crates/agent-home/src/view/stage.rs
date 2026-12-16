@@ -9,7 +9,7 @@ use gpui::{
 };
 use sid_harness::mission::{
     agenda::{Section, Source},
-    board::{self, Mood, Standing, Use},
+    board::{Mood, Standing, Use},
 };
 
 mod nodes;
@@ -35,7 +35,7 @@ struct Line {
 }
 
 fn line(home: &AgentHome, theme: SfTheme) -> Line {
-    let voice = board::voice(home.missions.iter().map(|mission| ("", &mission.snapshot)));
+    let voice = &home.voice;
     match voice.mood {
         Mood::NeedsYou => Line {
             main: "Needs you",
@@ -54,7 +54,7 @@ fn line(home: &AgentHome, theme: SfTheme) -> Line {
             sub: if voice.step.is_empty() {
                 "getting started".into()
             } else {
-                voice.step.into()
+                voice.step.clone().into()
             },
             dot: theme.acc,
             ring: Ring::Working,

@@ -28,10 +28,10 @@ pub(super) fn render(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) 
         1 => said.push("1 needs you".to_owned()),
         waits => said.push(format!("{waits} need you")),
     }
-    // The card of the mission the conversation shows is the one spoken to; it is open, and while the person begins
-    // a new mission, the card of the one that most wants them stays open.
+    // The card of the mission the conversation shows is the one spoken to. It is the open one, and stays open
+    // while the person begins a new mission.
     let spoken = home.shown_key();
-    let open = spoken.or_else(|| home.lead());
+    let open = home.open_key();
     panel(theme)
         .size_full()
         .child(

@@ -104,8 +104,11 @@ pub struct AgentHome {
     pub(crate) pictures: HashMap<PathBuf, Arc<RenderImage>>,
     pub(crate) catalog: Vec<ResourceInfo>,
     pub(crate) day: Day,
-    /// The mission the conversation shows, when the person picked one.
+    /// The mission the conversation shows: the one the person picked, or the one that began last; when that one
+    /// leaves, the one Sid's own line is about.
     picked: Option<u64>,
+    /// Sid's own line across the missions, as the harness says it.
+    pub(crate) voice: board::Voice,
     /// The person asked for a new mission: the conversation is empty and the composer begins one.
     fresh: bool,
     pub(crate) left: Panel,
@@ -147,6 +150,7 @@ impl AgentHome {
             catalog: Vec::new(),
             day: Day::default(),
             picked: None,
+            voice: board::Voice::default(),
             fresh: false,
             left: Panel::new(),
             right: Panel::new(),
@@ -207,10 +211,24 @@ impl AgentHome {
             self.picked = Some(key);
             self.fresh = false;
         }
+        let names: Vec<String> = self
+            .missions
+            .iter()
+            .map(|mission| mission.key.to_string())
+            .collect();
+        let snapshots = self.missions.iter().map(|mission| &mission.snapshot);
+        self.voice = board::voice(names.iter().map(String::as_str).zip(snapshots));
         let known = |key: &u64| self.missions.iter().any(|mission| mission.key == *key);
         self.picked = self.picked.filter(known);
         self.trail = self.trail.filter(known);
         self.hover_card = self.hover_card.filter(known);
+        // With none picked, the conversation shows the mission Sid's line is about (the harness's choice: one that
+        // waits on the person first), else the newest. It stays there until the person picks another.
+        if self.picked.is_none() {
+            let spoken = self.voice.mission.as_deref();
+            let first = self.missions.first().map(|mission| mission.key);
+            self.picked = spoken.and_then(|key| key.parse().ok()).or(first);
+        }
         cx.notify();
     }
 
@@ -293,28 +311,18 @@ impl AgentHome {
         }
     }
 
-    /// The mission that most wants the person: one that waits on them, the tab they hold, one at work, else the
-    /// newest.
-    pub(crate) fn lead(&self) -> Option<u64> {
-        let of = |standing: Standing| {
-            self.missions
-                .iter()
-                .find(|mission| mission.card.standing == standing)
-        };
-        of(Standing::NeedsYou)
-            .or_else(|| of(Standing::Taken))
-            .or_else(|| of(Standing::Working))
-            .or(self.missions.first())
-            .map(|mission| mission.key)
+    /// The mission whose card is open: the one the conversation shows, which stays open while the person begins a
+    /// new one.
+    pub(crate) fn open_key(&self) -> Option<u64> {
+        self.picked
     }
 
-    /// The mission the conversation shows and the composer speaks to: the one picked, else the one that most wants
-    /// the person; none while the person begins a new one.
+    /// The mission the conversation shows and the composer speaks to; none while the person begins a new one.
     pub(crate) fn shown_key(&self) -> Option<u64> {
         if self.fresh {
             return None;
         }
-        self.picked.or_else(|| self.lead())
+        self.picked
     }
 
     pub(crate) fn shown(&self) -> Option<&Shown> {
