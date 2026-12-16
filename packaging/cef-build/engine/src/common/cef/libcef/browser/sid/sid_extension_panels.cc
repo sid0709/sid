@@ -54,6 +54,8 @@ struct PanelRequest {
   std::string extension_id;
   std::string path;
   bool open;
+  // "panel" for a side panel's open or close; "activate" for a tab an extension asked to bring to the front.
+  const char* kind = "panel";
 };
 
 std::vector<PanelRequest>& PanelRequests() {
@@ -132,6 +134,15 @@ void RunNamedCommand(content::WebContents* contents, const extensions::Extension
 
 }  // namespace
 
+void RequestSidTabActivation(content::WebContents* contents) {
+  const int browser_id = BrowserIdOf(contents);
+  if (!browser_id) {
+    return;
+  }
+  PanelRequests().push_back({browser_id, std::string(), std::string(), /*open=*/false, "activate"});
+  g_panel_serial++;
+}
+
 bool OpenExtensionSidePanel(content::WebContents* contents, const std::string& extension_id, const std::string& path) {
   return Keep(contents, extension_id, path, /*open=*/true);
 }
@@ -161,6 +172,7 @@ extern "C" SID_ENGINE_EXPORT char* sid_engine_extension_side_panel_requests(void
     item.Set("extension", request.extension_id);
     item.Set("path", request.path);
     item.Set("open", request.open);
+    item.Set("kind", request.kind);
     list.Append(std::move(item));
   }
   sid::PanelRequests().clear();

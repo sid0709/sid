@@ -10,6 +10,7 @@
 #include <vector>
 
 class BrowserWindowInterface;
+class Profile;
 
 namespace content {
 class BrowserContext;
@@ -64,6 +65,14 @@ bool HasSidWindows();
 // The browser window of the page in front of the window of Sid's that has the focus (else was focused last), in `context`; null
 // when there is none.
 BrowserWindowInterface* SidFocusedBrowser(content::BrowserContext* context);
+
+// The window controller an extension's window id of Sid's acts through: that of the page in front of the window (a page is a browser
+// of its own), in `profile` (or its private profile with `include_incognito`); null for any other window id.
+extensions::WindowController* SidWindowController(int window_id, Profile* profile, bool include_incognito);
+
+// An extension asked for the page `contents` shows to be the one in front (`chrome.tabs.update` with `active`): Sid is asked to show
+// that tab (`sid_engine_extension_side_panel_requests`, kind "activate"), since Sid chooses the page in front of its windows.
+void RequestSidTabActivation(content::WebContents* contents);
 
 }  // namespace sid
 

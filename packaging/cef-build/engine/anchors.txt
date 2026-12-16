@@ -159,3 +159,7 @@ components/tabs/public/tab_interface.h :: static TabInterface\* MaybeGetFromCont
 components/tabs/public/tab_interface.h :: virtual BrowserWindowInterface\* GetBrowserWindowInterface\(\) = 0;
 extensions/browser/extension_event_histogram_value.h :: TABS_ON_ACTIVATED
 extensions/browser/extension_event_histogram_value.h :: TABS_ON_HIGHLIGHTED
+chrome/browser/extensions/extension_tab_util.cc :: WindowController\* ExtensionTabUtil::GetControllerInProfileWithId\(
+chrome/browser/extensions/api/tabs/tabs_api.cc :: bool TabsMoveFunction::MoveTab\(
+chrome/browser/extensions/api/tabs/tabs_api.cc :: ExtensionFunction::ResponseAction TabsUpdateFunction::Run\(\)
+chrome/browser/profiles/profile.h :: virtual Profile\* GetOriginalProfile\(\) = 0;

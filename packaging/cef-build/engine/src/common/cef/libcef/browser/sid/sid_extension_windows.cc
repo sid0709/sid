@@ -25,6 +25,7 @@
 #include "chrome/browser/extensions/api/tabs/windows_event_router.h"
 #include "chrome/browser/extensions/browser_extension_window_controller.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_context.h"
@@ -189,6 +190,29 @@ BrowserWindowInterface* SidFocusedBrowser(content::BrowserContext* context) {
   int active_index = -1;
   std::vector<content::WebContents*> pages = LivePages(*best, &active_index);
   return active_index < 0 ? nullptr : BrowserWindowOf(pages[active_index]);
+}
+
+extensions::WindowController* SidWindowController(int window_id, Profile* profile, bool include_incognito) {
+  const Window* window = WindowWithId(window_id);
+  if (!window || !profile) {
+    return nullptr;
+  }
+  int active_index = -1;
+  std::vector<content::WebContents*> pages = LivePages(*window, &active_index);
+  if (pages.empty()) {
+    return nullptr;
+  }
+  content::WebContents* front = pages[active_index >= 0 ? active_index : 0];
+  BrowserWindowInterface* browser = BrowserWindowOf(front);
+  extensions::WindowController* controller =
+      browser ? extensions::BrowserExtensionWindowController::From(browser) : nullptr;
+  if (!controller || !controller->profile()) {
+    return nullptr;
+  }
+  Profile* owner = controller->profile();
+  const bool matches = owner == profile ||
+                       (include_incognito && owner->IsOffTheRecord() && owner->GetOriginalProfile() == profile);
+  return matches ? controller : nullptr;
 }
 
 }  // namespace sid

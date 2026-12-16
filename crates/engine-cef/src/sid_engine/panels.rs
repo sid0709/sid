@@ -25,6 +25,9 @@ pub struct PanelRequest {
     /// The panel's page in the extension (may have a query), for an open; empty for a close.
     pub path: String,
     pub open: bool,
+    /// Not a panel: the extension asked for the page to be the one in front
+    /// (`chrome.tabs.update` with `active`, revision 6).
+    pub activate: bool,
 }
 
 /// An extension's shortcut, pressed.
@@ -174,6 +177,7 @@ fn parse_requests(text: &str) -> Vec<PanelRequest> {
                     .unwrap_or_default()
                     .to_owned(),
                 open: item.get("open")?.as_bool()?,
+                activate: item.get("kind").and_then(Value::as_str) == Some("activate"),
             })
         })
         .collect()
@@ -220,6 +224,11 @@ mod tests {
         assert_eq!(requests.len(), 2);
         assert_eq!(requests[0].path, "sidepanel.html?tabId=3");
         assert!(requests[0].open && !requests[1].open);
+        assert!(!requests[0].activate);
+        let activate = parse_requests(
+            r#"[{"browser":9,"extension":"","path":"","open":false,"kind":"activate"}]"#,
+        );
+        assert!(activate[0].activate);
         assert!(parse_requests("{}").is_empty());
         let key = parse_key(r#"{"extension":"abc","command":"toggle-side-panel","action":false}"#)
             .unwrap();

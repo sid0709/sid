@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 // The revision of Sid's engine patches (a whole number, raised with every change that Sid's Rust side could notice).
-#define SID_ENGINE_REVISION 5
+#define SID_ENGINE_REVISION 6
 
 // What `sid_engine_extension_action_run` answers.
 #define SID_ACTION_FAILED (-1)            // no such page or extension, not on the UI thread, or the page has no action runner
@@ -115,9 +115,10 @@ SID_ENGINE_EXPORT int sid_engine_extension_storage_serial(void);
 
 // What extensions asked of their side panels with `chrome.sidePanel.open()` and `.close()` since the last call, oldest first, as a
 // JSON array (may be empty), or null: [{"browser":<the id of the page it was asked for>,"extension":"<id>",
-//   "path":"<the panel's page in the extension, as set for that tab; empty for a close>","open":true|false}, ...]. A page of Sid's has
-// no side panel of Chrome's window, so the engine keeps the request and Sid shows (or closes) its own panel. Free the text with
-// `sid_engine_free_string`.
+//   "path":"<the panel's page in the extension, as set for that tab; empty for a close>","open":true|false,
+//   "kind":"panel"|"activate"}, ...]. A page of Sid's has no side panel of Chrome's window, so the engine keeps the request and Sid
+// shows (or closes) its own panel. Since revision 6 the list also carries "activate": an extension asked for the page to be the one
+// in front (`chrome.tabs.update` with `active`), which Sid chooses for its windows. Free the text with `sid_engine_free_string`.
 SID_ENGINE_EXPORT char* sid_engine_extension_side_panel_requests(void);
 
 // A number that goes up with every request `sid_engine_extension_side_panel_requests` lists: Sid reads it on its own tick and asks

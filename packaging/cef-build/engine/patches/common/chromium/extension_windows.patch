@@ -15,13 +15,14 @@ diff --git chrome/browser/extensions/browser_extension_window_controller.cc chro
  #include "chrome/browser/extensions/extension_tab_util.h"
  #include "chrome/browser/extensions/window_controller_list.h"
  #include "chrome/browser/profiles/profile.h"
-@@ -132,11 +134,27 @@
+@@ -132,11 +134,28 @@
        browser_window_interface->GetUnownedUserDataHost());
  }
  
-+// Sid: a page of Sid's is a browser of CEF's in a window of its own; its
-+// controller answers for the window of Sid's that shows it, a normal window
-+// with Sid's tabs in Sid's order (cef/libcef/browser/sid).
++// Sid: a page of Sid's is a browser of CEF's in a window of its own; to
++// extensions its controller stands for the window of Sid's that shows it, a
++// normal window with Sid's tabs in Sid's order (cef/libcef/browser/sid). Its
++// own tab list stays its own: the tab APIs act on the page through it.
 +namespace {
 +std::optional<sid::SidTab> SidTabOfBrowser(TabListInterface& tab_list) {
 +  tabs::TabInterface* own = tab_list.GetActiveTab();
@@ -43,42 +44,7 @@ diff --git chrome/browser/extensions/browser_extension_window_controller.cc chro
    return api::tabs::ToString(window_type_);
  }
  
-@@ -166,17 +184,34 @@
- #endif
- 
- content::WebContents* BrowserExtensionWindowController::GetActiveTab() const {
-+  if (std::optional<sid::SidTab> sid_tab = SidTabOfBrowser(*tab_list_)) {
-+    int active_index = -1;
-+    std::vector<content::WebContents*> pages =
-+        sid::SidWindowPages(sid_tab->window_id, &active_index);
-+    if (active_index >= 0) {
-+      return pages[active_index];
-+    }
-+  }
-   // In some situations, especially tests, there may not be an active tab.
-   tabs::TabInterface* active_tab = tab_list_->GetActiveTab();
-   return active_tab ? active_tab->GetContents() : nullptr;
- }
- 
- int BrowserExtensionWindowController::GetTabCount() const {
-+  if (std::optional<sid::SidTab> sid_tab = SidTabOfBrowser(*tab_list_)) {
-+    return static_cast<int>(
-+        sid::SidWindowPages(sid_tab->window_id, nullptr).size());
-+  }
-   return tab_list_->GetTabCount();
- }
- 
- content::WebContents* BrowserExtensionWindowController::GetWebContentsAt(
-     int i) const {
-+  if (std::optional<sid::SidTab> sid_tab = SidTabOfBrowser(*tab_list_)) {
-+    std::vector<content::WebContents*> pages =
-+        sid::SidWindowPages(sid_tab->window_id, nullptr);
-+    return i >= 0 && i < static_cast<int>(pages.size()) ? pages[i] : nullptr;
-+  }
-   return tab_list_->GetTab(i)->GetContents();
- }
- 
-@@ -201,9 +236,13 @@
+@@ -201,9 +220,13 @@
      mojom::ContextType context) const {
    base::DictValue dict;
  
@@ -94,7 +60,7 @@ diff --git chrome/browser/extensions/browser_extension_window_controller.cc chro
    dict.Set(kIncognitoKey, profile()->IsOffTheRecord());
    dict.Set(kAlwaysOnTopKey,
             window()->GetZOrderLevel() == ui::ZOrderLevel::kFloatingWindow);
-@@ -249,6 +288,17 @@
+@@ -249,6 +272,17 @@
      const Extension* extension,
      mojom::ContextType context) const {
    base::ListValue tab_list;
@@ -124,7 +90,20 @@ diff --git chrome/browser/extensions/extension_tab_util.cc chrome/browser/extens
  
  #include <stddef.h>
  
-@@ -353,6 +355,10 @@
+@@ -322,6 +324,12 @@
+     int window_id,
+     bool also_match_incognito_profile,
+     std::string* error_message) {
++  // Sid: a window of Sid's acts through the page in front of it
++  // (cef/libcef/browser/sid).
++  if (WindowController* sid_window = sid::SidWindowController(
++          window_id, profile, also_match_incognito_profile)) {
++    return sid_window;
++  }
+   const Profile* incognito_profile =
+       also_match_incognito_profile
+           ? profile->GetPrimaryOTRProfile(/*create_if_needed=*/false)
+@@ -353,6 +361,10 @@
  }
  
  int ExtensionTabUtil::GetWindowIdOfTab(const WebContents* web_contents) {
@@ -135,7 +114,7 @@ diff --git chrome/browser/extensions/extension_tab_util.cc chrome/browser/extens
    return sessions::SessionTabHelper::IdForWindowContainingTab(web_contents)
        .id();
  }
-@@ -383,6 +389,16 @@
+@@ -383,6 +395,16 @@
    tab_object.selected = is_active;
    tab_object.highlighted = tab_interface && tab_interface->IsSelected();
    tab_object.pinned = tab_interface && tab_interface->IsPinned();
@@ -281,6 +260,36 @@ diff --git chrome/browser/extensions/api/tabs/tabs_api.cc chrome/browser/extensi
 -  if (!MatchesBool(query_info_.active, candidate_tab->IsActivated())) {
 +  if (!MatchesBool(query_info_.active,
 +                   sid_tab ? sid_tab->active : candidate_tab->IsActivated())) {
+     return false;
+   }
+ 
+@@ -1393,6 +1447,15 @@
+     return RespondNow(Error(std::move(error)));
+   }
+ 
++  // Sid: which page is in front of a window of Sid's is Sid's to choose; an
++  // extension's tabs.update({active: true}) asks Sid to show the page
++  // (cef/libcef/browser/sid).
++  if ((params->update_properties.active.value_or(false) ||
++       params->update_properties.selected.value_or(false)) &&
++      sid::SidTabOf(contents)) {
++    sid::RequestSidTabActivation(contents);
++  }
++
+   if (DevToolsWindow::IsDevToolsWindow(contents)) {
+     return RespondNow(Error(tabs_constants::kNotAllowedForDevToolsError));
+   }
+@@ -1816,6 +1879,13 @@
+ 
+   if (!source_window) {
+     *error = tabs_constants::kInvalidWindowStateError;
++    return false;
++  }
++
++  // Sid: Sid keeps the order of its tabs; a page of Sid's is a browser of its
++  // own and is not moved into another (cef/libcef/browser/sid).
++  if (sid::SidTabOf(contents)) {
++    *error = "Sid keeps the order of its tabs: an extension cannot move them.";
      return false;
    }
  

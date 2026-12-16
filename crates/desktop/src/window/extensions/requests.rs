@@ -46,6 +46,12 @@ impl BrowserWindow {
                 ExtensionRequest::PressButton { extension } => {
                     self.press_extension(extension, window, cx);
                 }
+                ExtensionRequest::ActivateTab { tab } => {
+                    // As a click on the tab: the extension asked for it to be in front.
+                    if self.tabs.active().map(|active| active.id) != Some(tab) {
+                        self.show_only(tab, window, cx);
+                    }
+                }
             }
         }
     }

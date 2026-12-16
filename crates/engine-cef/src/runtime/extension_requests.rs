@@ -21,21 +21,31 @@ pub enum ExtensionRequest {
     ClosePanel { extension: String },
     /// Its shortcut that presses its button was pressed: press it as a click would.
     PressButton { extension: String },
+    /// It asked for this tab to be the one in front (`chrome.tabs.update` with `active`).
+    ActivateTab { tab: TabId },
+}
+
+/// A request not taken yet: one for the window, or a page to bring to the front (named by its
+/// tab once a window that has the page takes it).
+#[derive(Clone)]
+enum Waiting {
+    Request(ExtensionRequest),
+    Activate,
 }
 
 /// Requests not taken yet, by the browser id of the page they are for.
-static WAITING: Mutex<Vec<(i32, ExtensionRequest)>> = Mutex::new(Vec::new());
+static WAITING: Mutex<Vec<(i32, Waiting)>> = Mutex::new(Vec::new());
 
 /// The engine's panel request number last read.
 static SEEN: AtomicI32 = AtomicI32::new(0);
 
-fn waiting() -> std::sync::MutexGuard<'static, Vec<(i32, ExtensionRequest)>> {
+fn waiting() -> std::sync::MutexGuard<'static, Vec<(i32, Waiting)>> {
     WAITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Keeps a request for the window of the page `browser_id` (the keyboard handler's).
 pub(crate) fn keep(browser_id: i32, request: ExtensionRequest) {
-    waiting().push((browser_id, request));
+    waiting().push((browser_id, Waiting::Request(request)));
 }
 
 impl Engine {
@@ -45,15 +55,17 @@ impl Engine {
         if SEEN.swap(serial, Ordering::AcqRel) != serial {
             let mut waiting = waiting();
             for request in panels::requests() {
-                let kept = if request.open {
-                    ExtensionRequest::OpenPanel {
+                let kept = if request.activate {
+                    Waiting::Activate
+                } else if request.open {
+                    Waiting::Request(ExtensionRequest::OpenPanel {
                         extension: request.extension,
                         path: request.path,
-                    }
+                    })
                 } else {
-                    ExtensionRequest::ClosePanel {
+                    Waiting::Request(ExtensionRequest::ClosePanel {
                         extension: request.extension,
-                    }
+                    })
                 };
                 waiting.push((request.browser_id, kept));
             }
@@ -67,12 +79,23 @@ impl Engine {
         let mut waiting = waiting();
         let mut taken = Vec::new();
         waiting.retain(|(browser, request)| {
-            if ours.contains(browser) {
-                taken.push(request.clone());
-                false
-            } else {
-                true
+            if !ours.contains(browser) {
+                return true;
             }
+            // A tab to bring to the front is named by its page here, where the page is known.
+            let request = match request {
+                Waiting::Activate => match self
+                    .pages
+                    .iter()
+                    .find(|(_, page)| !page.is_closed() && page.browser_id() == *browser)
+                {
+                    Some((tab, _)) => ExtensionRequest::ActivateTab { tab: *tab },
+                    None => return false,
+                },
+                Waiting::Request(request) => request.clone(),
+            };
+            taken.push(request);
+            false
         });
         // A request for a page that closed before any window took it goes nowhere.
         if waiting.len() > 64 {
