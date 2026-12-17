@@ -135,6 +135,7 @@ impl BrowserWindow {
             google_sign_in: None,
             account_google: None,
             connections: Default::default(),
+            mcp_sign_in: None,
             account_picture: Default::default(),
             ask_sync_after_sign_in: false,
             system_light,

@@ -1,4 +1,5 @@
 mod http;
+pub(crate) mod oauth;
 mod stdio;
 
 use std::{
@@ -8,6 +9,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use zeroize::Zeroize as _;
 
 const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
 
@@ -19,19 +21,32 @@ pub(crate) struct Server {
     #[serde(default)]
     pub(crate) tool_details: BTreeMap<String, ToolDetails>,
     transport: Transport,
+    /// The sign-in's tokens changed since the server was read: its record is saved again.
+    #[serde(skip)]
+    pub(crate) renewed: bool,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct ToolDetails {
     pub(crate) description: String,
     pub(crate) input_schema: Option<Value>,
+    /// What the server says of the tool (MCP's `annotations`): it only reads, or it may destroy
+    /// something. Hints of the server's, for the harness to weigh.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) read_only: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) destructive: Option<bool>,
 }
 
 #[derive(Deserialize, Serialize)]
 enum Transport {
     Http {
         endpoint: String,
+        /// A key the person gave, or the access token of a sign-in.
         token: String,
+        /// The sign-in the token came from, which renews it (`oauth.rs`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        grant: Option<oauth::Grant>,
     },
     Stdio {
         program: PathBuf,
@@ -80,6 +95,7 @@ impl Server {
                 Transport::Http {
                     endpoint: endpoint.into(),
                     token: token.into(),
+                    grant: None,
                 }
             }
             "stdio" => {
@@ -112,11 +128,13 @@ impl Server {
             tools: Vec::new(),
             tool_details: BTreeMap::new(),
             transport,
+            renewed: false,
         })
     }
 
     pub(crate) fn status(&self) -> String {
         let transport = match self.transport {
+            Transport::Http { grant: Some(_), .. } => "HTTP · Signed in",
             Transport::Http { .. } => "HTTP",
             Transport::Stdio { .. } => "Local program",
         };
@@ -127,31 +145,113 @@ impl Server {
     }
 
     pub(crate) fn refresh(&mut self) -> Result<(), String> {
-        let tools = {
-            let mut session = self.session()?;
-            tool_catalog(&mut *session)?
-        };
+        let tools = self.signed(|server| {
+            let mut session = server.session()?;
+            tool_catalog(&mut *session)
+        })?;
         self.tools = tools.keys().cloned().collect();
         self.tool_details = tools;
         Ok(())
     }
 
-    pub(crate) fn call(&self, tool: &str, arguments: Value) -> Result<Value, String> {
+    /// Calls a tool; with a sign-in, its access token is renewed first when it runs out, and once
+    /// more when the server turns it away. `renewed` says whether the server's record changed.
+    pub(crate) fn call(&mut self, tool: &str, arguments: Value) -> Result<Value, String> {
         if !self.enabled || !self.tools.iter().any(|name| name == tool) || !arguments.is_object() {
             return Err(
                 "Select a tool from an enabled server and provide an object of arguments.".into(),
             );
         }
-        let mut connection = self.session()?;
-        if !tool_catalog(&mut *connection)?.contains_key(tool) {
-            return Err("The server no longer provides this tool.".into());
+        self.signed(|server| {
+            let mut connection = server.session()?;
+            if !tool_catalog(&mut *connection)?.contains_key(tool) {
+                return Err("The server no longer provides this tool.".into());
+            }
+            connection.request(
+                "tools/call",
+                json!({"name": tool, "arguments": arguments.clone()}),
+            )
+        })
+    }
+
+    /// The server's address, for a server reached over HTTP.
+    pub(crate) fn endpoint(&self) -> Option<&str> {
+        match &self.transport {
+            Transport::Http { endpoint, .. } => Some(endpoint),
+            Transport::Stdio { .. } => None,
         }
-        connection.request("tools/call", json!({"name": tool, "arguments": arguments}))
+    }
+
+    /// Whether the server was added with neither a key nor a sign-in: it may want one.
+    pub(crate) fn has_no_token(&self) -> bool {
+        matches!(&self.transport, Transport::Http { token, grant: None, .. } if token.is_empty())
+    }
+
+    /// Keeps a sign-in's grant and access token with the server.
+    pub(crate) fn sign_in(&mut self, granted: oauth::Grant, access: &str) {
+        if let Transport::Http { token, grant, .. } = &mut self.transport {
+            token.zeroize();
+            *token = access.to_owned();
+            *grant = Some(granted);
+            self.renewed = true;
+        }
+    }
+
+    /// Takes the sign-in back at the server, where it offers that.
+    pub(crate) fn sign_out(&self) {
+        if let Transport::Http {
+            token,
+            grant: Some(grant),
+            ..
+        } = &self.transport
+        {
+            grant.revoke(token);
+        }
+    }
+
+    /// Runs `work` with a fresh access token: renewed first when it runs out, and once more when
+    /// the server answers 401.
+    fn signed<T>(&mut self, work: impl Fn(&Self) -> Result<T, String>) -> Result<T, String> {
+        if self.grant().is_some_and(oauth::Grant::expired) {
+            self.renew()?;
+        }
+        match work(self) {
+            Err(error) if error == http::UNAUTHORIZED && self.grant().is_some() => {
+                self.renew()?;
+                work(self)
+            }
+            other => other,
+        }
+    }
+
+    fn grant(&self) -> Option<&oauth::Grant> {
+        match &self.transport {
+            Transport::Http { grant, .. } => grant.as_ref(),
+            Transport::Stdio { .. } => None,
+        }
+    }
+
+    fn renew(&mut self) -> Result<(), String> {
+        let Transport::Http {
+            token,
+            grant: Some(grant),
+            ..
+        } = &mut self.transport
+        else {
+            return Ok(());
+        };
+        let access = grant.renew()?;
+        token.zeroize();
+        *token = access.to_string();
+        self.renewed = true;
+        Ok(())
     }
 
     fn session(&self) -> Result<Box<dyn Connection + '_>, String> {
         let mut connection: Box<dyn Connection> = match &self.transport {
-            Transport::Http { endpoint, token } => Box::new(http::Http::new(endpoint, token)),
+            Transport::Http {
+                endpoint, token, ..
+            } => Box::new(http::Http::new(endpoint, token)),
             Transport::Stdio { program, arguments } => {
                 Box::new(stdio::Stdio::launch(program, arguments)?)
             }
@@ -201,11 +301,14 @@ fn tool_catalog(connection: &mut dyn Connection) -> Result<BTreeMap<String, Tool
                 .get("inputSchema")
                 .filter(|schema| schema.is_object() && schema.to_string().len() <= 2048)
                 .cloned();
+            let hint = |key: &str| tool["annotations"][key].as_bool();
             catalog.insert(
                 name.to_owned(),
                 ToolDetails {
                     description,
                     input_schema,
+                    read_only: hint("readOnlyHint"),
+                    destructive: hint("destructiveHint"),
                 },
             );
         }
@@ -253,7 +356,7 @@ mod tests {
             if args.is_null() || args.get("cursor").is_none() {
                 Ok(json!({
                     "tools": [
-                        {"name": "read-events", "description": "Read events", "inputSchema": {"type": "object"}},
+                        {"name": "read-events", "description": "Read events", "inputSchema": {"type": "object"}, "annotations": {"readOnlyHint": true}},
                         {"name": "invalid name"}
                     ],
                     "nextCursor": "next"
@@ -281,6 +384,9 @@ mod tests {
             catalog["read-events"].input_schema,
             Some(json!({"type": "object"}))
         );
+        assert_eq!(catalog["read-events"].read_only, Some(true));
+        assert_eq!(catalog["get-date"].read_only, None, "no hint is no word");
+        assert_eq!(catalog["get-date"].destructive, None);
     }
 
     #[test]

@@ -2,6 +2,9 @@ use serde_json::{Value, json};
 
 use super::{Connection, result};
 
+/// What a request says when the server turned its token away (`services::http::network` for a 401).
+pub(super) const UNAUTHORIZED: &str = "The service returned HTTP 401.";
+
 pub(super) struct Http<'a> {
     endpoint: &'a str,
     token: &'a str,

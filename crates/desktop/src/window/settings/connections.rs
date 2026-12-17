@@ -122,6 +122,7 @@ impl BrowserWindow {
     /// Each poll: hands the engine the asks of the check under way, follows a sign-in tab, and
     /// checks the sign-ins when the page was opened or the sign-in tab moved on or closed.
     pub(in crate::window) fn watch_connections(&mut self, cx: &mut Context<Self>) {
+        self.watch_mcp_sign_in_tab();
         self.answer_connect_asks();
         let opened = self.internal_pages.take_connect_opened();
         let mut due = opened

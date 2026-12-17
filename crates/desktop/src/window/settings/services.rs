@@ -48,6 +48,7 @@ impl BrowserWindow {
                 self.internal_pages.google_pending(false);
                 self.refresh_settings_page();
             }
+            Action::SaveMcp(server) => self.add_mcp_server(store, server, window, cx),
             other => self.service_job(store, other, window, cx),
         }
     }
@@ -106,7 +107,7 @@ impl BrowserWindow {
         .detach();
     }
 
-    fn service_job(
+    pub(super) fn service_job(
         &self,
         store: Store,
         action: Action,
@@ -143,7 +144,7 @@ impl BrowserWindow {
         .detach();
     }
 
-    fn show_service_result(
+    pub(super) fn show_service_result(
         &mut self,
         result: Result<Output, String>,
         window: &mut Window,

@@ -89,17 +89,31 @@ impl Action {
                 server.enabled = enabled;
                 save_server(store, Some(id), server)
             }
-            Self::RemoveMcp(id) => Ok(Output::Rows(store.update(Change::Delete {
-                id,
-                kind: RecordKind::Mcp,
-            })?)),
+            Self::RemoveMcp(id) => {
+                // A sign-in is taken back at the server first, where it offers that.
+                if let Ok(server) = server(store, &id) {
+                    server.sign_out();
+                }
+                Ok(Output::Rows(store.update(Change::Delete {
+                    id,
+                    kind: RecordKind::Mcp,
+                })?))
+            }
             Self::CallMcp {
                 id,
                 tool,
                 arguments,
             } => {
-                let server = server(store, &id)?;
-                let reply = server.call(&tool, arguments)?;
+                let mut server = server(store, &id)?;
+                let reply = server.call(&tool, arguments);
+                // A sign-in's renewed token is kept, whatever the tool answered.
+                if server.renewed {
+                    let name = server.name.clone();
+                    save_server(store, Some(id.clone()), server)?;
+                    server = self::server(store, &id)
+                        .map_err(|_| format!("{name} is no longer connected."))?;
+                }
+                let reply = reply?;
                 if reply["isError"] == true {
                     return Err(reply["content"]
                         .as_array()

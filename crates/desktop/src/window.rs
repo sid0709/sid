@@ -223,6 +223,8 @@ pub(crate) struct BrowserWindow {
     account_google: Option<settings::AccountGoogle>,
     /// Settings > Connected Apps: the check of the sign-ins under way, and a sign-in tab it watches.
     connections: settings::Connections,
+    /// A server's sign-in, running in a tab of this window.
+    mcp_sign_in: Option<settings::McpSignIn>,
     /// The picture of the account a sign-in used, on its way to the profile.
     account_picture: account_picture::AccountPicture,
     /// A sign-in this window asked for: once it is done, the window asks, as Chrome does, whether to turn on sync.

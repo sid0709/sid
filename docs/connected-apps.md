@@ -291,6 +291,7 @@ Built and unit tested; nothing was run in the app (the owner tries it by hand).
 | A1 | harness `skillset/app.rs` (`SiteSkill::app`), `connect` (`check`, `Port`, `snapshot`, `intend`) | committed cf436b1, 50afa87 |
 | A2 | app `pages/settings/connected_apps.rs`, `pages/operations/connect.rs`, `window/settings/connections.rs`, the Korean words | committed (1.92.0) |
 | G1–G3 | harness `skillset/google_calendar.rs`, `google_drive.rs`, `google_slides.rs` and their texts; app the Korean of their lines | committed 93e8f71; app 1.93.0 |
+| M1 | app `services/mcp/oauth.rs` (and `oauth/discover.rs`), the grant kept with the server (`services/mcp.rs`), `window/settings/mcp_sign_in.rs`, tools' hints | committed (1.94.0) |
 
 Where the build differs from the plan above:
 
@@ -311,6 +312,17 @@ Where the build differs from the plan above:
   kind, from the address the list gives.
 - The shapes of Calendar, Drive and Slides were read from what Google serves without a login on 2026-12-17 (a public
   calendar, a public folder, a public presentation). What only a login shows is the owner's runs to check.
+- The MCP sign-in's code comes back to Sid's listener on this computer (`http://127.0.0.1:<port>/callback`, as Google's
+  sign-in does), not to `helpmesid.com/oauth/callback` (§7.1 step 4, §11.6). This works before the website has its
+  pages (M2 waits for the owner's yes to deploy), and the code never leaves the Mac: a tab caught at the website's
+  address would have sent it there first. The server's sign-in page still opens in a Sid tab, and closing the tab gives
+  the sign-in up. Sid's client ID metadata document lists that address, and is used only when a server takes such
+  documents and the document is on the website; otherwise Sid registers dynamically, with the listener's exact address.
+- A server added by its address with no key is asked first whether it wants a sign-in: one that answers 401 is signed
+  in to in a tab, and kept with its grant; one that answers is kept as before. A tool call renews an access token that
+  runs out, and once more when the server answers 401; a renewed token is saved with the server. Removing a server
+  revokes its grant where the server offers that.
+- Each tool's `readOnlyHint` and `destructiveHint` are kept with the server; H1 hands them to the harness.
 
 ## 11. For the owner to decide
 

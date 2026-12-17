@@ -22,6 +22,27 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Connected · {}" => "연결됨 · {}",
         "Let Sid's agent use {}" => "Sid의 에이전트가 {} 사용",
         "Google API access" => "Google API 액세스",
+        // A server's sign-in.
+        "Asking the server how to sign in…" => "서버에 로그인 방법을 묻는 중…",
+        "Finish the sign-in that is open first." => "열려 있는 로그인을 먼저 끝내세요.",
+        "The server's address is not one Sid signs in to." => {
+            "Sid가 로그인할 수 있는 서버 주소가 아닙니다."
+        }
+        "The server asks for a sign-in, but Sid found no description of where it is." => {
+            "서버가 로그인을 요구하지만 Sid가 로그인 위치에 대한 설명을 찾지 못했습니다."
+        }
+        "The server's sign-in registers no new apps: it needs a client registered for Sid by hand, or a key." => {
+            "이 서버의 로그인은 새 앱을 등록하지 않습니다. Sid용으로 직접 등록한 클라이언트나 키가 필요합니다."
+        }
+        "The server's sign-in does not say it protects the code with PKCE (S256), so Sid does not use it." => {
+            "이 서버의 로그인은 PKCE(S256)로 코드를 보호한다고 밝히지 않아 Sid가 사용하지 않습니다."
+        }
+        "The sign-in was declined." => "로그인이 거부되었습니다.",
+        "The sign-in timed out." => "로그인 시간이 초과되었습니다.",
+        "The sign-in has run out: sign in to the server again." => {
+            "로그인이 만료되었습니다. 서버에 다시 로그인하세요."
+        }
+        "The server issued no access token." => "서버가 액세스 토큰을 발급하지 않았습니다.",
         // What the harness gives the page.
         "Signed in with Sid" => "Sid에서 로그인됨",
         "Search and read your mail." => "메일을 검색하고 읽습니다.",
@@ -34,7 +55,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Read and post in your workspaces." => "워크스페이스에서 메시지를 읽고 올립니다.",
         "Read and post on X." => "X에서 글을 읽고 올립니다.",
         "Find, read and write your pages." => "페이지를 찾고, 읽고, 씁니다.",
-        "See your events, and fill in new ones for you to save." => "일정을 보고, 새 일정은 채워 두어 직접 저장하게 합니다.",
+        "See your events, and fill in new ones for you to save." => {
+            "일정을 보고, 새 일정은 채워 두어 직접 저장하게 합니다."
+        }
         "Find your files, and read them." => "파일을 찾아서 읽습니다.",
         "Read your presentations." => "프레젠테이션을 읽습니다.",
         _ => return None,
