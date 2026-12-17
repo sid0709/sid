@@ -1,3 +1,5 @@
+use browser_core::InternalUrl;
+
 use crate::{
     locale::t,
     private_data::{RecordKind, Summary},
@@ -5,7 +7,9 @@ use crate::{
 
 use super::{PageSnapshot, controls::*, esc};
 
-pub(super) fn apps(snap: &PageSnapshot) -> String {
+/// The apps signed in with the browser (`connected_apps.rs`), then Google's API access and the
+/// servers of Plugins & MCPs.
+pub(super) fn apps(url: &InternalUrl, snap: &PageSnapshot) -> String {
     if snap.guest {
         return guest("Connected accounts");
     }
@@ -44,15 +48,17 @@ pub(super) fn apps(snap: &PageSnapshot) -> String {
             ),
         )
     };
-    group(
-        "Accounts",
-        "Manage Google access for this profile.",
-        &(connect + &existing),
-    ) + &card(&row_link(
-        "MCP servers",
-        "Connect additional tools from Plugins & MCPs.",
-        "sid://settings/plugins?tab=mcps",
-    ))
+    super::connected_apps::page(url, snap)
+        + &group(
+            "Google API access",
+            "Manage Google access for this profile.",
+            &(connect + &existing),
+        )
+        + &card(&row_link(
+            "MCP servers",
+            "Connect additional tools from Plugins & MCPs.",
+            "sid://settings/plugins?tab=mcps",
+        ))
 }
 
 fn google_account(account: &Summary) -> String {

@@ -282,6 +282,28 @@ builds the sibling harness, each with its version bump. The website's change is 
 | H1 | Harness: §7.3 | A run about Linear gets Linear's tools and no others. A read-only call goes unasked; a change is asked about once a task. A server added by address asks as today |
 | G4 | App and harness: §8 | No Google row. Sheets writes go through the page. Old tokens are revoked once |
 
+### 10.1 What was built
+
+Built and unit tested; nothing was run in the app (the owner tries it by hand).
+
+| Step | Where | State |
+|---|---|---|
+| A1 | harness `skillset/app.rs` (`SiteSkill::app`), `connect` (`check`, `Port`, `snapshot`, `intend`) | committed cf436b1, 50afa87 |
+| A2 | app `pages/settings/connected_apps.rs`, `pages/operations/connect.rs`, `window/settings/connections.rs`, the Korean words | committed (1.92.0) |
+
+Where the build differs from the plan above:
+
+- The two fields of §6.1 are one, `SiteSkill::app`, which also holds the app's name, line, group, category and icon
+  page. A check asks the platform through `connect::Port`, in the shapes `browse::Page` already answers
+  (`session_cookies`, `session_fetch`), and the Mac answers it with its engine's `cookie_names` and `session_fetch`.
+- Before the first check every app shows "Checking…", and no button.
+- The agent's switch is the harness's `Effect::SetSkill`: the Mac keeps the person's skills in its preferences, as
+  Plugins & MCPs does, not in the harness's `skills.json`.
+- An app's icon is a tile with its first letter. A settings page cannot show the favicons Sid keeps, and loading one
+  from the site would be a request the page makes on its own. The snapshot still names the icon's page, for a view
+  that can draw it.
+- The older Google OAuth row stays below the apps, titled "Google API access", until G4 takes it out.
+
 ## 11. For the owner to decide
 
 The recommendation comes first in each.

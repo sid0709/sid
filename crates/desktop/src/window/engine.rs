@@ -48,6 +48,7 @@ impl BrowserWindow {
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
         self.watch_diary(cx);
+        self.watch_connections(cx);
         self.refresh_shared_profile(cx);
         self.prune_history_index(false, cx);
         self.close_ai_when_off(window, cx);
@@ -121,7 +122,10 @@ impl BrowserWindow {
         self.ask_about_downloads(window, cx);
         self.reserve_popup_ids();
         let events = self.engine.take_events();
-        let busy = !events.is_empty() || self.sidebar.any_task() || self.runs.has_background();
+        let busy = !events.is_empty()
+            || self.sidebar.any_task()
+            || self.runs.has_background()
+            || self.connections.busy();
         for event in events {
             // A web app's window sends the links that leave the app to the browser.
             let Some(event) = self.web_app_event(event, cx) else {

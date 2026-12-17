@@ -15,6 +15,7 @@ mod browsing;
 mod codecs;
 mod collections;
 mod common;
+mod connect;
 mod extensions;
 mod limits;
 mod more;
@@ -26,6 +27,7 @@ mod you;
 /// The Korean for an English text of a Settings page.
 pub(super) fn word(english: &str) -> Option<&'static str> {
     common::word(english)
+        .or_else(|| connect::word(english))
         .or_else(|| more::word(english))
         .or_else(|| you::word(english))
         .or_else(|| browsing::word(english))
@@ -53,7 +55,9 @@ pub(super) fn terms(page: &str) -> Option<&'static str> {
         }
         "sign-in" => "로그인 비밀번호 저장 계정 강력한 비밀번호 키체인 유출",
         "autofill" => "자동 완성 결제 수단 카드 신용카드 주소 이름 우편번호 전화 이메일 배송 청구",
-        "connected-apps" => "연결된 앱 계정 gmail 구글 메일 캘린더 일정 권한 연결 해제",
+        "connected-apps" => {
+            "연결된 앱 계정 gmail 구글 메일 캘린더 일정 권한 연결 해제 로그인 슬랙 노션 유튜브 드라이브 문서 시트"
+        }
         "plugins" => "플러그인 mcp 스킬 서버 도구 가져오기",
         "command-line" => "명령줄 터미널 sid 명령 설치 다른 프로그램 mcp 자동화",
         "lasso" => "올가미 선택 드래그 원 그리기 단축키 요약 번역 코드 복사 이미지 검색",

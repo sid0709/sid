@@ -80,6 +80,8 @@ struct State {
     vault_requests: Vec<crate::vault::Asked>,
     /// The Diary page was asked for since the window last looked: today's summary is due.
     diary_opened: bool,
+    /// Connected Apps was asked for since the window last looked: the sign-ins are checked.
+    connect_opened: bool,
     download_drag: Option<(u32, std::time::Instant)>,
     /// When the snapshot was last taken, and whether a render of the window put one off since.
     published_at: Option<std::time::Instant>,
@@ -131,6 +133,7 @@ impl Pages {
             agent_requests: Vec::new(),
             vault_requests: Vec::new(),
             diary_opened: false,
+            connect_opened: false,
             download_drag: None,
             published_at: None,
             publish_put_off: false,
@@ -162,6 +165,7 @@ impl Pages {
         if !state.pending {
             let status = state.snapshot.status.take();
             let google_pending = state.snapshot.google_pending;
+            let connect_found = state.snapshot.connect_found.take();
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
             let vault = state.snapshot.vault.take();
@@ -185,6 +189,7 @@ impl Pages {
             state.snapshot.tasks_at = tasks_at;
             state.snapshot.web_risk = web_risk;
             state.snapshot.google_pending = google_pending;
+            state.snapshot.connect_found = connect_found;
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
             state.snapshot.secure_dns = secure_dns;
@@ -303,6 +308,16 @@ impl Pages {
     /// Whether the Diary page was asked for since this was last called.
     pub(crate) fn take_diary_opened(&self) -> bool {
         std::mem::take(&mut self.lock().diary_opened)
+    }
+
+    /// Whether Connected Apps was asked for since this was last called.
+    pub(crate) fn take_connect_opened(&self) -> bool {
+        std::mem::take(&mut self.lock().connect_opened)
+    }
+
+    /// What the last check of the person's sign-ins found.
+    pub(crate) fn set_connect_found(&self, found: sid_harness::connect::Found) {
+        self.lock().snapshot.connect_found = Some(Arc::new(found));
     }
 
     /// What the Memory Vault pages have asked since this was last called.

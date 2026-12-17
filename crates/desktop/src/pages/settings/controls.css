@@ -137,3 +137,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-strong)
 .diary-orders summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .diary-order { display: flex; gap: 10px; padding-top: 8px; font-size: 13px; line-height: 18px; }
 .diary-when { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Connected Apps: a tile with the app's first letter (no site artwork), its state, and the chips that sort them. */
+.app-tile { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; color: white; background: hsl(var(--tile-hue, 210) 52% 46%); font-size: 15px; font-weight: 700; }
+.app-state { flex: none; margin-left: auto; color: var(--muted); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.app-state[data-state="connected"] { color: light-dark(#1b7f3b, #56d364); }
+.app-chips { margin-top: 10px; flex-wrap: wrap; }
+.app-chips a { display: inline-grid; place-items: center; height: 30px; padding: 0 14px; border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.app-chips a[aria-pressed="true"] { color: var(--ink); background: var(--chosen); box-shadow: var(--pill-shadow); font-weight: 600; }

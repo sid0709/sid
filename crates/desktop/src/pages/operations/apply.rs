@@ -9,6 +9,9 @@ impl State {
         let command = match (action, value) {
             (name, _) if name.starts_with("memory-") => return self.change_memories(name, form),
             (name, _) if name.starts_with("key-") => return self.change_keys(name, form),
+            (name, _) if name.starts_with("connect-") && !self.snapshot.guest => {
+                return self.change_connect(name, &field);
+            }
             (name, value) if name.starts_with("ip-protection-") && !self.snapshot.guest => {
                 let Some(action) = crate::app::ip_protection::Action::parse(name, value) else {
                     return false;

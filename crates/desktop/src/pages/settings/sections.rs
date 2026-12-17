@@ -17,7 +17,7 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> Strin
         "keys" => super::keys::page(snap),
         "sign-in" => super::autofill::sign_in(snap),
         "autofill" => super::autofill::autofill(snap),
-        "connected-apps" => super::connections::apps(snap),
+        "connected-apps" => super::connections::apps(url, snap),
         "plugins" => super::plugins::page(snap),
         "command-line" => super::command_line::page(snap),
         "lasso" => super::lasso::page(snap),

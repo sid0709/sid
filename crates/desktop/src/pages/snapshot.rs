@@ -20,6 +20,9 @@ pub(crate) struct PageSnapshot {
     /// nothing.
     pub(super) folder: Option<std::path::PathBuf>,
     pub(super) google_pending: bool,
+    /// What the last check of the person's sign-ins found, for Settings > Connected Apps
+    /// (`sid_harness::connect`); none before the first.
+    pub(super) connect_found: Option<std::sync::Arc<sid_harness::connect::Found>>,
     /// What You and the Agent shows, read as a settings page is drawn; none in the search's
     /// index of the rows.
     pub(super) agent: Option<super::agent::AgentView>,
@@ -112,6 +115,7 @@ pub(super) fn snapshot(
         status: None,
         folder: None,
         google_pending: false,
+        connect_found: None,
         agent: None,
         default_browser: None,
         account: None,

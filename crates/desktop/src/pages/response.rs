@@ -109,6 +109,10 @@ impl Pages {
                 if request.form.is_none() && url.host == "settings" && url.path == "diary" {
                     state.diary_opened = true;
                 }
+                if request.form.is_none() && url.host == "settings" && url.path == "connected-apps"
+                {
+                    state.connect_opened = true;
+                }
                 if matches!(url.host.as_str(), "page-source" | "page-qr") {
                     return state
                         .context_documents

@@ -2,6 +2,7 @@ mod account;
 mod agent;
 mod browsing;
 mod clear;
+mod connect;
 mod fingerprint;
 mod gestures;
 mod keys;
@@ -86,6 +87,12 @@ pub(crate) enum Operation {
     ResetShortcuts,
     Private(crate::private_data::Change),
     Service(crate::services::Action),
+    /// Opens a site's sign-in for Connected Apps in a tab in front, and checks the sign-ins again
+    /// once the tab's address no longer starts with `away_from`, or it closes.
+    ConnectSignIn {
+        address: String,
+        away_from: String,
+    },
     Transfer(Transfer),
     ImportAgentFile {
         skill: bool,

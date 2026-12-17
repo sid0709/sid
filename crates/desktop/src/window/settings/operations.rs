@@ -314,6 +314,9 @@ impl BrowserWindow {
                     self.reveal_settings_directory(directory, cx);
                 }
                 Operation::OpenDefaultApps => self.make_default_browser(window, cx),
+                Operation::ConnectSignIn { address, away_from } => {
+                    self.connect_sign_in(address, away_from, window, cx)
+                }
                 Operation::OpenIncognito => {
                     self.open_new_window(self.kind.incognito(), window, cx);
                 }

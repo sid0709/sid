@@ -11,6 +11,7 @@ mod autofill;
 mod browsing;
 mod collections;
 mod command_line;
+mod connected_apps;
 mod connections;
 mod content;
 mod controls;

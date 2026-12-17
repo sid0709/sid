@@ -221,6 +221,8 @@ pub(crate) struct BrowserWindow {
     google_sign_in: Option<settings::GoogleSignIn>,
     /// A Google sign-in for the Sid account, running in a tab of this window.
     account_google: Option<settings::AccountGoogle>,
+    /// Settings > Connected Apps: the check of the sign-ins under way, and a sign-in tab it watches.
+    connections: settings::Connections,
     /// The picture of the account a sign-in used, on its way to the profile.
     account_picture: account_picture::AccountPicture,
     /// A sign-in this window asked for: once it is done, the window asks, as Chrome does, whether to turn on sync.
