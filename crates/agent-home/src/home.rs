@@ -136,6 +136,8 @@ pub struct AgentHome {
     profile: Option<ProfileSource>,
     on_profile_menu: Option<BrowserOpener>,
     on_window_press: Option<WindowPress>,
+    /// The link in Sid's words a press began on (`markdown::Links`).
+    pub(crate) links: crate::markdown::Links,
 }
 
 impl AgentHome {
@@ -183,6 +185,7 @@ impl AgentHome {
             profile: None,
             on_profile_menu: None,
             on_window_press: None,
+            links: Default::default(),
         };
         home.sync_prompt_colors(cx);
         home

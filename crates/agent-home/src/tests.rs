@@ -3,6 +3,7 @@
 //! harness's own rule (`MissionHost::intend`), records what a run would say, and hands the missions in again, as
 //! `crates/desktop` does (`sidebar/full_view.rs`). Nothing here decides for the agent, and neither does the view.
 
+mod answers;
 mod asks;
 mod board;
 mod drop;

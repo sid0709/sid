@@ -160,7 +160,7 @@ impl Draft {
             .flex()
             .flex_col()
             .gap(px(6.))
-            .child(words.answer(&self.answer, palette))
+            .child(words.answer(&self.answer, palette, Words::opener(cx)))
             .when(!url.is_empty(), |card| {
                 card.child(
                     div()

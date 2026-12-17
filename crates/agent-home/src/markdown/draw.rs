@@ -1,6 +1,6 @@
 //! An answer's blocks drawn: paragraphs, headings, lists with their markers, quotes, code, rules and tables, in the
 //! view's own colours and sizes. The words of each block are drawn by the view (`draw`'s `words`), in the order they
-//! are read, so that a selection running over several follows them.
+//! are read, so that a selection running over several follows them; the links in them open (`links.rs`).
 
 use std::ops::Range;
 
@@ -9,7 +9,8 @@ use gpui::{
     StyledText, UnderlineStyle, div, prelude::*, px,
 };
 
-use super::{Block, Inline, Marker, Span};
+use super::{Block, Inline, Links, Marker, Open, Span};
+use crate::named::Named as _;
 
 /// Code is set in the platform's own fixed-width face.
 const CODE_FONT: &str = if cfg!(target_os = "macos") {
@@ -104,29 +105,53 @@ pub fn layered(styles: Vec<(Range<usize>, HighlightStyle)>) -> Vec<(Range<usize>
     runs
 }
 
-/// Words drawn as they are, with their spans set apart, and not to be selected.
-pub fn plain(text: SharedString, styles: Vec<(Range<usize>, HighlightStyle)>) -> AnyElement {
-    StyledText::new(text)
-        .with_highlights(layered(styles))
+/// The words of a block as a view draws them: the text, how its spans are set apart, and where its links are.
+pub struct Piece {
+    pub text: SharedString,
+    pub styles: Vec<(Range<usize>, HighlightStyle)>,
+    pub links: Vec<(Range<usize>, String)>,
+}
+
+impl Piece {
+    fn of(words: &Inline, look: &Look) -> Self {
+        let links = words
+            .spans
+            .iter()
+            .filter_map(|(range, span)| match span {
+                Span::Link(address) => Some((range.clone(), address.clone())),
+                _ => None,
+            })
+            .collect();
+        Self {
+            text: SharedString::from(words.text.clone()),
+            styles: styles(words, look),
+            links,
+        }
+    }
+}
+
+/// Words drawn as they are, with their spans set apart, and not to be selected; a click on a link opens it.
+pub fn plain(piece: Piece, links: &Links, open: &Open) -> AnyElement {
+    let words = StyledText::new(piece.text.clone()).with_highlights(layered(piece.styles));
+    if piece.links.is_empty() {
+        return words.into_any_element();
+    }
+    let layout = words.layout().clone();
+    let first = piece.links[0].1.clone();
+    div()
+        .named(move || format!("fa-link-{first}"))
+        .relative()
+        .child(words)
+        .child(links.over(layout, piece.text, piece.links, open.clone()))
         .into_any_element()
 }
 
-/// The blocks, top to bottom. `words` draws the words of each, given how their spans are set apart.
-pub fn draw(
-    blocks: &[Block],
-    look: &Look,
-    words: &mut dyn FnMut(SharedString, Vec<(Range<usize>, HighlightStyle)>) -> AnyElement,
-) -> Div {
-    let mut text = |styled: &Inline| {
-        words(
-            SharedString::from(styled.text.clone()),
-            styles(styled, look),
-        )
-    };
+/// The blocks, top to bottom. `words` draws the words of each.
+pub fn draw(blocks: &[Block], look: &Look, words: &mut dyn FnMut(Piece) -> AnyElement) -> Div {
+    let mut text = |styled: &Inline| words(Piece::of(styled, look));
     let mut column = div()
         .flex()
         .flex_col()
-        .min_w_0()
         .text_size(px(look.size))
         .line_height(px(look.line));
     let mut before: Option<&Block> = None;

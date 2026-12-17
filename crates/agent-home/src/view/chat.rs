@@ -3,7 +3,7 @@
 //! not), an answer offered to keep, a yes-or-no, a picture, the answer a search drafted, the pages an answer drew
 //! on. The lines of a run's work are on its mission's card, not here.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, rc::Rc};
 
 use gpui::{
     AnyElement, ClipboardItem, Context, Div, FontWeight, IntoElement, ObjectFit, SharedString,
@@ -118,7 +118,8 @@ fn entries(
                     });
                 let answer = ended.is_some() || mission.card.talk;
                 let tag = ended.filter(|_| !mission.card.talk);
-                out.push(said((key, at), text, tag, answer, theme, cx).into_any_element());
+                let said = said((key, at), text, tag, answer, &home.links, theme, cx);
+                out.push(said.into_any_element());
             }
             Line::Ask { ask } => {
                 if let Some(ask) = mission.snapshot.asks.iter().find(|known| known.id == *ask) {
@@ -165,7 +166,8 @@ fn entries(
                 }
             }
             Line::Draft { draft } => {
-                out.extend(drafted((key, at), draft, theme, cx).map(IntoElement::into_any_element));
+                let drafted = drafted((key, at), draft, &home.links, theme, cx);
+                out.extend(drafted.map(IntoElement::into_any_element));
             }
             Line::Sources { sources } => {
                 out.push(drew_on((key, at), sources, theme, cx).into_any_element());
@@ -249,8 +251,9 @@ fn copy(
     )
 }
 
-/// Sid's words as he wrote them, in Markdown: lists, strong words, code and the rest drawn as they are meant.
-fn written(text: &str, theme: SfTheme) -> Div {
+/// Sid's words as he wrote them, in Markdown: lists, strong words, code and the rest drawn as they are meant. A
+/// link in them opens in the browser.
+fn written(text: &str, links: &markdown::Links, theme: SfTheme, cx: &Context<AgentHome>) -> Div {
     let look = markdown::Look {
         muted: theme.ink3.into(),
         link: theme.act.into(),
@@ -259,7 +262,9 @@ fn written(text: &str, theme: SfTheme) -> Div {
         size: 14.,
         line: 20.,
     };
-    let mut words = markdown::plain;
+    let open: markdown::Open =
+        Rc::new(cx.listener(|home, address: &str, _, cx| home.open_link(address.to_owned(), cx)));
+    let mut words = |piece| markdown::plain(piece, links, &open);
     markdown::draw(&markdown::parse(text), &look, &mut words)
 }
 
@@ -269,6 +274,7 @@ fn said(
     text: &str,
     ended: Option<How>,
     answer: bool,
+    links: &markdown::Links,
     theme: SfTheme,
     cx: &Context<AgentHome>,
 ) -> Div {
@@ -288,7 +294,7 @@ fn said(
                     .text_color(ink)
                     .child(words)
             }))
-            .child(written(text, theme))
+            .child(written(text, links, theme, cx))
             .when(answer, |bubble| bubble.child(copy(at, text, theme, cx))),
     )
 }
@@ -298,6 +304,7 @@ fn said(
 fn drafted(
     at: (u64, usize),
     draft: &Draft,
+    links: &markdown::Links,
     theme: SfTheme,
     cx: &Context<AgentHome>,
 ) -> Option<Div> {
@@ -321,7 +328,7 @@ fn drafted(
                 bubble.child(
                     div()
                         .when(!settled, |words| words.text_color(theme.ink2))
-                        .child(written(&draft.answer, theme)),
+                        .child(written(&draft.answer, links, theme, cx)),
                 )
             })
             .when(settled, |bubble| {

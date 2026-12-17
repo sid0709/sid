@@ -133,6 +133,8 @@ struct State {
     blocks: RefCell<Vec<Block>>,
     selection: Cell<Option<Selection>>,
     dragging: Cell<bool>,
+    /// The link in an answer a press began on.
+    links: markdown::Links,
 }
 
 /// The words of the conversation.
@@ -169,12 +171,25 @@ impl Words {
     /// A block of words, drawn so that it can be selected. It takes the text style of what holds
     /// it.
     pub(crate) fn text(&self, text: impl Into<SharedString>) -> Div {
-        self.styled(text.into(), Vec::new())
+        let piece = markdown::Piece {
+            text: text.into(),
+            styles: Vec::new(),
+            links: Vec::new(),
+        };
+        self.styled(piece, None)
+    }
+
+    /// What opens a link in an answer: a tab of its own.
+    pub(crate) fn opener(cx: &Context<BrowserWindow>) -> markdown::Open {
+        Rc::new(cx.listener(|view, address: &str, window, cx| {
+            view.open_url(address.to_owned(), true, window, cx)
+        }))
     }
 
     /// An answer as it was written, in Markdown: its lists, strong words, code and the rest drawn
-    /// as they are meant, each block of its words one that can be selected.
-    pub(crate) fn answer(&self, text: &str, palette: Palette) -> Div {
+    /// as they are meant, each block of its words one that can be selected. A link in it opens
+    /// with `open`.
+    pub(crate) fn answer(&self, text: &str, palette: Palette, open: markdown::Open) -> Div {
         let look = markdown::Look {
             muted: rgb(palette.muted).into(),
             link: rgb(palette.accent.unwrap_or(ACCENT)).into(),
@@ -183,13 +198,19 @@ impl Words {
             size: 13.5,
             line: 20.,
         };
-        let mut words = |text, styles| self.styled(text, styles).into_any_element();
+        let mut words = |piece| self.styled(piece, Some(&open)).into_any_element();
         markdown::draw(&markdown::parse(text), &look, &mut words)
     }
 
-    /// A block of words with parts of them set apart (`styles`, which may overlap), drawn so that
-    /// it can be selected; the selection is marked over them.
-    fn styled(&self, text: SharedString, styles: Vec<(Range<usize>, HighlightStyle)>) -> Div {
+    /// A block of words with parts of them set apart (`piece.styles`, which may overlap), drawn
+    /// so that it can be selected; the selection is marked over them, and its links open with
+    /// `open`.
+    fn styled(&self, piece: markdown::Piece, open: Option<&markdown::Open>) -> Div {
+        let markdown::Piece {
+            text,
+            styles,
+            links,
+        } = piece;
         let index = self.state.blocks.borrow().len();
         let marked = self
             .state
@@ -210,9 +231,10 @@ impl Words {
         }));
         let styled = StyledText::new(text.clone()).with_highlights(markdown::layered(styles));
         let shown = Rc::new(Cell::new(None));
+        let layout = styled.layout().clone();
         self.state.blocks.borrow_mut().push(Block {
-            layout: styled.layout().clone(),
-            text,
+            layout: layout.clone(),
+            text: text.clone(),
             shown: shown.clone(),
         });
         div()
@@ -225,6 +247,9 @@ impl Words {
                     .absolute()
                     .size_full(),
             )
+            .when_some(open.filter(|_| !links.is_empty()), |block, open| {
+                block.child(self.state.links.over(layout, text, links, open.clone()))
+            })
     }
 
     /// The place on the words that `at` is over, if it is over any.

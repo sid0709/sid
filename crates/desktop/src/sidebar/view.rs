@@ -17,7 +17,7 @@ use super::{
     copy::copy_button,
     key_card::key_card,
     timer::{live_row, took_row},
-    words::{CopyWords, SelectAllWords},
+    words::{CopyWords, SelectAllWords, Words},
 };
 pub(super) use parts::text_button;
 use parts::{activity, glyph_button};
@@ -294,7 +294,7 @@ impl Sidebar {
                     .flex()
                     .flex_col()
                     .gap(px(4.))
-                    .child(self.words.answer(message, palette))
+                    .child(self.words.answer(message, palette, Words::opener(cx)))
                     .child(
                         div()
                             .flex()

@@ -7,8 +7,10 @@
 //! break in it is meant.
 
 mod draw;
+mod links;
 
-pub use draw::{Look, draw, layered, plain, styles};
+pub use draw::{Look, Piece, draw, layered, plain, styles};
+pub use links::{Links, Open, openable};
 
 use std::ops::Range;
 

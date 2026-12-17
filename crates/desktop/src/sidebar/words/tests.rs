@@ -1,4 +1,6 @@
-use gpui::{AnyElement, Render, TestAppContext, point, px};
+use std::cell::RefCell;
+
+use gpui::{AnyElement, Modifiers, MouseButton, Render, TestAppContext, point, px};
 
 use super::*;
 
@@ -241,16 +243,21 @@ fn the_word_under_a_place_is_found_between_the_spaces_and_marks_around_it() {
 fn an_answer_in_markdown_is_drawn_without_its_marks_and_copied_as_it_reads() {
     let mut app = TestAppContext::single();
     let words = app.update(Words::new);
+    let opened: Rc<RefCell<Vec<String>>> = Rc::default();
     let (_, cx) = app.add_window_view({
-        let words = words.clone();
+        let (words, opened) = (words.clone(), opened.clone());
         move |_, _| {
             Harness(Box::new(move || {
                 words.begin();
+                let opened = opened.clone();
+                let open: agent_home::markdown::Open =
+                    Rc::new(move |address, _, _| opened.borrow_mut().push(address.to_owned()));
                 div()
                     .w(px(300.))
                     .child(words.answer(
                         "Found two:\n\n- **AULA F75**: *$66.99*\n- `Kisnt` [KN85](https://example.com)",
                         crate::lively::LIGHT,
+                        open,
                     ))
                     .into_any_element()
             }))
@@ -259,6 +266,27 @@ fn an_answer_in_markdown_is_drawn_without_its_marks_and_copied_as_it_reads() {
     cx.run_until_parked();
     // A block for the paragraph and one for each item, each drawn where it can be selected.
     assert_eq!(words.state.blocks.borrow().len(), 3);
+    // The middle of a letter of the last item: of "Kisnt", or of its link "KN85".
+    let letter = |at: usize| {
+        let blocks = words.state.blocks.borrow();
+        let item = &blocks[2];
+        let from = item.layout.position_for_index(at).expect("drawn");
+        let to = item.layout.position_for_index(at + 1).expect("drawn");
+        point(
+            (from.x + to.x) / 2.,
+            from.y + item.layout.line_height() / 2.,
+        )
+    };
+    let link = "Kisnt ".len();
+    // A click on the link opens it; one beside it does not.
+    cx.simulate_click(letter(link), Modifiers::none());
+    assert_eq!(*opened.borrow(), ["https://example.com"]);
+    cx.simulate_click(letter(1), Modifiers::none());
+    assert_eq!(opened.borrow().len(), 1);
+    // A press that moves over the link's words selects them, and opens nothing.
+    cx.simulate_mouse_down(letter(link), MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(letter(link + 3), MouseButton::Left, Modifiers::none());
+    assert_eq!(opened.borrow().len(), 1);
     words.select_all();
     assert_eq!(
         words.selected().as_deref(),
