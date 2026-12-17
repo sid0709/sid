@@ -290,6 +290,7 @@ Built and unit tested; nothing was run in the app (the owner tries it by hand).
 |---|---|---|
 | A1 | harness `skillset/app.rs` (`SiteSkill::app`), `connect` (`check`, `Port`, `snapshot`, `intend`) | committed cf436b1, 50afa87 |
 | A2 | app `pages/settings/connected_apps.rs`, `pages/operations/connect.rs`, `window/settings/connections.rs`, the Korean words | committed (1.92.0) |
+| G1–G3 | harness `skillset/google_calendar.rs`, `google_drive.rs`, `google_slides.rs` and their texts; app the Korean of their lines | committed 93e8f71; app 1.93.0 |
 
 Where the build differs from the plan above:
 
@@ -303,6 +304,13 @@ Where the build differs from the plan above:
   from the site would be a request the page makes on its own. The snapshot still names the icon's page, for a view
   that can draw it.
 - The older Google OAuth row stays below the apps, titled "Google API access", until G4 takes it out.
+- Calendar reads the agenda Calendar serves for embedding a calendar (`htmlembed`), and making an event is
+  `createUrl`: Calendar's own editor with the event filled in, which the person saves in a tab. The skill itself
+  changes nothing, so it asks no leave.
+- Drive reads the list each Drive page holds for its first view (`_DRIVE_ivd`); a file is read with the skill of its
+  kind, from the address the list gives.
+- The shapes of Calendar, Drive and Slides were read from what Google serves without a login on 2026-12-17 (a public
+  calendar, a public folder, a public presentation). What only a login shows is the owner's runs to check.
 
 ## 11. For the owner to decide
 

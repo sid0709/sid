@@ -50,7 +50,7 @@ fn row_of<'a>(html: &'a str, app: &str) -> &'a str {
 #[test]
 fn each_app_says_whether_sid_is_signed_in_and_what_its_button_does() {
     let (html, _) = drawn_in(false, || page(&url(""), &signed_in()));
-    assert!(html.contains("5 connected"), "four Google apps and Slack");
+    assert!(html.contains("8 connected"), "seven Google apps and Slack");
     let gmail = row_of(&html, "gmail");
     assert!(gmail.contains("Connected · you@example.com"));
     assert!(gmail.contains("sid://settings/apply/connect-agent?back=connected-apps"));
@@ -110,5 +110,5 @@ fn the_page_is_drawn_in_korean_with_a_korean_for_every_word() {
     );
     assert!(html.contains("Sid에서 로그인됨"));
     assert!(html.contains("연결됨 · you@example.com"));
-    assert!(html.contains("5개 연결됨"));
+    assert!(html.contains("8개 연결됨"));
 }

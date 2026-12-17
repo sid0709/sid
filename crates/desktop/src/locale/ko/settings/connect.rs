@@ -34,6 +34,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Read and post in your workspaces." => "워크스페이스에서 메시지를 읽고 올립니다.",
         "Read and post on X." => "X에서 글을 읽고 올립니다.",
         "Find, read and write your pages." => "페이지를 찾고, 읽고, 씁니다.",
+        "See your events, and fill in new ones for you to save." => "일정을 보고, 새 일정은 채워 두어 직접 저장하게 합니다.",
+        "Find your files, and read them." => "파일을 찾아서 읽습니다.",
+        "Read your presentations." => "프레젠테이션을 읽습니다.",
         _ => return None,
     })
 }
