@@ -21,7 +21,7 @@ use sid_harness::{
 
 pub(crate) use sid_harness::conduct::options::{Limits, RunOptions, Unattended};
 
-use crate::agent_settings::{KeyProvider, ProviderConfig, subscription::CliDecider};
+use crate::agent_settings::{AgentHub, KeyProvider, ProviderConfig, subscription::CliDecider};
 
 use super::decisions::Decisions;
 
@@ -85,7 +85,30 @@ pub(super) fn run_options(
             provider,
             effort: settings.effort.clone(),
         }),
+        // The profile's folder, and its Key Vault's store, are the run's kit's (`agent::job`).
+        keeping: None,
+        key_values: None,
     }
+}
+
+/// The run's profile folder, where the harness reads the person's memories and keys and keeps what lasts, and the
+/// system's store a key sent in a request is read from: the kit's, none in a window that keeps nothing.
+pub(super) fn keep_in(options: &mut RunOptions, kit: &crate::vault::Kit) {
+    options.keeping = kit.keeping.clone();
+    options.key_values = kit.keeping.as_deref().map(|folder| {
+        Arc::new(crate::vault::KeyCredentials::for_runs(folder)) as Arc<dyn sid_harness::keys::KeyValues>
+    });
+}
+
+/// The clients of the person's provider and the models they chose, for the harness's keeper of their diary and Memory
+/// Vault (`sid_harness::mission::Keeper`), which picks the model it writes with.
+pub(crate) fn keeping_clients(hub: &AgentHub) -> Result<(Arc<dyn Clients>, Models), String> {
+    let settings = hub.settings();
+    let clients = ProviderClients {
+        provider: hub.provider()?,
+        effort: settings.effort.clone(),
+    };
+    Ok((Arc::new(clients), models(&settings)))
 }
 
 /// The models of each role the settings name: none where they name none.

@@ -412,6 +412,8 @@ fn resource(event: &ResourceEvent) -> MobileResource {
             ResourceKind::App => MobileResourceKind::App,
             ResourceKind::Mcp => MobileResourceKind::Mcp,
             ResourceKind::Plugin => MobileResourceKind::Plugin,
+            // The iPhone keeps no Key Vault yet; a key's tool is a tool there.
+            ResourceKind::Key => MobileResourceKind::Mcp,
         },
         status: match event.status {
             ResourceStatus::Opened => MobileResourceStatus::Opened,

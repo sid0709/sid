@@ -21,7 +21,7 @@ mod tools;
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
 pub(crate) use event::{DataAsk, Event, tab_state, teller};
-pub(crate) use options::on_by_default;
+pub(crate) use options::{keeping_clients, on_by_default};
 pub(crate) use pictures::{Picture, preview};
 pub(crate) use scheduled::Started;
 pub(crate) use sid_harness::mission::{RunCommand, Told};
@@ -474,7 +474,8 @@ fn job(
     kit: &Kit,
     events: &Sender<Event>,
 ) -> Result<conduct::Job, String> {
-    let options = options::run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
+    let mut options = options::run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
+    options::keep_in(&mut options, kit);
     // A window that keeps nothing keeps no yes either.
     let grants = store.is_some().then(|| hub.root().join("grants.json"));
     let (mut tools, mut catalog) = tools::toolbox(store, events)?;

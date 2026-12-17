@@ -1,7 +1,7 @@
 # Diary, Memory Vault and Key Vault
 
-**Status (2026-12-17):** agreed. The owner said yes to the plan with every recommendation of §8 ("추천안대로
-진행"): the steps of §7 are being built in order.
+**Status (2026-12-17):** agreed, and built (§7.1). The owner said yes to the plan with every recommendation of §8
+("추천안대로 진행"), and asked while it was built for the harness to own the parts' decisions (§3).
 
 The owner said Sid's agent has the wrong idea of its diary and its Memory Vault, and asked for a third part, a Key
 Vault. This page sets their model beside what Sid does today, and plans the three parts on the harness-first rule
@@ -48,11 +48,16 @@ the model must not see is in no prompt, history, trace or summary, by constructi
 
 ## 3. Where the parts live
 
+The owner's rule, said again on 2026-12-17 while this was built: finding what is worth keeping, picking it out of a
+store and using it while the AI reasons is the harness's. The app hands the harness where things are kept (the
+profile's folder), the means (its model clients, its credential store) and what happened (an intent, a run's end, a
+page opened), and draws what comes back. Each part's decisions, files, prompts, models and threads are the harness's.
+
 | Part | `sid-harness` | The app (the Mac first, then the iPhone) |
 |---|---|---|
-| Diary | `person/diary`: the order, the day, the file (`diary.json` in the profile's folder, written under the `kept.rs` lock), redaction, which days are due, the summary's prompt and its reading. `mission::intend` says which intents are orders (`Effects::order`). | Hands each order to the diary (not from a private window), starts the summaries in the background, draws Settings > Diary. |
-| Memory Vault | `person/memories`: the record, the file (`memories.json`), the prompt block, the writer (its prompt, its guards, its changes), `Told::Remembered`, `Intent::Forget`. | Settings > Memory Vault, the chat's line, the move out of `vault.json`. |
-| Key Vault | `person/keys`: the entry without its value, the file (`keys.json`), a tool for each entry, the checks and asks of a call, the use at the point of use, the scrubbing and the painting over. A port reads a value when it is used. | Keeps the values in the system's credential store, draws Settings > Key Vault, moves the private notes in. |
+| Diary | `person/diary`: the order, the day, the file (`diary.json` in the profile's folder, under the `kept` lock), redaction, which days are due, the summary's prompt and its reading. `mission::intend` says which intents are orders (`Effects::order`). `mission::Keeper` keeps an intent's order, and writes the summaries due on a thread of its own, one at a time for a profile, the past days once a day and today when asked, with the summary model else the driving one. | Makes a `Keeper` for the profile's folder with its clients and models; hands it each intent's effects, asks it to summarize when it says it wants to (`keeper::wants_summaries`) or when the Diary page is opened; draws Settings > Diary. |
+| Memory Vault | `person/memories`: the record, the file (`memories.json`), the rules, the prompt block, the writer (its prompt, its guards, its changes). The conductor reads the memories from the run's folder (`RunOptions::keeping`) as a run starts and offers nothing to keep. `intend` sends an open answer to the run only, and keeps no yes or no, where the vault keeps memories (`MissionVault::keeps_memories`). `Keeper::run_ended` runs the writer after a run and hands back the mission's change; `Keeper::intended` takes back a memory the person forgot. Mission lines: `Change::Remembered`, `Line::Remembered`, `Intent::Forget`. | Hands the run its profile's folder, tells the keeper a run ended and records the change it hands back, draws the line with Undo and Settings > Memory Vault, and moves its own `vault.json` notes into the Memory Vault once. |
+| Key Vault | `person/keys`: the entry without its values, the file (`keys.json`), a tool for each entry, the checks and asks of a call, the use at the point of use, the scrubbing and the painting over. A port gives a value when it is used. | Keeps the values in the system's credential store (the port), draws Settings > Key Vault, moves its private notes in. |
 
 The iPhone uses the same harness parts once its app keeps a profile folder and a Keychain port: a step after these.
 
@@ -181,9 +186,11 @@ Delete and *Add a memory*. A switch, on by default, lets the AI keep memories by
 
 ### 6.2 Keeping it
 
-- **The values** are in the system's credential store, one item a part, as private notes are today: the Mac's
-  Keychain (service `org.sid.browser.keys`, account `<profile>:<name>.<part>`), Credential Manager on Windows, the
-  Secret Service on Linux, the Keychain on the iPhone. The system encrypts them, apart for each profile.
+- **The values** are in the system's credential store, one item a part, beside the private notes: the Mac's
+  Keychain (service `org.sid.browser.vault`, account `<profile>:key:<name>.<part>`, which no note's account can be),
+  Credential Manager on Windows, the Secret Service on Linux, the Keychain on the iPhone later. The system encrypts
+  them, apart for each profile. On the Mac, a card's part is read for a run only after Touch ID (or the Mac's
+  password), once a card for the run (`vault/keys.rs`).
 - **The entry**, without its values, is in `keys.json` in the profile's folder. The harness makes the tools from it.
 - **A value is read when it is used**, not when the run starts (today every private value is copied in at the start).
   The platform's port gives one part as `Zeroizing<String>`, and the run's copy is wiped when the typing or the
@@ -192,8 +199,8 @@ Delete and *Add a memory*. A switch, on by default, lets the AI keep memories by
 - **Nowhere else**: not in a prompt, the history, a fold's summary, a mission's snapshot or `state.json`, the trace,
   the diary, a memory or a log line. A call is recorded by its key, part and target only
   (`key:personal_visa.number`). Nothing that holds a value prints it: like `Secrets`, it says only how many it holds.
-- **In Settings** a value is typed into a masked field and never shown again; *Reveal* asks for Touch ID, as
-  Passwords does.
+- **In Settings** a value is typed into a masked field and never shown again. (*Reveal* is not built: a value is
+  entered again to change it.)
 
 ### 6.3 A tool for each key
 
@@ -278,6 +285,35 @@ sibling harness, each with its version bump.
 | K2 | Harness: the scrubber's other spellings, and the painting over | a spaced card number is taken out; the boxes are painted and the rest of the picture is not |
 | K3 | App: the credential store for keys, Settings > Key Vault, the move of the private notes, *Save to Key Vault*, runs reading a value where it is used | the store behind a fake; the move on a test folder; the page; no value in the run's kit |
 | K4 | Harness: requests with a token (§6.5) | another host refused; the value in no answer |
+
+### 7.1 What was built (2026-12-17)
+
+Built and unit tested; nothing was run in the app (the owner tries it by hand). Commits stopped after M3 at the owner's
+word ("Never ever commit until this work is completed"), and the rest was committed when the work was done and the
+owner said to: harness 4f77486, app 1.91.0.
+
+| Step | Where | State |
+|---|---|---|
+| D1 | harness `person/diary`, `Effects::order` | committed a86d418 |
+| D2 | app Diary page, orders, summaries | committed 8a7fe92 (1.89.0) |
+| M1 | harness `person/memories`, the prompt block, `memory:` references | committed ac2f4c0 |
+| M2 | harness `memories::writer` | committed f892684 |
+| M3 | harness mission line and Undo (703e75c), `answer_sent` (fc21b08); app page, line, move (6c5212b, 1.90.0) | committed |
+| R | harness `mission::Keeper`, `RunOptions::keeping`, `MissionVault::keeps_memories`, no Keep offers; app hands the keeper the folder, clients and events (§3) | committed 4f77486; app 1.91.0 |
+| K1 | harness `person/keys` (entry, file, port, tools), a key's call as a click and typing (`engine/run/keyed.rs`), the gate's sites and asking, `Secrets::with_keys`, uses counted | committed 4f77486 |
+| K2 | harness other spellings (`secrets/spellings.rs`), painting over (`secrets/paint.rs`), `focusBox` in `page.js` | committed 4f77486 |
+| K3 | app Keychain port with Touch ID for cards (`vault/keys.rs`), Settings > Key Vault, private notes moved in | committed (1.91.0) |
+| K4 | harness a token's request to its hosts (`keys/request.rs`, `conduct/key_tools.rs`), `RunOptions::key_values` | committed 4f77486 |
+
+Tests: harness 739 unit tests, 729 pass; the same 10 that failed before this work still fail (verification and intake tests
+of other work, `scripts_see_every_document` with no `app/` beside it), none new; its integration tests and
+`page.test.mjs` pass. App: desktop 834, agent-home 55, browser-core 309, memory-vault 51 pass; mobile-bridge's
+`the_web_view_is_asked_as_the_harness_asks_a_page` fails on the harness's browse changes of other work (7c8c024 and
+before), as it did before this work.
+
+Where the build differs from the plan above: a private detail answered on a Secret card is kept as a private note for
+the run that asked, as before, and moves to the Key Vault when the vault is next handed to a run or shown; a key with no
+sites is used on any https page and asked about every time; a token is sent in a request only when it names hosts.
 
 ## 8. For the owner to decide
 

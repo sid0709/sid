@@ -6,9 +6,12 @@
 
 use gpui::{Context, Entity};
 use memory_vault::asks::{self, Answered, Reply};
-use sid_harness::mission::{
-    AskAnswer, AskId, Change, DetailReply, Effects, Intent, KeptDetail, KeptFact, MissionVault,
-    Refusal, Source, intend,
+use sid_harness::{
+    diary::View,
+    mission::{
+        AskAnswer, AskId, Change, DetailReply, Effects, Intent, KeptDetail, KeptFact,
+        MissionVault, Refusal, Source, intend,
+    },
 };
 
 use super::{
@@ -144,12 +147,15 @@ impl BrowserWindow {
             None => Effects::default(),
         };
         let vault_note = kept.note;
-        if let Some(memory) = &effects.forget {
-            self.forget_memory(memory, cx);
-        }
-        // An order of the person's is kept in their diary; the Full Agent gives no references.
-        if let Some(order) = &effects.order {
-            self.record_order(order, &mission, !with_references, cx);
+        // What the intent came to is the harness's keeper's to keep: the person's order in their diary, a memory they
+        // took back. The Full Agent gives no references.
+        if let Some(keeper) = self.keeper(false, cx) {
+            let view = if with_references {
+                View::Panel
+            } else {
+                View::FullAgent
+            };
+            keeper.intended(&effects, &mission, view);
         }
         for change in effects.changes.iter().cloned() {
             if let Some(change) = self.record_change(change) {
@@ -239,8 +245,6 @@ impl MissionVault for Kept<'_, '_> {
         private: bool,
     ) -> Result<Option<KeptDetail>, String> {
         let kept = match &self.vault {
-            // An open answer goes to the run, and the Memory Vault's writer decides after the run what lasts of it.
-            Some(_) if !private => Ok(sid_harness::answers::answer_sent(about, question, text)),
             Some(vault) => vault.update(self.cx, |vault, cx| {
                 vault.change(cx, |store| {
                     store.answer_detail(about, question, text, private)
@@ -276,12 +280,28 @@ impl MissionVault for Kept<'_, '_> {
         }
     }
 
-    /// A Yes or No goes on with the task; the Memory Vault's writer decides after the run what lasts of it.
     fn answer_fact(&mut self, question: &str, yes: bool) -> KeptFact {
-        KeptFact {
-            saved: String::new(),
-            message: asks::fact_message(question, yes),
+        match &self.vault {
+            Some(vault) => {
+                let fact = vault.update(self.cx, |vault, cx| {
+                    vault.change(cx, |store| store.answer_fact(question, yes))
+                });
+                KeptFact {
+                    saved: fact.saved,
+                    message: fact.message,
+                }
+            }
+            None => KeptFact {
+                saved: String::new(),
+                message: asks::fact_message(question, yes),
+            },
         }
+    }
+
+    /// The profile's Memory Vault keeps what lasts of the person's answers after the run: the harness then sends an
+    /// open answer to the run only, and keeps no yes or no here (`intend`).
+    fn keeps_memories(&self) -> bool {
+        self.vault.is_some()
     }
 
     fn keep_answer(&mut self, title: &str, text: &str) {

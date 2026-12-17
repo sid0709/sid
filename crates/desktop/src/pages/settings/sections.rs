@@ -14,6 +14,7 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> Strin
         "profiles" => super::profiles::page(snap),
         "account" => super::account::page(snap),
         "memory" => super::vault::page(snap),
+        "keys" => super::keys::page(snap),
         "sign-in" => super::autofill::sign_in(snap),
         "autofill" => super::autofill::autofill(snap),
         "connected-apps" => super::connections::apps(snap),

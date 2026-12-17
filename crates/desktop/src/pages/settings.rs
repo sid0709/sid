@@ -24,6 +24,7 @@ mod fingerprint;
 mod gestures;
 mod history_days;
 mod icons;
+mod keys;
 mod languages;
 mod lasso;
 mod library;

@@ -271,6 +271,8 @@ impl Platform for Phone {
                 // person's signed-in session (`sid_harness::skillset`), whose functions read their sites with no tab.
                 skills: sid_harness::skillset::SKILLS.iter().filter_map(|skill| sid_harness::skill::built_in(skill.name)).collect(),
                 unattended: None,
+                keeping: None,
+                key_values: None,
             },
             tools: Box::new(tools),
             catalog,

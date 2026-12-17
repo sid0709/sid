@@ -1,20 +1,13 @@
-//! The Memory Vault's writer in the window (the harness's `memories::writer`, docs/diary-memory-keys.md §5.2): after
-//! a run of a chat's mission it reads what the person said in that run and keeps what lasts, on a thread of its own;
-//! what it changed becomes a line of that mission, in both views, and Undo takes a memory it added back out. A window
-//! that keeps nothing (a guest's, a private one) keeps no memory.
+//! The Memory Vault's lines in the panel's chat (docs/diary-memory-keys.md §5.2): what the harness's keeper changed
+//! after a run of a chat's mission is a change of that mission, shown in both views, and Undo takes a memory it added
+//! back out (`Intent::Forget`, kept by the keeper). A window that keeps nothing (a guest's, a private one) keeps no
+//! memory.
 
 use gpui::Context;
-use sid_harness::{
-    diary,
-    memories::{self, By, writer},
-    mission::{Change, MemoryLine},
-};
+use sid_harness::mission::{Change, MemoryLine};
 
 use super::{Entry, Sidebar};
-use crate::{
-    agent_settings::AgentHub,
-    window::{BrowserWindow, local_now},
-};
+use crate::window::BrowserWindow;
 
 impl Sidebar {
     /// Marks a memory of the chat's lines as taken back.
@@ -36,49 +29,23 @@ pub(super) fn log_text(memories: &[MemoryLine]) -> String {
 }
 
 impl BrowserWindow {
-    /// Has the writer keep the Memory Vault after the run of the chat on screen just ended.
+    /// Tells the harness's keeper that the run of the chat on screen ended: its Memory Vault's writer keeps what lasts
+    /// of what the person said in it, and what it changed comes back as a change of that mission.
     pub(super) fn remember_after_run(&mut self, cx: &mut Context<Self>) {
-        let Some(folder) = self.keeping_folder() else {
+        let Some(keeper) = self.keeper(true, cx) else {
             return;
         };
         let mission = self.sidebar.mission.clone();
         let Some(snapshot) = self.sidebar.missions.snapshot(&mission) else {
             return;
         };
-        let said = writer::words_of_run(snapshot);
-        if !said.iter().any(|said| said.person) {
-            return;
-        }
-        let Some(hub) = cx.try_global::<AgentHub>().cloned() else {
-            return;
-        };
-        let now = local_now();
         let (sender, receiver) = futures::channel::oneshot::channel();
-        let started = std::thread::Builder::new()
-            .name("sid-memory".into())
-            .spawn(move || {
-                // A Memory Vault the person keeps by hand asks no model.
-                let remembered = if memories::load(&folder).automatic {
-                    crate::window::summary_model(&hub).and_then(|model| {
-                        writer::remember(&folder, model.as_ref(), &said, &diary::day_of(now), diary::millis(now))
-                    })
-                } else {
-                    Ok(writer::Outcome::default())
-                };
-                let _ = sender.send(remembered);
-            });
-        if started.is_err() {
-            return;
-        }
+        keeper.run_ended(snapshot, move |change| {
+            let _ = sender.send(change);
+        });
         cx.spawn(async move |browser, cx| {
-            let remembered = receiver.await.unwrap_or_else(|_| Err("the writer stopped".into()));
-            match remembered {
-                Ok(outcome) if !outcome.changes.is_empty() => {
-                    let change = Change::Remembered { memories: MemoryLine::of(&outcome) };
-                    let _ = browser.update(cx, |browser, cx| browser.record_memory_change(&mission, change, cx));
-                }
-                Ok(_) => {}
-                Err(error) => eprintln!("Sid: the Memory Vault was not kept after the run: {error}"),
+            if let Ok(change) = receiver.await {
+                let _ = browser.update(cx, |browser, cx| browser.record_memory_change(&mission, change, cx));
             }
         })
         .detach();
@@ -92,17 +59,5 @@ impl BrowserWindow {
         {
             self.show_change(&change, cx);
         }
-        self.show_vault(cx);
-    }
-
-    /// Takes a memory the writer added back out of the Memory Vault, as the person (`Effects::forget`).
-    pub(super) fn forget_memory(&mut self, memory: &str, cx: &mut Context<Self>) {
-        let Some(folder) = self.keeping_folder() else {
-            return;
-        };
-        if let Err(error) = memories::change(&folder, |kept| kept.remove(memory, By::Person)) {
-            eprintln!("Sid: the Memory Vault could not take a memory back: {error}");
-        }
-        self.show_vault(cx);
     }
 }

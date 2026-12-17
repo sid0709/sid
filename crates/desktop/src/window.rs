@@ -16,13 +16,13 @@ pub(crate) mod context_tabs;
 mod crash_restore;
 mod default_browser;
 mod devtools;
-mod diary;
 pub(crate) mod downloads;
 mod engine;
 mod extension_settings;
 mod extension_windows;
 pub(crate) mod extensions;
 mod favicons;
+mod keeper;
 mod poll_pace;
 mod find;
 mod history_text;
@@ -93,7 +93,6 @@ pub(crate) use settings::AliasView;
 pub(crate) use settings::PasswordAction;
 use state::visible_address;
 pub(crate) use state::{local_now, set_local_offset};
-pub(crate) use diary::summary_model;
 
 use std::{path::PathBuf, time::Duration};
 

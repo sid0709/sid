@@ -4,6 +4,7 @@ mod browsing;
 mod clear;
 mod fingerprint;
 mod gestures;
+mod keys;
 mod lasso;
 mod limits;
 mod memories;

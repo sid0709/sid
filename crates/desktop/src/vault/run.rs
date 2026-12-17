@@ -10,24 +10,30 @@ use memory_vault::{
 
 use super::ProfileVault;
 
-/// The vault as a run is handed it: the notes and files as the harness reads them, and the words of
-/// the private notes, which only the run's browser holds.
+/// The vault as a run is handed it: the notes and files as the harness reads them, the words of
+/// the private notes, which only the run's browser holds, and the profile's folder, where the
+/// harness keeps the person's memories and diary.
 #[derive(Clone, Default)]
 pub(crate) struct Kit {
     pub run: RunVault,
     pub secrets: Secrets,
+    pub keeping: Option<std::path::PathBuf>,
 }
 
 impl Kit {
     pub(super) fn of(store: &mut Store) -> Self {
         // The run reads the file, so what was typed in the last moments is written first.
         store.flush();
-        let secrets = Secrets::default();
+        // A value of the Key Vault is read from the system's store when the run types it.
+        let secrets = Secrets::with_keys(std::sync::Arc::new(super::KeyCredentials::for_runs(
+            store.directory(),
+        )));
         secrets.set(store.allowed_secrets());
-        let mut run = memory_vault::agent::read(store.directory());
-        // The person's memories go with the vault (`sid_harness::memories`), read whole.
-        run.vault.memories = sid_harness::memories::load(store.directory()).memories;
-        Self { run, secrets }
+        Self {
+            run: memory_vault::agent::read(store.directory()),
+            secrets,
+            keeping: Some(store.directory().to_path_buf()),
+        }
     }
 }
 

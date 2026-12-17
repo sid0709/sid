@@ -41,8 +41,15 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "memory",
                 "Memory Vault",
                 "brain",
-                "What Sid knows of you to fill in forms: notes, files and answers.",
-                "memory vault notes files folders import analyze memo resume résumé cv cover letter personal details name email phone address keychain private password answers apply job upload attach profile profiles copy another each own"
+                "What Sid remembers of you: your instructions, preferences and facts, and your files.",
+                "memory vault memories remember instructions preferences facts notes files folders import analyze memo resume résumé cv cover letter personal details name email phone address answers apply job upload attach profile profiles copy another each own"
+            ),
+            entry!(
+                "keys",
+                "Key Vault",
+                "key",
+                "Cards, numbers and keys Sid uses without ever reading them.",
+                "key vault keys secret secrets card cards credit card payment number account identity token api key password private keychain touch id pay"
             ),
             entry!(
                 "sign-in",
@@ -95,8 +102,8 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "diary",
                 "Diary",
                 "book",
-                "What Sid did, day by day.",
-                "diary journal log history what the agent did runs days failures milestones"
+                "What you asked Sid, day by day.",
+                "diary journal log history orders asked requests summary days what i asked runs"
             ),
         ],
     ),

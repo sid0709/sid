@@ -163,6 +163,43 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "The Memory Vault is full. Delete a memory first." => {
             "메모리 보관함이 가득 찼습니다. 먼저 메모리를 삭제하세요."
         }
+        // The Key Vault (docs/diary-memory-keys.md §6).
+        "The Key Vault belongs to regular profiles." => "키 보관함은 일반 프로필에만 있습니다.",
+        "Values Sid uses for you without ever reading them: each key is a tool of the agent's, typed into a page only on the sites you name, and asked about as you choose. The values stay in this computer's keychain and are never shown here." => {
+            "Sid가 값을 읽지 않고 대신 사용하는 값입니다. 키마다 에이전트의 도구가 되어, 지정한 사이트에서만 페이지에 입력되고, 정한 대로 먼저 묻습니다. 값은 이 컴퓨터의 키체인에만 있고 여기에는 표시되지 않습니다."
+        }
+        "Keys" => "키",
+        "Personal Visa" => "개인 Visa",
+        "Sites" => "사이트",
+        "shop.example, pay.example" => "shop.example, pay.example",
+        "When to ask" => "묻는 때",
+        "Name on the card" => "카드 소유자 이름",
+        "Add a key" => "키 추가",
+        "A card's number, expiry, code and name, or one value for any other kind. Fill in the values its kind takes." => {
+            "카드는 번호·만료일·보안 코드·이름을, 다른 종류는 값 하나를 입력하세요. 종류에 맞는 값만 채우면 됩니다."
+        }
+        "Payment card" => "결제 카드",
+        "API key" => "API 키",
+        "Identity or account number" => "신분증 또는 계좌 번호",
+        "Other secret" => "기타 비밀값",
+        "As its kind does" => "종류에 따라",
+        "Ask me each time" => "매번 묻기",
+        "Ask me once a task" => "작업마다 한 번 묻기",
+        "Don't ask on its sites" => "지정한 사이트에서는 묻지 않기",
+        "Value (an API key, a number or a text)" => "값 (API 키, 번호, 텍스트)",
+        "Expiry (MM/YY)" => "만료일 (MM/YY)",
+        "Security code" => "보안 코드",
+        "Any https page" => "모든 https 페이지",
+        "On {}" => "{}에서",
+        "Asked each time" => "매번 물음",
+        "Asked once a task" => "작업마다 한 번 물음",
+        "Not asked on its sites" => "지정한 사이트에서는 묻지 않음",
+        "Used {} times" => "{}번 사용됨",
+        "Where the key is used" => "키를 쓰는 곳",
+        "With no site named, the key may be used on any https page, and you are asked each time." => {
+            "사이트를 지정하지 않으면 모든 https 페이지에서 쓸 수 있고, 매번 먼저 묻습니다."
+        }
+        "Delete this key and its values?" => "이 키와 값을 삭제할까요?",
         // What the Memory Vault's writer changed after a task, in the chat.
         "Remembered" => "기억함",
         "Memory updated" => "메모리 수정됨",

@@ -100,7 +100,8 @@ pub(crate) fn nodes(catalog: &[ResourceInfo], wires: &[Wire]) -> Vec<Node> {
         ResourceKind::Memory => Shape::Memory,
         ResourceKind::Skill => Shape::Skill,
         ResourceKind::App => Shape::App,
-        ResourceKind::Mcp | ResourceKind::Plugin => Shape::Tool,
+        // A key of the Key Vault is a tool of its own (docs/diary-memory-keys.md §6.3).
+        ResourceKind::Mcp | ResourceKind::Plugin | ResourceKind::Key => Shape::Tool,
     };
     let mut entries: Vec<Entry> = catalog
         .iter()
