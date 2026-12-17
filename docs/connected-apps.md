@@ -1,7 +1,7 @@
 # Connected Apps: the browser's sign-ins and MCP apps on one page
 
-**Status (2026-12-17):** a plan; nothing is built. The owner agreed to the approach on 2026-12-17 and set the rules of
-§1. Waits for the owner's yes on §11 before any step is built.
+**Status (2026-12-17):** agreed, and being built in the order of §10. The owner set the rules of §1 and said yes to
+the plan with every recommendation of §11 ("추천안대로 진행").
 
 The owner asked for a "Connect apps" page like the ones other assistants have: a list of apps, each connected in a
 click. Sid has the parts but not the page. Its agent already uses Gmail, Google Docs and Sheets, Slack, X, Notion and
