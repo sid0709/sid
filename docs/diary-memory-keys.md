@@ -1,6 +1,7 @@
 # Diary, Memory Vault and Key Vault
 
-**Status (2026-12-17):** a plan, waiting for the owner's yes. Nothing is built yet.
+**Status (2026-12-17):** agreed. The owner said yes to the plan with every recommendation of §8 ("추천안대로
+진행"): the steps of §7 are being built in order.
 
 The owner said Sid's agent has the wrong idea of its diary and its Memory Vault, and asked for a third part, a Key
 Vault. This page sets their model beside what Sid does today, and plans the three parts on the harness-first rule
