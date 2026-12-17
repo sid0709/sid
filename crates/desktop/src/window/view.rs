@@ -40,7 +40,14 @@ impl Render for BrowserWindow {
         if self.full_agent
             && let Some(agent) = &self.agent
         {
-            return with_debugging_banner(agent.clone());
+            // Files dropped on Full Agent open in tabs, as on the browser's own parts, and the browser shows them.
+            let agent = div()
+                .size_full()
+                .on_drop(cx.listener(|view, files: &ExternalPaths, window, cx| {
+                    view.open_dropped_files(files.paths(), window, cx)
+                }))
+                .child(agent.clone());
+            return with_debugging_banner(agent);
         }
         if self.tab_overview.is_open() {
             return with_debugging_banner(self.tab_overview_view(window, cx));

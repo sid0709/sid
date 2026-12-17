@@ -5,6 +5,7 @@
 
 mod asks;
 mod board;
+mod drop;
 mod missions;
 mod top_bar;
 
