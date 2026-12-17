@@ -294,6 +294,7 @@ Built and unit tested; nothing was run in the app (the owner tries it by hand).
 | M1 | app `services/mcp/oauth.rs` (and `oauth/discover.rs`), the grant kept with the server (`services/mcp.rs`), `window/settings/mcp_sign_in.rs`, tools' hints | committed (1.94.0) |
 | M2 | sid-server `web/public/oauth/client.json` | committed 5bb0204 on sid-server's branch `feat/oauth-client-document`; not deployed (the owner's yes) |
 | M3 | harness `connect/catalog.json`, `connect/catalog.rs`, the catalog's part of the page and its intents; app the rows, their buttons, servers added by address moved here | committed 6b5ee10; app 1.95.0 |
+| H1 | harness `conduct/toolbox` (the hints weighed, `toolbox/servers.rs`); app each server's address and hints handed to the harness | committed 725a9d6; app 1.96.0 |
 
 Where the build differs from the plan above:
 
@@ -331,6 +332,12 @@ Where the build differs from the plan above:
   catalog has a field for one). A sign-in to each is the owner's run to try.
 - The apps that move money (Stripe, PayPal, Square) are marked in the catalog to ask about each change (H1).
 - The website keeps no callback page: the Mac's code comes back to its listener. `client.json` is all M2 adds.
+- H1 asks with the grants the harness already has: a catalog app's tool that changes something is asked about once a
+  task for that tool (not once for the whole app), and an app that moves money, or a server added by its address, is
+  asked about each call. The router reads a line for each server. A run is not yet given an app's tools only when it
+  asks for them: when a run would get more than forty servers' tools, it gets those of the servers its request names
+  (all of them when it names none, as before). Giving a run an app's tools on its asking needs the engine's grants to
+  know the tool a call is for, and is left for a later step.
 
 ## 11. For the owner to decide
 

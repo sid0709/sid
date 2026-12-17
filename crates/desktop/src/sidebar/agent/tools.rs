@@ -72,12 +72,16 @@ fn connected(store: &Store) -> Result<Vec<Connected>, String> {
                                 .map(|details| details.description.clone())
                                 .unwrap_or_default(),
                             input_schema: details.and_then(|details| details.input_schema.clone()),
+                            read_only: details.and_then(|details| details.read_only),
+                            destructive: details.and_then(|details| details.destructive),
                             name,
                         }
                     })
                     .collect(),
                 id: row.id,
                 title: row.title,
+                // Its address says whether it is a catalog app's, whose hints the harness weighs.
+                address: row.endpoint,
             }),
             _ => {}
         }
