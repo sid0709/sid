@@ -294,13 +294,7 @@ impl Sidebar {
                     .flex()
                     .flex_col()
                     .gap(px(4.))
-                    .children(message.lines().map(|line| {
-                        div()
-                            .min_h(px(6.))
-                            .text_size(px(13.5))
-                            .line_height(px(20.))
-                            .child(self.words.text(line.to_owned()))
-                    }))
+                    .child(self.words.answer(message, palette))
                     .child(
                         div()
                             .flex()

@@ -160,19 +160,7 @@ impl Draft {
             .flex()
             .flex_col()
             .gap(px(6.))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .children(self.answer.lines().map(|line| {
-                        div()
-                            .min_h(px(6.))
-                            .text_size(px(13.5))
-                            .line_height(px(20.))
-                            .child(words.text(line.to_owned()))
-                    })),
-            )
+            .child(words.answer(&self.answer, palette))
             .when(!url.is_empty(), |card| {
                 card.child(
                     div()

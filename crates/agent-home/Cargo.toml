@@ -10,6 +10,7 @@ publish.workspace = true
 gpui.workspace = true
 sid-harness.workspace = true
 image.workspace = true
+pulldown-cmark = { version = "0.13", default-features = false }
 time = { version = "0.3", features = ["local-offset"] }
 unicode-segmentation = "1"
 

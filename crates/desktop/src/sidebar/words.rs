@@ -12,14 +12,18 @@ use std::{
     rc::Rc,
 };
 
+use agent_home::markdown;
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, Div, FocusHandle, HighlightStyle,
     MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, SharedString, StyledText,
-    TextLayout, Window, actions, canvas, div, prelude::*, rgba,
+    TextLayout, Window, actions, canvas, div, prelude::*, rgb, rgba,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::{lively::ACCENT, window::BrowserWindow};
+use crate::{
+    lively::{ACCENT, Palette},
+    window::BrowserWindow,
+};
 
 actions!(sid_words, [CopyWords, SelectAllWords]);
 
@@ -165,7 +169,27 @@ impl Words {
     /// A block of words, drawn so that it can be selected. It takes the text style of what holds
     /// it.
     pub(crate) fn text(&self, text: impl Into<SharedString>) -> Div {
-        let text: SharedString = text.into();
+        self.styled(text.into(), Vec::new())
+    }
+
+    /// An answer as it was written, in Markdown: its lists, strong words, code and the rest drawn
+    /// as they are meant, each block of its words one that can be selected.
+    pub(crate) fn answer(&self, text: &str, palette: Palette) -> Div {
+        let look = markdown::Look {
+            muted: rgb(palette.muted).into(),
+            link: rgb(palette.accent.unwrap_or(ACCENT)).into(),
+            code: rgb(palette.wash).into(),
+            rule: rgb(palette.line).into(),
+            size: 13.5,
+            line: 20.,
+        };
+        let mut words = |text, styles| self.styled(text, styles).into_any_element();
+        markdown::draw(&markdown::parse(text), &look, &mut words)
+    }
+
+    /// A block of words with parts of them set apart (`styles`, which may overlap), drawn so that
+    /// it can be selected; the selection is marked over them.
+    fn styled(&self, text: SharedString, styles: Vec<(Range<usize>, HighlightStyle)>) -> Div {
         let index = self.state.blocks.borrow().len();
         let marked = self
             .state
@@ -174,7 +198,8 @@ impl Words {
             .and_then(|selection| selection.within(index, text.len()))
             // A selection left from other words may not fall between letters of these.
             .filter(|range| text.is_char_boundary(range.start) && text.is_char_boundary(range.end));
-        let styled = StyledText::new(text.clone()).with_highlights(marked.map(|range| {
+        let mut styles = styles;
+        styles.extend(marked.map(|range| {
             (
                 range,
                 HighlightStyle {
@@ -183,6 +208,7 @@ impl Words {
                 },
             )
         }));
+        let styled = StyledText::new(text.clone()).with_highlights(markdown::layered(styles));
         let shown = Rc::new(Cell::new(None));
         self.state.blocks.borrow_mut().push(Block {
             layout: styled.layout().clone(),

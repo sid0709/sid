@@ -3,6 +3,7 @@ mod cards;
 pub mod frame;
 mod geometry;
 mod home;
+pub mod markdown;
 mod named;
 mod paint;
 pub mod part;

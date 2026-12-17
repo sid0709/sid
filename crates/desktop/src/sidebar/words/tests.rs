@@ -236,3 +236,32 @@ fn the_word_under_a_place_is_found_between_the_spaces_and_marks_around_it() {
     assert_eq!(word(line.len() + 9), "world");
     assert_eq!(word_range("", 0), 0..0);
 }
+
+#[test]
+fn an_answer_in_markdown_is_drawn_without_its_marks_and_copied_as_it_reads() {
+    let mut app = TestAppContext::single();
+    let words = app.update(Words::new);
+    let (_, cx) = app.add_window_view({
+        let words = words.clone();
+        move |_, _| {
+            Harness(Box::new(move || {
+                words.begin();
+                div()
+                    .w(px(300.))
+                    .child(words.answer(
+                        "Found two:\n\n- **AULA F75**: *$66.99*\n- `Kisnt` [KN85](https://example.com)",
+                        crate::lively::LIGHT,
+                    ))
+                    .into_any_element()
+            }))
+        }
+    });
+    cx.run_until_parked();
+    // A block for the paragraph and one for each item, each drawn where it can be selected.
+    assert_eq!(words.state.blocks.borrow().len(), 3);
+    words.select_all();
+    assert_eq!(
+        words.selected().as_deref(),
+        Some("Found two:\nAULA F75: $66.99\nKisnt KN85")
+    );
+}

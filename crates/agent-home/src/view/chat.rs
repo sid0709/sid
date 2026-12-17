@@ -15,7 +15,7 @@ use super::{
     asks,
     parts::{button, link, panel, pill, sid},
 };
-use crate::{AgentHome, home::Shown, theme::SfTheme};
+use crate::{AgentHome, home::Shown, markdown, theme::SfTheme};
 
 /// How wide what is said gets.
 const WIDE: f32 = 560.0;
@@ -249,6 +249,20 @@ fn copy(
     )
 }
 
+/// Sid's words as he wrote them, in Markdown: lists, strong words, code and the rest drawn as they are meant.
+fn written(text: &str, theme: SfTheme) -> Div {
+    let look = markdown::Look {
+        muted: theme.ink3.into(),
+        link: theme.act.into(),
+        code: theme.raise.into(),
+        rule: theme.hair.into(),
+        size: 14.,
+        line: 20.,
+    };
+    let mut words = markdown::plain;
+    markdown::draw(&markdown::parse(text), &look, &mut words)
+}
+
 /// What Sid said. When these are a run's last words, how it ended is said over them; an answer can be copied.
 fn said(
     at: (u64, usize),
@@ -274,7 +288,7 @@ fn said(
                     .text_color(ink)
                     .child(words)
             }))
-            .child(SharedString::from(text.to_owned()))
+            .child(written(text, theme))
             .when(answer, |bubble| bubble.child(copy(at, text, theme, cx))),
     )
 }
@@ -307,7 +321,7 @@ fn drafted(
                 bubble.child(
                     div()
                         .when(!settled, |words| words.text_color(theme.ink2))
-                        .child(SharedString::from(draft.answer.clone())),
+                        .child(written(&draft.answer, theme)),
                 )
             })
             .when(settled, |bubble| {

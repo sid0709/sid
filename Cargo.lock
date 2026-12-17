@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "account"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "account-web"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "account",
  "getrandom 0.4.3",
@@ -106,10 +106,11 @@ dependencies = [
 
 [[package]]
 name = "agent-home"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "gpui",
  "image",
+ "pulldown-cmark",
  "sid-harness",
  "time",
  "unicode-segmentation",
@@ -1065,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "browser-core"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1981,7 +1982,7 @@ dependencies = [
 
 [[package]]
 name = "desktop"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "account",
  "aes",
@@ -2271,7 +2272,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine-cef"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "adblock",
  "base64 0.22.1",
@@ -4272,7 +4273,7 @@ dependencies = [
 
 [[package]]
 name = "memory-vault"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "icu_normalizer",
  "ring",
@@ -4359,7 +4360,7 @@ dependencies = [
 
 [[package]]
 name = "mobile-bridge"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "account",
  "adblock",
@@ -5124,14 +5125,14 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "platform-linux"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "zbus",
 ]
 
 [[package]]
 name = "platform-windows"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "windows 0.61.3",
  "windows-core 0.61.2",
@@ -5307,7 +5308,7 @@ dependencies = [
 
 [[package]]
 name = "profile-sync"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "account",
  "browser-core",
@@ -5335,7 +5336,7 @@ dependencies = [
 
 [[package]]
 name = "proxy-relay"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "rustls",
  "serde",
@@ -5369,6 +5370,17 @@ checksum = "4dcd034599e63b970727f70d79e02d62390a4a84f7c6b827c27c46d5ac3fa622"
 dependencies = [
  "ar_archive_writer",
  "cc",
+]
+
+[[package]]
+name = "pulldown-cmark"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+dependencies = [
+ "bitflags 2.13.2",
+ "memchr",
+ "unicase",
 ]
 
 [[package]]
@@ -6360,7 +6372,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sid-bench"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "libc",
  "serde",
@@ -7294,7 +7306,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tor-host"
-version = "1.86.2"
+version = "1.87.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",
