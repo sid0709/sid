@@ -20,8 +20,8 @@ pub(crate) use resources::{Node, Shape, combined, nodes};
 use std::{cell::Cell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc, time::Instant};
 
 use gpui::{
-    App, AppContext as _, Bounds, Context, Entity, Focusable as _, IntoElement, Pixels, Render,
-    RenderImage, ScrollHandle, SharedString, Window,
+    App, AppContext as _, Bounds, Context, Entity, Focusable as _, IntoElement, MouseDownEvent,
+    Pixels, Render, RenderImage, ScrollHandle, SharedString, Window,
 };
 use sid_harness::mission::{
     Ask, AskKind, AskState, MissionSnapshot,
@@ -33,6 +33,7 @@ use crate::{part::Part, profile::ProfileBadge, prompt::AgentPrompt, theme::SfThe
 
 type BrowserOpener = Box<dyn Fn(&mut Window, &mut App)>;
 type ProfileSource = Box<dyn Fn(&App) -> Option<ProfileBadge>>;
+type WindowPress = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut App)>;
 
 /// A window narrower than this has room for one side panel beside the board.
 const ROOM_FOR_BOTH: f32 = 1180.0;
@@ -134,6 +135,7 @@ pub struct AgentHome {
     on_browser: Option<BrowserOpener>,
     profile: Option<ProfileSource>,
     on_profile_menu: Option<BrowserOpener>,
+    on_window_press: Option<WindowPress>,
 }
 
 impl AgentHome {
@@ -180,6 +182,7 @@ impl AgentHome {
             on_browser: None,
             profile: None,
             on_profile_menu: None,
+            on_window_press: None,
         };
         home.sync_prompt_colors(cx);
         home
@@ -187,6 +190,14 @@ impl AgentHome {
 
     pub fn on_show_browser(&mut self, switch: impl Fn(&mut Window, &mut App) + 'static) {
         self.on_browser = Some(Box::new(switch));
+    }
+
+    /// What a press on the top bar's empty places does: the window's, which moves the window as a title bar does.
+    pub fn moves_window(
+        &mut self,
+        press: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
+    ) {
+        self.on_window_press = Some(Box::new(press));
     }
 
     /// The profile the top bar shows, and what a click on it does.
@@ -302,6 +313,17 @@ impl AgentHome {
     pub(crate) fn request_profile_menu(&mut self, window: &mut Window, cx: &mut App) {
         if let Some(menu) = &self.on_profile_menu {
             menu(window, cx);
+        }
+    }
+
+    pub(crate) fn press_window(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if let Some(press) = &self.on_window_press {
+            press(event, window, cx);
         }
     }
 

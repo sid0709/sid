@@ -15,6 +15,8 @@ impl BrowserWindow {
             let profile = self.profile_id.filter(|_| !self.kind.is_private());
             let menu = browser.clone();
             agent.update(cx, |home, _| {
+                // The top bar's empty places move the window as the toolbar's do.
+                home.moves_window(super::drag::press);
                 home.on_show_browser(move |window, cx| {
                     let _ = browser.update(cx, |view, cx| view.show_browser(window, cx));
                 });

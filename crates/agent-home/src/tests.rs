@@ -6,6 +6,7 @@
 mod asks;
 mod board;
 mod missions;
+mod top_bar;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 

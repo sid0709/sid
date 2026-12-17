@@ -1,8 +1,12 @@
 //! The top bar: the toggles of Today and Missions at its ends, Sid's name, the switch between the agent and the
-//! browser, what does not move (Calm) and Dark, and the profile.
+//! browser, what does not move (Calm) and Dark, and the profile. Sid's name and the room between the switch and its
+//! neighbours move the window when dragged, as a title bar does (`AgentHome::moves_window`).
 
 use crate::named::Named as _;
-use gpui::{Context, Div, FontWeight, IntoElement, Window, WindowControlArea, div, prelude::*, px};
+use gpui::{
+    Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, Window, WindowControlArea,
+    div, prelude::*, px,
+};
 
 use crate::{
     AgentHome,
@@ -29,11 +33,17 @@ pub(super) fn render(
         .missions
         .iter()
         .any(|mission| mission.card.standing == Standing::NeedsYou);
-    let drag = || {
+    // On Windows the system moves the window by these; on a Mac the window does, when told of the press.
+    let press = || {
+        cx.listener(|home, event: &MouseDownEvent, window, cx| home.press_window(event, window, cx))
+    };
+    let drag = |name: &'static str| {
         div()
+            .named(move || name.into())
             .flex_1()
             .h_full()
             .window_control_area(WindowControlArea::Drag)
+            .on_mouse_down(MouseButton::Left, press())
     };
     div()
         .relative()
@@ -59,7 +69,9 @@ pub(super) fn render(
                 .flex()
                 .items_center()
                 .gap(px(9.))
+                .named(|| "fa-drag-name".into())
                 .window_control_area(WindowControlArea::Drag)
+                .on_mouse_down(MouseButton::Left, press())
                 .child(mark(22., theme.ink))
                 .child(
                     div()
@@ -77,9 +89,9 @@ pub(super) fn render(
                     )
                 }),
         )
-        .child(drag())
+        .child(drag("fa-drag-left"))
         .child(view_switch(theme, cx))
-        .child(drag())
+        .child(drag("fa-drag-right"))
         .child(
             div()
                 .flex_none()
