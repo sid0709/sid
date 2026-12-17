@@ -60,3 +60,12 @@
     `CURRENT_PROJECT_VERSION` (increase the build number).
 - Skip the bump only for commits that touch docs, comments or tooling
   config alone, and say so in the commit message.
+
+## Running the app
+
+- Never start `SID.app` (its `Contents/MacOS/SID`) or another AppKit program
+  from a sandboxed shell, such as a coding agent's default sandbox. That shell
+  cannot reach the macOS window server, so AppKit aborts the program as it
+  starts (in `_RegisterApplication`), and macOS shows the owner a
+  "SID quit unexpectedly" report. Start it from a shell outside the sandbox,
+  or ask the owner to.
