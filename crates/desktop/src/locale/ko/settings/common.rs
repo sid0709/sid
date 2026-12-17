@@ -114,9 +114,6 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "연결은 일반 브라우저 프로필에서 사용할 수 있습니다."
         }
         "Connected accounts" => "연결된 계정",
-        "Agent activity is recorded in regular profiles." => {
-            "에이전트 활동은 일반 프로필에 기록됩니다."
-        }
         "Guest session" => "게스트 세션",
         "Guest tabs are discarded when the window closes." => "게스트 탭은 창을 닫으면 삭제됩니다.",
         "Open the start page" => "시작 페이지 열기",

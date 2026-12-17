@@ -58,9 +58,9 @@ pub use preferences::{AccountPreferences, PendingExtension};
 pub use preferences::AskAnywhere;
 pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
-    AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DiaryEntry,
+    AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL,
     DownloadPreferences, HistoryTextPreferences, InactiveSearch, LassoHotkey, LassoMode,
-    LassoPreferences, LassoShortcut, ManagedPolicy, PerformancePreferences, RunOutcome,
+    LassoPreferences, LassoShortcut, ManagedPolicy, PerformancePreferences,
     RuntimePreferences, RuntimeStyle, SecureDns, ShieldPreferences, SitePermission,
     SitePreferences, SiteRule, SiteSearch, StartMotion, TRANSLATION_LANGUAGES, ThemeTint,
     TintColor, ToolbarButtons, USER_AGENTS, UiLanguage, WebPreferences, automatic_download_type,

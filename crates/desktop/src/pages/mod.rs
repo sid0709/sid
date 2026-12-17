@@ -78,6 +78,8 @@ struct State {
     agent_running: bool,
     agent_requests: Vec<AgentRequest>,
     vault_requests: Vec<crate::vault::Asked>,
+    /// The Diary page was asked for since the window last looked: today's summary is due.
+    diary_opened: bool,
     download_drag: Option<(u32, std::time::Instant)>,
     /// When the snapshot was last taken, and whether a render of the window put one off since.
     published_at: Option<std::time::Instant>,
@@ -128,6 +130,7 @@ impl Pages {
             agent_running: false,
             agent_requests: Vec::new(),
             vault_requests: Vec::new(),
+            diary_opened: false,
             download_drag: None,
             published_at: None,
             publish_put_off: false,
@@ -162,6 +165,7 @@ impl Pages {
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
             let vault = state.snapshot.vault.take();
+            let diary = state.snapshot.diary.take();
             let tasks = std::mem::take(&mut state.snapshot.tasks);
             let tasks_at = state.snapshot.tasks_at;
             let web_risk = state.snapshot.web_risk.take();
@@ -176,6 +180,7 @@ impl Pages {
             state.snapshot.status = status;
             state.snapshot.private_rows = records;
             state.snapshot.vault = vault;
+            state.snapshot.diary = diary;
             state.snapshot.tasks = tasks;
             state.snapshot.tasks_at = tasks_at;
             state.snapshot.web_risk = web_risk;
@@ -288,6 +293,16 @@ impl Pages {
 
     pub(crate) fn set_vault(&self, vault: Option<Arc<str>>) {
         self.lock().snapshot.vault = vault;
+    }
+
+    /// The folder of the profile whose diary the Diary page reads.
+    pub(crate) fn set_diary(&self, folder: Option<std::path::PathBuf>) {
+        self.lock().snapshot.diary = folder;
+    }
+
+    /// Whether the Diary page was asked for since this was last called.
+    pub(crate) fn take_diary_opened(&self) -> bool {
+        std::mem::take(&mut self.lock().diary_opened)
     }
 
     /// What the Memory Vault pages have asked since this was last called.

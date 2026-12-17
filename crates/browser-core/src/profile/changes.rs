@@ -142,7 +142,6 @@ impl Profile {
             preferences.performance.cpu_slowdown,
             annotations,
             web_apps,
-            diary,
         );
         changed
     }

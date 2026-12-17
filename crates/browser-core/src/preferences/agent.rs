@@ -88,22 +88,6 @@ pub struct AgentNote {
     pub text: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RunOutcome {
-    Completed,
-    Failed,
-    Stopped,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DiaryEntry {
-    pub day: String,
-    pub time: String,
-    pub outcome: RunOutcome,
-    pub elapsed_seconds: u64,
-    pub full_agent: bool,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

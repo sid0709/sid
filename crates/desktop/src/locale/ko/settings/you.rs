@@ -278,10 +278,20 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "에이전트가 각 단계에서 본 것, 말한 것, 한 일입니다."
         }
         "Steps and screens of each run" => "각 실행의 단계와 화면",
-        "Finished runs appear here with their status and duration." => {
-            "종료된 실행이 상태 및 소요 시간과 함께 여기에 표시됩니다."
+        "No orders yet" => "아직 지시가 없습니다",
+        "What you ask the agent appears here, with a summary of each day." => {
+            "에이전트에게 지시한 내용이 날짜별 요약과 함께 여기에 표시됩니다."
         }
-        "No agent runs yet" => "아직 에이전트 실행 기록 없음",
+        "Your orders are kept in regular profiles." => "지시 기록은 일반 프로필에만 남습니다.",
+        "{} order" => "지시 {}개",
+        "{} orders" => "지시 {}개",
+        "Summary" => "요약",
+        "Orders came after this summary." => "이 요약 뒤에 들어온 지시가 있습니다.",
+        "Not summarized yet" => "아직 요약되지 않음",
+        "A day is summarized once it is over, and today when you open the Diary." => {
+            "지난 날짜는 하루가 끝나면, 오늘은 활동 기록을 열 때 요약됩니다."
+        }
+        "Your words, as you gave them" => "내가 한 말 그대로",
         // The names of the theme tints.
         "Sunset" => "노을",
         "Chestnut" => "밤색",

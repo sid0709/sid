@@ -132,3 +132,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-strong)
 .account-art .dot-b { fill: var(--mint); }
 .account-art .dot-c { fill: #e8a23a; }
 .account-art .dot-d { fill: #e05d7a; }
+.diary-text { white-space: pre-line; overflow-wrap: anywhere; }
+.diary-orders { display: block; min-height: 0; }
+.diary-orders summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.diary-order { display: flex; gap: 10px; padding-top: 8px; font-size: 13px; line-height: 18px; }
+.diary-when { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }

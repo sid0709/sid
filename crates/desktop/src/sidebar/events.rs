@@ -60,19 +60,9 @@ impl BrowserWindow {
     }
 
     /// What the run said, as a change of the chat's mission shown in both views. A finished run
-    /// is noted in the profile's record and then lets go of its pages.
+    /// then lets go of its pages.
     fn hear(&mut self, event: Event, full: bool, window: &mut Window, cx: &mut Context<Self>) {
         let finished = matches!(event, Event::Finished(_));
-        if let Event::Finished(result) = &event
-            && let Some(run) = &self.sidebar.run
-        {
-            let outcome = if result.is_ok() {
-                browser_core::RunOutcome::Completed
-            } else {
-                browser_core::RunOutcome::Failed
-            };
-            self.record_agent_run(full, outcome, run.elapsed());
-        }
         // The run's tab as its last look saw it: Full Agent's mission card shows it, and nothing
         // records it.
         if let Event::Preview(image) = event {

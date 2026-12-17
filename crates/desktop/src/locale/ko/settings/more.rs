@@ -53,14 +53,14 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         }
         // Diary and runs.
         "{} session" => "{} 세션",
-        "{} · {} · {} s" => "{} · {} · {}초",
         "Full Agent" => "풀 에이전트",
         "Agent Panel" => "에이전트 패널",
         "Completed" => "완료됨",
         "Failed" => "실패",
         "Stopped" => "중지됨",
         "Delete this day" => "이 날짜 삭제",
-        "Delete this day’s entries?" => "이 날짜의 기록을 삭제할까요?",
+        "Delete this day’s orders?" => "이 날짜의 지시를 삭제할까요?",
+        "iPhone" => "iPhone",
         "Untitled run" => "제목 없는 실행",
         "No runs kept yet" => "저장된 실행 기록이 아직 없습니다",
         "Each agent run's task, steps and screens appear here." => {

@@ -345,11 +345,6 @@ impl BrowserWindow {
                     self.publish_internal_pages(cx);
                     cx.refresh_windows();
                 }
-                Operation::DeleteDiary(day) => {
-                    self.profile.diary.retain(|entry| entry.day != day);
-                    self.save_profile();
-                    self.publish_internal_pages(cx);
-                }
                 Operation::ResetShortcuts => {
                     self.profile.shortcuts.clear();
                     self.save_profile();

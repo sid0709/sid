@@ -47,6 +47,7 @@ impl BrowserWindow {
         self.poll_received_tab(window, cx);
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
+        self.watch_diary(cx);
         self.refresh_shared_profile(cx);
         self.prune_history_index(false, cx);
         self.close_ai_when_off(window, cx);

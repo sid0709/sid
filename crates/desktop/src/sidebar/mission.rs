@@ -143,6 +143,10 @@ impl BrowserWindow {
             None => Effects::default(),
         };
         let vault_note = kept.note;
+        // An order of the person's is kept in their diary; the Full Agent gives no references.
+        if let Some(order) = &effects.order {
+            self.record_order(order, &mission, !with_references, cx);
+        }
         for change in effects.changes.iter().cloned() {
             if let Some(change) = self.record_change(change) {
                 self.show_change(&change, cx);

@@ -119,6 +119,7 @@ impl BrowserWindow {
         #[cfg(unix)]
         self.internal_pages
             .set_control(crate::app::control::view(cx));
+        self.internal_pages.set_diary(self.diary_folder());
     }
 
     pub(crate) fn apply_internal_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {

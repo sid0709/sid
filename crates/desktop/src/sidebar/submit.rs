@@ -222,12 +222,7 @@ impl BrowserWindow {
     }
 
     pub(crate) fn stop_agent(&mut self, message: &str, cx: &mut Context<Self>) {
-        let elapsed = self.sidebar.run.as_ref().map(Run::elapsed);
-        let full = self.shows_in_full_agent();
         self.sidebar.stop(&mut self.engine, &mut self.tabs, message);
-        if let Some(elapsed) = elapsed {
-            self.record_agent_run(full, browser_core::RunOutcome::Stopped, elapsed);
-        }
         // The Full Agent, when this chat is its mission, shows the stop from the mission's snapshot.
         cx.notify();
     }

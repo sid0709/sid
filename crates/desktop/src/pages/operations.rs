@@ -82,7 +82,6 @@ pub(crate) enum Operation {
     SetBackgroundApps(bool),
     SetGraphicsAcceleration(bool),
     ResetShortcuts,
-    DeleteDiary(String),
     Private(crate::private_data::Change),
     Service(crate::services::Action),
     Transfer(Transfer),
