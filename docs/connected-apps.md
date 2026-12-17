@@ -1,7 +1,7 @@
 # Connected Apps: the browser's sign-ins and MCP apps on one page
 
-**Status (2026-12-17):** agreed, and being built in the order of §10. The owner set the rules of §1 and said yes to
-the plan with every recommendation of §11 ("추천안대로 진행").
+**Status (2026-12-17):** agreed, and built through H1 (§10.1); G4 waits for the owner (below). The owner set the
+rules of §1 and said yes to the plan with every recommendation of §11 ("추천안대로 진행").
 
 The owner asked for a "Connect apps" page like the ones other assistants have: a list of apps, each connected in a
 click. Sid has the parts but not the page. Its agent already uses Gmail, Google Docs and Sheets, Slack, X, Notion and
@@ -295,6 +295,7 @@ Built and unit tested; nothing was run in the app (the owner tries it by hand).
 | M2 | sid-server `web/public/oauth/client.json` | committed 5bb0204 on sid-server's branch `feat/oauth-client-document`; not deployed (the owner's yes) |
 | M3 | harness `connect/catalog.json`, `connect/catalog.rs`, the catalog's part of the page and its intents; app the rows, their buttons, servers added by address moved here | committed 6b5ee10; app 1.95.0 |
 | H1 | harness `conduct/toolbox` (the hints weighed, `toolbox/servers.rs`); app each server's address and hints handed to the harness | committed 725a9d6; app 1.96.0 |
+| G4 | — | waits: see below |
 
 Where the build differs from the plan above:
 
@@ -338,6 +339,24 @@ Where the build differs from the plan above:
   asks for them: when a run would get more than forty servers' tools, it gets those of the servers its request names
   (all of them when it names none, as before). Giving a run an app's tools on its asking needs the engine's grants to
   know the tool a call is for, and is left for a later step.
+
+### 10.2 Why G4 waits
+
+The Google OAuth connection has one more user the plan missed: the Today rail of the Full Agent reads the next two
+days of each account's calendar through it (`sidebar/today/calendar.rs`, `Account::upcoming_events`). Taking the
+connection out as §8 says would leave the rail with no events. The rail can read the `google-calendar` skill instead,
+through the same kind of port as Connected Apps' check, but that skill was checked only on a public calendar: whether
+Calendar's agenda for embedding gives a signed-in account its own calendar is the owner's run to see. So G4 goes in two
+parts, once that run shows it does:
+
+1. The Today rail reads the agenda through the skill (a harness call with no page, as `connect::check` makes).
+2. Then the connection comes out as §8 says: the "Google API access" row, `services/google`'s data, calendar and sheets
+   parts, the Sheets provider, `Connected::Google` and its two tools, and the Gmail client's part of `google-client.md`;
+   kept tokens revoked once. The Sid Account's Google sign-in and the listener (`google/loopback.rs`, which the MCP
+   sign-in uses too) stay.
+
+Until then nothing changes for a person who connected Google that way: the row is still there, titled "Google API
+access".
 
 ## 11. For the owner to decide
 
