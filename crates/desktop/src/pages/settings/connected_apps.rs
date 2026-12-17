@@ -22,7 +22,11 @@ const CHIPS: &[(&str, &str)] = &[
 ];
 
 pub(super) fn page(url: &InternalUrl, snap: &PageSnapshot) -> String {
-    let page = connect::snapshot(&skills_on(snap), snap.connect_found.as_deref());
+    let page = connect::snapshot(
+        &skills_on(snap),
+        snap.connect_found.as_deref(),
+        &servers(snap),
+    );
     let show = shown(url);
     let count = if snap.connect_found.is_none() {
         Text::Words("Checking your sign-ins…")
@@ -59,6 +63,19 @@ fn skills_on(snap: &PageSnapshot) -> Vec<String> {
         .map(|skill| skill.name)
         .filter(|name| agent.skill_on(name, crate::sidebar::agent::on_by_default(name)))
         .map(str::to_owned)
+        .collect()
+}
+
+/// The servers the profile keeps, as the harness's page needs them.
+fn servers(snap: &PageSnapshot) -> Vec<connect::Server> {
+    snap.private_rows
+        .iter()
+        .filter(|row| row.kind == crate::private_data::RecordKind::Mcp)
+        .map(|row| connect::Server {
+            record: row.id.clone(),
+            address: row.endpoint.clone(),
+            enabled: row.enabled,
+        })
         .collect()
 }
 
@@ -147,13 +164,27 @@ fn app_row(row: &Row) -> String {
             locale::phrase("Connected · {}", &[&accounts.join(", ")]),
         ),
         State::SignedOut { .. } => ("signed-out", locale::t("Not signed in").to_owned()),
+        State::NotConnected => ("signed-out", locale::t("Not connected").to_owned()),
     };
-    let control = match &row.state {
-        State::Connected { .. } => agent_switch(row),
-        State::SignedOut { .. } => {
+    let control = match (&row.state, &row.record) {
+        (State::Connected { .. }, Some(record)) => {
+            server_switch(row, record)
+                + &super::connections::disclosure(
+                    "Disconnect",
+                    &form(
+                        "connect-remove",
+                        BACK,
+                        &hidden("record", record),
+                        "Disconnect",
+                    ),
+                )
+        }
+        (State::Connected { .. }, None) => agent_switch(row),
+        (State::SignedOut { .. }, _) => {
             form("connect-sign-in", BACK, &hidden("app", &row.id), "Sign in")
         }
-        State::Checking => String::new(),
+        (State::NotConnected, _) => form("connect-app", BACK, &hidden("app", &row.id), "Connect"),
+        (State::Checking, _) => String::new(),
     };
     format!(
         r#"<div class="row" data-library-entry><span class="app-tile" style="--tile-hue: {}">{}</span>{}<span class="app-state" data-state="{state}">{}</span><div class="form-controls">{control}</div></div>"#,
@@ -175,6 +206,18 @@ fn agent_switch(row: &Row) -> String {
         r#"<form class="inline-form" method="post" action="{}"><!--sid-form-token-->{}<button class="switch" role="switch" type="submit" name="value" value="{}" aria-label="{}" aria-checked="{}"></button></form>"#,
         esc(&action("connect-agent", BACK)),
         hidden("app", &row.id),
+        on(!row.agent),
+        esc(&locale::phrase("Let Sid's agent use {}", &[&row.title])),
+        row.agent,
+    )
+}
+
+/// The switch that lets runs use a connected app's server, or not.
+fn server_switch(row: &Row, record: &str) -> String {
+    format!(
+        r#"<form class="inline-form" method="post" action="{}"><!--sid-form-token-->{}<button class="switch" role="switch" type="submit" name="value" value="{}" aria-label="{}" aria-checked="{}"></button></form>"#,
+        esc(&action("connect-server", BACK)),
+        hidden("record", record),
         on(!row.agent),
         esc(&locale::phrase("Let Sid's agent use {}", &[&row.title])),
         row.agent,

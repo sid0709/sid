@@ -242,6 +242,7 @@ fn private(
         warning: warning.map(str::to_owned),
         older_sync_version: false,
         code,
+        endpoint: None,
     }
 }
 

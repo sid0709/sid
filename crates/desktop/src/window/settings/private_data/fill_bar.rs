@@ -263,6 +263,7 @@ mod tests {
             warning: None,
             older_sync_version: false,
             code: false,
+            endpoint: None,
         }
     }
 

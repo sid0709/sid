@@ -292,6 +292,8 @@ Built and unit tested; nothing was run in the app (the owner tries it by hand).
 | A2 | app `pages/settings/connected_apps.rs`, `pages/operations/connect.rs`, `window/settings/connections.rs`, the Korean words | committed (1.92.0) |
 | G1–G3 | harness `skillset/google_calendar.rs`, `google_drive.rs`, `google_slides.rs` and their texts; app the Korean of their lines | committed 93e8f71; app 1.93.0 |
 | M1 | app `services/mcp/oauth.rs` (and `oauth/discover.rs`), the grant kept with the server (`services/mcp.rs`), `window/settings/mcp_sign_in.rs`, tools' hints | committed (1.94.0) |
+| M2 | sid-server `web/public/oauth/client.json` | committed 5bb0204 on sid-server's branch `feat/oauth-client-document`; not deployed (the owner's yes) |
+| M3 | harness `connect/catalog.json`, `connect/catalog.rs`, the catalog's part of the page and its intents; app the rows, their buttons, servers added by address moved here | committed 6b5ee10; app 1.95.0 |
 
 Where the build differs from the plan above:
 
@@ -323,6 +325,12 @@ Where the build differs from the plan above:
   runs out, and once more when the server answers 401; a renewed token is saved with the server. Removing a server
   revokes its grant where the server offers that.
 - Each tool's `readOnlyHint` and `destructiveHint` are kept with the server; H1 hands them to the harness.
+- The catalog's sixteen apps were checked on 2026-12-17 without signing in: each server answers a request with no
+  token by 401, names its sign-in, does PKCE with S256 and registers Sid by itself. Asana, HubSpot, Box and GitHub
+  register no client by themselves, so they are not in it (a client registered by hand would bring them in: the
+  catalog has a field for one). A sign-in to each is the owner's run to try.
+- The apps that move money (Stripe, PayPal, Square) are marked in the catalog to ask about each change (H1).
+- The website keeps no callback page: the Mac's code comes back to its listener. `client.json` is all M2 adds.
 
 ## 11. For the owner to decide
 

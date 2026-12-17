@@ -68,3 +68,38 @@ fn a_form_the_page_does_not_send_changes_nothing() {
     );
     assert_eq!(effect_of("connect-other", &[("app", "gmail")]), None);
 }
+
+#[test]
+fn a_catalog_app_is_added_as_its_server_and_a_server_is_switched_or_taken_away() {
+    let Some(Effect::Connect { title, server, .. }) =
+        effect_of("connect-app", &[("app", "linear")])
+    else {
+        panic!("a connection");
+    };
+    let Some(Action::SaveMcp(added)) = service(Effect::Connect {
+        title,
+        server,
+        client: None,
+    }) else {
+        panic!("a server added");
+    };
+    assert_eq!(added.endpoint(), Some("https://mcp.linear.app/mcp"));
+    assert!(added.has_no_token(), "it signs in the way the server asks");
+    let switched = effect_of(
+        "connect-server",
+        &[("record", "AAAAAAAAAAAAAAAAAAAAAA"), ("value", "off")],
+    )
+    .and_then(service);
+    assert!(matches!(
+        switched,
+        Some(Action::SetMcpEnabled { enabled: false, .. })
+    ));
+    let removed =
+        effect_of("connect-remove", &[("record", "AAAAAAAAAAAAAAAAAAAAAA")]).and_then(service);
+    assert!(matches!(removed, Some(Action::RemoveMcp(id)) if id == "AAAAAAAAAAAAAAAAAAAAAA"));
+    assert_eq!(
+        effect_of("connect-app", &[("app", "notion")]),
+        None,
+        "Notion is a skill's"
+    );
+}

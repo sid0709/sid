@@ -66,6 +66,8 @@ pub(crate) struct Summary {
     pub older_sync_version: bool,
     /// A saved sign-in that makes verification codes.
     pub code: bool,
+    /// For a server reached over HTTP: its address.
+    pub endpoint: Option<String>,
 }
 
 impl Record {
@@ -116,6 +118,10 @@ impl Record {
             warning: None,
             older_sync_version: matches!(self, Self::Login(login) if login.older_sync_version),
             code: matches!(self, Self::Login(login) if login.totp.is_some()),
+            endpoint: match self {
+                Self::Mcp(server) => server.endpoint().map(str::to_owned),
+                _ => None,
+            },
         }
     }
 

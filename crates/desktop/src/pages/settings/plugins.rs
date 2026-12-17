@@ -9,7 +9,11 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
 <button type="button" role="tab" aria-controls="plugin-mcps" data-plugin-tab="mcps" aria-selected="false">{mcps_label}</button>
 </div></div><div id="plugin-skills" class="section" role="tabpanel" aria-label="{skills_label}">{}</div><div id="plugin-mcps" class="section" role="tabpanel" aria-label="{mcps_label}" hidden>{}</div>"#,
         skills(snap),
-        super::connections::mcp(snap),
+        card(&row_link(
+            "MCP servers",
+            "The servers you add, and the apps you connect, are in Connected Apps.",
+            "sid://settings/connected-apps",
+        )),
         plugins = esc(crate::locale::t("Plugins & MCPs")),
         skills_label = esc(crate::locale::t("Skills")),
         mcps_label = esc(crate::locale::t("MCPs")),

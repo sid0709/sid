@@ -36,7 +36,13 @@ fn signed_in() -> PageSnapshot {
 
 /// The part of the page from the app's row to the end of its controls.
 fn row_of<'a>(html: &'a str, app: &str) -> &'a str {
-    let input = format!(r#"<input type="hidden" name="app" value="{app}">"#);
+    row_with(html, "app", app)
+}
+
+/// The part of the page from the row whose form carries `name` = `value` to the end of its controls.
+fn row_with<'a>(html: &'a str, name: &str, value: &str) -> &'a str {
+    let app = value;
+    let input = format!(r#"<input type="hidden" name="{name}" value="{value}">"#);
     let at = html
         .find(&input)
         .unwrap_or_else(|| panic!("no row of {app}"));
@@ -111,4 +117,72 @@ fn the_page_is_drawn_in_korean_with_a_korean_for_every_word() {
     assert!(html.contains("Sid에서 로그인됨"));
     assert!(html.contains("연결됨 · you@example.com"));
     assert!(html.contains("8개 연결됨"));
+}
+
+/// Signed in to nothing, with a server at Linear's address that runs may not use, and one added by
+/// its own address.
+fn with_servers() -> PageSnapshot {
+    let mut snap = signed_in();
+    let server =
+        |id: &str, title: &str, endpoint: &str, enabled: bool| crate::private_data::Summary {
+            id: id.into(),
+            kind: crate::private_data::RecordKind::Mcp,
+            title: title.into(),
+            detail: "HTTP · Signed in · Enabled".into(),
+            tools: vec!["list_issues".into()],
+            tool_details: Default::default(),
+            enabled,
+            address: None,
+            warning: None,
+            older_sync_version: false,
+            code: false,
+            endpoint: Some(endpoint.into()),
+        };
+    snap.private_rows = vec![
+        server(
+            "AAAAAAAAAAAAAAAAAAAAAA",
+            "Linear",
+            "https://mcp.linear.app/mcp",
+            false,
+        ),
+        server(
+            "BBBBBBBBBBBBBBBBBBBBBB",
+            "Team tools",
+            "https://tools.example/mcp",
+            true,
+        ),
+    ];
+    snap
+}
+
+#[test]
+fn a_catalog_app_connects_and_a_connected_one_is_switched_and_disconnected() {
+    let (html, _) = drawn_in(false, || page(&url("show=developer"), &with_servers()));
+    let sentry = row_of(&html, "sentry");
+    assert!(sentry.contains("Not connected"));
+    assert!(sentry.contains("sid://settings/apply/connect-app?back=connected-apps"));
+    let (html, _) = drawn_in(false, || page(&url("show=work"), &with_servers()));
+    let linear = row_with(&html, "record", "AAAAAAAAAAAAAAAAAAAAAA");
+    assert!(linear.contains(">Connected<"));
+    assert!(linear.contains("sid://settings/apply/connect-server?back=connected-apps"));
+    assert!(
+        linear.contains(r#"aria-checked="false""#),
+        "the server is turned off"
+    );
+    assert!(html.contains("sid://settings/apply/connect-remove?back=connected-apps"));
+}
+
+#[test]
+fn the_servers_added_by_address_are_listed_apart_from_the_catalogs() {
+    let snap = with_servers();
+    let (html, _) = drawn_in(false, || super::super::connections::apps(&url(""), &snap));
+    assert!(html.contains("Your servers"));
+    assert!(html.contains("<strong>Team tools</strong>"));
+    assert!(
+        !html.contains("<strong>Linear</strong><span class=\"detail\">HTTP"),
+        "Linear's server is its app's row"
+    );
+    let (korean, missing) = drawn_in(true, || super::super::connections::apps(&url(""), &snap));
+    assert!(missing.is_empty(), "Missing translations: {missing:?}");
+    assert!(korean.contains("이슈, 프로젝트, 사이클을 다룹니다."));
 }
