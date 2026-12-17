@@ -50,6 +50,7 @@ impl Sidebar {
                 Entry::Ask(ask) => format!("- {}", ask.log_text()),
                 Entry::Offer(offer) => format!("- {}", offer.log_text()),
                 Entry::Fact(fact) => format!("- {}", fact.log_text()),
+                Entry::Remembered(memories) => format!("- {}", super::remembered::log_text(memories)),
                 Entry::Sources(pages) => {
                     let mut lines = String::from("Sources:");
                     for (label, address) in pages {

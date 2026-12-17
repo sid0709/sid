@@ -172,6 +172,9 @@ fn entries(
             Line::Sources { sources } => {
                 out.push(drew_on((key, at), sources, theme, cx).into_any_element());
             }
+            Line::Remembered { memories } => {
+                out.extend(super::remembered::remembered(key, memories, theme, cx))
+            }
             // A run's work is on its card, and how long it took is the card's too.
             Line::Step { .. } | Line::Note { .. } | Line::Resource { .. } | Line::Took { .. } => {}
         }

@@ -16,8 +16,9 @@ pub(crate) struct PageSnapshot {
     pub(super) site: SitePreferences,
     pub(super) preferences: BrowserPreferences,
     pub(super) status: Option<(String, bool)>,
-    /// The folder of the profile whose diary the Diary page reads; none in a window that keeps nothing.
-    pub(super) diary: Option<std::path::PathBuf>,
+    /// The folder of the window's profile, whose diary and Memory Vault the pages read; none in a window that keeps
+    /// nothing.
+    pub(super) folder: Option<std::path::PathBuf>,
     pub(super) google_pending: bool,
     /// What You and the Agent shows, read as a settings page is drawn; none in the search's
     /// index of the rows.
@@ -109,7 +110,7 @@ pub(super) fn snapshot(
         site: profile.site_preferences.clone(),
         preferences: profile.preferences.clone(),
         status: None,
-        diary: None,
+        folder: None,
         google_pending: false,
         agent: None,
         default_browser: None,

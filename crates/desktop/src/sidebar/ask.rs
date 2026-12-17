@@ -4,6 +4,8 @@
 
 mod cards;
 
+pub(super) use cards::remembered;
+
 use gpui::{AppContext as _, Context, Entity};
 use sid_harness::{
     learn::Proposal,

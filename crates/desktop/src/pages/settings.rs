@@ -28,6 +28,7 @@ mod languages;
 mod lasso;
 mod library;
 mod limits;
+mod memories;
 mod navigation;
 mod performance;
 mod plugins;

@@ -24,10 +24,10 @@ impl Kit {
         store.flush();
         let secrets = Secrets::default();
         secrets.set(store.allowed_secrets());
-        Self {
-            run: memory_vault::agent::read(store.directory()),
-            secrets,
-        }
+        let mut run = memory_vault::agent::read(store.directory());
+        // The person's memories go with the vault (`sid_harness::memories`), read whole.
+        run.vault.memories = sid_harness::memories::load(store.directory()).memories;
+        Self { run, secrets }
     }
 }
 
@@ -35,6 +35,7 @@ impl ProfileVault {
     /// Sends a run its kit, once the notes of an earlier Sid are in the vault.
     pub(crate) fn hand_out(&mut self, run: mpsc::Sender<Kit>, cx: &mut Context<Self>) {
         self.look_back(cx);
+        self.move_notes();
         match &mut self.earlier {
             super::Earlier::Reading(waiting) => waiting.push(run),
             _ => {

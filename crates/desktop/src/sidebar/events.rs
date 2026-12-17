@@ -87,6 +87,7 @@ impl BrowserWindow {
             ),
         }
         if finished {
+            self.remember_after_run(cx);
             self.sidebar.cleanup(&mut self.engine, &mut self.tabs);
             if full {
                 self.focus_full_prompt(window, cx);
@@ -151,6 +152,8 @@ impl BrowserWindow {
                 }
             }
             Change::Resumed => sidebar.told(),
+            Change::Remembered { memories } => sidebar.append(Entry::Remembered(memories.clone())),
+            Change::Forgotten { memory } => sidebar.forgotten(memory),
             Change::TakenOver => sidebar.append(Entry::Activity(
                 t("You have the tab. Sid waits until you give it back.").into(),
             )),

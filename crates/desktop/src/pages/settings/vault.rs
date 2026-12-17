@@ -45,14 +45,15 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         "Show in Folder"
     });
     let css = include_str!("vault.css");
+    let memories = super::memories::section(snap);
     format!(
-        r#"<style>{css}</style>
+        r#"{memories}<style>{css}</style>
 <div id="vault" data-reveal="{reveal}">
 <div class="vc-card vc-notice" data-part="notice" hidden><span class="vc-notice-icon"></span><span class="vc-notice-text"></span><button type="button" class="vc-pill">{ok}</button></div>
 <div class="vc-card">
 <div class="row vc-head">{head}<div class="vc-actions">
 <button type="button" class="vc-pill" data-part="import" aria-haspopup="menu" disabled>{import}</button>
-<button type="button" class="vc-pill" data-part="add" disabled>{add_note}</button>
+<button type="button" class="vc-pill" data-part="add" disabled hidden>{add_note}</button>
 <button type="button" class="vc-pill" data-part="analyze" title="{analyze_tip}" disabled>{analyze}</button>
 </div></div>
 <div data-part="activity" hidden></div>

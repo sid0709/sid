@@ -374,6 +374,9 @@ impl Sidebar {
                 Entry::Ask(ask) => ask.render(palette, vault, self.run.is_some(), inner, cx),
                 Entry::Offer(offer) => offer.render(palette, cx),
                 Entry::Fact(fact) => fact.render(palette, vault, self.working(), cx),
+                Entry::Remembered(memories) => {
+                    super::ask::remembered(memories, index, palette, cx)
+                }
             }
         }));
         for question in &self.questions {

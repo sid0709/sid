@@ -6,6 +6,7 @@ mod fingerprint;
 mod gestures;
 mod lasso;
 mod limits;
+mod memories;
 mod performance;
 mod private;
 mod routines;

@@ -8,6 +8,7 @@ mod composer;
 mod mission_card;
 mod missions;
 mod parts;
+mod remembered;
 mod stage;
 mod today;
 mod top_bar;

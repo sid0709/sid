@@ -64,8 +64,9 @@ impl Summaries {
 }
 
 impl BrowserWindow {
-    /// The folder of the window's profile, which keeps its diary; none for a window that keeps nothing.
-    pub(crate) fn diary_folder(&self) -> Option<PathBuf> {
+    /// The folder of the window's profile, which keeps its diary and its Memory Vault; none for a window that keeps
+    /// nothing.
+    pub(crate) fn keeping_folder(&self) -> Option<PathBuf> {
         if self.kind.is_private() {
             return None;
         }
@@ -76,7 +77,7 @@ impl BrowserWindow {
     /// Keeps an order the person gave the agent (`Effects::order`) in `mission`, in the panel or, `full`, in Full
     /// Agent.
     pub(crate) fn record_order(&mut self, text: &str, mission: &str, full: bool, cx: &mut Context<Self>) {
-        let Some(folder) = self.diary_folder() else {
+        let Some(folder) = self.keeping_folder() else {
             return;
         };
         let text = text.to_owned();
@@ -104,7 +105,7 @@ impl BrowserWindow {
     /// Has the summary model (else the driving model) write the summaries due in the profile's diary, on a thread of
     /// its own: the past days, and today as well when `with_today`. The Diary page is drawn again when one was written.
     fn summarize_diary(&mut self, with_today: bool, cx: &mut Context<Self>) {
-        let Some(folder) = self.diary_folder() else {
+        let Some(folder) = self.keeping_folder() else {
             return;
         };
         let now = local_now();
@@ -166,7 +167,7 @@ impl BrowserWindow {
 }
 
 /// The model the person chose to summarize with, else the one that drives the page, on their provider.
-fn summary_model(hub: &AgentHub) -> Result<Box<dyn Model + Send + Sync>, String> {
+pub(crate) fn summary_model(hub: &AgentHub) -> Result<Box<dyn Model + Send + Sync>, String> {
     let settings = hub.settings();
     let model = browser_core::model_id(&settings.summary).unwrap_or(settings.driving_model()).to_owned();
     Ok(Box::new(hub.provider()?.model(&model)))

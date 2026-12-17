@@ -5,6 +5,7 @@
 
 mod analysis;
 mod credentials;
+mod memories;
 mod migration;
 mod page;
 mod reader;
@@ -117,6 +118,12 @@ impl ProfileVault {
         cx.notify();
         self.pump_while_busy(cx);
         result
+    }
+
+    /// Moves the vault's open notes into the Memory Vault (`memories.rs`), as runs and the page find them.
+    pub(crate) fn move_notes(&mut self) {
+        let now = sid_harness::diary::millis(crate::window::local_now());
+        memories::move_notes(&mut self.store, &self.folder, now);
     }
 
     /// Moves the notes of an earlier Sid into the vault, once for each profile. Reading them

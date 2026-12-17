@@ -90,8 +90,9 @@ impl BrowserWindow {
 
     fn change_of(&self, event: &Event) -> Option<Change> {
         Some(match event {
-            // A window with no vault keeps nothing, and is offered nothing to keep.
-            Event::Told(Told::Proposals(_)) if !self.keeps_vault() => return None,
+            // Nothing is offered to keep: the Memory Vault's writer keeps what lasts after the run
+            // (docs/diary-memory-keys.md §5.5).
+            Event::Told(Told::Proposals(_)) => return None,
             // What the run told is the same change of the mission on every platform.
             Event::Told(told) => told.change(self.sidebar.leg()),
             Event::Finished(result) => {
@@ -143,6 +144,9 @@ impl BrowserWindow {
             None => Effects::default(),
         };
         let vault_note = kept.note;
+        if let Some(memory) = &effects.forget {
+            self.forget_memory(memory, cx);
+        }
         // An order of the person's is kept in their diary; the Full Agent gives no references.
         if let Some(order) = &effects.order {
             self.record_order(order, &mission, !with_references, cx);
@@ -235,6 +239,8 @@ impl MissionVault for Kept<'_, '_> {
         private: bool,
     ) -> Result<Option<KeptDetail>, String> {
         let kept = match &self.vault {
+            // An open answer goes to the run, and the Memory Vault's writer decides after the run what lasts of it.
+            Some(_) if !private => Ok(sid_harness::answers::answer_sent(about, question, text)),
             Some(vault) => vault.update(self.cx, |vault, cx| {
                 vault.change(cx, |store| {
                     store.answer_detail(about, question, text, private)
@@ -270,21 +276,11 @@ impl MissionVault for Kept<'_, '_> {
         }
     }
 
+    /// A Yes or No goes on with the task; the Memory Vault's writer decides after the run what lasts of it.
     fn answer_fact(&mut self, question: &str, yes: bool) -> KeptFact {
-        match &self.vault {
-            Some(vault) => {
-                let fact = vault.update(self.cx, |vault, cx| {
-                    vault.change(cx, |store| store.answer_fact(question, yes))
-                });
-                KeptFact {
-                    saved: fact.saved,
-                    message: fact.message,
-                }
-            }
-            None => KeptFact {
-                saved: String::new(),
-                message: asks::fact_message(question, yes),
-            },
+        KeptFact {
+            saved: String::new(),
+            message: asks::fact_message(question, yes),
         }
     }
 

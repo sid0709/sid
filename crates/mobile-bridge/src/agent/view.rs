@@ -391,6 +391,15 @@ fn line(line: &Line) -> MobileLine {
             millis: *millis,
             how: how_of(*how),
         },
+        // What the Memory Vault's writer changed: a note until the iPhone keeps a Memory Vault of its own.
+        Line::Remembered { memories } => MobileLine::Note {
+            text: "Memory".into(),
+            detail: memories
+                .iter()
+                .map(|memory| memory.text.clone())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        },
     }
 }
 

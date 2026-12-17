@@ -93,6 +93,7 @@ pub(crate) use settings::AliasView;
 pub(crate) use settings::PasswordAction;
 use state::visible_address;
 pub(crate) use state::{local_now, set_local_offset};
+pub(crate) use diary::summary_model;
 
 use std::{path::PathBuf, time::Duration};
 

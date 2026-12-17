@@ -12,6 +12,7 @@ mod key_card;
 mod logs;
 mod mission;
 mod reminders;
+mod remembered;
 mod saved;
 mod selection;
 mod sources;
@@ -73,6 +74,8 @@ enum Entry {
     Offer(ask::Offer),
     /// The yes or no a run stopped on.
     Fact(ask::Fact),
+    /// What the Memory Vault's writer changed after a run.
+    Remembered(Vec<sid_harness::mission::MemoryLine>),
     /// The pages an answer drew on: a label and an address each.
     Sources(Vec<(String, String)>),
     /// How long a task took, from the moment it was sent to the moment it ended, in

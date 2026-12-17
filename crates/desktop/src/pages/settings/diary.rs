@@ -13,7 +13,7 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         "What the agent saw, said and did at each step.",
         "sid://settings/system/runs",
     ));
-    let Some(folder) = snap.diary.as_ref().filter(|_| !snap.guest) else {
+    let Some(folder) = snap.folder.as_ref().filter(|_| !snap.guest) else {
         return history + &card(&row("Guest session", "Your orders are kept in regular profiles.", ""));
     };
     let days: String = diary::load(folder)

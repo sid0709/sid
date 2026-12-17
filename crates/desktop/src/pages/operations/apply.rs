@@ -7,6 +7,7 @@ impl State {
         let field = |name: &str| form.get(name).map_or("", |value| value.as_ref());
         let value = field("value");
         let command = match (action, value) {
+            (name, _) if name.starts_with("memory-") => return self.change_memories(name, form),
             (name, value) if name.starts_with("ip-protection-") && !self.snapshot.guest => {
                 let Some(action) = crate::app::ip_protection::Action::parse(name, value) else {
                     return false;
@@ -399,7 +400,7 @@ impl State {
             ("reset-shortcuts", "confirm") => Operation::ResetShortcuts,
             // The page draws the diary from its file, so the day goes before the page comes back.
             ("diary-delete", day) if is_day(day) => {
-                let Some(folder) = &self.snapshot.diary else {
+                let Some(folder) = &self.snapshot.folder else {
                     return false;
                 };
                 if let Err(error) = sid_harness::diary::delete_day(folder, day) {

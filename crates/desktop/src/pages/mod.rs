@@ -165,7 +165,7 @@ impl Pages {
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
             let vault = state.snapshot.vault.take();
-            let diary = state.snapshot.diary.take();
+            let folder = state.snapshot.folder.take();
             let tasks = std::mem::take(&mut state.snapshot.tasks);
             let tasks_at = state.snapshot.tasks_at;
             let web_risk = state.snapshot.web_risk.take();
@@ -180,7 +180,7 @@ impl Pages {
             state.snapshot.status = status;
             state.snapshot.private_rows = records;
             state.snapshot.vault = vault;
-            state.snapshot.diary = diary;
+            state.snapshot.folder = folder;
             state.snapshot.tasks = tasks;
             state.snapshot.tasks_at = tasks_at;
             state.snapshot.web_risk = web_risk;
@@ -295,9 +295,9 @@ impl Pages {
         self.lock().snapshot.vault = vault;
     }
 
-    /// The folder of the profile whose diary the Diary page reads.
-    pub(crate) fn set_diary(&self, folder: Option<std::path::PathBuf>) {
-        self.lock().snapshot.diary = folder;
+    /// The folder of the window's profile, whose diary and Memory Vault the pages read.
+    pub(crate) fn set_folder(&self, folder: Option<std::path::PathBuf>) {
+        self.lock().snapshot.folder = folder;
     }
 
     /// Whether the Diary page was asked for since this was last called.
