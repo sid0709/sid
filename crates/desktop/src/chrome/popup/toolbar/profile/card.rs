@@ -127,10 +127,11 @@ fn mark(id: Option<u64>, name: &str, palette: Palette, cx: &gpui::App) -> Div {
     } else {
         rgba(0xFFFFFFE6)
     };
+    // The canvas's numbers (`0 6px 16px`), so the blur goes in as the deviation GPUI takes.
     let shadow = |color: gpui::Rgba, y: f32, blur: f32, spread: f32| BoxShadow {
         color: color.into(),
         offset: point(px(0.), px(y)),
-        blur_radius: px(blur),
+        blur_radius: design_tokens::blur_radius(blur),
         spread_radius: px(spread),
     };
     profile_avatar(64., 22., id, name, cx)
