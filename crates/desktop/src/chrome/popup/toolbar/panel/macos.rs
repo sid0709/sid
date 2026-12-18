@@ -15,7 +15,7 @@ use objc::{
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-use super::Spot;
+use super::place::{Screen, Spot};
 
 /// `NSWindowCollectionBehaviorTransient`, `IgnoresCycle` and `FullScreenAuxiliary`: the panel
 /// stays out of Mission Control and of ⌘` and may show over a window in full screen.
@@ -37,8 +37,8 @@ fn ns_window(window: &Window) -> Option<id> {
 }
 
 /// Where the point `x`, `y` of the window (from its top left, in points) is on the screen, in
-/// AppKit's points, and the bottom of the room windows may use on the screen it is on.
-pub(super) fn to_screen(window: &Window, x: f32, y: f32) -> Option<(f64, f64, f64)> {
+/// AppKit's points, and the room windows may use on the screen it is on.
+pub(super) fn to_screen(window: &Window, x: f32, y: f32) -> Option<(f64, f64, Screen)> {
     let view = view(window)?;
     // SAFETY: GPUI's view and its window, live on the main thread; the rectangles are values.
     unsafe {
@@ -60,13 +60,13 @@ pub(super) fn to_screen(window: &Window, x: f32, y: f32) -> Option<(f64, f64, f6
         let in_window: NSRect = msg_send![view, convertRect: in_view toView: nil];
         let on_screen: NSRect = msg_send![ns_window, convertRectToScreen: in_window];
         let point = on_screen.origin;
-        Some((point.x, point.y, bottom_of_screen(point, ns_window)))
+        Some((point.x, point.y, free_part(point, ns_window)))
     }
 }
 
-/// The bottom of the visible part of the screen `point` is on, above the Dock; of the
+/// The visible part of the screen `point` is on, without the menu bar and the Dock; of the
 /// window's screen if the point is on none.
-unsafe fn bottom_of_screen(point: NSPoint, ns_window: id) -> f64 {
+unsafe fn free_part(point: NSPoint, ns_window: id) -> Screen {
     unsafe {
         let screens: id = msg_send![class!(NSScreen), screens];
         let count: usize = msg_send![screens, count];
@@ -84,10 +84,21 @@ unsafe fn bottom_of_screen(point: NSPoint, ns_window: id) -> f64 {
             }
         }
         if chosen.is_null() {
-            return point.y - 600.;
+            // No screen is known: room enough for a menu under the point, and none to the sides.
+            return Screen {
+                left: point.x - 4000.,
+                right: point.x + 4000.,
+                bottom: point.y - 1000.,
+                top: point.y + 1000.,
+            };
         }
         let visible: NSRect = msg_send![chosen, visibleFrame];
-        visible.origin.y
+        Screen {
+            left: visible.origin.x,
+            right: visible.origin.x + visible.size.width,
+            bottom: visible.origin.y,
+            top: visible.origin.y + visible.size.height,
+        }
     }
 }
 

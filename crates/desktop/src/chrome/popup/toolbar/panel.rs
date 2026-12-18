@@ -7,6 +7,10 @@
 //! the key window, and the menu's handlers run in the browser window ([`super::listen`]). Each
 //! time the browser window draws it says what the panel shows and where ([`MenuPanels::sync`]);
 //! the panel measures the menu and takes its height.
+//!
+//! Where the screen leaves less room under the button than the menu is tall, the menu stands
+//! higher up, as Chrome's does, and scrolls only where it is taller than the whole screen
+//! ([`place`]).
 
 use std::{cell::Cell, rc::Rc};
 
@@ -16,63 +20,9 @@ use gpui::{
     point, prelude::*, px, rgb, size,
 };
 
-use design_tokens::popup as measure;
-
 use super::Placement;
 use crate::{chrome::popup::Popup, window::BrowserWindow};
-
-/// The room above, beside and under the menu for the shadow the panel draws round it. Above is
-/// only the gap to the menu's button: the panel stays under the toolbar and never covers a button.
-/// The shadow of the canvas's menus reaches 40 points to the sides and 60 below.
-const ABOVE: f32 = measure::GAP;
-const SIDE: f32 = 44.;
-const BELOW: f32 = 64.;
-/// How near the bottom of the screen the menu's own bottom edge may come.
-const MARGIN: f32 = 16.;
-/// The least height a menu is given under its button where the screen leaves less: it scrolls.
-const LEAST_ROOM: f32 = 160.;
-
-/// What a browser window asks its panel to show, and where.
-#[derive(Clone, Copy, PartialEq)]
-struct Request {
-    popup: Popup,
-    /// The menu's width.
-    width: f32,
-    /// The panel's top left corner on the screen, in AppKit's points from the bottom left of the
-    /// primary screen.
-    left: f64,
-    top: f64,
-    /// The most height the menu may take before it scrolls: down to the bottom of the screen,
-    /// above the Dock.
-    room: f32,
-    /// How far the screen's visible part reaches under the panel's top edge, down to the Dock.
-    span: f64,
-}
-
-impl Request {
-    /// Where the panel goes for a menu `height` high. It never reaches under the bottom of the
-    /// screen's visible part: a window that does is moved up by the system until it does not,
-    /// and the panel then covers the buttons the menu hangs from.
-    fn spot(&self, height: f32) -> Spot {
-        let least = f64::from(ABOVE + LEAST_ROOM);
-        Spot {
-            left: self.left,
-            top: self.top,
-            width: f64::from(self.width + 2. * SIDE),
-            height: f64::from(ABOVE + height + BELOW).min(self.span.max(least)),
-        }
-    }
-}
-
-/// Where a panel is put on the screen, in AppKit's points.
-#[derive(Clone, Copy, PartialEq, Debug)]
-struct Spot {
-    left: f64,
-    /// The panel's top edge, which stays under the button whatever the menu's height.
-    top: f64,
-    width: f64,
-    height: f64,
-}
+use place::{ABOVE, Request, SIDE, Spot};
 
 /// A browser window's panel for its toolbar menus.
 #[derive(Default)]
@@ -133,20 +83,20 @@ impl MenuPanels {
     }
 }
 
-/// Where the panel goes for the menu at `placement` in `window`, and how much room the screen
-/// leaves under it; None if the window's place on the screen cannot be read.
+/// Where the card of the menu at `placement` in `window` stands under its button on the screen,
+/// and what the screen leaves free round it; None if the window's place on the screen cannot be
+/// read. The screen is the one the card's right edge is on, where the menu's button is: a window
+/// across two screens opens its menus on the screen of the button.
 fn request(popup: Popup, placement: Placement, window: &Window) -> Option<Request> {
-    let (left, top, bottom) =
-        macos::to_screen(window, placement.left - SIDE, placement.top - ABOVE)?;
-    let room = ((top - bottom) as f32 - ABOVE - MARGIN).max(LEAST_ROOM);
-    Some(Request {
+    let inside = placement.width - 1.;
+    let (right, top, screen) = macos::to_screen(window, placement.left + inside, placement.top)?;
+    Some(Request::new(
         popup,
-        width: placement.width,
-        left: left.round(),
-        top: top.round(),
-        room,
-        span: top.round() - bottom.round(),
-    })
+        placement.width,
+        right - f64::from(inside),
+        top,
+        screen,
+    ))
 }
 
 fn open(browser: WeakEntity<BrowserWindow>, host: AnyWindowHandle, cx: &mut App) {
@@ -161,7 +111,7 @@ fn open(browser: WeakEntity<BrowserWindow>, host: AnyWindowHandle, cx: &mut App)
     let Some(request) = request else {
         return;
     };
-    let spot = request.spot(request.room);
+    let spot = request.spot(request.room());
     let options = WindowOptions {
         // Where it goes is set once its menu is measured (`MenuPanel::render`); it is shown then.
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -286,7 +236,7 @@ impl Render for MenuPanel {
                     .child(crate::chrome::popup::look::lifted(
                         request.popup,
                         palette,
-                        Some(request.room),
+                        Some(request.room()),
                         [menu],
                     ))
                     .child(
@@ -310,66 +260,4 @@ impl Render for MenuPanel {
 }
 
 mod macos;
-
-#[cfg(test)]
-mod tests {
-    use super::{ABOVE, BELOW, LEAST_ROOM, MARGIN, Request, SIDE, Spot};
-    use crate::chrome::popup::Popup;
-
-    #[test]
-    fn the_panel_keeps_its_top_under_the_button_and_takes_the_menus_height() {
-        let request = Request {
-            popup: Popup::More,
-            width: 300.,
-            left: 1000.,
-            top: 800.,
-            room: 600.,
-            span: 5000.,
-        };
-        let short = request.spot(200.);
-        let tall = request.spot(900.);
-        assert_eq!(short.top, tall.top);
-        assert_eq!(short.left, tall.left);
-        assert_eq!(short.width, f64::from(300. + 2. * SIDE));
-        assert_eq!(
-            short,
-            Spot {
-                left: 1000.,
-                top: 800.,
-                width: f64::from(300. + 2. * SIDE),
-                height: f64::from(ABOVE + 200. + BELOW),
-            }
-        );
-        assert_eq!(tall.height, f64::from(ABOVE + 900. + BELOW));
-    }
-
-    /// A menu as tall as the screen leaves room for, which then scrolls, once had a panel that
-    /// reached under the Dock by what the shadow takes below the card: the system moved such a
-    /// window up, over the buttons the menu hangs from. The panel now ends where the screen's
-    /// visible part does, however tall the menu is.
-    #[test]
-    fn the_panel_never_reaches_under_the_bottom_of_the_screen() {
-        let span = 700.;
-        let request = Request {
-            popup: Popup::More,
-            width: 288.,
-            left: 1000.,
-            top: 800.,
-            // What `request` gives a menu under a button with 700 points of screen below it.
-            room: span as f32 - ABOVE - MARGIN,
-            span,
-        };
-        let spot = request.spot(request.room);
-        assert!(spot.top - spot.height >= request.top - span);
-        assert_eq!(spot.height, span);
-        // A menu that fits with its shadow keeps the room for it.
-        let short = request.spot(300.);
-        assert_eq!(short.height, f64::from(ABOVE + 300. + BELOW));
-        // Where the screen leaves almost nothing, the least room is still given.
-        let cramped = Request {
-            span: 40.,
-            ..request
-        };
-        assert_eq!(cramped.spot(1000.).height, f64::from(ABOVE + LEAST_ROOM));
-    }
-}
+mod place;

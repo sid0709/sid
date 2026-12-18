@@ -27,7 +27,8 @@ pub(super) use shields::shields;
 use std::cell::Cell;
 
 use gpui::{
-    AnyWindowHandle, App, Context, MouseButton, MouseDownEvent, Window, div, prelude::*, px,
+    AnyWindowHandle, App, Context, Corner, MouseButton, MouseDownEvent, Window, anchored, div,
+    point, prelude::*, px,
 };
 
 use design_tokens::popup as measure;
@@ -195,8 +196,10 @@ fn close_when_pressed_outside(
     })
 }
 
-/// A toolbar menu drawn in the window, which cuts it off at its bottom edge: where no panel is
-/// made for it.
+/// A toolbar menu drawn in the window, where no panel is made for it. The window's bottom edge
+/// would cut it off, so it stands higher up where it must, as the panel's menu does on a screen
+/// (the window moves it in as far as it must to show all of it), and scrolls only where it is
+/// taller than the window.
 pub(crate) fn overlay(
     browser: &BrowserWindow,
     popup: Popup,
@@ -207,26 +210,29 @@ pub(crate) fn overlay(
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
     let placement = placement(browser, popup, page_right, layout);
-    let menu_height = (height - placement.top - 8.).max(20.);
-    div()
-        .id("toolbar-popup-overlay")
-        .absolute()
-        .top(px(placement.top))
-        .left(px(placement.left))
-        .w(px(placement.width))
-        .on_mouse_down_out(close_when_pressed_outside(popup, placement, cx))
-        .child(super::look::lifted(
-            popup,
-            palette,
-            Some(menu_height),
-            [
-                browser
-                    .viewport
-                    .capture_overlay(super::corner(popup) as i32)
-                    .into_any_element(),
-                super::panel(browser, popup, palette, None, cx).into_any_element(),
-            ],
-        ))
+    let menu_height = (height - 16.).max(20.);
+    anchored()
+        .position(point(px(placement.left), px(placement.top)))
+        .anchor(Corner::TopLeft)
+        .snap_to_window_with_margin(px(8.))
+        .child(
+            div()
+                .id("toolbar-popup-overlay")
+                .w(px(placement.width))
+                .on_mouse_down_out(close_when_pressed_outside(popup, placement, cx))
+                .child(super::look::lifted(
+                    popup,
+                    palette,
+                    Some(menu_height),
+                    [
+                        browser
+                            .viewport
+                            .capture_overlay(super::corner(popup) as i32)
+                            .into_any_element(),
+                        super::panel(browser, popup, palette, None, cx).into_any_element(),
+                    ],
+                )),
+        )
 }
 
 /// What stays in the window of a toolbar menu drawn in a panel of its own: it closes the menu
