@@ -53,7 +53,7 @@ fn an_address_of_settings_names_the_section_drawn_here() {
         Some(Section::Privacy)
     );
     // A section not drawn here yet stays the page's.
-    assert_eq!(Section::of("sid://settings/autofill"), None);
+    assert_eq!(Section::of("sid://settings/help"), None);
     assert_eq!(Section::of("sid://settings"), None);
     assert_eq!(Section::of("https://example.com/downloads"), None);
     assert!(Section::Downloads.entry().is_some());
@@ -206,6 +206,8 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::Reset,
         Section::Profiles,
         Section::Keys,
+        Section::SignIn,
+        Section::Autofill,
         Section::Gestures,
         Section::Accessibility,
         Section::System,

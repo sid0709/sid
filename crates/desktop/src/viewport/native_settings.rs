@@ -9,6 +9,7 @@
 
 mod accessibility;
 mod appearance;
+mod autofill;
 mod choices;
 mod content;
 mod content_site;
@@ -62,6 +63,8 @@ pub(crate) enum Section {
     Reset,
     Profiles,
     Keys,
+    SignIn,
+    Autofill,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -98,6 +101,8 @@ impl Section {
             "tor" => Some(Self::Tor),
             "profiles" => Some(Self::Profiles),
             "keys" => Some(Self::Keys),
+            "sign-in" | "signin" => Some(Self::SignIn),
+            "autofill" => Some(Self::Autofill),
             "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
@@ -122,6 +127,8 @@ impl Section {
             Self::Tor => "tor",
             Self::Profiles => "profiles",
             Self::Keys => "keys",
+            Self::SignIn => "sign-in",
+            Self::Autofill => "autofill",
             Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
@@ -186,6 +193,8 @@ pub(super) fn render(
             Section::Tor => tor::render(snap, &look, cx),
             Section::Profiles => profiles::render(snap, &look, cx),
             Section::Keys => keys::render(snap, &look, cx),
+            Section::SignIn => autofill::sign_in(snap, &look, cx),
+            Section::Autofill => autofill::autofill(snap, &look, cx),
             Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
@@ -202,6 +211,7 @@ pub(super) fn render(
             Section::Tor => tor::sheet(&look, cx),
             Section::Profiles => profiles::sheet(&look, cx),
             Section::Keys => keys::sheet(snap, &look, cx),
+            Section::SignIn | Section::Autofill => autofill::sheet(snap, &look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };

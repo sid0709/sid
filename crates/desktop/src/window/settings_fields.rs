@@ -37,6 +37,7 @@ pub(crate) fn is_secret(form: &str, name: &str) -> bool {
     matches!(name, "key" | "password" | "passphrase")
         || name.ends_with("-key")
         || (form == "key-add" && matches!(name, "value" | "number" | "expiry" | "cvc"))
+        || (form == "private-save" && matches!(name, "number" | "totp"))
 }
 
 impl SettingsFields {
