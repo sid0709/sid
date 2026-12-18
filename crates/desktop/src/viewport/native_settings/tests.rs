@@ -220,6 +220,7 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::Extensions,
         Section::About,
         Section::Highlights,
+        Section::Collections,
         Section::Gestures,
         Section::Accessibility,
         Section::System,

@@ -2,7 +2,7 @@
 //! of what a change did: the canvas's `max-width: 820px; padding: 28px 40px 64px` column.
 
 use design_tokens::{group, notice, page, radius, text};
-use gpui::{AnyElement, App, ElementId, SharedString, Window, div, prelude::*};
+use gpui::{AnyElement, App, Div, ElementId, SharedString, Stateful, Window, div, prelude::*};
 
 use crate::Ui;
 
@@ -120,7 +120,11 @@ pub struct Group {
     title: SharedString,
     line: Option<SharedString>,
     card: AnyElement,
+    handle: Option<(ElementId, Handle)>,
 }
+
+/// What a group's head is made into, given an id of its own.
+type Handle = Box<dyn FnOnce(Stateful<Div>) -> Stateful<Div>>;
 
 impl Group {
     pub fn new(ui: Ui, title: impl Into<SharedString>, card: impl IntoElement) -> Self {
@@ -129,7 +133,19 @@ impl Group {
             title: title.into(),
             line: None,
             card: card.into_any_element(),
+            handle: None,
         }
+    }
+
+    /// The head is something to hold the group by, such as to drag it to another place: what
+    /// `make` makes of it, given the id `id`.
+    pub fn handle(
+        mut self,
+        id: impl Into<ElementId>,
+        make: impl FnOnce(Stateful<Div>) -> Stateful<Div> + 'static,
+    ) -> Self {
+        self.handle = Some((id.into(), Box::new(make)));
+        self
     }
 
     pub fn line(mut self, line: impl Into<SharedString>) -> Self {
@@ -141,38 +157,41 @@ impl Group {
 
 impl RenderOnce for Group {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let head = div()
+            .px(group::INSET)
+            .flex()
+            .flex_col()
+            .gap(group::HEAD_GAP)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .text_size(text::LEAD.size)
+                    .line_height(text::LEAD.line_height)
+                    .font_weight(text::SEMIBOLD)
+                    .child(self.title),
+            )
+            .when_some(self.line, |head, line| {
+                head.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .text_size(text::DETAIL.size)
+                        .line_height(text::DETAIL.line_height)
+                        .text_color(self.ui.tk.ink_secondary)
+                        .child(line),
+                )
+            });
+        let head = match self.handle {
+            Some((id, make)) => make(head.id(id)).into_any_element(),
+            None => head.into_any_element(),
+        };
         div()
             .flex()
             .flex_col()
             .gap(group::GAP)
             .mt(group::TOP)
-            .child(
-                div()
-                    .px(group::INSET)
-                    .flex()
-                    .flex_col()
-                    .gap(group::HEAD_GAP)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .text_size(text::LEAD.size)
-                            .line_height(text::LEAD.line_height)
-                            .font_weight(text::SEMIBOLD)
-                            .child(self.title),
-                    )
-                    .when_some(self.line, |head, line| {
-                        head.child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .text_size(text::DETAIL.size)
-                                .line_height(text::DETAIL.line_height)
-                                .text_color(self.ui.tk.ink_secondary)
-                                .child(line),
-                        )
-                    }),
-            )
+            .child(head)
             .child(self.card)
     }
 }

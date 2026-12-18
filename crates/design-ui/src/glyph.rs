@@ -66,6 +66,7 @@ pub fn glyph(name: &str) -> Option<String> {
         ),
         "chevron-right" => ("2.4", r#"<path d="M9 6l6 6-6 6"/>"#),
         "chevron-down" => ("2.4", r#"<path d="M6 9l6 6 6-6"/>"#),
+        "chevron-up" => ("2.4", r#"<path d="M6 15l6-6 6 6"/>"#),
         "check" => ("2.4", r#"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#),
         "minus" => ("2.4", r#"<path d="M5 12h14"/>"#),
         "star" => (

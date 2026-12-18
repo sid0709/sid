@@ -56,7 +56,7 @@ pub use motion::{reduced_motion, set_reduced_motion};
 pub use nav::{NavItem, NavLabel};
 pub use page::{Group, Notice, Page, SectionHead};
 pub use sheet::Sheet;
-pub use surface::{Card, Row, Value};
+pub use surface::{Card, Detail, LinkLine, Quote, Row, Value};
 pub use switch::Switch;
 pub use tile::Monogram;
 

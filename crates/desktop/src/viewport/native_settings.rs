@@ -15,6 +15,7 @@ mod annotations;
 mod appearance;
 mod autofill;
 mod choices;
+mod collections;
 mod command_line;
 mod connected_apps;
 mod content;
@@ -89,6 +90,7 @@ pub(crate) enum Section {
     Extensions,
     About,
     Highlights,
+    Collections,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -140,6 +142,7 @@ impl Section {
             // Its credits stay the page's own (`help/credits`).
             "help" => Some(Self::About),
             "annotations" => Some(Self::Highlights),
+            "collections" => Some(Self::Collections),
             "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
@@ -178,6 +181,7 @@ impl Section {
             Self::Extensions => "extensions",
             Self::About => "help",
             Self::Highlights => "annotations",
+            Self::Collections => "collections",
             Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
@@ -259,6 +263,7 @@ pub(super) fn render(
             Section::Extensions => extensions::render(snap, &look, cx),
             Section::About => about::render(snap, &look, cx),
             Section::Highlights => annotations::render(snap, &look, cx),
+            Section::Collections => collections::render(snap, &look, cx),
             Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
@@ -285,6 +290,7 @@ pub(super) fn render(
             Section::ConnectedApps => connected_apps::sheet(snap, &look, cx),
             Section::Lasso => lasso::sheet(snap, &look, cx),
             Section::Highlights => annotations::sheet(snap, &look, cx),
+            Section::Collections => collections::sheet(snap, &look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };

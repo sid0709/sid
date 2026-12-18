@@ -253,3 +253,19 @@ pub mod tile {
     pub const SATURATION: f32 = 0.52;
     pub const LIGHTNESS: f32 = 0.46;
 }
+
+/// A passage quoted from a page: the bar that sets it off, and the room after the bar.
+pub mod quote {
+    use gpui::{Pixels, px};
+
+    pub const BAR: Pixels = px(3.);
+    pub const PAD: Pixels = px(10.);
+}
+
+/// What follows the pointer while a row or a group is dragged to another place: its name on a
+/// card this wide.
+pub mod dragged {
+    use gpui::{Pixels, px};
+
+    pub const WIDTH: Pixels = px(360.);
+}

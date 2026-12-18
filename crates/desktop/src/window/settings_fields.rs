@@ -41,7 +41,8 @@ pub(crate) fn lines_of(form: &str, name: &str) -> Option<usize> {
         ("memory-edit" | "memory-add", "text") => Some(4),
         ("lasso-save-shortcut", "value")
         | ("annotation-edit", "note")
-        | ("service-mcp-call", "arguments") => Some(4),
+        | ("service-mcp-call", "arguments")
+        | ("collection-item-edit", "note") => Some(4),
         ("schedule-save", "sites") => Some(3),
         _ => None,
     }
