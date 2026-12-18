@@ -1,8 +1,9 @@
 //! Signing Sid in to a server (MCP's authorization, protocol 2025-11-25; docs/connected-apps.md
 //! §7.1). A server that answers a request with no token by 401 names where its sign-in is
-//! (`discover.rs`). Sid registers itself there: by its client ID metadata document when the server
-//! takes one and Sid's is on its website, else dynamically (RFC 7591), else with a client
-//! registered for it once by hand. The person signs in on the server's page in a Sid tab (PKCE
+//! (`discover.rs`). Sid registers itself there: dynamically (RFC 7591), with the listener's exact
+//! address; else, when the server registers no client or refuses Sid, by its client ID metadata
+//! document when the server takes one and Sid's is on its website; else with a client registered
+//! for it once by hand. The person signs in on the server's page in a Sid tab (PKCE
 //! S256, a `state`, the server as `resource`, RFC 8707), and the code comes back to a listener of
 //! Sid's on this computer, as Google's sign-in does (`google::loopback`), so it never leaves the
 //! Mac. The tokens are kept with the server in the profile's private store; the access token is
@@ -211,22 +212,42 @@ fn authorization_url(
     url.into()
 }
 
-/// Sid's id with the server: its document's address when the server takes one and the document is
-/// on Sid's website (`ready`, asked only then), else one the server registers now, else the one
-/// registered by hand.
+/// Sid's id with the server: one the server registers now, with the listener's exact `redirect`
+/// (whatever its port, so that no server has to allow another port); else its document's address,
+/// when the server takes one and the document is on Sid's website (`ready`, asked only then); else
+/// the one registered by hand. A server that refuses to register Sid, and has no other way, says
+/// why.
 fn register(
     metadata: &Metadata,
     redirect: &str,
     registered: Option<&str>,
     ready: impl FnOnce() -> bool,
 ) -> Result<Client, String> {
+    let refused = match &metadata.registration_endpoint {
+        Some(endpoint) => match register_dynamically(endpoint, redirect) {
+            Ok(client) => return Ok(client),
+            Err(error) => Some(error),
+        },
+        None => None,
+    };
     if metadata.id_documents && ready() {
         return Ok(Client {
             id: CLIENT_ID_DOCUMENT.into(),
             secret: None,
         });
     }
-    if let Some(endpoint) = &metadata.registration_endpoint {
+    if let Some(id) = registered.filter(|id| !id.is_empty()) {
+        return Ok(Client {
+            id: id.to_owned(),
+            secret: None,
+        });
+    }
+    Err(refused.unwrap_or_else(|| "The server's sign-in registers no new apps: it needs a client registered for Sid by hand, or a key.".into()))
+}
+
+/// Registers Sid with the server's sign-in now (RFC 7591), as a public client with this redirect.
+fn register_dynamically(endpoint: &str, redirect: &str) -> Result<Client, String> {
+    {
         let request = json!({
             "client_name": "Sid",
             "client_uri": "https://helpmesid.com",
@@ -262,18 +283,11 @@ fn register(
             .as_str()
             .filter(|secret| !secret.is_empty())
             .map(|secret| Zeroizing::new(secret.to_owned()));
-        return Ok(Client {
+        Ok(Client {
             id: id.to_owned(),
             secret,
-        });
+        })
     }
-    if let Some(id) = registered.filter(|id| !id.is_empty()) {
-        return Ok(Client {
-            id: id.to_owned(),
-            secret: None,
-        });
-    }
-    Err("The server's sign-in registers no new apps: it needs a client registered for Sid by hand, or a key.".into())
 }
 
 /// Whether Sid's client ID metadata document is on its website, with this computer's redirect

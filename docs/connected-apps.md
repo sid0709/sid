@@ -196,10 +196,13 @@ This runs in the app's MCP client (`services/mcp`), for an app of the catalog or
 1. The first request goes without a token and gets a 401. Its `WWW-Authenticate` header names the server's
    protected-resource metadata (RFC 9728), which names the authorization server. That server's metadata (RFC 8414, or
    OpenID's) gives its endpoints.
-2. Registration uses the first of these that the server supports:
-   - **Client ID metadata document.** Sid's id is `https://helpmesid.com/oauth/client.json`, a file on Sid's website:
-     its name, logo and redirect addresses, and `token_endpoint_auth_method: none`. Nothing is registered anywhere.
-   - **Dynamic registration** (RFC 7591). The client it registers is kept for that server in the private store.
+2. Registration uses the first of these that the server supports (the order the owner chose on 2026-12-18):
+   - **Dynamic registration** (RFC 7591), with the listener's exact address, port and all, so that no server has to
+     let the port change. The client it registers is kept for that server in the private store.
+   - **Client ID metadata document**, for a server that registers no client, or refused to register Sid. Sid's id is
+     `https://helpmesid.com/oauth/client.json`, a file on Sid's website: its name, its policy and terms, its redirect
+     address with no port (`http://127.0.0.1/callback`, which RFC 8252 lets any port match), and
+     `token_endpoint_auth_method: none`. Nothing is registered anywhere.
    - **A client registered once by hand** at the vendor (free, and not a contract), with its id in the catalog entry.
    - **A key** that the person pastes, for an app that takes one. It is kept with the server, as today's bearer token
      is.
@@ -323,6 +326,9 @@ Where the build differs from the plan above:
   address would have sent it there first. The server's sign-in page still opens in a Sid tab, and closing the tab gives
   the sign-in up. Sid's client ID metadata document lists that address, and is used only when a server takes such
   documents and the document is on the website; otherwise Sid registers dynamically, with the listener's exact address.
+- Since 2026-12-18 Sid registers dynamically first, and uses its client ID metadata document only with a server that
+  registers no client or refuses Sid (§7.1 step 2, the owner's choice once the document was up): a server that matched
+  the listener's address port and all would have refused the document's address.
 - A server added by its address with no key is asked first whether it wants a sign-in: one that answers 401 is signed
   in to in a tab, and kept with its grant; one that answers is kept as before. A tool call renews an access token that
   runs out, and once more when the server answers 401; a renewed token is saved with the server. Removing a server
