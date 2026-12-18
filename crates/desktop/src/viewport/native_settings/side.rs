@@ -2,7 +2,7 @@
 //! typed in the search narrows the list to the sections whose names and words have all of it, as
 //! the page's search finds them.
 
-use design_tokens::{Tokens, text};
+use design_tokens::{Tokens, nav, text};
 use gpui::{Context, Focusable as _, FontWeight, Window, div, prelude::*, px};
 
 use super::{Section, parts};
@@ -28,15 +28,14 @@ pub(super) fn render(
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
-        .px(px(14.))
-        .pb(px(24.))
+        .px(nav::PAD_X)
+        .pb(nav::PAD_BOTTOM)
         .flex()
         .flex_col()
-        .gap(px(2.));
+        .gap(nav::GAP);
     let mut index: usize = 0;
     for (number, (group, entries)) in matching(&query).into_iter().enumerate() {
-        list = list
-            .child(parts::group_label(tk, t(group)).when(number == 0, |label| label.pt(px(4.))));
+        list = list.child(parts::group_label(tk, t(group), number == 0));
         for entry in entries {
             let address = entry.href();
             // While a search is typed, the list is what it found: no section in it is the one shown.
@@ -55,23 +54,24 @@ pub(super) fn render(
         }
     }
     div()
-        .w(px(250.))
+        .relative()
+        .w(nav::WIDTH)
         .h_full()
         .flex_none()
         .flex()
         .flex_col()
-        .border_r_1()
-        .border_color(tk.hairline)
         .child(
             div()
                 .flex_none()
-                .px(px(14.))
-                .pt(px(24.))
-                .pb(px(10.))
+                .px(nav::PAD_X)
+                .pt(nav::PAD_TOP)
+                .pb(nav::SEARCH_BOTTOM)
+                .flex()
+                .flex_col()
                 .child(
                     div()
-                        .px(px(10.))
-                        .pb(px(12.))
+                        .px(nav::TITLE_PAD_X)
+                        .pb(nav::TITLE_PAD_BOTTOM)
                         .text_size(text::DISPLAY.size)
                         .line_height(text::DISPLAY.line_height)
                         .font_weight(text::SEMIBOLD)
@@ -92,6 +92,17 @@ pub(super) fn render(
                 ),
         )
         .child(list)
+        // The column's edge: a hairline over its right side, which takes no room, as the canvas's
+        // inset shadow.
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right_0()
+                .w(px(1.))
+                .bg(tk.hairline),
+        )
 }
 
 /// The groups of sections with the sections in them whose names and words have every word of

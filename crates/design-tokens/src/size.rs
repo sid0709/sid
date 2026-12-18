@@ -1,0 +1,155 @@
+//! Sizes and spaces, as the canvas lays its parts out: a page and its sections, a card's rows,
+//! the controls in them, a group's heading, the list of sections beside a page, a menu, a sheet, a
+//! keycap and the notice over a page. The parts in `design-ui` take every size from here.
+
+/// A page: a column of sections at most this wide, in from the window's edges.
+pub mod page {
+    use gpui::{Pixels, px};
+
+    pub const MAX_WIDTH: Pixels = px(820.);
+    pub const PAD_TOP: Pixels = px(28.);
+    pub const PAD_X: Pixels = px(40.);
+    pub const PAD_BOTTOM: Pixels = px(64.);
+    /// From a section's head to its first card, and between its cards.
+    pub const GAP: Pixels = px(12.);
+    /// Between a section's title and the line under it.
+    pub const HEAD_GAP: Pixels = px(4.);
+}
+
+/// A row of a card: its words on the left, its controls on the right, a hairline under it.
+pub mod row {
+    use gpui::{Pixels, px};
+
+    pub const PAD_X: Pixels = px(18.);
+    pub const PAD_Y: Pixels = px(14.);
+    /// Between the words and the controls.
+    pub const GAP: Pixels = px(14.);
+    /// Between two controls.
+    pub const CONTROL_GAP: Pixels = px(8.);
+    /// Between a row's label and its detail.
+    pub const TEXT_GAP: Pixels = px(2.);
+}
+
+/// A group of rows under a heading of its own, inside a section.
+pub mod group {
+    use gpui::{Pixels, px};
+
+    /// Above the group's heading, more than between two cards.
+    pub const TOP: Pixels = px(16.);
+    /// From the heading to the card.
+    pub const GAP: Pixels = px(10.);
+    /// Between the heading and the line under it.
+    pub const HEAD_GAP: Pixels = px(2.);
+    /// The heading's words, in from the card's edge.
+    pub const INSET: Pixels = px(2.);
+}
+
+/// The controls of a row: a pill button, a chip, a link, a field and a round icon button.
+pub mod control {
+    use gpui::{Pixels, px};
+
+    pub const BUTTON_HEIGHT: Pixels = px(34.);
+    pub const BUTTON_PAD_X: Pixels = px(14.);
+    pub const CHIP_HEIGHT: Pixels = px(32.);
+    pub const CHIP_PAD_X: Pixels = px(12.);
+    pub const CHIP_GAP: Pixels = px(6.);
+    /// Chips wrap to more lines past this width.
+    pub const CHIPS_MAX_WIDTH: Pixels = px(360.);
+    pub const LINK_HEIGHT: Pixels = px(32.);
+    pub const LINK_PAD_LEFT: Pixels = px(12.);
+    pub const LINK_PAD_RIGHT: Pixels = px(8.);
+    pub const LINK_GAP: Pixels = px(6.);
+    pub const LINK_CHEVRON: Pixels = px(13.);
+    pub const FIELD_HEIGHT: Pixels = px(36.);
+    pub const FIELD_PAD_X: Pixels = px(12.);
+    pub const ICON_BUTTON: Pixels = px(32.);
+    pub const ICON: Pixels = px(15.);
+    /// What cannot be pressed now, or is turned off, is drawn this faint.
+    pub const DISABLED_OPACITY: f32 = 0.45;
+}
+
+/// The list of sections beside a page, with its title and its search.
+pub mod nav {
+    use gpui::{Pixels, px};
+
+    pub const WIDTH: Pixels = px(250.);
+    pub const PAD_X: Pixels = px(14.);
+    pub const PAD_TOP: Pixels = px(24.);
+    pub const PAD_BOTTOM: Pixels = px(24.);
+    /// Between two items.
+    pub const GAP: Pixels = px(2.);
+    /// The title, in from the items' edge, and above the search.
+    pub const TITLE_PAD_X: Pixels = px(10.);
+    pub const TITLE_PAD_BOTTOM: Pixels = px(12.);
+    pub const SEARCH_HEIGHT: Pixels = px(40.);
+    pub const SEARCH_PAD_X: Pixels = px(12.);
+    pub const SEARCH_GAP: Pixels = px(8.);
+    pub const SEARCH_BOTTOM: Pixels = px(10.);
+    pub const ITEM_HEIGHT: Pixels = px(38.);
+    pub const ITEM_PAD_X: Pixels = px(10.);
+    pub const ITEM_GAP: Pixels = px(10.);
+    pub const ICON: Pixels = px(16.);
+    /// The name of a group of sections, over its items.
+    pub const LABEL_PAD_X: Pixels = px(10.);
+    pub const LABEL_PAD_TOP: Pixels = px(16.);
+    /// The first group's name, closer to the search above it.
+    pub const FIRST_LABEL_PAD_TOP: Pixels = px(4.);
+    pub const LABEL_PAD_BOTTOM: Pixels = px(6.);
+}
+
+/// A menu: its field, and the list that hangs under it.
+pub mod menu {
+    use gpui::{Pixels, px};
+
+    pub const FIELD_MIN_WIDTH: Pixels = px(160.);
+    pub const FIELD_MAX_WIDTH: Pixels = px(280.);
+    pub const FIELD_GAP: Pixels = px(10.);
+    pub const CHEVRON: Pixels = px(12.);
+    /// From the field's bottom to the list's top.
+    pub const DROP: Pixels = px(4.);
+    pub const LIST_MIN_WIDTH: Pixels = px(200.);
+    pub const LIST_MAX_HEIGHT: Pixels = px(320.);
+    pub const LIST_PAD: Pixels = px(4.);
+    pub const ITEM_HEIGHT: Pixels = px(32.);
+    pub const ITEM_PAD_X: Pixels = px(8.);
+    pub const ITEM_GAP: Pixels = px(8.);
+    pub const CHECK: Pixels = px(14.);
+    /// The list keeps this far from the window's edges.
+    pub const WINDOW_MARGIN: Pixels = px(8.);
+}
+
+/// A sheet over a page.
+pub mod sheet {
+    use gpui::{Pixels, px};
+
+    pub const WIDTH: Pixels = px(420.);
+    pub const PAD: Pixels = px(18.);
+    pub const GAP: Pixels = px(12.);
+    /// The sheet keeps this far from the window's edges.
+    pub const MARGIN: Pixels = px(16.);
+    pub const ACTIONS_TOP: Pixels = px(4.);
+    pub const ACTIONS_GAP: Pixels = px(8.);
+}
+
+/// A key of a shortcut as a keycap: small in a row, large where the keys are recorded.
+pub mod keycap {
+    use gpui::{Pixels, px};
+
+    pub const SMALL: Pixels = px(24.);
+    pub const SMALL_PAD_X: Pixels = px(6.);
+    pub const SMALL_GAP: Pixels = px(4.);
+    pub const SMALL_TEXT: Pixels = px(12.);
+    pub const SMALL_RADIUS: Pixels = px(6.);
+    pub const LARGE: Pixels = px(44.);
+    pub const LARGE_PAD_X: Pixels = px(12.);
+    pub const LARGE_GAP: Pixels = px(8.);
+    pub const LARGE_TEXT: Pixels = px(20.);
+}
+
+/// What the last change said, over a page.
+pub mod notice {
+    use gpui::{Pixels, px};
+
+    pub const PAD_X: Pixels = px(14.);
+    pub const PAD_Y: Pixels = px(10.);
+}

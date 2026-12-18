@@ -15,7 +15,10 @@ pub(crate) fn reduced() -> bool {
 
 /// Reads the system's setting again, with Sid's own `preference`.
 pub(crate) fn refresh(preference: bool) {
-    REDUCED.store(preference || system_reduces_motion(), Ordering::Relaxed);
+    let reduce = preference || system_reduces_motion();
+    REDUCED.store(reduce, Ordering::Relaxed);
+    // The parts of `design_ui` move, or keep still, with the rest of Sid.
+    design_ui::set_reduced_motion(reduce);
 }
 
 #[cfg(target_os = "macos")]

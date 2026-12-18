@@ -4,12 +4,13 @@
 //! (`pages/settings/shortcuts.rs`).
 
 use design_tokens::{Tokens, radius, text};
-use gpui::{AnyElement, ClickEvent, Context, Div, div, prelude::*, px};
+use design_ui::Keycaps;
+use gpui::{AnyElement, ClickEvent, Context, div, prelude::*, px};
 
 use super::{
     Look,
     forms::{primary_button, sheet},
-    parts::{button, card, group as titled, row},
+    parts::{button, card, group as titled, plain, row},
     wire::{button_row, confirm_sheet, open_sheet},
 };
 use crate::{
@@ -22,32 +23,9 @@ use crate::{
 pub(super) const RESET: &str = "shortcuts-reset";
 
 /// The keys of a chord as keycaps, one a key: small in a row, large in the recorder.
-fn keycaps(tk: Tokens, keys: &str, large: bool) -> Div {
-    let (size, gap, text_size) = if large {
-        (px(44.), px(8.), px(20.))
-    } else {
-        (px(24.), px(4.), px(12.))
-    };
-    div()
-        .flex()
-        .items_center()
-        .gap(gap)
-        .children(chord_parts(keys).into_iter().map(|part| {
-            div()
-                .min_w(size)
-                .h(size)
-                .px(if large { px(12.) } else { px(6.) })
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(if large { radius::ROW } else { px(6.) })
-                .bg(tk.card)
-                .border_1()
-                .border_color(tk.hairline_control)
-                .text_size(text_size)
-                .font_weight(text::SEMIBOLD)
-                .child(part)
-        }))
+fn keycaps(tk: Tokens, keys: &str, large: bool) -> Keycaps {
+    let caps = Keycaps::new(plain(tk), chord_parts(keys));
+    if large { caps.large() } else { caps }
 }
 
 /// The group of the commands' keys.
@@ -138,7 +116,7 @@ pub(super) fn recorder_sheet(
         } else {
             tk.hairline_control
         })
-        .child(keycaps(tk, shown, true).when(listening, |caps| caps.opacity(0.45)))
+        .child(keycaps(tk, shown, true).faint(listening))
         .when(listening, |stage| {
             stage.child(
                 div()
@@ -208,8 +186,7 @@ pub(super) fn recorder_sheet(
         }
         // Save waits for keys that may be saved.
         None => primary_button(tk, medium, "shortcut-save", t("Save"), |_, _, _| {})
-            .opacity(0.45)
-            .cursor_default()
+            .disabled(true)
             .into_any_element(),
     };
     actions.push(save);

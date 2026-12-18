@@ -27,6 +27,10 @@ impl AssetSource for Icons {
         if let Some((_, asset)) = chrome::ASSETS.iter().find(|(name, _)| *name == path) {
             return Ok(Some(Cow::Borrowed(asset)));
         }
+        // The icons the parts of `design_ui` draw, which come with them.
+        if let Some(svg) = path.strip_prefix("ui/").and_then(design_ui::glyph) {
+            return Ok(Some(Cow::Owned(svg.into_bytes())));
+        }
         // The icons of Settings drawn in GPUI: the canvas's own where it draws one, else the
         // page's.
         if let Some(name) = path.strip_prefix("settings/") {

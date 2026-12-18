@@ -21,11 +21,13 @@
 //! ```
 
 mod scale;
+mod size;
 mod themes;
 
 use gpui::{BoxShadow, Rgba, point, px};
 
 pub use scale::{AGENT_MARK, AGENT_MARK_ANGLE, focus, motion, radius, switch, text};
+pub use size::{control, group, keycap, menu, nav, notice, page, row, sheet};
 pub use themes::{DARK, LIGHT};
 
 /// The colours and shadows of one theme.
@@ -66,10 +68,15 @@ pub struct Tokens {
     pub fill_chip: Rgba,
     pub fill_hover: Rgba,
     pub fill_track: Rgba,
+    /// Under the pointer, the wash a ghost control takes: a pill button, a chip, a link, an item
+    /// of the list of sections.
+    pub hover_ghost: Rgba,
 
     /// The primary button: ink, which turns light in dark.
     pub primary: Rgba,
     pub primary_hover: Rgba,
+    /// The primary button while it cannot be pressed yet.
+    pub primary_disabled: Rgba,
     /// Text and icons on the primary button and on a chosen chip.
     pub on_primary: Rgba,
     pub switch_off: Rgba,
@@ -98,6 +105,10 @@ pub struct Tokens {
     pub shadow_card: &'static [Layer],
     /// Under a card on a panel, as Settings' are.
     pub shadow_soft: &'static [Layer],
+    /// Round a card on a panel: a hairline ring and the soft shadow, which take no room.
+    pub card_edge: &'static [Layer],
+    /// Round the chosen item of a list: a hairline ring and its shadow.
+    pub chosen_edge: &'static [Layer],
     /// Under the chosen item of a list.
     pub shadow_chosen: &'static [Layer],
     /// Under a switch's knob.
@@ -117,11 +128,13 @@ impl Tokens {
     }
 }
 
-/// One layer of a shadow: down by `y`, blurred by `blur`, in `color`.
+/// One layer of a shadow: down by `y`, blurred by `blur`, grown by `spread` all round, in
+/// `color`. A ring is a layer grown by a point and not blurred: a hairline that takes no room.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layer {
     pub y: f32,
     pub blur: f32,
+    pub spread: f32,
     pub color: Rgba,
 }
 
@@ -133,7 +146,7 @@ pub fn shadow(layers: &[Layer]) -> Vec<BoxShadow> {
             color: layer.color.into(),
             offset: point(px(0.), px(layer.y)),
             blur_radius: px(layer.blur),
-            spread_radius: px(0.),
+            spread_radius: px(layer.spread),
         })
         .collect()
 }

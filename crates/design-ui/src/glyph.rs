@@ -1,10 +1,10 @@
-//! The design canvas's own icons, for what Settings drawn in GPUI shows with an icon the canvas
-//! draws too: downloads, languages, extensions, about, the shield, the palette, a person, the
-//! agent, memory, history, bookmarks, the search, and the chevron of a link. `icons::Icons` serves
-//! these for `settings/…` before the page's own icons.
+//! The design canvas's own icons, drawn with its stroke: downloads, languages, extensions, about,
+//! the shield, the palette, a person, the agent, memory, history, bookmarks, the search, and the
+//! chevrons and the check the parts draw. The app serves them, `ui/…` for the parts' own and its
+//! own paths for the rest, as SVG GPUI reads.
 
 /// The canvas's icon for `name` as an SVG GPUI reads, when the canvas has one.
-pub(crate) fn glyph(name: &str) -> Option<String> {
+pub fn glyph(name: &str) -> Option<String> {
     // The agent's mark is filled; the rest are drawn with a stroke of the canvas's width.
     if name == "sparkle" {
         return Some(svg(
@@ -58,6 +58,8 @@ pub(crate) fn glyph(name: &str) -> Option<String> {
             r#"<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>"#,
         ),
         "chevron-right" => ("2.4", r#"<path d="M9 6l6 6-6 6"/>"#),
+        "chevron-down" => ("2.4", r#"<path d="M6 9l6 6 6-6"/>"#),
+        "check" => ("2.4", r#"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#),
         _ => return None,
     };
     Some(svg(

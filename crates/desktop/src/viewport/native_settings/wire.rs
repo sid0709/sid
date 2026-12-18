@@ -3,13 +3,13 @@
 //! a menu opened or closed.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, Focusable as _, MouseDownEvent, Pixels, SharedString,
+    AnyElement, ClickEvent, Context, Focusable as _, MouseDownEvent, Pixels, SharedString,
     prelude::*,
 };
 
 use super::{
     Look,
-    choices::{Choice, Open, chips, menu},
+    choices::{Choice, PressDown, chips, menu},
     forms::{field, primary_button, sheet},
     parts::{Press, button, row, switch},
 };
@@ -134,12 +134,11 @@ pub(super) fn menu_for(
     fields: Vec<(&'static str, SharedString)>,
     options: &[(&'static str, SharedString)],
     chosen: &str,
-) -> Div {
-    let open = (look.browser.settings_menu.as_ref() == Some(&id)).then(|| Open {
-        window: look.window.viewport_size(),
-        close: Box::new(cx.listener(|view, _: &MouseDownEvent, _, cx| {
+) -> design_ui::Menu {
+    let close = (look.browser.settings_menu.as_ref() == Some(&id)).then(|| -> PressDown {
+        Box::new(cx.listener(|view, _: &MouseDownEvent, _, cx| {
             view.close_settings_menu(cx);
-        })),
+        }))
     });
     let toggle: Press = {
         let id = id.clone();
@@ -159,7 +158,7 @@ pub(super) fn menu_for(
             }
         })
         .collect();
-    menu(look.tk, look.medium, id, choices, open, toggle)
+    menu(look.tk, look.medium, id, choices, close, toggle)
 }
 
 /// A field of `form`: its name, what it shows while it is empty (words already said in the

@@ -22,7 +22,22 @@ pub(crate) const fn hex(rgb: u32) -> Rgba {
 }
 
 const fn layer(y: f32, blur: f32, color: Rgba) -> Layer {
-    Layer { y, blur, color }
+    Layer {
+        y,
+        blur,
+        spread: 0.,
+        color,
+    }
+}
+
+/// A hairline round a box, as the canvas draws it with `box-shadow: 0 0 0 1px`.
+const fn ring(color: Rgba) -> Layer {
+    Layer {
+        y: 0.,
+        blur: 0.,
+        spread: 1.,
+        color,
+    }
 }
 
 /// The light theme's hairlines are this blue, its ink fills and ink shadows this ink.
@@ -56,10 +71,12 @@ pub const LIGHT: Tokens = Tokens {
 
     fill_chip: rgba(INK, 0.05),
     fill_hover: rgba(INK, 0.06),
+    hover_ghost: rgba(HAIR, 0.06),
     fill_track: rgba(INK, 0.07),
 
     primary: hex(INK),
     primary_hover: hex(0x2E2820),
+    primary_disabled: hex(0xC3CAD2),
     on_primary: hex(0xFFFFFF),
     switch_off: hex(0xC3CAD2),
     switch_on: hex(INK),
@@ -85,6 +102,8 @@ pub const LIGHT: Tokens = Tokens {
         layer(2., 6., rgba(BLACK, 0.08)),
     ],
     shadow_soft: &[layer(1., 2., rgba(BLACK, 0.04))],
+    card_edge: &[ring(rgba(HAIR, 0.08)), layer(1., 2., rgba(BLACK, 0.04))],
+    chosen_edge: &[ring(rgba(HAIR, 0.08)), layer(1., 2., rgba(BLACK, 0.05))],
     shadow_chosen: &[layer(1., 2., rgba(BLACK, 0.05))],
     shadow_knob: &[layer(1., 2., rgba(BLACK, 0.22))],
     shadow_pop: &[
@@ -121,10 +140,12 @@ pub const DARK: Tokens = Tokens {
 
     fill_chip: rgba(DARK_INK, 0.075),
     fill_hover: rgba(DARK_INK, 0.088),
+    hover_ghost: rgba(DARK_HAIR, 0.069),
     fill_track: rgba(DARK_INK, 0.101),
 
     primary: hex(DARK_INK),
     primary_hover: hex(0xFFFFFF),
+    primary_disabled: hex(0x4D525A),
     on_primary: hex(0x272420),
     switch_off: hex(0x4D525A),
     switch_on: hex(DARK_INK),
@@ -150,6 +171,14 @@ pub const DARK: Tokens = Tokens {
         layer(2., 6., rgba(BLACK, 0.236)),
     ],
     shadow_soft: &[layer(1., 2., rgba(BLACK, 0.148))],
+    card_edge: &[
+        ring(rgba(DARK_HAIR, 0.092)),
+        layer(1., 2., rgba(BLACK, 0.148)),
+    ],
+    chosen_edge: &[
+        ring(rgba(DARK_HAIR, 0.092)),
+        layer(1., 2., rgba(BLACK, 0.17)),
+    ],
     shadow_chosen: &[layer(1., 2., rgba(BLACK, 0.17))],
     shadow_knob: &[layer(1., 2., rgba(BLACK, 0.544))],
     shadow_pop: &[

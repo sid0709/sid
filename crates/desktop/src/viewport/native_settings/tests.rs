@@ -5,12 +5,12 @@ use std::{cell::Cell, rc::Rc};
 use design_tokens::{DARK, LIGHT, text};
 use gpui::{
     AnyElement, Bounds, Modifiers, Pixels, Render, TestAppContext, VisualTestContext, div, point,
-    prelude::*, px, size,
+    prelude::*, px,
 };
 
 use super::{
     GROUPS, Section,
-    choices::{Choice, Open, chips, menu},
+    choices::{Choice, chips, menu},
     first_match,
     forms::{field, sheet},
     parts,
@@ -79,8 +79,10 @@ fn draw(app: &mut TestAppContext, on: bool, dark: bool) -> &mut VisualTestContex
     let (_, cx) = app.add_window_view(move |_, _| {
         Harness(Box::new(move || {
             let tk = if dark { DARK } else { LIGHT };
-            let switch = parts::switch(tk, "switch", on, |_, _, _| {})
+            let switch = div()
+                .flex()
                 .debug_selector(|| "switch".into())
+                .child(parts::switch(tk, "switch", on, |_, _, _| {}))
                 .into_any_element();
             let row = parts::row(
                 tk,
@@ -91,7 +93,13 @@ fn draw(app: &mut TestAppContext, on: bool, dark: bool) -> &mut VisualTestContex
             );
             div()
                 .w(px(600.))
-                .child(parts::card(tk, vec![row]).debug_selector(|| "card".into()))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .debug_selector(|| "card".into())
+                        .child(parts::card(tk, vec![row])),
+                )
                 .into_any_element()
         }))
     });
@@ -106,17 +114,15 @@ fn a_row_has_its_words_on_the_left_and_its_switch_at_the_right() {
         let card = bounds(cx, "card");
         let switch = bounds(cx, "switch");
         assert!(near(switch.size.width, px(34.)) && near(switch.size.height, px(20.)));
-        // In from the card's right edge by its hairline and the row's padding.
+        // In from the card's right edge by the row's padding: the card's hairline is a ring
+        // round it that takes no room.
         assert!(
-            near(switch.right(), card.right() - px(1. + 18.)),
+            near(switch.right(), card.right() - px(18.)),
             "{switch:?} in {card:?}"
         );
         // Two lines of words and the row's padding make the card's height, the switch in the middle.
         let words = text::LABEL.line_height + px(2.) + text::DETAIL.line_height;
-        assert!(
-            near(card.size.height, words + px(2. * 14. + 2.)),
-            "{card:?}"
-        );
+        assert!(near(card.size.height, words + px(2. * 14.)), "{card:?}");
         assert!(
             near(switch.center().y, card.center().y),
             "{switch:?} in {card:?}"
@@ -130,15 +136,18 @@ fn an_item_of_the_list_is_one_height_whether_it_is_shown_or_not() {
     let (_, cx) = app.add_window_view(|_, _| {
         Harness(Box::new(|| {
             let item = |id: &'static str, chosen| {
-                parts::nav_item(
-                    LIGHT,
-                    text::REGULAR,
-                    id,
-                    ("download", "Downloads"),
-                    chosen,
-                    |_, _, _| {},
-                )
-                .debug_selector(move || id.into())
+                div()
+                    .flex()
+                    .flex_col()
+                    .debug_selector(move || id.into())
+                    .child(parts::nav_item(
+                        LIGHT,
+                        text::REGULAR,
+                        id,
+                        ("download", "Downloads"),
+                        chosen,
+                        |_, _, _| {},
+                    ))
             };
             div()
                 .w(px(250.))
@@ -236,7 +245,7 @@ fn a_few_choices_are_chips_on_one_line_and_a_press_picks_one() {
                     .w(px(600.))
                     .flex()
                     .justify_end()
-                    .child(chips.debug_selector(|| "chips".into()))
+                    .child(div().flex().debug_selector(|| "chips".into()).child(chips))
                     .into_any_element()
             }))
         }
@@ -261,24 +270,20 @@ fn an_open_menu_lists_its_choices_under_its_field_and_closes_on_a_press_elsewher
         move |_, _| {
             Harness(Box::new(move || {
                 let closed = closed.clone();
-                let open = Open {
-                    window: size(px(800.), px(600.)),
-                    close: Box::new(move |_, _, _| closed.set(true)),
-                };
                 let choices = choices(&pressed, 3, 0);
                 let menu = menu(
                     LIGHT,
                     text::REGULAR,
                     "test-menu".into(),
                     choices,
-                    Some(open),
+                    Some(Box::new(move |_, _, _| closed.set(true))),
                     Box::new(|_, _, _| {}),
                 );
                 div()
                     .w(px(600.))
                     .flex()
                     .justify_end()
-                    .child(menu.debug_selector(|| "menu".into()))
+                    .child(div().flex().debug_selector(|| "menu".into()).child(menu))
                     .into_any_element()
             }))
         }
@@ -286,10 +291,11 @@ fn an_open_menu_lists_its_choices_under_its_field_and_closes_on_a_press_elsewher
     let menu = bounds(cx, "menu");
     // The field is all the menu takes in its row: the list hangs under it, over the rest.
     assert!(near(menu.size.height, px(36.)), "{menu:?}");
-    // The second choice: under the field, the list's gap, its edge and padding, and the first.
+    // The second choice: under the field, the list's gap and padding (its hairline is a ring that
+    // takes no room), and the first.
     let second = point(
         menu.right() - px(40.),
-        menu.bottom() + px(4. + 1. + 4. + 32. + 16.),
+        menu.bottom() + px(4. + 4. + 32. + 16.),
     );
     cx.simulate_click(second, Modifiers::none());
     assert_eq!(pressed.get(), Some(1));
@@ -317,7 +323,8 @@ fn a_field_shows_what_it_holds_until_it_is_pressed() {
                     move |_, _, _| pressed.set(true),
                 );
                 div()
-                    .child(shown.debug_selector(|| "field".into()))
+                    .flex()
+                    .child(div().flex().debug_selector(|| "field".into()).child(shown))
                     .into_any_element()
             }))
         }
@@ -344,18 +351,26 @@ fn a_sheet_covers_the_section_and_takes_the_presses_under_it() {
                     "Beneath",
                     move |_, _, _| under.set(true),
                 );
-                let cancel =
-                    parts::button(LIGHT, text::REGULAR, "cancel", "Cancel", move |_, _, _| {
-                        cancelled.set(true)
-                    })
-                    .debug_selector(|| "cancel".into());
-                let over = sheet(
-                    LIGHT,
-                    ("Edit".into(), None),
-                    Vec::new(),
-                    vec![cancel.into_any_element()],
-                )
-                .debug_selector(|| "sheet".into());
+                let cancel = div()
+                    .flex()
+                    .debug_selector(|| "cancel".into())
+                    .child(parts::button(
+                        LIGHT,
+                        text::REGULAR,
+                        "cancel",
+                        "Cancel",
+                        move |_, _, _| cancelled.set(true),
+                    ));
+                let over = div()
+                    .absolute()
+                    .inset_0()
+                    .debug_selector(|| "sheet".into())
+                    .child(sheet(
+                        LIGHT,
+                        ("Edit".into(), None),
+                        Vec::new(),
+                        vec![cancel.into_any_element()],
+                    ));
                 div()
                     .relative()
                     .w(px(800.))

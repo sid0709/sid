@@ -12,7 +12,6 @@ mod choices;
 mod downloads;
 mod forms;
 mod gestures;
-mod glyphs;
 mod languages;
 mod limits;
 mod parts;
@@ -30,9 +29,10 @@ use std::sync::OnceLock;
 
 use browser_core::Route;
 use design_tokens::{Tokens, text};
-use gpui::{App, Context, FontWeight, Window, div, prelude::*, px};
+use design_ui::{Page, SectionHead};
+use gpui::{App, Context, FontWeight, Window, div, prelude::*};
 
-pub(crate) use glyphs::glyph;
+pub(crate) use design_ui::glyph;
 pub(crate) use side::first_match;
 
 use crate::{
@@ -169,27 +169,12 @@ pub(super) fn render(
         .line_height(text::BODY.line_height)
         .child(side::render(browser, section, tk, medium, window, cx))
         .child(
-            div()
-                .id("native-settings-content")
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .overflow_y_scroll()
-                .child(
-                    div()
-                        .max_w(px(820.))
-                        .px(px(40.))
-                        .pt(px(28.))
-                        .pb(px(64.))
-                        .flex()
-                        .flex_col()
-                        .gap(px(12.))
-                        .when_some(status, |content, (said, error)| {
-                            content.child(forms::feedback(tk, said.into(), error))
-                        })
-                        .child(parts::section_head(tk, title, line))
-                        .children(body),
-                ),
+            Page::new("native-settings-content")
+                .when_some(status, |page, (said, error)| {
+                    page.child(forms::feedback(tk, said.into(), error))
+                })
+                .child(SectionHead::new(parts::plain(tk), title).line(line))
+                .children(body),
         )
         .when_some(sheet, |settings, sheet| settings.child(sheet))
 }

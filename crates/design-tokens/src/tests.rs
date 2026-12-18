@@ -237,3 +237,93 @@ fn figtree_comes_with_the_crate_in_its_four_weights() {
         );
     }
 }
+
+#[test]
+fn an_edge_is_a_hairline_ring_that_takes_no_room_with_its_shadow() {
+    for (light, dark) in [
+        (LIGHT.card_edge, DARK.card_edge),
+        (LIGHT.chosen_edge, DARK.chosen_edge),
+    ] {
+        let (ring, shade) = (light[0], light[1]);
+        // The canvas's `0 0 0 1px` in the hairline's blue at .08, then a shadow under it.
+        assert_eq!((ring.y, ring.blur, ring.spread), (0., 0., 1.));
+        assert_eq!(parts(ring.color).0, 0x053659);
+        assert!((ring.color.a - 0.08).abs() < 1e-6);
+        assert_eq!((shade.y, shade.blur, shade.spread), (1., 2., 0.));
+        // In dark the ring follows the hairlines' rule and the shadow the shadows'.
+        assert_eq!(parts(dark[0].color).0, 0xE1EBF5);
+        assert!((dark[0].color.a - ring.color.a * 1.15).abs() < 5e-4);
+        assert!((dark[1].color.a - (shade.color.a * 2.2 + 0.06)).abs() < 5e-4);
+    }
+    let drawn = shadow(LIGHT.card_edge);
+    assert_eq!(drawn[0].spread_radius, px(1.));
+    assert_eq!(drawn[0].blur_radius, px(0.));
+    assert_eq!(drawn[1].spread_radius, px(0.));
+}
+
+#[test]
+fn a_ghost_control_washes_with_the_hairlines_blue_under_the_pointer() {
+    assert_eq!(parts(LIGHT.hover_ghost).0, 0x053659);
+    assert!((LIGHT.hover_ghost.a - 0.06).abs() < 1e-6);
+    assert_eq!(parts(DARK.hover_ghost).0, 0xE1EBF5);
+    assert!((DARK.hover_ghost.a - LIGHT.hover_ghost.a * 1.15).abs() < 5e-4);
+    // A primary button that cannot be pressed yet is the switch's off grey, as the canvas draws it.
+    assert_eq!(LIGHT.primary_disabled, LIGHT.switch_off);
+    assert_eq!(DARK.primary_disabled, DARK.switch_off);
+}
+
+#[test]
+fn css_ease_and_the_switch_keep_the_canvas_times() {
+    assert!(motion::css_ease(0.).abs() < 1e-4);
+    assert!((motion::css_ease(1.) - 1.).abs() < 1e-4);
+    let mut last = 0.;
+    for step in 1..=100 {
+        let value = motion::css_ease(step as f32 / 100.);
+        assert!(value + 1e-6 >= last, "{step}: {value}");
+        last = value;
+    }
+    // CSS's `ease` is gentler at the start than the canvas's curve.
+    assert!(motion::css_ease(0.2) < motion::ease(0.2));
+    assert_eq!(motion::bezier(motion::CURVE, 0.4), motion::ease(0.4));
+    assert_eq!(switch::SLIDE.as_millis(), 220);
+    assert_eq!(switch::FADE.as_millis(), 200);
+    assert_eq!(motion::QUICK.as_millis(), 175);
+    assert_eq!(
+        switch::SMALL_KNOB + switch::INSET * 2. + switch::SMALL_TRAVEL,
+        switch::SMALL_WIDTH
+    );
+    assert_eq!(
+        switch::SMALL_KNOB + switch::INSET * 2.,
+        switch::SMALL_HEIGHT
+    );
+}
+
+#[test]
+fn the_sizes_are_the_canvas_layout() {
+    use crate::{control, nav, page, row};
+    // `max-width: 820px; padding: 28px 40px 64px` for a page; `padding: 14px 18px; gap: 14px`
+    // for a row; a 250 wide list of sections with items 38 high.
+    assert_eq!(
+        (
+            page::MAX_WIDTH,
+            page::PAD_TOP,
+            page::PAD_X,
+            page::PAD_BOTTOM
+        ),
+        (px(820.), px(28.), px(40.), px(64.))
+    );
+    assert_eq!(
+        (row::PAD_X, row::PAD_Y, row::GAP, row::TEXT_GAP),
+        (px(18.), px(14.), px(14.), px(2.))
+    );
+    assert_eq!((nav::WIDTH, nav::ITEM_HEIGHT), (px(250.), px(38.)));
+    assert_eq!(
+        (
+            control::BUTTON_HEIGHT,
+            control::CHIP_HEIGHT,
+            control::LINK_HEIGHT
+        ),
+        (px(34.), px(32.), px(32.))
+    );
+    assert_eq!(control::CHIPS_MAX_WIDTH, px(360.));
+}

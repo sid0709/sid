@@ -47,10 +47,22 @@ pub mod motion {
     pub const SLOW: Duration = Duration::from_millis(410);
     /// The canvas's curve, CSS's `cubic-bezier(.24, 1, .4, 1)`: quick to start, long to settle.
     pub const CURVE: [f32; 4] = [0.24, 1., 0.4, 1.];
+    /// CSS's own `ease`, which the canvas's colour fades use where they name no curve.
+    pub const EASE: [f32; 4] = [0.25, 0.1, 0.25, 1.];
 
-    /// The curve as an easing: `Animation::new(motion::CALM).with_easing(motion::ease)`.
+    /// The canvas's curve as an easing: `Animation::new(motion::CALM).with_easing(motion::ease)`.
     pub fn ease(t: f32) -> f32 {
-        let [x1, y1, x2, y2] = CURVE;
+        bezier(CURVE, t)
+    }
+
+    /// CSS's `ease` as an easing.
+    pub fn css_ease(t: f32) -> f32 {
+        bezier(EASE, t)
+    }
+
+    /// How far along a CSS `cubic-bezier(x1, y1, x2, y2)` is at `t` of its time.
+    pub fn bezier(curve: [f32; 4], t: f32) -> f32 {
+        let [x1, y1, x2, y2] = curve;
         let along = |s: f32, a: f32, b: f32| {
             let r = 1. - s;
             3. * r * r * s * a + 3. * r * s * s * b + s * s * s
@@ -80,6 +92,8 @@ pub mod focus {
 
 /// A switch: a pill track, `switch_off` or `switch_on`, with a round `switch_knob` inset in it.
 pub mod switch {
+    use std::time::Duration;
+
     use gpui::{Pixels, px};
 
     pub const WIDTH: Pixels = px(34.);
@@ -89,6 +103,15 @@ pub mod switch {
     pub const INSET: Pixels = px(2.);
     /// How far the knob moves when the switch turns on.
     pub const TRAVEL: Pixels = px(14.);
+    /// The knob slides on the canvas's curve, while the track's colour fades on CSS's `ease`.
+    pub const SLIDE: Duration = Duration::from_millis(220);
+    pub const FADE: Duration = Duration::from_millis(200);
+
+    /// The small switch, in a list of extensions.
+    pub const SMALL_WIDTH: Pixels = px(26.);
+    pub const SMALL_HEIGHT: Pixels = px(16.);
+    pub const SMALL_KNOB: Pixels = px(12.);
+    pub const SMALL_TRAVEL: Pixels = px(10.);
 }
 
 /// Type: Figtree, which comes with Sid, on a scale of sizes with their line heights.
@@ -150,6 +173,8 @@ pub mod text {
     /// A row's label.
     pub const LABEL: Step = step(15., 21.);
     pub const LEAD: Step = step(16., 22.);
+    /// A sheet's title.
+    pub const HEADING: Step = step(18., 24.);
     /// A section's title.
     pub const TITLE: Step = step(22., 28.);
     /// A page's title.
