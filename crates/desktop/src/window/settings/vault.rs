@@ -74,9 +74,69 @@ impl BrowserWindow {
         self.internal_pages
             .set_vault(Some(Arc::from(state.to_string())));
         self.tell_vault_pages(&json!({ "state": state, "taken": taken }));
+        // Settings drawn in GPUI draws the vault from the same state.
+        cx.notify();
+    }
+
+    /// A request of Memory Vault drawn in GPUI, answered as a page's is.
+    pub(crate) fn vault_request(
+        &mut self,
+        request: Request,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let asked = Asked {
+            page: "native".into(),
+            number: 0,
+            request,
+        };
+        self.answer_vault_page(asked, window, cx);
+        cx.notify();
+    }
+
+    /// Imports into the vault what was dropped on Memory Vault drawn in GPUI.
+    pub(crate) fn import_into_vault(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        if let Some(vault) = self.profile_vault(cx) {
+            change(&vault, cx, |store| store.import(&paths));
+        }
+    }
+
+    /// A note of the vault as its editor shows it: its name, its words (none for a private one),
+    /// whether it is private, and whether its value is kept in the Keychain.
+    pub(crate) fn vault_note(
+        &self,
+        id: &str,
+        cx: &gpui::App,
+    ) -> Option<(String, String, bool, bool)> {
+        let store = self.vault.as_ref()?.vault.read(cx).store();
+        let note = store.book().entry(id).filter(|entry| entry.is_note())?;
+        let text = if note.private {
+            String::new()
+        } else {
+            note.text.clone()
+        };
+        Some((
+            note.path.clone(),
+            text,
+            note.private,
+            store.has_secret(&note.id),
+        ))
     }
 
     pub(crate) fn answer_vault_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Memory Vault drawn in GPUI opens the vault, as its page does when it is shown.
+        let shown = matches!(
+            self.native_settings(),
+            Some(crate::viewport::native_settings::Section::Memory)
+        );
+        if shown
+            && self
+                .internal_pages
+                .with_snapshot(|snap| snap.vault.is_none())
+        {
+            self.vault_request(Request::Shown, window, cx);
+            self.show_vault(cx);
+        }
         for asked in self.internal_pages.take_vault_requests() {
             self.answer_vault_page(asked, window, cx);
         }

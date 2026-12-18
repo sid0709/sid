@@ -35,7 +35,10 @@ pub(crate) struct SettingsFields {
 /// as text: it grows to this many lines, and Shift-Return starts a new one.
 pub(crate) fn lines_of(form: &str, name: &str) -> Option<usize> {
     match (form, name) {
-        ("schedule-save", "prompt") | ("routine-import", "text") => Some(6),
+        ("schedule-save", "prompt") | ("routine-import", "text") | ("vault-note", "text") => {
+            Some(6)
+        }
+        ("memory-edit" | "memory-add", "text") => Some(4),
         ("schedule-save", "sites") => Some(3),
         _ => None,
     }
@@ -79,7 +82,7 @@ impl SettingsFields {
     }
 
     /// What the form sends: its fixed fields, then each field as typed or as it held.
-    fn values(&self, form: &SettingsForm, cx: &App) -> Vec<(&'static str, String)> {
+    pub(crate) fn values(&self, form: &SettingsForm, cx: &App) -> Vec<(&'static str, String)> {
         let mut values: Vec<(&'static str, String)> = form
             .fixed
             .iter()

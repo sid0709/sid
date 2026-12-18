@@ -5,7 +5,14 @@
 
 /// The canvas's icon for `name` as an SVG GPUI reads, when the canvas has one.
 pub fn glyph(name: &str) -> Option<String> {
-    // The agent's mark is filled; the rest are drawn with a stroke of the canvas's width.
+    // The agent's mark and a chosen star are filled; the rest are drawn with a stroke of the
+    // canvas's width.
+    if name == "star-fill" {
+        return Some(svg(
+            r#"fill="black""#,
+            r#"<path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9L3.4 9.5l6-.8z"/>"#,
+        ));
+    }
     if name == "sparkle" {
         return Some(svg(
             r#"fill="black""#,
@@ -61,6 +68,18 @@ pub fn glyph(name: &str) -> Option<String> {
         "chevron-down" => ("2.4", r#"<path d="M6 9l6 6 6-6"/>"#),
         "check" => ("2.4", r#"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#),
         "minus" => ("2.4", r#"<path d="M5 12h14"/>"#),
+        "star" => (
+            "2",
+            r#"<path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9L3.4 9.5l6-.8z"/>"#,
+        ),
+        "lock" => (
+            "2",
+            r#"<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>"#,
+        ),
+        "lock-open" => (
+            "2",
+            r#"<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/>"#,
+        ),
         "plus" => ("2.4", r#"<path d="M12 5v14M5 12h14"/>"#),
         _ => return None,
     };

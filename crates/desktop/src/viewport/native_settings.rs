@@ -22,6 +22,7 @@ mod gestures;
 mod keys;
 mod languages;
 mod limits;
+mod memory;
 mod parts;
 mod performance;
 mod privacy;
@@ -69,6 +70,7 @@ pub(crate) enum Section {
     Autofill,
     Account,
     Agent,
+    Memory,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -109,6 +111,7 @@ impl Section {
             "autofill" => Some(Self::Autofill),
             "account" => Some(Self::Account),
             "agent" => Some(Self::Agent),
+            "memory" | "vault" => Some(Self::Memory),
             "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
@@ -137,6 +140,7 @@ impl Section {
             Self::Autofill => "autofill",
             Self::Account => "account",
             Self::Agent => "agent",
+            Self::Memory => "memory",
             Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
@@ -205,6 +209,7 @@ pub(super) fn render(
             Section::Autofill => autofill::autofill(snap, &look, cx),
             Section::Account => account::render(snap, &look, cx),
             Section::Agent => agent::render(snap, &look, cx),
+            Section::Memory => memory::render(snap, &look, cx),
             Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
@@ -224,6 +229,7 @@ pub(super) fn render(
             Section::SignIn | Section::Autofill => autofill::sheet(snap, &look, cx),
             Section::Account => account::sheet(snap, &look, cx),
             Section::Agent => agent::sheet(snap, &look, cx),
+            Section::Memory => memory::sheet(snap, &look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };
