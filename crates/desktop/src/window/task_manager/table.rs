@@ -18,7 +18,7 @@ use crate::{
 };
 
 /// How wide the two columns of numbers are; the task's own takes what is left.
-const MEMORY_WIDTH: f32 = 132.;
+const MEMORY_WIDTH: f32 = 148.;
 const CPU_WIDTH: f32 = 72.;
 /// How high a row is, and how big the icon in front of its name.
 const ROW_HEIGHT: f32 = 30.;
