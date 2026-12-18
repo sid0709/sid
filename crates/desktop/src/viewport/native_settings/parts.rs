@@ -213,20 +213,21 @@ pub(super) fn button(
         .child(label.into())
 }
 
-/// A row that leads to another page. The whole row is pressed; at its end, a pill with what it
-/// leads to (if anything is said of it) and a chevron lights up while the pointer is on the row.
-pub(super) fn link_row(
+/// What leads elsewhere, at the end of a row: a pill with what it leads to (when something is said
+/// of it) and a chevron, which lights up under the pointer, as the canvas draws a link.
+pub(super) fn link_pill(
     tk: Tokens,
-    medium: FontWeight,
     id: impl Into<ElementId>,
-    (label, detail): (SharedString, Option<SharedString>),
     value: Option<SharedString>,
     press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> AnyElement {
-    let pill = div()
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
         .h(px(32.))
         .min_w(px(32.))
-        .px(px(9.))
+        .when_some(value.as_ref(), |pill, _| pill.pl(px(12.)).pr(px(8.)))
+        .when(value.is_none(), |pill| pill.px(px(8.)))
         .flex()
         .items_center()
         .justify_center()
@@ -235,22 +236,25 @@ pub(super) fn link_row(
         .text_size(text::DETAIL.size)
         .line_height(text::DETAIL.line_height)
         .text_color(tk.ink_secondary)
-        .group_hover("settings-link-row", move |style| style.bg(tk.fill_hover))
-        .when_some(value, |pill, value| pill.child(value))
-        .child(icon("chevron-right", 13., tk.ink_secondary));
-    div()
-        .id(id)
-        .group("settings-link-row")
+        .whitespace_nowrap()
         .cursor_pointer()
+        .hover(move |style| style.bg(tk.fill_hover))
         .on_click(press)
-        .child(row(
-            tk,
-            medium,
-            label,
-            detail,
-            vec![pill.into_any_element()],
-        ))
-        .into_any_element()
+        .when_some(value, |pill, value| pill.child(value))
+        .child(icon("chevron-right", 13., tk.ink_secondary))
+}
+
+/// A row that leads to another page: its words, and the link at its end.
+pub(super) fn link_row(
+    tk: Tokens,
+    medium: FontWeight,
+    id: impl Into<ElementId>,
+    (label, detail): (SharedString, Option<SharedString>),
+    value: Option<SharedString>,
+    press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let pill = link_pill(tk, id, value, press);
+    row(tk, medium, label, detail, vec![pill.into_any_element()])
 }
 
 /// The search over the list of sections: a field with a magnifier before what is typed.

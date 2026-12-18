@@ -11,6 +11,7 @@ mod choices;
 mod downloads;
 mod forms;
 mod gestures;
+mod glyphs;
 mod languages;
 mod limits;
 mod parts;
@@ -29,6 +30,7 @@ use browser_core::Route;
 use design_tokens::{Tokens, text};
 use gpui::{App, Context, FontWeight, Window, div, prelude::*, px};
 
+pub(crate) use glyphs::glyph;
 pub(crate) use side::first_match;
 
 use crate::{

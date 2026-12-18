@@ -27,13 +27,16 @@ impl AssetSource for Icons {
         if let Some((_, asset)) = chrome::ASSETS.iter().find(|(name, _)| *name == path) {
             return Ok(Some(Cow::Borrowed(asset)));
         }
-        // The icons of Settings' sections, for Settings drawn in GPUI, as its page draws them.
+        // The icons of Settings drawn in GPUI: the canvas's own where it draws one, else the
+        // page's.
         if let Some(name) = path.strip_prefix("settings/") {
-            let svg = crate::pages::settings_shared::icon(name, 24, 1.9).replacen(
-                "<svg ",
-                r#"<svg xmlns="http://www.w3.org/2000/svg" "#,
-                1,
-            );
+            let svg = crate::viewport::native_settings::glyph(name).unwrap_or_else(|| {
+                crate::pages::settings_shared::icon(name, 24, 1.9).replacen(
+                    "<svg ",
+                    r#"<svg xmlns="http://www.w3.org/2000/svg" "#,
+                    1,
+                )
+            });
             return Ok(Some(Cow::Owned(svg.into_bytes())));
         }
         let Some((_, (stroke, artwork))) = SHAPES

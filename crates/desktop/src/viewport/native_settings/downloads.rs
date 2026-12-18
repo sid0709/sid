@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, SharedString, prelude::*};
 
 use super::{
     Look,
-    parts::{button, card, row},
+    parts::{button, card, link_pill, row},
     wire::{button_row, set, switch_row},
 };
 use crate::{
@@ -21,6 +21,8 @@ pub(super) fn render(
 ) -> Vec<AnyElement> {
     let downloads = &snap.preferences.downloads;
     let (tk, medium) = (look.tk, look.medium);
+    // Where downloads go, as the canvas shows it: the folder at the end of the row, which opens
+    // the chooser; the way back to the Downloads folder beside it once another is chosen.
     let mut location = Vec::new();
     if downloads.directory.is_some() {
         location.push(
@@ -35,23 +37,16 @@ pub(super) fn render(
         );
     }
     location.push(
-        button(
+        link_pill(
             tk,
-            medium,
             "downloads-change-folder",
-            t("Change…"),
+            Some(folder_label(downloads).into()),
             set(cx, "downloads-folder", "choose"),
         )
         .into_any_element(),
     );
     let mut rows = vec![
-        row(
-            tk,
-            medium,
-            t("Location"),
-            Some(folder_label(downloads).into()),
-            location,
-        ),
+        row(tk, medium, t("Location"), None, location),
         switch_row(
             look,
             cx,
