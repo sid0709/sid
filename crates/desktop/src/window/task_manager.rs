@@ -227,6 +227,12 @@ fn controls(
                 .id("task-search")
                 .flex_none()
                 .w(px(208.))
+                // The dialog is drawn after the page, and GPUI paints such a thing without the
+                // window's text style, which the editor reads the height of its line from: the
+                // text would sit lower than the box it was laid out in, and than the magnifier. The
+                // field says its own, as the settings' search does.
+                .text_size(text::BODY.size)
+                .line_height(text::BODY.line_height)
                 .on_click(move |_, window, _| window.focus(&focus))
                 .child(SearchField::new(ui, browser.popup_input.clone(), searching)),
         )
