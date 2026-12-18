@@ -6,11 +6,16 @@ use design_tokens::{Fills, rail, toolbar as bar};
 
 use super::*;
 
-/// How tall the row with the window's buttons is. The window's buttons stand in the middle of the
-/// strip's row (`tabs::lights_row`), which is about where the middle of this one is.
+/// How far down the row with the window's buttons ends, as the canvas has it: 8 px of the
+/// sidebar's padding, then a row of 36. The window's buttons stand in the middle of the strip's row
+/// (`tabs::lights_row`), a little above where the middle of this one is, which is 26.
 pub(crate) fn title_height() -> f32 {
-    46.
+    TITLE_TOP + TITLE_ROW
 }
+
+/// The padding over the row, and the row.
+const TITLE_TOP: f32 = 8.;
+const TITLE_ROW: f32 = 36.;
 
 /// How far down the address ends, for what hangs from it.
 pub(crate) fn address_end() -> f32 {
@@ -33,6 +38,7 @@ pub(super) fn row(
     let buttons = (window_inset(window) - f32::from(rail::PAD_LEFT)).max(0.);
     div()
         .h(px(title_height()))
+        .pt(px(TITLE_TOP))
         .flex_none()
         .flex()
         .items_center()

@@ -3,7 +3,7 @@ mod menus;
 pub(super) use menus::{destinations, folder, history, manager};
 
 use browser_core::{Bookmark, BookmarkBar};
-use design_tokens::Fills;
+use design_tokens::{Fills, Tokens, shadow};
 use gpui::{Context, Div, FontWeight, MouseButton, SharedString, Stateful, div, prelude::*, px};
 
 use crate::{
@@ -77,14 +77,22 @@ pub(crate) fn chips(
                     "Use the star in the address bar to bookmark a page"
                 })
         })
-        .children(
+        .children({
+            // The bookmark of the page in front is the chip that is lifted, as the canvas draws it.
+            let current = browser.tabs.active().map(|tab| tab.address.as_str());
             browser
                 .profile
                 .bookmarks
                 .iter()
                 .enumerate()
-                .map(|(index, item)| chip(index, item, palette, cx)),
-        )
+                .map(move |(index, item)| {
+                    let chosen = matches!(
+                        item,
+                        Bookmark::Page(page) if current == Some(page.url.as_str())
+                    );
+                    chip(index, item, chosen, palette, cx)
+                })
+        })
 }
 
 /// The button for all the bookmarks, which opens their page. `labelled` is whether it names
@@ -128,10 +136,11 @@ pub(crate) fn all_button(
 fn chip(
     index: usize,
     item: &Bookmark,
+    chosen: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
-    let fills = Fills::of(palette.dark);
+    let (fills, tokens) = (Fills::of(palette.dark), Tokens::of(palette.dark));
     let (title, glyph) = match item {
         Bookmark::Page(page) => (
             &page.title,
@@ -161,7 +170,12 @@ fn chip(
         .line_height(px(18.))
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
-        .hover(move |style| style.bg(fills.bookmark_hover))
+        .when(chosen, |chip| {
+            chip.bg(tokens.card).shadow(shadow(tokens.shadow_chip))
+        })
+        .when(!chosen, |chip| {
+            chip.hover(move |style| style.bg(fills.bookmark_hover))
+        })
         .child(glyph)
         .child(
             div()

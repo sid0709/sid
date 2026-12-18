@@ -205,3 +205,13 @@ fn the_expanded_sidebar_is_the_canvases_width_with_room_for_four_favorites() {
     // A row has room for its icon, a gap, a title and the room the × keeps.
     assert!(room - f32::from(rail::ROW_INSET) - f32::from(rail::CLOSE_ROOM) - 16. - 10. > 120.);
 }
+
+/// The first rows of the sidebar stand where the canvas puts them (the vertical board at 1440 ×
+/// 900): the row of the window's buttons is 36 px under 8 of padding and ends 44 px down, the
+/// address under it ends at 90, and the favorites begin 10 px further down, at 100.
+#[test]
+fn the_first_rows_of_the_sidebar_stand_where_the_canvas_puts_them() {
+    assert_eq!(top::title_height(), 44.);
+    assert_eq!(top::address_end(), 90.);
+    assert_eq!(top::address_end() + f32::from(rail::GAP), 100.);
+}
