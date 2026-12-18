@@ -67,17 +67,17 @@ use icons::icon;
 /// What Settings drawn in GPUI (`viewport::native_settings`) shares with this page: the list of
 /// sections, their icons, and what both say alike.
 pub(crate) mod shared {
+    pub(crate) use super::account::device_time;
     pub(crate) use super::downloads::folder_label;
     pub(crate) use super::icons::icon;
     pub(crate) use super::limits::{
         heap_label, megabytes_key, rate_key, rate_label, sleep_key, sleep_label,
     };
-    pub(crate) use super::navigation::{Entry, GROUPS};
+    pub(crate) use super::navigation::{Entry, GROUPS, LIBRARY};
+    pub(crate) use super::privacy::safe_browsing_lists;
+    pub(crate) use super::schedules::describe;
     pub(crate) use super::shortcuts::{canonical, chord_parts, chord_text};
     pub(crate) use super::theme::PRESETS;
-    pub(crate) use super::privacy::safe_browsing_lists;
-    pub(crate) use super::account::device_time;
-    pub(crate) use super::schedules::describe;
     pub(crate) use crate::pages::operations::{date_text, time_text};
 }
 

@@ -4,8 +4,7 @@ use std::fmt::Write as _;
 
 use super::{esc, icons::icon};
 
-pub(crate) use entries::GROUPS;
-use entries::LIBRARY;
+pub(crate) use entries::{GROUPS, LIBRARY};
 
 pub(super) fn navigation(path: &str) -> (String, Option<&'static Entry>) {
     let t = crate::locale::t;

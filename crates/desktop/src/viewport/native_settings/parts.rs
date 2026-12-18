@@ -44,6 +44,22 @@ pub(super) fn row(
         .into_any_element()
 }
 
+/// A row with something before its words: an icon, a colour.
+pub(super) fn led_row(
+    tk: Tokens,
+    medium: FontWeight,
+    lead: impl IntoElement,
+    label: impl Into<SharedString>,
+    detail: Option<SharedString>,
+    controls: Vec<AnyElement>,
+) -> AnyElement {
+    Row::new(Ui { tk, medium }, label)
+        .lead(lead)
+        .detail_if(detail)
+        .controls(controls)
+        .into_any_element()
+}
+
 /// A switch, whose knob slides when it turns.
 pub(super) fn switch(
     tk: Tokens,

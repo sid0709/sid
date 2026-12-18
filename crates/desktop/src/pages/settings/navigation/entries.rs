@@ -255,7 +255,7 @@ pub(crate) const GROUPS: &[(&str, &[Entry])] = &[
     ),
 ];
 
-pub(super) const LIBRARY: &[Entry] = &[
+pub(crate) const LIBRARY: &[Entry] = &[
     entry!(
         "history",
         "History",

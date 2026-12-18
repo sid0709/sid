@@ -26,10 +26,10 @@ use engine_cef::Engine;
 
 use crate::agent_settings::AgentHub;
 
-const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub(crate) const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
 // Match the Chromium and CEF runtime in third_party/cef/manifest.toml.
-const CHROMIUM_VERSION: &str = "158.0.8127.108";
-const CEF_VERSION: &str = "158.0.7";
+pub(crate) const CHROMIUM_VERSION: &str = "158.0.8127.108";
+pub(crate) const CEF_VERSION: &str = "158.0.7";
 
 /// What Settings > Command Line shows of other programs using Sid.
 #[derive(Clone, Debug, Default)]

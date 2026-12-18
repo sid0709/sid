@@ -209,3 +209,37 @@ pub mod progress {
     /// From the words above it.
     pub const TOP: Pixels = px(8.);
 }
+
+/// The colours a highlight is made in, and the dot that shows one.
+pub mod highlight {
+    use gpui::{Pixels, Rgba, px};
+
+    use crate::themes::hex;
+
+    pub const YELLOW: Rgba = hex(0xFFD60A);
+    pub const GREEN: Rgba = hex(0x34C759);
+    pub const BLUE: Rgba = hex(0x409CFF);
+    pub const PINK: Rgba = hex(0xFF69B4);
+    pub const DOT: Pixels = px(12.);
+
+    /// The colour of the highlight colour named `key`.
+    pub fn of(key: &str) -> Rgba {
+        match key {
+            "green" => GREEN,
+            "blue" => BLUE,
+            "pink" => PINK,
+            _ => YELLOW,
+        }
+    }
+}
+
+/// What names an app at the top of its About page: its icon, then its name, words and version.
+pub mod identity {
+    use gpui::{Pixels, px};
+
+    pub const ICON: Pixels = px(64.);
+    pub const ICON_RADIUS: Pixels = px(13.);
+    pub const GAP: Pixels = px(18.);
+    pub const PAD_X: Pixels = px(20.);
+    pub const PAD_Y: Pixels = px(16.);
+}

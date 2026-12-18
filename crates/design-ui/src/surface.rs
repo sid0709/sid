@@ -81,6 +81,7 @@ fn divider(tk: Tokens) -> Div {
 #[derive(IntoElement)]
 pub struct Row {
     ui: Ui,
+    lead: Option<AnyElement>,
     label: SharedString,
     detail: Option<SharedString>,
     controls: Vec<AnyElement>,
@@ -90,10 +91,17 @@ impl Row {
     pub fn new(ui: Ui, label: impl Into<SharedString>) -> Self {
         Self {
             ui,
+            lead: None,
             label: label.into(),
             detail: None,
             controls: Vec::new(),
         }
+    }
+
+    /// What stands before the words: an icon, a colour.
+    pub fn lead(mut self, lead: impl IntoElement) -> Self {
+        self.lead = Some(lead.into_any_element());
+        self
     }
 
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
@@ -127,6 +135,9 @@ impl RenderOnce for Row {
             .gap(row::GAP)
             .px(row::PAD_X)
             .py(row::PAD_Y)
+            .when_some(self.lead, |row_, lead| {
+                row_.child(div().flex_none().child(lead))
+            })
             .child(
                 div()
                     .flex_1()

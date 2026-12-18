@@ -397,3 +397,24 @@ impl RenderOnce for TintPad {
             )
     }
 }
+
+/// A dot of a colour, before a row's words: a highlight's colour.
+#[derive(IntoElement)]
+pub struct Dot {
+    color: gpui::Rgba,
+}
+
+impl Dot {
+    pub fn new(color: gpui::Rgba) -> Self {
+        Self { color }
+    }
+}
+
+impl RenderOnce for Dot {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        div()
+            .size(design_tokens::highlight::DOT)
+            .rounded(radius::PILL)
+            .bg(self.color)
+    }
+}

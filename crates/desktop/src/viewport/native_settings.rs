@@ -7,9 +7,11 @@
 //! another loads the page's address. The sections move here one at a time; `Section` names those
 //! that have.
 
+mod about;
 mod accessibility;
 mod account;
 mod agent;
+mod annotations;
 mod appearance;
 mod autofill;
 mod choices;
@@ -19,10 +21,12 @@ mod content_site;
 mod diary;
 mod display;
 mod downloads;
+mod extensions;
 mod forms;
 mod gestures;
 mod keys;
 mod languages;
+mod lasso;
 mod limits;
 mod memory;
 mod parts;
@@ -55,7 +59,7 @@ pub(crate) use side::first_match;
 
 use crate::{
     locale::t,
-    pages::settings_shared::{Entry, GROUPS},
+    pages::settings_shared::{Entry, GROUPS, LIBRARY},
     window::BrowserWindow,
 };
 
@@ -79,6 +83,10 @@ pub(crate) enum Section {
     CommandLine,
     Diary,
     Plugins,
+    Lasso,
+    Extensions,
+    About,
+    Highlights,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -124,6 +132,11 @@ impl Section {
             "command-line" | "terminal" => Some(Self::CommandLine),
             "diary" => Some(Self::Diary),
             "plugins" => Some(Self::Plugins),
+            "lasso" => Some(Self::Lasso),
+            "extensions" => Some(Self::Extensions),
+            // Its credits stay the page's own (`help/credits`).
+            "help" => Some(Self::About),
+            "annotations" => Some(Self::Highlights),
             "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
@@ -157,6 +170,10 @@ impl Section {
             Self::CommandLine => "command-line",
             Self::Diary => "diary",
             Self::Plugins => "plugins",
+            Self::Lasso => "lasso",
+            Self::Extensions => "extensions",
+            Self::About => "help",
+            Self::Highlights => "annotations",
             Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
@@ -165,9 +182,12 @@ impl Section {
     }
 
     fn entry(self) -> Option<&'static Entry> {
+        // The library's pages are reached from the browser's menu, not the list: they are named
+        // as the page names them, and no entry of the list is marked (`navigation.rs`).
         GROUPS
             .iter()
             .flat_map(|(_, entries)| *entries)
+            .chain(LIBRARY)
             .find(|entry| entry.id == self.id())
     }
 }
@@ -230,6 +250,10 @@ pub(super) fn render(
             Section::CommandLine => command_line::render(snap, &look, cx),
             Section::Diary => diary::render(snap, &look, cx),
             Section::Plugins => plugins::render(snap, &look, cx),
+            Section::Lasso => lasso::render(snap, &look, cx),
+            Section::Extensions => extensions::render(snap, &look, cx),
+            Section::About => about::render(snap, &look, cx),
+            Section::Highlights => annotations::render(snap, &look, cx),
             Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
@@ -253,6 +277,8 @@ pub(super) fn render(
             Section::WebApps => web_apps::sheet(snap, &look, cx),
             Section::Diary => diary::sheet(&look, cx),
             Section::Plugins => plugins::sheet(snap, &look, cx),
+            Section::Lasso => lasso::sheet(snap, &look, cx),
+            Section::Highlights => annotations::sheet(snap, &look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };
