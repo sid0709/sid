@@ -2,7 +2,7 @@
 //! strip, the left pane's tab first, and share a group, as the two halves of the one tab the
 //! strip draws for them.
 
-use super::{TabId, Tabs};
+use super::{DropAt, TabId, Tabs};
 
 impl Tabs {
     pub fn active_split(&self) -> Option<(TabId, TabId)> {
@@ -93,18 +93,32 @@ impl Tabs {
             .retain(|&(left, right)| left != id && right != id);
     }
 
-    /// `ids`, and the other half of each split view one of them is in: a split view moves, groups
-    /// and is dragged as one.
+    /// `ids`, and the other half of each split view one of them is in, the left half first where
+    /// the first of them was: a split view moves, groups and is dragged as one.
     pub fn with_split_partners(&self, ids: &[TabId]) -> Vec<TabId> {
-        let mut all = ids.to_vec();
+        let mut all = Vec::with_capacity(ids.len() + 1);
         for id in ids {
-            if let Some(partner) = self.split_partner(*id)
-                && !all.contains(&partner)
-            {
-                all.push(partner);
+            let halves = match self.split_pair(*id) {
+                Some((left, right)) => vec![left, right],
+                None => vec![*id],
+            };
+            for half in halves {
+                if !all.contains(&half) {
+                    all.push(half);
+                }
             }
         }
         all
+    }
+
+    /// The place `at` names, moved out from between the two halves of a split view, if it was
+    /// there: before the left half, or after the right one.
+    pub fn outside_split(&self, at: DropAt) -> DropAt {
+        match (at, self.split_pair(at.tab())) {
+            (DropAt::Before(id), Some((left, right))) if id == right => DropAt::Before(left),
+            (DropAt::After(id), Some((left, right))) if id == left => DropAt::After(right),
+            _ => at,
+        }
     }
 
     /// Where a tab opened after the tab at `index` goes: after it, or after its split view when it
@@ -112,7 +126,11 @@ impl Tabs {
     pub(super) fn after_split(&self, index: usize) -> usize {
         let beside_right = self.pages.get(index).is_some_and(|tab| {
             self.split_pair(tab.id).is_some_and(|(left, right)| {
-                left == tab.id && self.pages.get(index + 1).is_some_and(|next| next.id == right)
+                left == tab.id
+                    && self
+                        .pages
+                        .get(index + 1)
+                        .is_some_and(|next| next.id == right)
             })
         });
         index + usize::from(beside_right)
@@ -223,6 +241,24 @@ mod tests {
             [ids[4], ids[0], ids[1], ids[2], ids[3], ids[5]]
         );
         assert_eq!(tabs.split_pair(ids[1]), Some((ids[1], ids[2])));
+    }
+
+    #[test]
+    fn a_place_between_the_halves_is_moved_to_the_pairs_edge() {
+        let (mut tabs, ids) = window(4);
+        tabs.pair(ids[1], ids[2]);
+        let outside = |at| tabs.outside_split(at);
+        assert_eq!(outside(DropAt::Before(ids[2])), DropAt::Before(ids[1]));
+        assert_eq!(outside(DropAt::After(ids[1])), DropAt::After(ids[2]));
+        // The pair's own edges, and places beside other tabs, are what they were.
+        assert_eq!(outside(DropAt::Before(ids[1])), DropAt::Before(ids[1]));
+        assert_eq!(outside(DropAt::After(ids[2])), DropAt::After(ids[2]));
+        assert_eq!(outside(DropAt::Before(ids[3])), DropAt::Before(ids[3]));
+        assert_eq!(tabs.with_split_partners(&[ids[2]]), [ids[1], ids[2]]);
+        assert_eq!(
+            tabs.with_split_partners(&[ids[3], ids[2], ids[1]]),
+            [ids[3], ids[1], ids[2]]
+        );
     }
 
     #[test]

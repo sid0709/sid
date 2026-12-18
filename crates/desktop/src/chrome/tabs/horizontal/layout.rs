@@ -69,10 +69,39 @@ pub(super) fn row(width: f32, leading: f32, spaces_width: f32, pinned: f32) -> R
     }
 }
 
+/// What `measure` asks of a tab of the strip: whether it is pinned, whether it is in front, and how
+/// much of it has come in (a tab opening or closing is a part of its width).
+#[derive(Clone, Copy)]
+pub(super) struct Span {
+    pub pinned: bool,
+    pub selected: bool,
+    pub extent: f32,
+}
+
+impl Span {
+    pub(super) fn of(slot: &VisualTab) -> Self {
+        Self {
+            pinned: slot.tab.pinned,
+            selected: slot.selected,
+            extent: slot.extent,
+        }
+    }
+
+    /// The two tabs of a split view are one tab of the strip, as wide as any other: it is in front
+    /// when either half is, and it is in as far as the half that is in more.
+    pub(super) fn of_pair(left: &VisualTab, right: &VisualTab) -> Self {
+        Self {
+            pinned: false,
+            selected: left.selected || right.selected,
+            extent: left.extent.max(right.extent),
+        }
+    }
+}
+
 /// The widths of the tabs of one zone (each with the gap after it), and the width the zone takes
 /// with `padding` at each end: at most `limit`.
-pub(super) fn measure<'a>(
-    slots: impl Iterator<Item = &'a VisualTab> + Clone,
+pub(super) fn measure(
+    slots: impl Iterator<Item = Span> + Clone,
     limit: f32,
     padding: f32,
 ) -> (f32, f32, Vec<(f32, f32)>) {
@@ -80,7 +109,7 @@ pub(super) fn measure<'a>(
         slots
             .clone()
             .fold((0., 0., 0.), |(pinned, pages, selected), slot| {
-                if slot.tab.pinned {
+                if slot.pinned {
                     (pinned + slot.extent, pages, selected)
                 } else {
                     (
@@ -101,7 +130,7 @@ pub(super) fn measure<'a>(
     let mut gaps_left = all_gaps;
     let widths: Vec<_> = slots
         .map(|slot| {
-            let base = if slot.tab.pinned {
+            let base = if slot.pinned {
                 PIN_WIDTH
             } else if slot.selected {
                 page_width.max(MIN_ACTIVE_WIDTH)

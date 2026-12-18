@@ -5,6 +5,7 @@
 
 mod groups;
 mod layout;
+mod pair;
 mod spaces;
 mod tab;
 
@@ -28,7 +29,7 @@ use super::VisualTab;
 use groups::Item;
 use layout::{
     DRAG_WIDTH, GAP, LEADING_INSET, MIN_ACTIVE_WIDTH, NEW_TAB_BUTTON, NEW_TAB_MARGIN_TOP,
-    NEW_TAB_PULL, Row, STRIP_PADDING, TRAILING_INSET, ZONE_PADDING, measure, row,
+    NEW_TAB_PULL, Row, STRIP_PADDING, Span, TRAILING_INSET, ZONE_PADDING, measure, row,
 };
 use tab::{Place, Run};
 
@@ -61,8 +62,11 @@ pub(crate) fn horizontal(
         .iter()
         .partition(|slot| slot.tab.pinned);
     // The pinned tabs stand in a zone of their own before the others, which does not scroll.
-    let (_, zone_content, zone_widths) =
-        measure(pinned.iter().copied(), f32::INFINITY, ZONE_PADDING);
+    let (_, zone_content, zone_widths) = measure(
+        pinned.iter().copied().map(Span::of),
+        f32::INFINITY,
+        ZONE_PADDING,
+    );
     let Row {
         pinned: zone,
         scrolls_from,
@@ -78,9 +82,9 @@ pub(crate) fn horizontal(
     // (and the tab in front, when it is one of its tabs).
     let items = groups::layout(&pages, &browser.tabs);
     let rooms: f32 = items.iter().map(Item::room).sum();
-    let slots: Vec<&VisualTab> = items.iter().filter_map(Item::tab).collect();
+    let spans: Vec<Span> = items.iter().filter_map(Item::span).collect();
     let (_, tabs_content, widths) = measure(
-        slots.iter().copied(),
+        spans.iter().copied(),
         (limit - rooms).max(0.),
         STRIP_PADDING,
     );
@@ -96,6 +100,13 @@ pub(crate) fn horizontal(
                 let (width, gap) = sizes.next().unwrap_or_default();
                 if !slot.closing && slot.selected {
                     selected = Some((slot.tab.id, start, start + width));
+                }
+                start += width + gap;
+            }
+            Item::Pair(left, right) => {
+                let (width, gap) = sizes.next().unwrap_or_default();
+                if let Some(front) = [left, right].into_iter().find(|slot| slot.selected) {
+                    selected = Some((front.tab.id, start, start + width));
                 }
                 start += width + gap;
             }
@@ -126,6 +137,20 @@ pub(crate) fn horizontal(
                         let (width, gap) = sizes.next().unwrap_or_default();
                         tab::render(
                             slot,
+                            shown,
+                            show_ring,
+                            width,
+                            place(items, index),
+                            palette,
+                            cx,
+                        )
+                        .mr(px(gap))
+                        .into_any_element()
+                    }
+                    Item::Pair(left, right) => {
+                        let (width, gap) = sizes.next().unwrap_or_default();
+                        pair::render(
+                            (left, right),
                             shown,
                             show_ring,
                             width,
@@ -252,23 +277,19 @@ fn pinned_zone(tabs: Vec<AnyElement>, width: f32) -> Stateful<Div> {
 
 /// Where the tab at `index` of `items` stands among its neighbours.
 fn place(items: &[Item<'_>], index: usize) -> Place {
-    let Item::Tab(slot) = &items[index] else {
+    let Some(slot) = items[index].lead() else {
         return Place::default();
     };
     let before = index.checked_sub(1).map(|before| &items[before]);
     let after = items.get(index + 1);
     Place {
-        tick: matches!(before, Some(Item::Tab(previous)) if !previous.selected),
-        previous: match before {
-            Some(Item::Tab(previous)) => Some(previous.tab.id),
-            _ => None,
-        },
+        tick: before.is_some_and(|previous| previous.lead().is_some() && !previous.in_front()),
+        previous: before.and_then(Item::hover_group),
         run: slot.tab.group.as_deref().map(|name| Run {
             color: slot.tab.group_color,
-            last: !matches!(
-                after,
-                Some(Item::Tab(next)) if next.tab.group.as_deref() == Some(name)
-            ),
+            last: !after
+                .and_then(Item::lead)
+                .is_some_and(|next| next.tab.group.as_deref() == Some(name)),
         }),
     }
 }
@@ -341,7 +362,7 @@ mod tests {
 
     use super::{
         GAP, MIN_ACTIVE_WIDTH, NEW_TAB_BUTTON, NEW_TAB_MARGIN_TOP, NEW_TAB_PULL, STRIP_PADDING,
-        horizontal_height, lights_row, measure, tab::Fit,
+        Span, horizontal_height, lights_row, measure, tab::Fit,
     };
     use crate::chrome::tabs::TabTransitions;
 
@@ -355,7 +376,8 @@ mod tests {
         let mut transitions = TabTransitions::default();
         transitions.sync(&tabs);
         let slots: Vec<_> = transitions.iter().collect();
-        let (_, content, widths) = measure(slots.iter().copied(), limit, STRIP_PADDING);
+        let (_, content, widths) =
+            measure(slots.iter().copied().map(Span::of), limit, STRIP_PADDING);
         (
             widths.into_iter().map(|(width, _)| width).collect(),
             content,

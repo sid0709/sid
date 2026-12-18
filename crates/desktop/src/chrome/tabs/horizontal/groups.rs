@@ -10,7 +10,7 @@ use gpui::{
     Context, Div, FontWeight, MouseButton, MouseDownEvent, SharedString, div, prelude::*, px,
 };
 
-use super::VisualTab;
+use super::{VisualTab, layout::Span, pair::pair_hover};
 use crate::{
     chrome::{plain, popup::Popup, tabs::hue},
     icons::icon,
@@ -33,6 +33,9 @@ pub(super) struct Label {
 pub(super) enum Item<'a> {
     Group(Label),
     Tab(&'a VisualTab),
+    /// The two tabs of a split view, the left pane's first: one tab of the strip, as wide as any
+    /// other, drawn in two halves (`pair.rs`).
+    Pair(&'a VisualTab, &'a VisualTab),
     /// The group's end: the canvas pads a group by 2 px on each side.
     Tail,
 }
@@ -48,9 +51,37 @@ pub(super) const TAIL_ROOM: f32 = 2.;
 pub(super) const DIVIDER_ROOM: f32 = 9.;
 
 impl<'a> Item<'a> {
-    pub(super) fn tab(&self) -> Option<&'a VisualTab> {
+    /// What `measure` takes of it, when it is a tab: the two tabs of a split view are one.
+    pub(super) fn span(&self) -> Option<Span> {
         match self {
-            Item::Tab(slot) => Some(slot),
+            Item::Tab(slot) => Some(Span::of(slot)),
+            Item::Pair(left, right) => Some(Span::of_pair(left, right)),
+            Item::Group(_) | Item::Tail => None,
+        }
+    }
+
+    /// The tab that is first in it, when it is a tab or two.
+    pub(super) fn lead(&self) -> Option<&'a VisualTab> {
+        match self {
+            Item::Tab(slot) | Item::Pair(slot, _) => Some(slot),
+            Item::Group(_) | Item::Tail => None,
+        }
+    }
+
+    /// Whether it is a tab or two, and one of them is in front.
+    pub(super) fn in_front(&self) -> bool {
+        match self {
+            Item::Tab(slot) => slot.selected,
+            Item::Pair(left, right) => left.selected || right.selected,
+            Item::Group(_) | Item::Tail => false,
+        }
+    }
+
+    /// The name hovering it is told by, when it is a tab or two.
+    pub(super) fn hover_group(&self) -> Option<SharedString> {
+        match self {
+            Item::Tab(slot) => Some(super::super::tab_hover(slot.tab.id)),
+            Item::Pair(left, _) => Some(pair_hover(left.tab.id)),
             Item::Group(_) | Item::Tail => None,
         }
     }
@@ -60,30 +91,99 @@ impl<'a> Item<'a> {
         match self {
             Item::Group(label) => label.width + LABEL_MARGIN,
             Item::Tail => TAIL_ROOM,
-            Item::Tab(_) => 0.,
+            Item::Tab(_) | Item::Pair(..) => 0.,
         }
     }
+}
+
+/// A tab of the strip: one tab, or the two tabs of a split view, which are one.
+#[derive(Clone, Copy)]
+enum Unit<'a> {
+    One(&'a VisualTab),
+    Two(&'a VisualTab, &'a VisualTab),
+}
+
+impl<'a> Unit<'a> {
+    fn lead(self) -> &'a VisualTab {
+        match self {
+            Unit::One(slot) | Unit::Two(slot, _) => slot,
+        }
+    }
+
+    fn selected(self) -> bool {
+        match self {
+            Unit::One(slot) => slot.selected,
+            Unit::Two(left, right) => left.selected || right.selected,
+        }
+    }
+
+    /// How many tabs of the window it is, those on their way out left out.
+    fn live(self) -> usize {
+        match self {
+            Unit::One(slot) => usize::from(!slot.closing),
+            Unit::Two(..) => 2,
+        }
+    }
+
+    fn item(self) -> Item<'a> {
+        match self {
+            Unit::One(slot) => Item::Tab(slot),
+            Unit::Two(left, right) => Item::Pair(left, right),
+        }
+    }
+}
+
+/// The tabs that are not pinned as the strip draws them: the two tabs of a split view, which stand
+/// next to each other (a tab on its way out between them is drawn after them), are one.
+fn units<'a>(pages: &[&'a VisualTab], tabs: &Tabs) -> Vec<Unit<'a>> {
+    let mut units = Vec::with_capacity(pages.len());
+    let mut index = 0;
+    while index < pages.len() {
+        let slot = pages[index];
+        let partner = (!slot.closing)
+            .then(|| tabs.split_pair(slot.tab.id))
+            .flatten()
+            .filter(|&(left, _)| left == slot.tab.id);
+        let next = partner.and_then(|(_, right)| {
+            let at = index + 1 + pages[index + 1..].iter().position(|other| !other.closing)?;
+            (pages[at].tab.id == right && pages[at].tab.group == slot.tab.group).then_some(at)
+        });
+        match next {
+            Some(at) => {
+                units.push(Unit::Two(slot, pages[at]));
+                units.extend(pages[index + 1..at].iter().map(|gone| Unit::One(gone)));
+                index = at + 1;
+            }
+            None => {
+                units.push(Unit::One(slot));
+                index += 1;
+            }
+        }
+    }
+    units
 }
 
 /// The tabs that are not pinned, each run of a group behind its label and before its end. A
 /// collapsed group shows only its label, and the tab in front when that is one of its tabs.
 pub(super) fn layout<'a>(pages: &[&'a VisualTab], tabs: &Tabs) -> Vec<Item<'a>> {
+    let units = units(pages, tabs);
     let mut items: Vec<Item<'a>> = Vec::new();
     let mut index = 0;
-    while index < pages.len() {
-        let slot = pages[index];
+    while index < units.len() {
+        let unit = units[index];
+        let slot = unit.lead();
         let Some(name) = slot.tab.group.as_deref() else {
-            items.push(Item::Tab(slot));
+            items.push(unit.item());
             index += 1;
             continue;
         };
-        let run: Vec<&'a VisualTab> = pages[index..]
+        let run: Vec<Unit<'a>> = units[index..]
             .iter()
-            .take_while(|member| member.tab.group.as_deref() == Some(name))
+            .take_while(|member| member.lead().tab.group.as_deref() == Some(name))
             .copied()
             .collect();
         let collapsed = tabs.group_collapsed(name);
-        let count = run.iter().filter(|member| !member.closing).count();
+        let count = run.iter().map(|member| member.live()).sum();
         items.push(Item::Group(Label {
             name: name.to_owned(),
             color: slot.tab.group_color,
@@ -94,8 +194,8 @@ pub(super) fn layout<'a>(pages: &[&'a VisualTab], tabs: &Tabs) -> Vec<Item<'a>> 
         }));
         items.extend(
             run.iter()
-                .filter(|member| !collapsed || member.selected)
-                .map(|member| Item::Tab(member)),
+                .filter(|member| !collapsed || member.selected())
+                .map(|member| member.item()),
         );
         items.push(Item::Tail);
         index += run.len();
@@ -221,6 +321,95 @@ mod tests {
     use super::*;
     use crate::chrome::tabs::TabTransitions;
 
+    /// What the strip shows, as text: a tab is its id, the two tabs of a split view `left+right`,
+    /// a group's label `[name count]` and its end `]`.
+    fn shape(items: &[Item<'_>]) -> Vec<String> {
+        items
+            .iter()
+            .map(|item| match item {
+                Item::Group(label) => format!("[{} {}]", label.name, label.count),
+                Item::Tab(slot) => slot.tab.id.value().to_string(),
+                Item::Pair(left, right) => {
+                    format!("{}+{}", left.tab.id.value(), right.tab.id.value())
+                }
+                Item::Tail => "]".to_owned(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_two_tabs_of_a_split_view_are_one_item_in_a_group_or_out_of_one() {
+        let mut tabs = Tabs::default();
+        let alone = tabs.open("https://a.example/".into());
+        let left = tabs.open("https://b.example/".into());
+        let right = tabs.open("https://c.example/".into());
+        let after = tabs.open("https://d.example/".into());
+        tabs.pair(left, right);
+        let mut transitions = TabTransitions::default();
+        transitions.sync(&tabs);
+        let named = |ids: &[TabId]| {
+            ids.iter()
+                .map(|id| id.value().to_string())
+                .collect::<Vec<_>>()
+        };
+        let pair = format!("{}+{}", left.value(), right.value());
+        let pages: Vec<&VisualTab> = transitions.iter().collect();
+        let mut expected = named(&[alone]);
+        expected.push(pair.clone());
+        expected.extend(named(&[after]));
+        assert_eq!(shape(&layout(&pages, &tabs)), expected);
+        // In a group the pair counts as the two tabs it is, and a folded group, whose tab in front
+        // is not one of them, shows no tab of it.
+        tabs.group_tabs(&[right], "Pair", GroupColor::Blue);
+        transitions.sync(&tabs);
+        let pages: Vec<&VisualTab> = transitions.iter().collect();
+        let mut expected = named(&[alone]);
+        expected.extend(["[Pair 2]".to_owned(), pair.clone(), "]".to_owned()]);
+        expected.extend(named(&[after]));
+        assert_eq!(shape(&layout(&pages, &tabs)), expected);
+        tabs.toggle_group("Pair");
+        let mut expected = named(&[alone]);
+        expected.extend(["[Pair 2]".to_owned(), "]".to_owned()]);
+        expected.extend(named(&[after]));
+        assert_eq!(shape(&layout(&pages, &tabs)), expected);
+        // With one of its halves in front, a folded group shows the pair.
+        tabs.activate(left);
+        transitions.sync(&tabs);
+        let pages: Vec<&VisualTab> = transitions.iter().collect();
+        let mut expected = named(&[alone]);
+        expected.extend(["[Pair 2]".to_owned(), pair, "]".to_owned()]);
+        expected.extend(named(&[after]));
+        assert_eq!(shape(&layout(&pages, &tabs)), expected);
+    }
+
+    #[test]
+    fn a_tab_on_its_way_out_between_the_halves_does_not_part_them() {
+        let mut tabs = Tabs::default();
+        let left = tabs.open("https://a.example/".into());
+        let between = tabs.open("https://b.example/".into());
+        let right = tabs.open("https://c.example/".into());
+        let mut transitions = TabTransitions::default();
+        transitions.sync(&tabs);
+        // The tab between them closes as the two become a split view: for the moment it takes to
+        // leave, its slot still stands between the halves.
+        tabs.close(between);
+        tabs.pair(left, right);
+        transitions.sync(&tabs);
+        let slots: Vec<&VisualTab> = transitions.iter().collect();
+        assert!(
+            slots
+                .iter()
+                .any(|slot| slot.closing && slot.tab.id == between)
+        );
+        assert_eq!(
+            shape(&layout(&slots, &tabs)),
+            [
+                format!("{}+{}", left.value(), right.value()),
+                between.value().to_string()
+            ]
+        );
+    }
+
     #[test]
     fn each_group_is_one_label_before_its_tabs_and_a_collapsed_one_hides_them() {
         let mut tabs = Tabs::default();
@@ -232,16 +421,6 @@ mod tests {
         let mut transitions = TabTransitions::default();
         transitions.sync(&tabs);
         let pages: Vec<&VisualTab> = transitions.iter().collect();
-        let shape = |items: &[Item<'_>]| -> Vec<String> {
-            items
-                .iter()
-                .map(|item| match item {
-                    Item::Group(label) => format!("[{} {}]", label.name, label.count),
-                    Item::Tab(slot) => slot.tab.id.value().to_string(),
-                    Item::Tail => "]".to_owned(),
-                })
-                .collect()
-        };
         let items = layout(&pages, &tabs);
         let ids = |ids: &[TabId]| {
             ids.iter()

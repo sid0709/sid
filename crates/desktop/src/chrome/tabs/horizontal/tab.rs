@@ -3,7 +3,7 @@
 //! at each foot; under the pointer a wash lies inside it and its × shows; between two tabs there is
 //! a short tick.
 
-use browser_core::{GroupColor, Tab, TabId};
+use browser_core::{GroupColor, Tab};
 use design_tokens::{Fills, Tokens, over, strip};
 use gpui::{
     Context, Div, FontWeight, MouseButton, PathBuilder, Rgba, SharedString, Stateful, canvas, div,
@@ -41,6 +41,13 @@ const ACTIVE_TITLE_WIDTH: f32 = 96.;
 const _: () = assert!(super::MIN_ACTIVE_WIDTH >= ACTIVE_TITLE_WIDTH);
 const _: () = assert!(ACTIVE_TITLE_WIDTH >= CLOSE_WIDTH);
 
+/// The same for a half of a split view's tab, which has less room to spare: with its ×, the icon,
+/// and 24 px of the title. The half in front has its × first and its title after it; another keeps
+/// its × for the pointer, as a tab that is not in front does.
+const HALF_CLOSE_WIDTH: f32 = 58.;
+const HALF_TITLE_WIDTH: f32 = 84.;
+const HALF_BARE_TITLE_WIDTH: f32 = 60.;
+
 /// What a tab of a given width has room for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Fit {
@@ -70,6 +77,22 @@ impl Fit {
         }
     }
 
+    /// What a half of a split view's tab, `width` wide, has room for. `raised` is whether the tab
+    /// stands as the tab in front does, which is when either half is in front.
+    pub(super) fn of_half(width: f32, raised: bool) -> Self {
+        if raised {
+            Self {
+                close: width >= HALF_CLOSE_WIDTH,
+                title: width >= HALF_TITLE_WIDTH,
+            }
+        } else {
+            Self {
+                close: width >= HALF_TITLE_WIDTH,
+                title: width >= HALF_BARE_TITLE_WIDTH,
+            }
+        }
+    }
+
     /// Whether the icon sits at the leading edge with the title after it. A tab with neither title
     /// nor × centers its icon.
     fn at_edges(self) -> bool {
@@ -86,13 +109,14 @@ pub(super) struct Run {
 }
 
 /// Where a tab stands among its neighbours, which decides what is drawn between them.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub(super) struct Place {
     /// A tick on its left edge: it follows a tab that is not in front, and is not the first of
     /// its run.
     pub tick: bool,
-    /// The tab before it, whose being under the pointer takes the tick away too.
-    pub previous: Option<TabId>,
+    /// The hover group of the tab before it (a split view's tab has one for the two halves),
+    /// whose being under the pointer takes the tick away too.
+    pub previous: Option<SharedString>,
     pub run: Option<Run>,
 }
 
@@ -128,7 +152,7 @@ pub(super) fn render(
     })
     .when(!selected, |row| row.child(wash(hover.clone(), fills)))
     .when(place.tick && !selected, |row| {
-        row.child(tick(hover.clone(), place.previous.map(tab_hover), fills))
+        row.child(tick(hover.clone(), place.previous.clone(), fills))
     })
     .when(selected, |row| {
         let color = rgb(palette.surf);
@@ -158,10 +182,37 @@ pub(super) fn render(
 }
 
 /// The parts of a tab, built and waiting to be lined up.
-struct Parts {
-    glyph: Div,
-    audio: Option<Stateful<Div>>,
-    title: Option<Div>,
+pub(super) struct Parts {
+    pub(super) glyph: Div,
+    pub(super) audio: Option<Stateful<Div>>,
+    pub(super) title: Option<Div>,
+}
+
+/// What a tab leaves at its start and end, and between its icon and its title.
+#[derive(Clone, Copy)]
+pub(super) struct Pads {
+    pub left: f32,
+    pub right: f32,
+    pub right_close: f32,
+    pub gap: f32,
+}
+
+impl Pads {
+    /// A tab's.
+    const TAB: Self = Self {
+        left: PAD_LEFT,
+        right: PAD_RIGHT,
+        right_close: PAD_RIGHT_CLOSE,
+        gap: 8.,
+    };
+
+    /// A half of a split view's tab: a little closer in at both ends.
+    pub(super) const HALF: Self = Self {
+        left: 10.,
+        right: 8.,
+        right_close: 28.,
+        gap: 6.,
+    };
 }
 
 /// Lines the parts of a tab up in its row: the icon at the leading edge and the title after it,
@@ -169,19 +220,24 @@ struct Parts {
 /// in the row: it stands at the tab's edge, so it does not slide into the middle of the tab as the
 /// strip fills up.
 fn line_up(row: Div, fit: Fit, with_close: bool, parts: Parts) -> Div {
+    line_up_in(row, fit, with_close, parts, Pads::TAB)
+}
+
+/// The same with the room a tab leaves told.
+pub(super) fn line_up_in(row: Div, fit: Fit, with_close: bool, parts: Parts, pads: Pads) -> Div {
     row.size_full()
         .flex()
         .items_center()
-        .gap(px(if fit.title { 8. } else { 4. }))
+        .gap(px(if fit.title { pads.gap } else { 4. }))
         // The text sits a little above the middle, so that it is the middle of the part of the tab
         // above its foot.
         .pb(px(3.))
         .when(!fit.at_edges(), |row| row.justify_center())
         .when(fit.at_edges(), |row| {
-            row.pl(px(PAD_LEFT)).pr(px(if with_close && fit.close {
-                PAD_RIGHT_CLOSE
+            row.pl(px(pads.left)).pr(px(if with_close && fit.close {
+                pads.right_close
             } else {
-                PAD_RIGHT
+                pads.right
             }))
         })
         .child(parts.glyph)
@@ -191,7 +247,7 @@ fn line_up(row: Div, fit: Fit, with_close: bool, parts: Parts) -> Div {
 
 /// The × of a tab, 20 px, 8 px in from the tab's end. On a tab that is not in front it comes with
 /// the pointer, as a chip of its own with rounded corners, so that it is seen against the veil.
-fn close(
+pub(super) fn close(
     id: browser_core::TabId,
     selected: bool,
     group: SharedString,
@@ -238,7 +294,7 @@ fn close_frame() -> Div {
 /// What keeps a long title from running under the × of a tab while the pointer is over it: the
 /// colour the wash gives the tab, solid behind the × and a little to its left, and fading out
 /// further left. It lies inside the wash, with its corners, and shows and goes with it.
-fn veil(group: SharedString, ground: Rgba) -> Div {
+pub(super) fn veil(group: SharedString, ground: Rgba) -> Div {
     let clear = Rgba { a: 0., ..ground };
     let solid = strip::CLOSE_END - strip::WASH_INSET_X + strip::CLOSE + px(4.);
     div()
@@ -266,7 +322,12 @@ fn veil(group: SharedString, ground: Rgba) -> Div {
 
 /// The wash that lies inside a tab while the pointer is over it, in from its edges so that the
 /// tick and the flares have room.
-fn wash(group: SharedString, fills: Fills) -> Div {
+pub(super) fn wash(group: SharedString, fills: Fills) -> Div {
+    wash_of(None).group_hover(group, move |style| style.bg(fills.tab_wash))
+}
+
+/// The place of a wash inside a tab, with the colour it has at rest, if it has one.
+pub(super) fn wash_of(rest: Option<Rgba>) -> Div {
     div()
         .absolute()
         .left(strip::WASH_INSET_X)
@@ -274,12 +335,12 @@ fn wash(group: SharedString, fills: Fills) -> Div {
         .top(strip::WASH_INSET_TOP)
         .bottom(strip::WASH_INSET_BOTTOM)
         .rounded(strip::WASH_RADIUS)
-        .group_hover(group, move |style| style.bg(fills.tab_wash))
+        .when_some(rest, |wash, rest| wash.bg(rest))
 }
 
 /// The short line between two tabs, on the left of the second. It goes while the pointer is over
 /// either of the two.
-fn tick(group: SharedString, previous: Option<SharedString>, fills: Fills) -> Div {
+pub(super) fn tick(group: SharedString, previous: Option<SharedString>, fills: Fills) -> Div {
     let line = div()
         .size_full()
         .bg(fills.tab_tick)
@@ -298,7 +359,7 @@ fn tick(group: SharedString, previous: Option<SharedString>, fills: Fills) -> Di
 
 /// A tab's name as the canvas sets it: 13 px on 18, 600 on the tab in front and 500 on the others
 /// (the rows of the sidebar are 14 on 20).
-fn title(tab: &Tab, selected: bool, palette: Palette) -> Div {
+pub(super) fn title(tab: &Tab, selected: bool, palette: Palette) -> Div {
     div()
         .truncate()
         .text_size(px(13.))
@@ -314,7 +375,7 @@ fn title(tab: &Tab, selected: bool, palette: Palette) -> Div {
 
 /// The bar under a tab that belongs to a group, in the group's color: it joins the next tab's, so
 /// that the group has one line from its label to its last tab.
-fn underline(run: Run, dark: bool) -> Div {
+pub(super) fn underline(run: Run, dark: bool) -> Div {
     let line = div()
         .absolute()
         .left(px(0.))
@@ -333,7 +394,7 @@ fn underline(run: Run, dark: bool) -> Div {
 
 /// The curve that joins the tab in front to the surface at one foot: a square, less the quarter
 /// of a circle that has its middle at the square's corner by the tab's top, in the surface's color.
-fn flare(left: bool, color: Rgba) -> impl IntoElement {
+pub(super) fn flare(left: bool, color: Rgba) -> impl IntoElement {
     // A quarter of a circle by one cubic curve: the handles are this part of the radius long.
     const ARC: f32 = 0.552_284_7;
     let size = strip::FLARE;
