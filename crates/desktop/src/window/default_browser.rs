@@ -19,13 +19,6 @@ impl BrowserWindow {
                 }
                 browser.default_browser_status = status;
                 browser.internal_pages.set_default_browser(status);
-                if browser
-                    .tabs
-                    .active()
-                    .is_some_and(|tab| tab.address.starts_with("sid://settings/defaultBrowser"))
-                {
-                    browser.command(browser_core::NavigationCommand::Reload);
-                }
                 cx.notify();
             });
         })

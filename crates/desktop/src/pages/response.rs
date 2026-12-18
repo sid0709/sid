@@ -62,7 +62,7 @@ impl Pages {
                     }
                     // What the page behind Graphics and Media codecs found out about the engine.
                     if action == "probe" {
-                        state.probes.tell(&form);
+                        self.probes().tell(&form);
                         return unchanged();
                     }
                     if action == "drag-download" {

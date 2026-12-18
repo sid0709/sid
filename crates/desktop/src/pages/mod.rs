@@ -2,6 +2,7 @@ mod agent;
 mod data_range;
 pub(crate) use data_range::OPTIONS as DATA_RANGES;
 mod mutations;
+mod opened;
 mod operations;
 
 pub(crate) use agent::{AgentRequest, AgentView, plan_detail};
@@ -10,6 +11,7 @@ pub(crate) use operations::{
 };
 mod context_documents;
 mod frame;
+mod locked;
 mod probe;
 mod response;
 mod settings;
@@ -96,8 +98,6 @@ struct State {
     diary_opened: bool,
     /// Connected Apps was asked for since the window last looked: the sign-ins are checked.
     connect_opened: bool,
-    /// What the page behind Graphics and Media codecs told of the engine.
-    probes: probe::Answers,
     download_drag: Option<(u32, std::time::Instant)>,
     /// When the snapshot was last taken, and whether a render of the window put one off since.
     published_at: Option<std::time::Instant>,
@@ -110,8 +110,18 @@ struct State {
 /// does not need it more often. The changes the pages act on publish at once themselves.
 const RENDER_SNAPSHOT_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
 
+/// The pages of a window: their state, and what Settings drawn in GPUI reads while it is drawn.
+/// That is drawn with the state locked (`with_snapshot`), so it is kept apart from it, each in a
+/// hold of its own (`locked.rs`).
 #[derive(Clone)]
-pub(crate) struct Pages(Arc<Mutex<State>>);
+pub(crate) struct Pages {
+    state: Arc<Mutex<State>>,
+    /// The agent's settings, which every window shares, and whether this window is a private one.
+    hub: AgentHub,
+    incognito: bool,
+    /// What the page behind Graphics and Media codecs told of the engine.
+    probes: Arc<Mutex<probe::Answers>>,
+}
 
 pub(crate) struct ProfileInfo<'a> {
     pub name: &'a str,
@@ -129,7 +139,22 @@ impl Pages {
         incognito: bool,
         system_light: bool,
     ) -> Self {
-        let pages = Self(Arc::new(Mutex::new(State {
+        let pages = Self::stand(hub, profile, guest, incognito, system_light);
+        pages.lock().snapshot.web_risk = engine.web_risk();
+        let provider = pages.clone();
+        engine.set_internal_pages(move |request| provider.respond(request));
+        pages
+    }
+
+    /// The pages of a window, before the engine is told to ask them.
+    fn stand(
+        hub: AgentHub,
+        profile: &Profile,
+        guest: bool,
+        incognito: bool,
+        system_light: bool,
+    ) -> Self {
+        let state = State {
             snapshot: snapshot(
                 profile,
                 false,
@@ -143,22 +168,23 @@ impl Pages {
             open_profiles: false,
             operations: Vec::new(),
             private_requested: false,
-            hub,
+            hub: hub.clone(),
             incognito,
             agent_running: false,
             agent_requests: Vec::new(),
             vault_requests: Vec::new(),
             diary_opened: false,
             connect_opened: false,
-            probes: probe::Answers::default(),
             download_drag: None,
             published_at: None,
             publish_put_off: false,
-        })));
-        pages.lock().snapshot.web_risk = engine.web_risk();
-        let provider = pages.clone();
-        engine.set_internal_pages(move |request| provider.respond(request));
-        pages
+        };
+        Self {
+            state: Arc::new(Mutex::new(state)),
+            hub,
+            incognito,
+            probes: Arc::default(),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -245,12 +271,18 @@ impl Pages {
 
     /// What the engine told of one thing it was asked (`probe.rs`): none until it did.
     pub(crate) fn probe(&self, name: &str) -> Option<ProbeAnswer> {
-        self.lock().probes.get(name)
+        self.probes().get(name)
     }
 
     /// Whether an answer came since this was last called.
     pub(crate) fn take_probed(&self) -> bool {
-        self.lock().probes.take_fresh()
+        self.probes().take_fresh()
+    }
+
+    fn probes(&self) -> MutexGuard<'_, probe::Answers> {
+        self.probes
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
     }
 
     /// Whether the task manager page's rows are older than `age`, or were never read.
@@ -410,9 +442,5 @@ impl Pages {
             && state
                 .published_at
                 .is_none_or(|at| at.elapsed() >= RENDER_SNAPSHOT_EVERY)
-    }
-
-    fn lock(&self) -> MutexGuard<'_, State> {
-        self.0.lock().unwrap_or_else(|error| error.into_inner())
     }
 }

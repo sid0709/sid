@@ -6,7 +6,7 @@ use gpui::{Context, SharedString, Window};
 use super::BrowserWindow;
 use crate::{
     pages::PageSnapshot,
-    viewport::native_settings::{Detail, Shown, first_found, first_match},
+    viewport::native_settings::{Detail, Section, Shown, first_found, first_match},
 };
 
 impl BrowserWindow {
@@ -34,10 +34,50 @@ impl BrowserWindow {
     /// What the pages of Settings drawn here need from the window as it runs: the task manager's
     /// rows, the runs folder read, and the page behind Graphics and Media codecs.
     pub(super) fn watch_settings_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.watch_opened_section();
+        if self.settings_dirty.take() && self.native_settings().is_some() {
+            cx.notify();
+        }
         self.publish_tasks(cx);
         self.watch_run_history(window, cx);
         self.watch_probe_page(window, cx);
         self.watch_downloads_page(cx);
+    }
+
+    /// A section of Settings that is opened (a tab goes to it, or opens on it) does what asking for
+    /// its page once did: the Diary writes today's summary, Connected Apps checks the sign-ins,
+    /// and what Sid keeps private is read for the sections that show it. Coming back to a tab
+    /// that stays on its section is not opening it.
+    fn watch_opened_section(&mut self) {
+        let live: Vec<_> = self.tabs.iter().map(|tab| tab.id).collect();
+        self.settings_opened.retain(|(id, _)| live.contains(id));
+        let Some((id, address)) = self.tabs.active().map(|tab| (tab.id, tab.address.clone()))
+        else {
+            return;
+        };
+        if self
+            .settings_opened
+            .iter()
+            .any(|(seen, at)| *seen == id && *at == address)
+        {
+            return;
+        }
+        self.settings_opened.retain(|(seen, _)| *seen != id);
+        let Some(Shown::Section(section)) = Shown::of(&address) else {
+            return;
+        };
+        self.settings_opened.push((id, address));
+        match section {
+            Section::Diary => self.internal_pages.open_diary(),
+            Section::ConnectedApps => {
+                self.internal_pages.open_connected_apps();
+                self.internal_pages.want_private_data();
+            }
+            Section::SignIn | Section::Autofill | Section::Plugins | Section::Memory => {
+                self.internal_pages.want_private_data()
+            }
+            _ => {}
+        }
     }
 
     /// The downloads of this session, the newest first, for the page of them.
@@ -113,7 +153,8 @@ impl BrowserWindow {
 
     /// What Settings in GPUI shows of the agent now.
     pub(crate) fn agent_view(&self) -> crate::pages::AgentView {
-        self.internal_pages.agent_now()
+        self.internal_pages
+            .agent_now(self.agent_running(), self.sidebar.open)
     }
 
     /// Changes the agent's settings from Settings in GPUI, as its page posts the change `name`;

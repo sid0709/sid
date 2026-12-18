@@ -141,6 +141,11 @@ pub(crate) struct BrowserWindow {
     pub(crate) settings_searched: String,
     /// What the page of the agent's runs read from the runs folder (`run_history.rs`).
     run_history: Option<run_history::History>,
+    /// The address each tab showed when its section of Settings was last opened, which is when
+    /// that section does what its page did when it was asked for (`window/native_settings.rs`).
+    settings_opened: Vec<(TabId, String)>,
+    /// Whether something the sections of Settings draw changed, so that they are drawn again.
+    settings_dirty: std::cell::Cell<bool>,
     /// Whether a download was under way when the page of downloads was last drawn, and when.
     downloads_page_active: bool,
     downloads_page_drawn: Option<std::time::Instant>,

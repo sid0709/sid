@@ -105,13 +105,7 @@ impl BrowserWindow {
                 browser
                     .internal_pages
                     .status(status.unwrap_or_else(|error| error), status.is_err());
-                if browser
-                    .tabs
-                    .active()
-                    .is_some_and(|tab| tab.address.starts_with("sid://settings/search"))
-                {
-                    browser.command(browser_core::NavigationCommand::Reload);
-                }
+                browser.refresh_settings_page();
             });
         })
         .detach();

@@ -65,10 +65,17 @@ impl Pages {
         std::mem::take(&mut self.lock().agent_requests)
     }
 
-    /// What Settings drawn in GPUI shows of the agent now.
-    pub(crate) fn agent_now(&self) -> AgentView {
-        let state = self.lock();
-        self.agent_view(&state)
+    /// What Settings drawn in GPUI shows of the agent now, given whether a run is on in the window
+    /// and whether its panel is open. It is read while the page is drawn, with the lock of the
+    /// pages held, so it does not ask for it (`locked.rs`).
+    pub(crate) fn agent_now(&self, running: bool, show_panel: bool) -> AgentView {
+        if self.incognito {
+            return AgentView {
+                incognito: true,
+                ..AgentView::default()
+            };
+        }
+        AgentView::read(&self.hub, running, show_panel, self.incognito)
     }
 
     /// A change from Settings drawn in GPUI, as the page posts it to

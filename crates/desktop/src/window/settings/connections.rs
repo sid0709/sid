@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use browser_core::{NavigationCommand, TabId};
+use browser_core::TabId;
 use engine_cef::{PageReply, SessionRequest};
 use gpui::{AppContext as _, Context, Window};
 use serde_json::Value;
@@ -26,8 +26,6 @@ const WATCH_FOR: Duration = Duration::from_secs(600);
 /// How long one ask of a check waits for the engine.
 const COOKIES_WAIT: Duration = Duration::from_secs(10);
 const FETCH_WAIT: Duration = Duration::from_secs(20);
-/// The page whose tabs are drawn again when a check is done.
-const PAGE: &str = "sid://settings/connected-apps";
 
 /// One ask of a check, for the window to hand the engine.
 enum Ask {
@@ -257,8 +255,6 @@ impl BrowserWindow {
 
     /// Draws Connected Apps again wherever it is open.
     fn redraw_connected_apps(&self) {
-        for tab in self.tabs.iter().filter(|tab| tab.address.starts_with(PAGE)) {
-            self.engine.command(tab.id, NavigationCommand::Reload);
-        }
+        self.refresh_settings_page();
     }
 }

@@ -68,17 +68,15 @@ pub(crate) fn check_line(check: &Check) -> Option<(String, u32)> {
 
 impl BrowserWindow {
     /// Tor or its download moved on: a Tor window draws its bar again, and Settings > Tor, when it
-    /// is the tab in front, is loaded again to show where things stand.
+    /// is the tab in front, is drawn again to show where things stand.
     pub(crate) fn tor_changed(&self, cx: &mut Context<Self>) {
-        if matches!(self.kind, WindowProfile::Tor) {
-            cx.notify();
-        }
-        if self
-            .tabs
-            .active()
-            .is_some_and(|tab| shows_tor_settings(&tab.address))
+        if matches!(self.kind, WindowProfile::Tor)
+            || self
+                .tabs
+                .active()
+                .is_some_and(|tab| shows_tor_settings(&tab.address))
         {
-            self.command(browser_core::NavigationCommand::Reload);
+            cx.notify();
         }
     }
 

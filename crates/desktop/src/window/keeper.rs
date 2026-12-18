@@ -77,12 +77,6 @@ impl BrowserWindow {
 
     /// Draws the Diary page again where it is open.
     fn refresh_diary_page(&self) {
-        if self
-            .tabs
-            .active()
-            .is_some_and(|tab| tab.address.starts_with("sid://settings/diary"))
-        {
-            self.command(browser_core::NavigationCommand::Reload);
-        }
+        self.refresh_settings_page();
     }
 }
