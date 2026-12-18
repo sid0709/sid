@@ -4,9 +4,9 @@
 use std::{cell::Cell, rc::Rc};
 
 use browser_core::TabId;
+use design_tokens::{Tokens, radius, shadow};
 use gpui::{
     Context, FontWeight, IntoElement, Render, SharedString, Window, WindowId, div, prelude::*, px,
-    rgb,
 };
 
 use crate::lively::Palette;
@@ -50,8 +50,7 @@ impl Render for TabPreview {
         if window.window_handle().window_id() != self.home || self.hidden.get() {
             return div().into_any_element();
         }
-        let palette = self.palette;
-        let accent = crate::chrome::accent(palette);
+        let t = Tokens::of(self.palette.dark);
         let layer = |offset: f32| {
             div()
                 .absolute()
@@ -59,10 +58,9 @@ impl Render for TabPreview {
                 .left(px(offset))
                 .right(px(-offset))
                 .bottom(px(-offset))
-                .rounded(px(10.))
-                .border_1()
-                .border_color(rgb(palette.outline))
-                .bg(rgb(palette.wash))
+                .rounded(radius::ROW)
+                .bg(t.tile)
+                .shadow(shadow(t.row_edge))
         };
         div()
             .relative()
@@ -75,14 +73,15 @@ impl Render for TabPreview {
                     .relative()
                     .max_w(px(200.))
                     .truncate()
-                    .rounded(px(10.))
-                    .p(px(8.))
-                    .border_1()
-                    .border_color(rgb(palette.outline))
-                    .bg(rgb(palette.surface))
-                    .shadow(palette.tab_lift())
-                    .text_color(rgb(palette.ink))
+                    .rounded(radius::ROW)
+                    .px(px(12.))
+                    .py(px(8.))
+                    .bg(t.card)
+                    .shadow(shadow(t.shadow_soft))
+                    .text_color(t.ink)
                     .text_size(px(13.))
+                    .line_height(px(18.))
+                    .font_weight(FontWeight::MEDIUM)
                     .child(self.label.clone()),
             )
             .when(self.count > 1, |stack| {
@@ -98,8 +97,8 @@ impl Render for TabPreview {
                         .items_center()
                         .justify_center()
                         .rounded_full()
-                        .bg(rgb(accent))
-                        .text_color(rgb(0xffffff))
+                        .bg(t.primary)
+                        .text_color(t.on_primary)
                         .text_size(px(11.))
                         .font_weight(FontWeight::BOLD)
                         .child(SharedString::from(self.count.to_string())),

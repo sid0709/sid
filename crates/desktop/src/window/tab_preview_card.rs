@@ -1,4 +1,5 @@
-use gpui::{Div, FontWeight, ObjectFit, Window, div, img, prelude::*, px, rgb};
+use design_tokens::{Tokens, radius, shadow};
+use gpui::{Div, FontWeight, ObjectFit, Window, div, img, prelude::*, px};
 
 use super::{BrowserWindow, tab_previews::Preview};
 use crate::lively::Palette;
@@ -41,33 +42,36 @@ pub(super) fn render(
         .ok()
         .and_then(|url| url.host_str().map(str::to_owned))
         .unwrap_or_else(|| tab.address.clone());
+    let t = Tokens::of(palette.dark);
     let mut card = div()
         .absolute()
         .left(left)
         .top(top)
         .w(width)
-        .rounded(px(14.))
+        .rounded(radius::CARD)
         .overflow_hidden()
-        .border_1()
-        .border_color(rgb(palette.outline))
-        .bg(rgb(palette.surface))
-        .shadow(palette.panel_lift())
-        .child(browser.viewport.capture_overlay(14))
+        .bg(t.card)
+        .shadow(shadow(t.shadow_pop))
+        .child(browser.viewport.capture_overlay(16))
         .child(
             div()
-                .px(px(13.))
+                .px(px(14.))
                 .py(px(10.))
                 .child(
                     div()
                         .truncate()
+                        .text_size(px(14.))
+                        .line_height(px(20.))
                         .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(t.ink)
                         .child(tab.label().to_owned()),
                 )
                 .child(
                     div()
                         .truncate()
                         .text_size(px(12.))
-                        .text_color(rgb(palette.muted))
+                        .line_height(px(16.))
+                        .text_color(t.ink_secondary)
                         .child(origin),
                 ),
         );
@@ -87,10 +91,11 @@ pub(super) fn render(
         };
         card = card.child(
             div()
-                .px(px(13.))
+                .px(px(14.))
                 .py(px(9.))
                 .text_size(px(12.))
-                .text_color(rgb(palette.muted))
+                .line_height(px(16.))
+                .text_color(t.ink_secondary)
                 .child(format!("Memory usage · {mem}")),
         );
     }
