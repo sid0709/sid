@@ -228,7 +228,6 @@ mod tests {
             include_str!("../pages/settings/inplace.js"),
             include_str!("../pages/settings/theme.js"),
             include_str!("../pages/settings/diagnostics/dino.js"),
-            include_str!("../pages/settings/diagnostics/graphics.js"),
             include_str!("../window/context_page/read_aloud.js"),
             vault.as_str(),
         ];

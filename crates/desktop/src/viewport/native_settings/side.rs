@@ -14,7 +14,7 @@ use crate::{
 
 pub(super) fn render(
     browser: &BrowserWindow,
-    section: Section,
+    section: Option<Section>,
     tk: Tokens,
     medium: FontWeight,
     window: &Window,
@@ -39,7 +39,7 @@ pub(super) fn render(
         for entry in entries {
             let address = entry.href();
             // While a search is typed, the list is what it found: no section in it is the one shown.
-            let chosen = query.is_empty() && entry.id == section.id();
+            let chosen = query.is_empty() && Some(entry.id) == section.map(Section::id);
             list = list.child(parts::nav_item(
                 tk,
                 medium,

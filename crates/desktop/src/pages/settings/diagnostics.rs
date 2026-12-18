@@ -2,7 +2,7 @@ use std::env::consts::{ARCH, OS};
 
 use browser_core::{BuiltinGroup, CHROMIUM_EMBEDDED_PAGES, InternalUrl, builtin_pages};
 
-use super::{CEF_VERSION, CHROMIUM_VERSION, PageSnapshot, SID_VERSION, controls::*, esc, library};
+use super::{CEF_VERSION, CHROMIUM_VERSION, PageSnapshot, SID_VERSION, controls::*, library};
 
 pub(super) struct Detail {
     pub title: &'static str,
@@ -34,20 +34,6 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
             };
             make(title, "wrench", description, facts(snap), "")
         }
-        "gpu" => make(
-            "Graphics",
-            "gauge",
-            "Rendering APIs available to Sid.",
-            graphics(),
-            include_str!("diagnostics/graphics.js"),
-        ),
-        "codecs" => make(
-            "Media codecs",
-            "film",
-            "Which audio and video formats this build of Sid can play.",
-            codecs(),
-            include_str!("diagnostics/codecs.js"),
-        ),
         "inspect" | "discards" => make(
             "Open tabs",
             "sliders",
@@ -224,84 +210,6 @@ fn preferences(snap: &PageSnapshot) -> String {
         ]
         .concat(),
     )
-}
-
-fn graphics() -> String {
-    let rows: String = [
-        ("WebGL 2", "webgl2"),
-        ("WebGL", "webgl"),
-        ("WebGPU", "webgpu"),
-    ]
-    .into_iter()
-    .map(|(title, id)| {
-        row(
-            title,
-            "",
-            &format!(
-                r#"<span class="detail" id="{id}">{}</span>"#,
-                Text::Words("Checking…").html()
-            ),
-        )
-    })
-    .collect();
-    card(&rows)
-}
-
-/// What the Media codecs page asks the engine about: the id its script finds each row by, the
-/// name, the container and the codec strings that are tried with it. A build made without
-/// proprietary codecs says no to the first two (docs/cef-codecs.md); VP9, AV1 and Opus are in
-/// every Chromium.
-const FORMATS: [(&str, &str, &str, &[&str]); 5] = [
-    (
-        "h264",
-        "H.264 video",
-        "video/mp4",
-        &["avc1.42E01E", "avc1.640028"],
-    ),
-    ("aac", "AAC audio", "audio/mp4", &["mp4a.40.2"]),
-    ("vp9", "VP9 video", "video/webm", &["vp9"]),
-    ("av1", "AV1 video", "video/mp4", &["av01.0.05M.08"]),
-    ("opus", "Opus audio", "audio/webm", &["opus"]),
-];
-
-/// The three answers a row of the Media codecs page can show, all in the page and in the
-/// language of Sid's screens: the script only chooses which one is visible.
-fn answers() -> String {
-    format!(
-        r#"<span data-codec-state="checking">{}</span><span data-codec-state="supported" hidden>{}</span><span data-codec-state="unsupported" hidden>{}</span>"#,
-        Text::Words("Checking…").html(),
-        Text::Words("Supported").html(),
-        Text::Words("Not supported by this build").html(),
-    )
-}
-
-/// The Media codecs page: one row for each format, answered by `diagnostics/codecs.js` from the
-/// types in the row's `data-types` (separated by `|`).
-fn codecs() -> String {
-    let mut rows: String = FORMATS
-        .iter()
-        .map(|(id, title, container, codecs)| {
-            let types: Vec<String> = codecs
-                .iter()
-                .map(|codec| format!(r#"{container}; codecs="{codec}""#))
-                .collect();
-            row(
-                *title,
-                format!("{container} · {}", codecs.join(", ")),
-                &format!(
-                    r#"<span class="detail" data-codec="{id}" data-types="{}">{}</span>"#,
-                    esc(&types.join("|")),
-                    answers(),
-                ),
-            )
-        })
-        .collect();
-    rows += &row(
-        "Protected video (DRM)",
-        "Widevine is not included in this build, so services that need it do not play.",
-        "",
-    );
-    card(&rows)
 }
 
 fn credits() -> String {

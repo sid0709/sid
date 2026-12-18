@@ -12,6 +12,7 @@ gpui.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+image.workspace = true
 
 [lints]
 workspace = true

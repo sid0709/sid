@@ -53,7 +53,7 @@ impl BrowserWindow {
         self.prune_history_index(false, cx);
         self.close_ai_when_off(window, cx);
         self.watch_shield_counts(cx);
-        self.publish_tasks();
+        self.watch_settings_pages(window, cx);
         self.sync_annotations(window, cx);
         self.sync_web_app(window, cx);
         let extensions_changed = self.refresh_extensions(false);

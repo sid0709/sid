@@ -105,6 +105,12 @@ pub(super) fn page(
         "resetProfileSettings" => "reset",
         path => path.split('/').next().unwrap_or(path),
     };
+    // The page behind Graphics and Media codecs asks the engine and shows nothing.
+    if url.host == "settings"
+        && let Some(kind) = super::probe::Kind::of(&url.path)
+    {
+        return (kind.page(snap.is_light()), 200);
+    }
     let (nav, current) = navigation::navigation(path);
     let t = crate::locale::t;
     let (title, pages, response, extra_script) = if url.host != "settings" {

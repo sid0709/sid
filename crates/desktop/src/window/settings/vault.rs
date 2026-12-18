@@ -127,7 +127,9 @@ impl BrowserWindow {
         // Memory Vault drawn in GPUI opens the vault, as its page does when it is shown.
         let shown = matches!(
             self.native_settings(),
-            Some(crate::viewport::native_settings::Section::Memory)
+            Some(crate::viewport::native_settings::Shown::Section(
+                crate::viewport::native_settings::Section::Memory
+            ))
         );
         if shown
             && self

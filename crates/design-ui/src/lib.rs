@@ -37,6 +37,7 @@ mod nav;
 mod page;
 mod reveal;
 mod sheet;
+mod shot;
 mod surface;
 mod switch;
 #[cfg(test)]
@@ -58,6 +59,7 @@ pub use nav::{NavItem, NavLabel};
 pub use page::{Group, Notice, Page, SectionHead};
 pub use reveal::Reveal;
 pub use sheet::Sheet;
+pub use shot::Shot;
 pub use surface::{Card, Detail, LinkLine, Quote, Row, Value};
 pub use switch::Switch;
 pub use tile::Monogram;

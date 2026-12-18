@@ -60,6 +60,11 @@ impl Pages {
                         );
                         return unchanged();
                     }
+                    // What the page behind Graphics and Media codecs found out about the engine.
+                    if action == "probe" {
+                        state.probes.tell(&form);
+                        return unchanged();
+                    }
                     if action == "drag-download" {
                         state.download_drag =
                             download_drag_id(&form).map(|id| (id, std::time::Instant::now()));

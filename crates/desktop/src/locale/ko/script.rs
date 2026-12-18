@@ -211,9 +211,6 @@ pub(super) const WORDS: &[(&str, &str)] = &[
     // diagnostics/dino.js: the game's score line.
     ("Score ", "점수 "),
     (" · click to try again", " · 클릭하면 다시 시도합니다"),
-    // diagnostics/graphics.js: what the graphics rows say when a renderer is not there.
-    ("Unavailable", "사용할 수 없음"),
-    ("Available", "사용 가능"),
     // settings.js, inplace.js and vault.js draw no text a person reads.
 ];
 
@@ -230,7 +227,7 @@ mod tests {
     use super::{WORDS, word};
 
     /// Every script of Settings: its own, the page scripts and the diagnostics'.
-    const SCRIPTS: [&str; 13] = [
+    const SCRIPTS: [&str; 12] = [
         include_str!("../../window/context_page/read_aloud.js"),
         include_str!("../../pages/settings.js"),
         include_str!("../../pages/settings/agent.js"),
@@ -243,7 +240,6 @@ mod tests {
         include_str!("../../pages/settings/vault/menus.js"),
         include_str!("../../pages/settings/vault/dialogs.js"),
         include_str!("../../pages/settings/diagnostics/dino.js"),
-        include_str!("../../pages/settings/diagnostics/graphics.js"),
     ];
 
     /// Pairs whose Korean is made of other expressions than its English.

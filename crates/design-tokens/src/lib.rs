@@ -29,7 +29,7 @@ use gpui::{BoxShadow, Rgba, point, px};
 pub use scale::{AGENT_MARK, AGENT_MARK_ANGLE, focus, motion, radius, switch, text};
 pub use size::{
     chart, control, dragged, group, highlight, identity, keycap, menu, nav, notice, page, progress,
-    quote, reveal, row, sheet, tile, tint,
+    quote, reveal, row, sheet, shot, tile, tint,
 };
 pub use themes::{DARK, LIGHT};
 

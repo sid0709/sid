@@ -20,6 +20,7 @@ mod command_line;
 mod connected_apps;
 mod content;
 mod content_site;
+mod detail;
 mod diary;
 mod display;
 mod downloads;
@@ -55,12 +56,13 @@ mod wire;
 
 use std::sync::OnceLock;
 
-use browser_core::Route;
+use browser_core::{InternalUrl, Route};
 use design_tokens::{Tokens, text};
 use design_ui::{Page, SectionHead};
 use gpui::{App, Context, FontWeight, Window, div, prelude::*};
 
 pub(crate) use design_ui::glyph;
+pub(crate) use detail::Detail;
 pub(crate) use found::first_found;
 pub(crate) use side::first_match;
 
@@ -112,12 +114,11 @@ pub(crate) enum Section {
 impl Section {
     /// The section an address shows, when it is a section of Settings drawn here.
     pub(crate) fn of(address: &str) -> Option<Self> {
-        let Some(Route::Page(url)) = browser_core::route(address) else {
-            return None;
-        };
-        if url.host != "settings" {
-            return None;
-        }
+        Self::of_url(&settings_url(address)?)
+    }
+
+    /// The same, for an address of Settings read already.
+    fn of_url(url: &InternalUrl) -> Option<Self> {
         // The page knows some sections by a second name too, Chrome's among them, and Settings
         // opens on You and the Agent (`pages/settings.rs`).
         match url.path.as_str() {
@@ -214,6 +215,40 @@ impl Section {
     }
 }
 
+/// What the window draws of Settings over the page in front: a section of its list, or a page that
+/// is none (what this build is, the task manager, the downloads).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Shown {
+    Section(Section),
+    Detail(Detail),
+}
+
+/// An address of Settings, read: none for an address that is another page's.
+fn settings_url(address: &str) -> Option<InternalUrl> {
+    match browser_core::route(address)? {
+        Route::Page(url) if url.host == "settings" => Some(url),
+        _ => None,
+    }
+}
+
+impl Shown {
+    /// What an address shows, when Settings draws it.
+    pub(crate) fn of(address: &str) -> Option<Self> {
+        let url = settings_url(address)?;
+        Section::of_url(&url)
+            .map(Self::Section)
+            .or_else(|| Detail::of_url(&url).map(Self::Detail))
+    }
+
+    /// The section marked in the list while this is shown.
+    pub(crate) fn section(self) -> Option<Section> {
+        match self {
+            Self::Section(section) => Some(section),
+            Self::Detail(detail) => detail.section(),
+        }
+    }
+}
+
 /// What a section is drawn with: the tokens, the weight of medium text in the face Settings is
 /// drawn in, the browser and window it is drawn in (the menu open, the fields typed in, the
 /// sheet open, the window's size), and the address it is drawn for (a site's page, the kind of
@@ -257,7 +292,7 @@ fn family(cx: &App) -> &'static str {
 
 pub(super) fn render(
     browser: &BrowserWindow,
-    section: Section,
+    shown: Shown,
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
@@ -268,27 +303,42 @@ pub(super) fn render(
     // What is typed in the search shows what it found in place of the section; the section a
     // search led to has the rows it found lit, and the page scrolled to the first of them.
     let (title, line, status, body, sheet) = if found::words(&query).is_empty() {
-        let (title, line) = section
-            .entry()
-            .map_or(("", ""), |entry| (t(entry.title), t(entry.detail)));
         let address = browser.settings_address().unwrap_or_default();
-        let (status, body, sheet) = browser.with_settings(|snap| {
-            let body = seen::lighting(
-                found::found_words(address),
-                (&browser.settings_scroll, address.to_owned().into()),
-                || sections::body(section, snap, &look, cx),
-            );
-            (
-                snap.status.clone(),
-                body,
-                sections::sheet(section, snap, &look, cx),
-            )
-        });
-        (title.to_owned(), line, status, body, sheet)
+        match shown {
+            Shown::Section(section) => {
+                let (title, line) = section
+                    .entry()
+                    .map_or(("", ""), |entry| (t(entry.title), t(entry.detail)));
+                let (status, body, sheet) = browser.with_settings(|snap| {
+                    let body = seen::lighting(
+                        found::found_words(address),
+                        (&browser.settings_scroll, address.to_owned().into()),
+                        || sections::body(section, snap, &look, cx),
+                    );
+                    (
+                        snap.status.clone(),
+                        body,
+                        sections::sheet(section, snap, &look, cx),
+                    )
+                });
+                (title.to_owned(), line.to_owned(), status, body, sheet)
+            }
+            Shown::Detail(detail) => {
+                let (title, line) = detail.head();
+                let (status, body, sheet) = browser.with_settings(|snap| {
+                    (
+                        snap.status.clone(),
+                        detail::body(detail, snap, &look, cx),
+                        None,
+                    )
+                });
+                (title, line, status, body, sheet)
+            }
+        }
     } else {
         let (heading, body) = found::results(tk, medium, &look, cx, &query);
         let status = browser.with_settings(|snap| snap.status.clone());
-        (heading, "", status, body, None)
+        (heading, String::new(), status, body, None)
     };
     div()
         .id("native-settings")
@@ -300,7 +350,14 @@ pub(super) fn render(
         .font_family(family)
         .text_size(text::BODY.size)
         .line_height(text::BODY.line_height)
-        .child(side::render(browser, section, tk, medium, window, cx))
+        .child(side::render(
+            browser,
+            shown.section(),
+            tk,
+            medium,
+            window,
+            cx,
+        ))
         .child(
             Page::new("native-settings-content")
                 .scroll(&browser.settings_scroll)

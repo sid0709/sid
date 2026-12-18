@@ -70,6 +70,7 @@ mod profile;
 mod profile_state;
 mod recently_closed;
 mod routines;
+pub(crate) mod run_history;
 pub(crate) mod runs;
 mod scheduled;
 mod screen;
@@ -138,6 +139,8 @@ pub(crate) struct BrowserWindow {
     /// scrolled back to the top for.
     pub(crate) settings_scroll: gpui::ScrollHandle,
     pub(crate) settings_searched: String,
+    /// What the page of the agent's runs read from the runs folder (`run_history.rs`).
+    run_history: Option<run_history::History>,
     /// The menu of choices open in Settings drawn in GPUI, by its id.
     pub(crate) settings_menu: Option<SharedString>,
     /// The fields typed in, and the sheet open, in Settings drawn in GPUI.

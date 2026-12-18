@@ -221,6 +221,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "That folder is not one of Sid's." => "해당 폴더는 Sid의 폴더가 아닙니다.",
         "Choose on or off." => "켜기 또는 끄기를 선택하세요.",
         "Score 0" => "점수 0",
+        // The pages under System, drawn in GPUI.
+        "Unavailable" => "사용할 수 없음",
+        "Available" => "사용 가능",
+        "Embedded Chromium page" => "내장 Chromium 페이지",
+        "Score {}" => "점수 {}",
+        "Score {} · click to try again" => "점수 {} · 클릭하면 다시 시도합니다",
         // Profile transfer, updates and the warning about dangerous sites (second pass: the texts
         // the other work had written when this was done; those that are built with parts in them
         // are told where they are made).

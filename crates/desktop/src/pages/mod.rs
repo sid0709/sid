@@ -8,14 +8,24 @@ pub(crate) use agent::{AgentRequest, AgentView, plan_detail};
 pub(crate) use operations::{ControlAction, Operation, RoutineAction, ScheduleAction, Transfer};
 mod context_documents;
 mod frame;
+mod probe;
 mod response;
 mod settings;
 mod snapshot;
 mod warning;
 
+pub(crate) use probe::{
+    Answer as ProbeAnswer, FORMATS as PROBED_FORMATS, RENDERING as PROBED_RENDERING,
+};
 pub(crate) use settings::shared as settings_shared;
 pub(crate) use snapshot::PageSnapshot;
 use snapshot::snapshot;
+
+/// The settings of a profile, as the tests of the pages drawn in GPUI read them.
+#[cfg(test)]
+pub(crate) fn snapshot_for_tests(profile: &browser_core::Profile) -> PageSnapshot {
+    snapshot(profile, false, "", "", false, true)
+}
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -85,6 +95,8 @@ struct State {
     diary_opened: bool,
     /// Connected Apps was asked for since the window last looked: the sign-ins are checked.
     connect_opened: bool,
+    /// What the page behind Graphics and Media codecs told of the engine.
+    probes: probe::Answers,
     download_drag: Option<(u32, std::time::Instant)>,
     /// When the snapshot was last taken, and whether a render of the window put one off since.
     published_at: Option<std::time::Instant>,
@@ -137,6 +149,7 @@ impl Pages {
             vault_requests: Vec::new(),
             diary_opened: false,
             connect_opened: false,
+            probes: probe::Answers::default(),
             download_drag: None,
             published_at: None,
             publish_put_off: false,
@@ -227,6 +240,16 @@ impl Pages {
         let mut state = self.lock();
         state.snapshot.tasks = tasks;
         state.snapshot.tasks_at = Some(std::time::Instant::now());
+    }
+
+    /// What the engine told of one thing it was asked (`probe.rs`): none until it did.
+    pub(crate) fn probe(&self, name: &str) -> Option<ProbeAnswer> {
+        self.lock().probes.get(name)
+    }
+
+    /// Whether an answer came since this was last called.
+    pub(crate) fn take_probed(&self) -> bool {
+        self.lock().probes.take_fresh()
     }
 
     /// Whether the task manager page's rows are older than `age`, or were never read.

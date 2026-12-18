@@ -146,8 +146,8 @@ impl ViewportState {
                     crate::icons::icon("agent-cursor", 26., crate::lively::ACCENT),
                 ));
             }
-        } else if let Some(section) = browser.native_settings() {
-            root = root.child(native_settings::render(browser, section, window, cx));
+        } else if let Some(shown) = browser.native_settings() {
+            root = root.child(native_settings::render(browser, shown, window, cx));
         }
         if let Some(error) = &browser.error
             && !browser.shows_start_page()

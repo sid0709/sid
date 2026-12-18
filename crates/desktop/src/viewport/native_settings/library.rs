@@ -250,7 +250,7 @@ fn path_of(address: &str) -> String {
 
 /// The search over the list named `list`, typed in a form of its own that is never sent; it starts
 /// as the address's own search (`?q=`). The field, and the words typed, in lower case.
-fn filter(
+pub(super) fn filter(
     look: &Look,
     cx: &Context<BrowserWindow>,
     list: &'static str,
@@ -286,13 +286,13 @@ fn filter(
 }
 
 /// Whether a page whose title and address these are has every word typed.
-fn found(words: &[String], title: &str, address: &str) -> bool {
+pub(super) fn found(words: &[String], title: &str, address: &str) -> bool {
     let said = format!("{} {}", title.to_lowercase(), address.to_lowercase());
     words.iter().all(|word| said.contains(word.as_str()))
 }
 
 /// How many pages of the list named `list` are shown now.
-fn limit(look: &Look, list: &'static str) -> usize {
+pub(super) fn limit(look: &Look, list: &'static str) -> usize {
     let parts = look
         .browser
         .settings_fields
@@ -303,7 +303,11 @@ fn limit(look: &Look, list: &'static str) -> usize {
 }
 
 /// Showing as many pages again of the list named `list`.
-fn show_more(look: &Look, cx: &Context<BrowserWindow>, list: &'static str) -> AnyElement {
+pub(super) fn show_more(
+    look: &Look,
+    cx: &Context<BrowserWindow>,
+    list: &'static str,
+) -> AnyElement {
     let next = (limit(look, list) / STEP).to_string();
     let press = cx.listener(move |view, _: &ClickEvent, _, cx| {
         view.pick_settings_value(SHOWN.into(), list, next.clone().into(), cx);

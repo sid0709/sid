@@ -57,6 +57,15 @@ pub(super) fn go(cx: &Context<BrowserWindow>, address: impl Into<SharedString>) 
     }))
 }
 
+/// A page of the web in a tab of its own, as the page's links with a target of their own lead
+/// there.
+pub(super) fn open_tab(cx: &Context<BrowserWindow>, address: impl Into<SharedString>) -> Press {
+    let address: SharedString = address.into();
+    Box::new(cx.listener(move |view, _: &ClickEvent, window, cx| {
+        view.open_url(address.to_string(), true, window, cx);
+    }))
+}
+
 /// A menu whose choice is only picked in the window, for `name` of the form `form`, until the
 /// form is sent with it; `id` names it among the menus that can be open.
 pub(super) fn pick_menu(

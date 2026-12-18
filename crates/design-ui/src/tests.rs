@@ -11,7 +11,7 @@ use gpui::{
 };
 
 use crate::{
-    Card, Page, Reveal, Row, SectionHead, Switch, Ui,
+    Card, Page, Reveal, Row, SectionHead, Shot, Switch, Ui,
     motion::{QUICK, SLIDE, Transition, mix, over},
 };
 
@@ -298,4 +298,34 @@ fn a_page_with_nothing_found_stays_at_its_top() {
     }
     let handle = view.read_with(cx, |searched, _| searched.scroll.clone());
     assert_eq!(handle.offset().y, px(0.));
+}
+
+#[test]
+fn a_picture_in_a_row_is_shown_at_its_own_size() {
+    let image = std::sync::Arc::new(gpui::RenderImage::new([image::Frame::new(
+        image::RgbaImage::new(480, 300),
+    )]));
+    let mut app = TestAppContext::single();
+    let (_, cx) = app.add_window_view(|_, _| {
+        Harness(Box::new(move || {
+            div()
+                .w(px(900.))
+                .child(
+                    Card::new(ui()).row(
+                        Row::new(ui(), "Step 1 · working")
+                            .detail("Opening the site.")
+                            .under(
+                                div().flex().child(
+                                    div()
+                                        .debug_selector(|| "shot".into())
+                                        .child(Shot::new(image.clone())),
+                                ),
+                            ),
+                    ),
+                )
+                .into_any_element()
+        }))
+    });
+    let shot = bounds(cx, "shot");
+    assert_eq!((shot.size.width, shot.size.height), (px(480.), px(300.)));
 }

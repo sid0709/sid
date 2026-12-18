@@ -281,3 +281,10 @@ pub mod reveal {
     pub const ROOM: Pixels = px(14.);
     pub const LOOKS: u8 = 4;
 }
+
+/// A picture shown in a row, such as a screen the agent looked at: how round its corners are.
+pub mod shot {
+    use gpui::{Pixels, px};
+
+    pub const RADIUS: Pixels = px(8.);
+}

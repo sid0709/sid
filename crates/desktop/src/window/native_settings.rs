@@ -6,17 +6,17 @@ use gpui::{Context, SharedString, Window};
 use super::BrowserWindow;
 use crate::{
     pages::PageSnapshot,
-    viewport::native_settings::{Section, first_found, first_match},
+    viewport::native_settings::{Detail, Shown, first_found, first_match},
 };
 
 impl BrowserWindow {
-    /// The section of Settings the window draws over the page in front, when it draws that one: not
-    /// in a split view, whose two pages stay as they are.
-    pub(crate) fn native_settings(&self) -> Option<Section> {
+    /// What of Settings the window draws over the page in front, when it draws that one: not in a
+    /// split view, whose two pages stay as they are.
+    pub(crate) fn native_settings(&self) -> Option<Shown> {
         if self.tabs.active_split().is_some() {
             return None;
         }
-        self.tabs.active().and_then(|tab| Section::of(&tab.address))
+        self.tabs.active().and_then(|tab| Shown::of(&tab.address))
     }
 
     /// Whether the window draws what is in place of the page in front: the start page, or a
@@ -29,6 +29,44 @@ impl BrowserWindow {
     /// Site Settings, for one).
     pub(crate) fn settings_address(&self) -> Option<&str> {
         self.tabs.active().map(|tab| tab.address.as_str())
+    }
+
+    /// What the pages of Settings drawn here need from the window as it runs: the task manager's
+    /// rows, the runs folder read, and the page behind Graphics and Media codecs.
+    pub(super) fn watch_settings_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.publish_tasks(cx);
+        self.watch_run_history(window, cx);
+        self.watch_probe_page(window, cx);
+    }
+
+    /// What the engine told of one thing it was asked for Graphics and Media codecs.
+    pub(crate) fn probe(&self, name: &str) -> Option<crate::pages::ProbeAnswer> {
+        self.internal_pages.probe(name)
+    }
+
+    /// Graphics and Media codecs are drawn here, but what they show only a page can ask the
+    /// engine: so the tab has a page behind them (`pages/probe.rs`), parked out of sight, which
+    /// asks and tells; and they are drawn again when an answer comes.
+    pub(super) fn watch_probe_page(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.internal_pages.take_probed() {
+            cx.notify();
+        }
+        let Some(tab) = self.tabs.active() else {
+            return;
+        };
+        if !(tab.address.starts_with("sid://settings/system/gpu")
+            || tab.address.starts_with("sid://settings/system/codecs"))
+            || self.engine.has_page(tab.id)
+        {
+            return;
+        }
+        let (id, address) = (tab.id, tab.address.clone());
+        if matches!(
+            Detail::of(&address),
+            Some(Detail::Graphics | Detail::Codecs)
+        ) {
+            self.preload_link(id, &address, window);
+        }
     }
 
     /// The settings as Settings draws them, for Settings in GPUI: the page's own snapshot.
