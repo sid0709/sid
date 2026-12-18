@@ -16,6 +16,7 @@ mod display;
 mod downloads;
 mod forms;
 mod gestures;
+mod keys;
 mod languages;
 mod limits;
 mod parts;
@@ -60,6 +61,7 @@ pub(crate) enum Section {
     Tor,
     Reset,
     Profiles,
+    Keys,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -95,6 +97,7 @@ impl Section {
             "content" | "content/site" => Some(Self::Content),
             "tor" => Some(Self::Tor),
             "profiles" => Some(Self::Profiles),
+            "keys" => Some(Self::Keys),
             "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
@@ -118,6 +121,7 @@ impl Section {
             Self::Content => "content",
             Self::Tor => "tor",
             Self::Profiles => "profiles",
+            Self::Keys => "keys",
             Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
@@ -181,6 +185,7 @@ pub(super) fn render(
             Section::Content => content::render(snap, &look, cx),
             Section::Tor => tor::render(snap, &look, cx),
             Section::Profiles => profiles::render(snap, &look, cx),
+            Section::Keys => keys::render(snap, &look, cx),
             Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
@@ -196,6 +201,7 @@ pub(super) fn render(
             Section::Content => content::sheet(&look, cx),
             Section::Tor => tor::sheet(&look, cx),
             Section::Profiles => profiles::sheet(&look, cx),
+            Section::Keys => keys::sheet(snap, &look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };

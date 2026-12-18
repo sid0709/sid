@@ -31,9 +31,12 @@ pub(crate) struct SettingsFields {
     picks: HashMap<(SharedString, &'static str), SharedString>,
 }
 
-/// A field that holds a secret, such as an API key: what is typed in it is not shown.
-pub(crate) fn is_secret(name: &str) -> bool {
-    matches!(name, "key" | "password" | "passphrase") || name.ends_with("-key")
+/// A field of the form sent as `form` that holds a secret, such as an API key or a key of the Key
+/// Vault: what is typed in it is not shown.
+pub(crate) fn is_secret(form: &str, name: &str) -> bool {
+    matches!(name, "key" | "password" | "passphrase")
+        || name.ends_with("-key")
+        || (form == "key-add" && matches!(name, "value" | "number" | "expiry" | "cvc"))
 }
 
 impl SettingsFields {
@@ -101,7 +104,7 @@ impl BrowserWindow {
             None => {
                 let field = cx.new(|cx| {
                     let mut field = AddressBar::with_placeholder(cx, held, placeholder);
-                    field.set_masked(is_secret(name), cx);
+                    field.set_masked(is_secret(form.key, name), cx);
                     field
                 });
                 // What is typed shows at once where a section reads it, as a filter does.
@@ -247,5 +250,23 @@ mod tests {
                 ]
             );
         });
+    }
+
+    #[test]
+    fn a_secret_is_typed_masked_and_a_plain_value_is_not() {
+        use super::super::settings_fields::is_secret;
+
+        assert!(is_secret("web-risk-enable", "web-risk-key"));
+        assert!(is_secret("crash-report-configure", "key"));
+        assert!(is_secret("profile-transfer", "passphrase"));
+        assert!(is_secret("profile-transfer", "password"));
+        // A key of the Key Vault: each of its values.
+        for name in ["value", "number", "expiry", "cvc"] {
+            assert!(is_secret("key-add", name), "{name}");
+        }
+        assert!(!is_secret("key-add", "label"));
+        // Elsewhere, a value is what it shows.
+        assert!(!is_secret("home-url", "value"));
+        assert!(!is_secret("site-zoom", "zoom"));
     }
 }
