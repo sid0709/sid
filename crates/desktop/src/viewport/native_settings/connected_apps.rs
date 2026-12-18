@@ -66,11 +66,7 @@ pub(super) fn render(
         snap.connect_found.as_deref(),
         &servers_of(snap),
     );
-    let show = look
-        .browser
-        .settings_address()
-        .map(shown)
-        .unwrap_or_default();
+    let show = shown(look.address);
     let count: SharedString = if snap.connect_found.is_none() {
         t("Checking your sign-ins…").into()
     } else {

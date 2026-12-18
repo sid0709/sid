@@ -76,6 +76,8 @@ impl BrowserWindow {
             settings_search: cx.new(|cx| {
                 AddressBar::with_placeholder(cx, "", crate::locale::t("Search settings"))
             }),
+            settings_scroll: gpui::ScrollHandle::new(),
+            settings_searched: String::new(),
             settings_menu: None,
             settings_fields: Default::default(),
             settings_sheet: None,
@@ -227,9 +229,16 @@ impl BrowserWindow {
             },
         )
         .detach();
-        // What is typed narrows the list of sections of Settings drawn in GPUI.
-        cx.observe(&browser.settings_search, |view, _, cx| {
+        // What is typed narrows the list of sections of Settings drawn in GPUI and shows what it
+        // found, from the top.
+        cx.observe(&browser.settings_search, |view, search, cx| {
             if view.native_settings().is_some() {
+                let typed = search.read(cx).text().to_owned();
+                if typed != view.settings_searched {
+                    view.settings_scroll
+                        .set_offset(gpui::point(gpui::px(0.), gpui::px(0.)));
+                    view.settings_searched = typed;
+                }
                 cx.notify();
             }
         })

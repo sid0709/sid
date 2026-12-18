@@ -40,7 +40,7 @@ pub(super) fn render(
     look: &Look,
     cx: &Context<BrowserWindow>,
 ) -> Vec<AnyElement> {
-    if let Some(origin) = look.browser.settings_address().and_then(site_of) {
+    if let Some(origin) = site_of(look.address) {
         return content_site::render(snap, look, cx, &origin);
     }
     let (tk, medium) = (look.tk, look.medium);

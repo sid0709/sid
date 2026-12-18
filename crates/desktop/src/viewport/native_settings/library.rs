@@ -35,10 +35,7 @@ pub(super) fn history(
     cx: &Context<BrowserWindow>,
 ) -> Vec<AnyElement> {
     let (tk, medium) = (look.tk, look.medium);
-    let clearing = look
-        .browser
-        .settings_address()
-        .is_some_and(|address| path_of(address) == "history/clear");
+    let clearing = path_of(look.address) == "history/clear";
     let any = snap.history_len() > 0;
     let mut cards = Vec::new();
     if any {
@@ -260,9 +257,7 @@ fn filter(
     label: &'static str,
 ) -> (AnyElement, Vec<String>) {
     let id: SharedString = format!("library-filter-{list}").into();
-    let asked = look
-        .browser
-        .settings_address()
+    let asked = Some(look.address)
         .and_then(|address| match browser_core::route(address) {
             Some(browser_core::Route::Page(url)) => {
                 url::form_urlencoded::parse(url.query.as_bytes())

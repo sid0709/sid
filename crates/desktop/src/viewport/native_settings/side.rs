@@ -114,14 +114,18 @@ pub(super) fn matching(query: &str) -> Vec<(&'static str, Vec<&'static Entry>)> 
         .filter_map(|(group, entries)| {
             let found: Vec<&'static Entry> = entries
                 .iter()
-                .filter(|entry| {
-                    let said = format!("{} {} {}", t(entry.title), entry.title, entry.terms);
-                    has_all(&said, &words)
-                })
+                .filter(|entry| has_all(&said_of_entry(entry), &words))
                 .collect();
             (!found.is_empty()).then_some((*group, found))
         })
         .collect()
+}
+
+/// What a section is found by: its name as it is shown and as it is written, and its words, in
+/// the language of the screens too.
+pub(super) fn said_of_entry(entry: &Entry) -> String {
+    let terms = crate::locale::search_terms(entry.id).unwrap_or_default();
+    format!("{} {} {} {terms}", t(entry.title), entry.title, entry.terms)
 }
 
 /// The section Return in the search goes to: the first whose name has what is typed, else the

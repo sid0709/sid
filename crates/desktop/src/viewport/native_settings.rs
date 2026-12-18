@@ -25,6 +25,7 @@ mod display;
 mod downloads;
 mod extensions;
 mod forms;
+mod found;
 mod gestures;
 mod keys;
 mod languages;
@@ -38,6 +39,8 @@ mod plugins;
 mod privacy;
 mod profiles;
 mod search;
+mod sections;
+mod seen;
 mod shortcuts;
 mod side;
 mod start_page;
@@ -58,6 +61,7 @@ use design_ui::{Page, SectionHead};
 use gpui::{App, Context, FontWeight, Window, div, prelude::*};
 
 pub(crate) use design_ui::glyph;
+pub(crate) use found::first_found;
 pub(crate) use side::first_match;
 
 use crate::{
@@ -211,13 +215,38 @@ impl Section {
 }
 
 /// What a section is drawn with: the tokens, the weight of medium text in the face Settings is
-/// drawn in, and the browser and window it is drawn in (the menu open, the fields typed in, the
-/// sheet open, the window's size).
+/// drawn in, the browser and window it is drawn in (the menu open, the fields typed in, the
+/// sheet open, the window's size), and the address it is drawn for (a site's page, the kind of
+/// app shown).
+#[derive(Clone, Copy)]
 pub(super) struct Look<'a> {
     pub tk: Tokens,
     pub medium: FontWeight,
     pub browser: &'a BrowserWindow,
     pub window: &'a Window,
+    pub address: &'a str,
+}
+
+impl<'a> Look<'a> {
+    /// What Settings is drawn with in `browser`'s window.
+    pub(super) fn of(browser: &'a BrowserWindow, window: &'a Window, cx: &App) -> Self {
+        Self {
+            tk: Tokens::of(!browser.is_light()),
+            medium: text::medium(family(cx)),
+            browser,
+            window,
+            address: browser.settings_address().unwrap_or_default(),
+        }
+    }
+
+    /// The same, drawn for the section's own address: what the sections say when no site and no
+    /// kind of app is chosen.
+    pub(super) fn plain_address(self) -> Self {
+        Self {
+            address: "sid://settings",
+            ..self
+        }
+    }
 }
 
 /// The face Settings is drawn in: Figtree where it is installed, the system's where it is not.
@@ -232,84 +261,35 @@ pub(super) fn render(
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
-    let tk = Tokens::of(!browser.is_light());
+    let look = Look::of(browser, window, cx);
+    let (tk, medium) = (look.tk, look.medium);
     let family = family(cx);
-    let medium = text::medium(family);
-    let (title, line) = section
-        .entry()
-        .map_or(("", ""), |entry| (t(entry.title), t(entry.detail)));
-    let look = Look {
-        tk,
-        medium,
-        browser,
-        window,
+    let query = browser.settings_search.read(cx).text().to_owned();
+    // What is typed in the search shows what it found in place of the section; the section a
+    // search led to has the rows it found lit, and the page scrolled to the first of them.
+    let (title, line, status, body, sheet) = if found::words(&query).is_empty() {
+        let (title, line) = section
+            .entry()
+            .map_or(("", ""), |entry| (t(entry.title), t(entry.detail)));
+        let address = browser.settings_address().unwrap_or_default();
+        let (status, body, sheet) = browser.with_settings(|snap| {
+            let body = seen::lighting(
+                found::found_words(address),
+                (&browser.settings_scroll, address.to_owned().into()),
+                || sections::body(section, snap, &look, cx),
+            );
+            (
+                snap.status.clone(),
+                body,
+                sections::sheet(section, snap, &look, cx),
+            )
+        });
+        (title.to_owned(), line, status, body, sheet)
+    } else {
+        let (heading, body) = found::results(tk, medium, &look, cx, &query);
+        let status = browser.with_settings(|snap| snap.status.clone());
+        (heading, "", status, body, None)
     };
-    let (status, body, sheet) = browser.with_settings(|snap| {
-        let body = match section {
-            Section::DefaultBrowser => system::default_browser(snap, &look, cx),
-            Section::OnStartup => startup::render(snap, &look, cx),
-            Section::StartPage => start_page::render(snap, &look, cx),
-            Section::Performance => performance::render(snap, &look, cx),
-            Section::Downloads => downloads::render(snap, &look, cx),
-            Section::Languages => languages::render(snap, &look, cx),
-            Section::Appearance => appearance::render(snap, &look, cx),
-            Section::Search => search::render(snap, &look, cx),
-            Section::Privacy => privacy::render(snap, &look, cx),
-            Section::Content => content::render(snap, &look, cx),
-            Section::Tor => tor::render(snap, &look, cx),
-            Section::Profiles => profiles::render(snap, &look, cx),
-            Section::Keys => keys::render(snap, &look, cx),
-            Section::SignIn => autofill::sign_in(snap, &look, cx),
-            Section::Autofill => autofill::autofill(snap, &look, cx),
-            Section::Account => account::render(snap, &look, cx),
-            Section::Agent => agent::render(snap, &look, cx),
-            Section::Memory => memory::render(snap, &look, cx),
-            Section::WebApps => web_apps::render(snap, &look, cx),
-            Section::CommandLine => command_line::render(snap, &look, cx),
-            Section::Diary => diary::render(snap, &look, cx),
-            Section::Plugins => plugins::render(snap, &look, cx),
-            Section::ConnectedApps => connected_apps::render(snap, &look, cx),
-            Section::Lasso => lasso::render(snap, &look, cx),
-            Section::Extensions => extensions::render(snap, &look, cx),
-            Section::About => about::render(snap, &look, cx),
-            Section::Highlights => annotations::render(snap, &look, cx),
-            Section::Collections => collections::render(snap, &look, cx),
-            Section::History => library::history(snap, &look, cx),
-            Section::Bookmarks => library::bookmarks(snap, &look, cx),
-            Section::Reset => tor::reset(&look, cx),
-            Section::Gestures => gestures::render(snap, &look, cx),
-            Section::Accessibility => accessibility::render(snap, &look, cx),
-            Section::System => system::system(snap, &look, cx),
-        };
-        let sheet = match section {
-            Section::Performance => performance::sheet(snap, &look, cx),
-            Section::Languages => languages::sheet(snap, &look, cx),
-            Section::StartPage => start_page::sheet(&look, cx),
-            Section::Accessibility => accessibility::sheet(&look, cx),
-            Section::Search => search::sheet(snap, &look, cx),
-            Section::Privacy => privacy::sheet(snap, &look, cx),
-            Section::Content => content::sheet(&look, cx),
-            Section::Tor => tor::sheet(&look, cx),
-            Section::Profiles => profiles::sheet(&look, cx),
-            Section::Keys => keys::sheet(snap, &look, cx),
-            Section::SignIn | Section::Autofill => autofill::sheet(snap, &look, cx),
-            Section::Account => account::sheet(snap, &look, cx),
-            Section::Agent => agent::sheet(snap, &look, cx),
-            Section::Memory => memory::sheet(snap, &look, cx),
-            Section::WebApps => web_apps::sheet(snap, &look, cx),
-            Section::Diary => diary::sheet(&look, cx),
-            Section::Plugins => plugins::sheet(snap, &look, cx),
-            Section::ConnectedApps => connected_apps::sheet(snap, &look, cx),
-            Section::Lasso => lasso::sheet(snap, &look, cx),
-            Section::Highlights => annotations::sheet(snap, &look, cx),
-            Section::Collections => collections::sheet(snap, &look, cx),
-            Section::History => library::history_sheet(&look, cx),
-            Section::Bookmarks => library::bookmarks_sheet(snap, &look, cx),
-            Section::Reset => tor::reset_sheet(&look, cx),
-            _ => None,
-        };
-        (snap.status.clone(), body, sheet)
-    });
     div()
         .id("native-settings")
         .absolute()
@@ -323,6 +303,7 @@ pub(super) fn render(
         .child(side::render(browser, section, tk, medium, window, cx))
         .child(
             Page::new("native-settings-content")
+                .scroll(&browser.settings_scroll)
                 .when_some(status, |page, (said, error)| {
                     page.child(forms::feedback(tk, said.into(), error))
                 })

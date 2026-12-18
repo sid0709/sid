@@ -6,7 +6,7 @@ use gpui::{Context, SharedString, Window};
 use super::BrowserWindow;
 use crate::{
     pages::PageSnapshot,
-    viewport::native_settings::{Section, first_match},
+    viewport::native_settings::{Section, first_found, first_match},
 };
 
 impl BrowserWindow {
@@ -123,13 +123,17 @@ impl BrowserWindow {
         self.settings_search
             .update(cx, |input, cx| input.set_text("", cx));
         self.forget_settings_fields();
+        self.settings_scroll
+            .set_offset(gpui::point(gpui::px(0.), gpui::px(0.)));
         self.open_url(address.to_owned(), false, window, cx);
     }
 
-    /// Return in the search over the list of sections: the first section it found.
+    /// Return in the search: the first thing it found, a row in its section or a section by its
+    /// name.
     pub(super) fn submit_settings_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let query = self.settings_search.read(cx).text().to_owned();
-        if let Some(address) = first_match(&query) {
+        let found = first_found(self, window, cx, &query).or_else(|| first_match(&query));
+        if let Some(address) = found {
             self.open_settings_section(&address, window, cx);
         }
     }

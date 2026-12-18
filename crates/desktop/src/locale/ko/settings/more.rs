@@ -7,6 +7,11 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
     Some(match english {
         // Accessibility.
         "{} (default {})" => "{} (기본값: {})",
+        // The search over the rows of Settings.
+        "No settings match “{}”." => "“{}”에 해당하는 설정이 없습니다.",
+        "1 section matches “{}”" => "1개 섹션 일치: “{}”",
+        "{} sections match “{}”" => "{}개 섹션 일치: “{}”",
+        "Go to {}" => "이동: {}",
         // History and Bookmarks, a part of a long list at a time.
         "Show more" => "더 보기",
         // You and the Agent.

@@ -134,6 +134,10 @@ pub(crate) struct BrowserWindow {
     pub(crate) bookmark_url: Entity<AddressBar>,
     /// The search over the list of sections of Settings drawn in GPUI.
     pub(crate) settings_search: Entity<AddressBar>,
+    /// Where the section of Settings drawn in GPUI is scrolled to, and the search it was last
+    /// scrolled back to the top for.
+    pub(crate) settings_scroll: gpui::ScrollHandle,
+    pub(crate) settings_searched: String,
     /// The menu of choices open in Settings drawn in GPUI, by its id.
     pub(crate) settings_menu: Option<SharedString>,
     /// The fields typed in, and the sheet open, in Settings drawn in GPUI.

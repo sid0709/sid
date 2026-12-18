@@ -87,6 +87,7 @@ pub struct Row {
     detail: Option<SharedString>,
     under: Vec<AnyElement>,
     top: bool,
+    lit: bool,
     controls: Vec<AnyElement>,
 }
 
@@ -100,8 +101,15 @@ impl Row {
             detail: None,
             under: Vec::new(),
             top: false,
+            lit: false,
             controls: Vec::new(),
         }
+    }
+
+    /// A row a search led to: on the wash of the colour of links.
+    pub fn lit(mut self, lit: bool) -> Self {
+        self.lit = lit;
+        self
     }
 
     /// The words lead somewhere when pressed, such as to the page the row names: they take the
@@ -173,12 +181,27 @@ impl RenderOnce for Row {
         };
         let top = self.top;
         div()
+            .relative()
             .flex()
             .when(top, |row_| row_.items_start())
             .when(!top, |row_| row_.items_center())
             .gap(row::GAP)
             .px(row::PAD_X)
             .py(row::PAD_Y)
+            // The wash of a row a search led to lies under its words, inside the row, with
+            // corners of its own, so that a card's rounded corners are not squared by it.
+            .when(self.lit, |row_| {
+                row_.child(
+                    div()
+                        .absolute()
+                        .top(row::LIT_INSET_Y)
+                        .bottom(row::LIT_INSET_Y)
+                        .left(row::LIT_INSET_X)
+                        .right(row::LIT_INSET_X)
+                        .rounded(radius::ROW)
+                        .bg(tk.link_wash),
+                )
+            })
             .when_some(self.lead, |row_, lead| {
                 row_.child(
                     div()

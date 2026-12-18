@@ -6,11 +6,12 @@ use std::time::{Duration, Instant};
 
 use design_tokens::{LIGHT, motion as tokens_motion, page, row, switch, text};
 use gpui::{
-    AnyElement, Bounds, Pixels, Render, TestAppContext, VisualTestContext, div, prelude::*, px,
+    AnyElement, Bounds, Pixels, Render, ScrollHandle, TestAppContext, VisualTestContext, div,
+    prelude::*, px,
 };
 
 use crate::{
-    Card, Page, Row, SectionHead, Switch, Ui,
+    Card, Page, Reveal, Row, SectionHead, Switch, Ui,
     motion::{QUICK, SLIDE, Transition, mix, over},
 };
 
@@ -226,4 +227,75 @@ fn a_knob_dragged_on_the_tint_pad_hands_on_its_colour_when_let_go() {
     let (hue, saturation) = handed[0][0];
     assert!((hue as i32 - 250).abs() <= 2, "{hue}");
     assert!((saturation as i32 - 750).abs() <= 2, "{saturation}");
+}
+
+/// A page of thirty cards, the one named by `lit` wrapped to be brought into view (none for no
+/// search), and its scroll handle.
+struct Searched {
+    scroll: ScrollHandle,
+    lit: Option<usize>,
+}
+
+impl Render for Searched {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        let ui = ui();
+        let mut page = Page::new("page").scroll(&self.scroll);
+        for index in 0..30 {
+            let row = Row::new(ui, format!("Setting {index}")).detail("Said in a few words.");
+            let part: AnyElement = if self.lit == Some(index) {
+                Reveal::new("found", &self.scroll, row.lit(true)).into_any_element()
+            } else {
+                row.into_any_element()
+            };
+            let shown = div().flex().flex_col().child(part);
+            page = page.child(Card::new(ui).row(if self.lit == Some(index) {
+                shown.debug_selector(|| "lit".into())
+            } else {
+                shown
+            }));
+        }
+        div().w(px(1100.)).h(px(600.)).child(page)
+    }
+}
+
+#[test]
+fn a_row_a_search_led_to_is_scrolled_into_view_once() {
+    let mut app = TestAppContext::single();
+    let (view, cx) = app.add_window_view(|_, _| Searched {
+        scroll: ScrollHandle::new(),
+        lit: Some(24),
+    });
+    // The page lays out on the first frame and the row asks for the scroll on it; the scroll
+    // takes effect on the frames that follow.
+    for _ in 0..6 {
+        cx.update(|window, _| window.refresh());
+    }
+    let lit = bounds(cx, "lit");
+    let handle = view.read_with(cx, |searched, _| searched.scroll.clone());
+    assert!(handle.offset().y < px(0.), "{:?}", handle.offset());
+    assert!(
+        lit.top() >= handle.bounds().top() && lit.bottom() <= handle.bounds().bottom(),
+        "{lit:?} in {:?}",
+        handle.bounds()
+    );
+    // Scrolled away by hand, it is left there: it looked once and was satisfied.
+    handle.set_offset(gpui::point(px(0.), px(0.)));
+    for _ in 0..4 {
+        cx.update(|window, _| window.refresh());
+    }
+    assert_eq!(handle.offset().y, px(0.));
+}
+
+#[test]
+fn a_page_with_nothing_found_stays_at_its_top() {
+    let mut app = TestAppContext::single();
+    let (view, cx) = app.add_window_view(|_, _| Searched {
+        scroll: ScrollHandle::new(),
+        lit: None,
+    });
+    for _ in 0..4 {
+        cx.update(|window, _| window.refresh());
+    }
+    let handle = view.read_with(cx, |searched, _| searched.scroll.clone());
+    assert_eq!(handle.offset().y, px(0.));
 }

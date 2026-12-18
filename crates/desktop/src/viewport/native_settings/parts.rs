@@ -10,6 +10,8 @@ use gpui::{AnyElement, App, ClickEvent, ElementId, FontWeight, SharedString, Win
 
 pub(super) use design_ui::Press;
 
+use super::seen::{Said, seen};
+
 /// The parts of `tk` whose words are not drawn in the medium weight.
 pub(super) fn plain(tk: Tokens) -> Ui {
     Ui::new(tk, text::FAMILY)
@@ -38,10 +40,20 @@ pub(super) fn row(
     detail: Option<SharedString>,
     controls: Vec<AnyElement>,
 ) -> AnyElement {
-    Row::new(Ui { tk, medium }, label)
-        .detail_if(detail)
-        .controls(controls)
-        .into_any_element()
+    let label = label.into();
+    seen(
+        Said {
+            label: label.clone(),
+            detail: detail.clone(),
+        },
+        move |lit| {
+            Row::new(Ui { tk, medium }, label)
+                .detail_if(detail)
+                .lit(lit)
+                .controls(controls)
+                .into_any_element()
+        },
+    )
 }
 
 /// A row with something before its words: an icon, a colour.
@@ -53,11 +65,21 @@ pub(super) fn led_row(
     detail: Option<SharedString>,
     controls: Vec<AnyElement>,
 ) -> AnyElement {
-    Row::new(Ui { tk, medium }, label)
-        .lead(lead)
-        .detail_if(detail)
-        .controls(controls)
-        .into_any_element()
+    let label = label.into();
+    seen(
+        Said {
+            label: label.clone(),
+            detail: detail.clone(),
+        },
+        move |lit| {
+            Row::new(Ui { tk, medium }, label)
+                .lead(lead)
+                .detail_if(detail)
+                .lit(lit)
+                .controls(controls)
+                .into_any_element()
+        },
+    )
 }
 
 /// A switch, whose knob slides when it turns.

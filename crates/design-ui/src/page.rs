@@ -2,7 +2,9 @@
 //! of what a change did: the canvas's `max-width: 820px; padding: 28px 40px 64px` column.
 
 use design_tokens::{group, notice, page, radius, text};
-use gpui::{AnyElement, App, Div, ElementId, SharedString, Stateful, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, Div, ElementId, ScrollHandle, SharedString, Stateful, Window, div, prelude::*,
+};
 
 use crate::Ui;
 
@@ -17,6 +19,7 @@ use crate::Ui;
 #[derive(IntoElement)]
 pub struct Page {
     id: ElementId,
+    scroll: Option<ScrollHandle>,
     children: Vec<AnyElement>,
 }
 
@@ -24,8 +27,15 @@ impl Page {
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
+            scroll: None,
             children: Vec::new(),
         }
+    }
+
+    /// Where the page is scrolled to, kept by `handle`, which can also move it.
+    pub fn scroll(mut self, handle: &ScrollHandle) -> Self {
+        self.scroll = Some(handle.clone());
+        self
     }
 }
 
@@ -43,6 +53,7 @@ impl RenderOnce for Page {
             .min_w_0()
             .h_full()
             .overflow_y_scroll()
+            .when_some(self.scroll, |page_, handle| page_.track_scroll(&handle))
             .flex()
             .flex_col()
             .child(

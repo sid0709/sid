@@ -28,6 +28,9 @@ pub mod row {
     pub const CONTROL_GAP: Pixels = px(8.);
     /// Between a row's label and its detail.
     pub const TEXT_GAP: Pixels = px(2.);
+    /// How far in from the row's edges the wash of a row a search led to lies.
+    pub const LIT_INSET_X: Pixels = px(6.);
+    pub const LIT_INSET_Y: Pixels = px(4.);
 }
 
 /// A group of rows under a heading of its own, inside a section.
@@ -268,4 +271,13 @@ pub mod dragged {
     use gpui::{Pixels, px};
 
     pub const WIDTH: Pixels = px(360.);
+}
+
+/// A part brought into view by a search: the room kept round it, and how many times the page is
+/// scrolled to it before it is left alone.
+pub mod reveal {
+    use gpui::{Pixels, px};
+
+    pub const ROOM: Pixels = px(14.);
+    pub const LOOKS: u8 = 4;
 }
