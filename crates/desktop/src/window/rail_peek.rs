@@ -3,7 +3,9 @@
 //! The wide sidebar that opens is a flyout: it covers the page and does not move it. It opens
 //! after the pointer has rested on the collapsed sidebar for a moment, and closes a little after
 //! the pointer is off it, so that a pointer that only passes by, or strays over the edge, does
-//! not make it flicker.
+//! not make it flicker. It widens out of the collapsed sidebar as it opens and narrows back into
+//! it as it closes, over a moment, and an opening that is turned round half way goes back from
+//! where it is.
 //!
 //! Where the pointer is comes from the system, a few times a second, and not from the window's
 //! hover events. A page has a view of its own, and while the page has the keyboard that view is
@@ -11,13 +13,13 @@
 //! pointer had come to the sidebar, or that it had gone off it onto the page. The hovers stand in
 //! only where the platform does not say where the pointer is.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{Context, Pixels, Point, Task, Timer, Window};
 
 use super::{BrowserWindow, screen};
 use crate::{
-    chrome::{COLLAPSED_WIDTH, GUTTER, RailMode, TABS_WIDTH, popup::Popup},
+    chrome::{COLLAPSED_WIDTH, GUTTER, RailMode, TABS_WIDTH, motion::Reveal, popup::Popup},
     toolbar,
 };
 
@@ -29,6 +31,9 @@ const CLOSE_AFTER: Duration = Duration::from_millis(260);
 /// window is not the one in use, which needs no quick answer.
 const LOOK_EVERY: Duration = Duration::from_millis(50);
 const LOOK_IDLE: Duration = Duration::from_millis(300);
+/// How long the flyout takes to open or close, in seconds, a little under the canvas's calm
+/// motion: it is the answer to a pointer that is waiting for it.
+const MOVE_SECONDS: f32 = 0.22;
 
 #[derive(Default)]
 pub(crate) struct RailPeek {
@@ -40,6 +45,9 @@ pub(crate) struct RailPeek {
     /// The person closed it with Escape and the pointer has not left since, so it stays closed.
     dismissed: bool,
     open: bool,
+    /// How far open the flyout is drawn. It follows `open` over a moment, so it is still drawn, and
+    /// closing, a little after `open` is false.
+    reveal: Reveal,
     timer: Option<Task<()>>,
     /// The loop that looks where the pointer is, for as long as the sidebar is collapsed.
     look: Option<Task<()>>,
@@ -49,8 +57,20 @@ pub(crate) struct RailPeek {
 }
 
 impl RailPeek {
-    pub(crate) fn is_open(&self) -> bool {
-        self.open
+    /// Opens or shuts the flyout: it widens or narrows from where it is now.
+    fn set_open(&mut self, open: bool, now: Instant) {
+        self.open = open;
+        self.reveal.set(open, now, MOVE_SECONDS);
+    }
+
+    /// How far open the flyout is as it is drawn, from 0 (not drawn) to 1, and whether it is still
+    /// moving. A person who has asked for less motion has it open or shut at once.
+    pub(crate) fn reveal(&self) -> (f32, bool) {
+        self.reveal_at(Instant::now())
+    }
+
+    fn reveal_at(&self, now: Instant) -> (f32, bool) {
+        self.reveal.sample(now, MOVE_SECONDS)
     }
 
     /// Whether the pointer's place asks for the sidebar to be open.
@@ -150,7 +170,7 @@ impl BrowserWindow {
             let _ = view.update_in(cx, |browser, _, cx| {
                 browser.peek.timer = None;
                 if browser.peek.wanted() == open && browser.peek.open != open {
-                    browser.peek.open = open;
+                    browser.peek.set_open(open, Instant::now());
                     cx.notify();
                 }
             });
@@ -195,7 +215,7 @@ impl BrowserWindow {
             return false;
         }
         self.peek.timer = None;
-        self.peek.open = false;
+        self.peek.set_open(false, Instant::now());
         self.peek.dismissed = true;
         cx.notify();
         true
@@ -308,13 +328,49 @@ mod tests {
     }
 
     #[test]
+    fn the_flyout_widens_over_a_moment_and_turns_round_where_it_is() {
+        let mut peek = RailPeek::default();
+        let start = Instant::now();
+        assert_eq!(peek.reveal_at(start), (0., false), "shut and still");
+        peek.set_open(true, start);
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let (early, moving) = peek.reveal_at(at(40));
+        assert!(moving && early > 0. && early < 1., "opening: {early}");
+        let (later, _) = peek.reveal_at(at(120));
+        assert!(later > early, "it keeps widening: {early} then {later}");
+        assert_eq!(peek.reveal_at(at(1000)), (1., false), "open and still");
+        // Closing narrows it, and is still drawn a moment after `open` is false.
+        peek.set_open(false, at(1000));
+        let (closing, moving) = peek.reveal_at(at(1040));
+        assert!(!peek.open && moving && closing > 0. && closing < 1.);
+        assert_eq!(peek.reveal_at(at(2000)), (0., false));
+        // Turned round half way, it goes back from where it was and not from the end.
+        peek.set_open(true, at(3000));
+        let (half, _) = peek.reveal_at(at(3060));
+        peek.set_open(false, at(3060));
+        let (turned, moving) = peek.reveal_at(at(3061));
+        assert!(
+            moving && (turned - half).abs() < 0.05,
+            "{half} then {turned}"
+        );
+    }
+
+    #[test]
     fn a_reset_forgets_everything() {
         let mut peek = RailPeek::default();
+        let start = Instant::now();
+        let later = start + Duration::from_secs(1);
         peek.point(Some(true), Some(true));
-        peek.open = true;
+        peek.set_open(true, start);
         peek.dismissed = true;
+        assert_eq!(peek.reveal_at(later).0, 1.);
         peek.reset();
         assert!(!peek.open && !peek.dismissed && peek.pending().is_none());
+        assert_eq!(
+            peek.reveal_at(later).0,
+            0.,
+            "it is gone at once, not narrowing away"
+        );
     }
 
     #[test]

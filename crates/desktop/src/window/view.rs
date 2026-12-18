@@ -149,7 +149,17 @@ impl BrowserWindow {
         let toolbar_on_top = mode.toolbar_on_top();
         let toolbar_right = width - beside;
         self.settle_peek(mode, window, cx);
-        let flyout = flyout_shown(mode, self.peek.is_open(), self.popup);
+        // The flyout is drawn while it opens, and while it closes, as well as while it is open. A
+        // panel that belongs in it has it whole.
+        let (peeked, peeking) = self.peek.reveal();
+        let flyout = flyout_shown(mode, peeked > 0., self.popup);
+        let (peeked, peeking) = match self.popup {
+            Some(_) => (1., false),
+            None => (peeked, peeking),
+        };
+        if flyout && peeking {
+            window.request_animation_frame();
+        }
         let page_popup = self.popup.filter(|popup| {
             (rail_width == 0. || !popup.in_rail()) && (sidebar_width > 0. || !popup.composer())
         });
@@ -259,7 +269,7 @@ impl BrowserWindow {
             root.child(gpui::deferred(preview).with_priority(2))
         })
         .when(flyout, |root| {
-            let flyout = rings::in_layer(1, || tabs::flyout(self, palette, cx));
+            let flyout = rings::in_layer(1, || tabs::flyout(self, palette, peeked, cx));
             root.child(gpui::deferred(flyout).with_priority(1))
         })
         .child(super::tab_transfer::tear_off_listener(cx.weak_entity()))
