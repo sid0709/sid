@@ -201,6 +201,7 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::Appearance,
         Section::Search,
         Section::Privacy,
+        Section::Content,
         Section::Gestures,
         Section::Accessibility,
         Section::System,
@@ -397,4 +398,18 @@ fn a_sheet_covers_the_section_and_takes_the_presses_under_it() {
     let cancel = bounds(cx, "cancel");
     cx.simulate_click(cancel.center(), Modifiers::none());
     assert!(cancelled.get());
+}
+
+#[test]
+fn a_sites_own_page_belongs_to_site_settings_and_names_its_site() {
+    use super::content_site::{site_address, site_of};
+
+    let address = site_address("https://example.com");
+    assert_eq!(Section::of(&address), Some(Section::Content));
+    assert_eq!(site_of(&address).as_deref(), Some("https://example.com"));
+    assert_eq!(
+        Section::of("sid://settings/content"),
+        Some(Section::Content)
+    );
+    assert_eq!(site_of("sid://settings/content"), None);
 }

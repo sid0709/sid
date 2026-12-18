@@ -10,6 +10,8 @@
 mod accessibility;
 mod appearance;
 mod choices;
+mod content;
+mod content_site;
 mod display;
 mod downloads;
 mod forms;
@@ -52,6 +54,7 @@ pub(crate) enum Section {
     Appearance,
     Search,
     Privacy,
+    Content,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -83,6 +86,8 @@ impl Section {
             "appearance" => Some(Self::Appearance),
             "search" => Some(Self::Search),
             "privacy" => Some(Self::Privacy),
+            // A site's own page belongs to Site Settings.
+            "content" | "content/site" => Some(Self::Content),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
             "system" => Some(Self::System),
@@ -102,6 +107,7 @@ impl Section {
             Self::Appearance => "appearance",
             Self::Search => "search",
             Self::Privacy => "privacy",
+            Self::Content => "content",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
             Self::System => "system",
@@ -161,6 +167,7 @@ pub(super) fn render(
             Section::Appearance => appearance::render(snap, &look, cx),
             Section::Search => search::render(snap, &look, cx),
             Section::Privacy => privacy::render(snap, &look, cx),
+            Section::Content => content::render(snap, &look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
             Section::System => system::system(snap, &look, cx),
@@ -172,6 +179,7 @@ pub(super) fn render(
             Section::Accessibility => accessibility::sheet(&look, cx),
             Section::Search => search::sheet(snap, &look, cx),
             Section::Privacy => privacy::sheet(snap, &look, cx),
+            Section::Content => content::sheet(&look, cx),
             _ => None,
         };
         (snap.status.clone(), body, sheet)

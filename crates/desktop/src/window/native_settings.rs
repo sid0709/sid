@@ -25,6 +25,12 @@ impl BrowserWindow {
         self.shows_start_page() || self.native_settings().is_some()
     }
 
+    /// The address of the page in front, which says which part of a section is drawn (one site of
+    /// Site Settings, for one).
+    pub(crate) fn settings_address(&self) -> Option<&str> {
+        self.tabs.active().map(|tab| tab.address.as_str())
+    }
+
     /// The settings as Settings draws them, for Settings in GPUI: the page's own snapshot.
     pub(crate) fn with_settings<R>(&self, read: impl FnOnce(&PageSnapshot) -> R) -> R {
         self.internal_pages.with_snapshot(read)

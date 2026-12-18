@@ -104,6 +104,8 @@ impl BrowserWindow {
                     field.set_masked(is_secret(name), cx);
                     field
                 });
+                // What is typed shows at once where a section reads it, as a filter does.
+                cx.observe(&field, |_, _, cx| cx.notify()).detach();
                 let (_, fields) = self
                     .settings_fields
                     .forms

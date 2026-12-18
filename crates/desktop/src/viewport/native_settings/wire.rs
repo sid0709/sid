@@ -50,10 +50,47 @@ pub(super) fn send(
 }
 
 /// Another page of Settings, as the page's links lead there.
-pub(super) fn go(cx: &Context<BrowserWindow>, address: &'static str) -> Press {
+pub(super) fn go(cx: &Context<BrowserWindow>, address: impl Into<SharedString>) -> Press {
+    let address: SharedString = address.into();
     Box::new(cx.listener(move |view, _: &ClickEvent, window, cx| {
-        view.open_settings_section(address, window, cx);
+        view.open_settings_section(&address, window, cx);
     }))
+}
+
+/// A menu whose choice is only picked in the window, for `name` of the form `form`, until the
+/// form is sent with it; `id` names it among the menus that can be open.
+pub(super) fn pick_menu(
+    look: &Look,
+    cx: &Context<BrowserWindow>,
+    (form, name, id): (SharedString, &'static str, SharedString),
+    options: &[(&'static str, &'static str)],
+    chosen: &str,
+) -> design_ui::Menu {
+    let choices = options
+        .iter()
+        .map(|&(value, label)| {
+            let form = form.clone();
+            Choice {
+                label: t(label).into(),
+                chosen: value == chosen,
+                press: Box::new(cx.listener(move |view, _: &ClickEvent, _, cx| {
+                    view.pick_settings_value(form.clone(), name, value.into(), cx);
+                })),
+            }
+        })
+        .collect();
+    let close = (look.browser.settings_menu.as_ref() == Some(&id)).then(|| -> PressDown {
+        Box::new(cx.listener(|view, _: &MouseDownEvent, _, cx| {
+            view.close_settings_menu(cx);
+        }))
+    });
+    let toggle: Press = {
+        let id = id.clone();
+        Box::new(cx.listener(move |view, _: &ClickEvent, _, cx| {
+            view.toggle_settings_menu(id.clone(), cx);
+        }))
+    };
+    menu(look.tk, look.medium, id, choices, close, toggle)
 }
 
 /// What a switch sends: the other of what it is.

@@ -96,6 +96,11 @@ impl PageSnapshot {
     pub(crate) fn history_len(&self) -> usize {
         self.history.len()
     }
+
+    /// The addresses of the pages the profile remembers.
+    pub(crate) fn visited_addresses(&self) -> impl Iterator<Item = &str> {
+        self.history.iter().map(|visit| visit.address.as_str())
+    }
 }
 
 pub(super) fn snapshot(

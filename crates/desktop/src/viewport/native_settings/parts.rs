@@ -18,8 +18,8 @@ pub(super) fn plain(tk: Tokens) -> Ui {
 /// A group of rows under a heading of its own and the line that says what they are for.
 pub(super) fn group(
     tk: Tokens,
-    title: &'static str,
-    line: &'static str,
+    title: impl Into<SharedString>,
+    line: impl Into<SharedString>,
     card: impl IntoElement,
 ) -> Group {
     Group::new(plain(tk), title, card).line(line)
