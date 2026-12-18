@@ -5,7 +5,13 @@ use design_tokens::{Fills, Tokens, shadow, strip};
 use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
 
 use crate::{
-    chrome::{plain, popup::Popup, space_ink, tabs::DraggedTab, workspace_mark::Mark},
+    chrome::{
+        plain,
+        popup::Popup,
+        space_ink,
+        tabs::{DraggedTab, list_spaces},
+        workspace_mark::Mark,
+    },
     icons::icon,
     lively::Palette,
     window::BrowserWindow,
@@ -78,13 +84,7 @@ pub(super) fn group(
         .p(px(GROUP_PAD))
         .rounded(strip::SPACES_RADIUS)
         .bg(fills.group)
-        .on_mouse_down(
-            gpui::MouseButton::Right,
-            cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
-                cx.stop_propagation();
-                view.show_context(Popup::Workspaces, event.position, window, cx);
-            }),
-        )
+        .on_mouse_down(gpui::MouseButton::Right, list_spaces(cx))
         .children(browser.workspace_names().enumerate().map(|(index, name)| {
             let mark = browser.workspace_mark(index);
             chip(index, name, mark, index == front, names, palette, cx)

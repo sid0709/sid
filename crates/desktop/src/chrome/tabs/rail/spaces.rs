@@ -22,6 +22,7 @@ const NAME_MAX: f32 = 96.;
 const EDIT_WIDTH: f32 = NAME_MAX + 2. * INSET + 24.;
 
 /// The row of the spaces' buttons, which scrolls when there are more than the foot has room for.
+/// A right press on any of them lists the spaces.
 pub(super) fn group(
     browser: &BrowserWindow,
     palette: Palette,
@@ -34,6 +35,7 @@ pub(super) fn group(
         .items_center()
         .gap(px(2.))
         .overflow_x_scroll()
+        .on_mouse_down(MouseButton::Right, list_spaces(cx))
         .children(
             browser
                 .workspace_names()

@@ -87,6 +87,9 @@ pub(crate) fn editor(
                     .border_color(tokens.ink),
             )
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            // A right press in the field is not the list of spaces that a right press on a name
+            // makes: the field is being typed in, and the list would take its keys.
+            .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .on_mouse_down_out(
                 cx.listener(|view, _, window, cx| view.finish_workspace_rename(true, window, cx)),
             ),

@@ -12,6 +12,7 @@ use crate::{
         name_field::{self, INSET},
         popup::Popup,
         space_ink,
+        tabs::list_spaces,
     },
     hint::hint,
     icons::icon,
@@ -85,6 +86,8 @@ pub(super) fn space(
         .pl(rail::ROW_INSET)
         .pr(px(2.))
         .rounded(rail::ROW_RADIUS)
+        // A right press on the space lists the spaces, wherever on its row it is.
+        .on_mouse_down(gpui::MouseButton::Right, list_spaces(cx))
         .child(
             // The icon is where a row's icon is, in a column 16 wide; its button is bigger than that.
             div()

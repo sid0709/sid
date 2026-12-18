@@ -20,7 +20,7 @@ use crate::{
 };
 
 use super::{
-    super::{Skin, VisualTab, audio_button, hue, tab_control, tab_icon},
+    super::{Skin, VisualTab, audio_button, hue, list_spaces, tab_control, tab_icon},
     STRIP_ROW, TAB_ROW, TILE, controls, divider, expand_button, list_over_footer, list_then_button,
 };
 
@@ -345,6 +345,7 @@ fn workspace_tile(
         .child(browser.workspace_mark(workspace).element(16., ink))
         .child(browser.popup_openers.mark(Popup::Workspaces))
         .tooltip(tip(name, palette))
+        .on_mouse_down(gpui::MouseButton::Right, list_spaces(cx))
         .on_click(
             cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Workspaces, window, cx)),
         )

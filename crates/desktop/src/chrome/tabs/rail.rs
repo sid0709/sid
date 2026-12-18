@@ -40,7 +40,7 @@ use crate::{
     window::{BrowserWindow, workspace_swipe},
 };
 
-use super::{DraggedTab, ICON_INSET, favorite, list, tab_icon};
+use super::{DraggedTab, ICON_INSET, favorite, list, list_spaces, tab_icon};
 
 pub(crate) use collapsed::collapsed;
 pub(crate) use flyout::flyout;

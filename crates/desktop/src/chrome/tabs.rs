@@ -10,8 +10,8 @@ use std::{rc::Rc, time::Duration};
 use browser_core::{GroupColor, Tab, TabId, container_color};
 use design_tokens::{Fills, Tokens, rail as sizes, shadow};
 use gpui::{
-    AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton,
-    MouseDownEvent, SharedString, Stateful, div, prelude::*, px, rgb, rgba,
+    App, AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton,
+    MouseDownEvent, SharedString, Stateful, Window, div, prelude::*, px, rgb, rgba,
 };
 
 use crate::{
@@ -36,6 +36,18 @@ use transitions::VisualTab;
 /// middle of the collapsed sidebar, where that sidebar has the tab's tile: a tab's icon does not
 /// move as the sidebar widens.
 const ICON_INSET: f32 = 10.;
+
+/// What a right press on a space does, wherever the strip or the sidebar draws one: the spaces are
+/// listed, as the chips across the top list them. The press goes no further, or the sidebar's own
+/// right press would open the menu of the tab bar over the list.
+fn list_spaces(
+    cx: &Context<BrowserWindow>,
+) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    cx.listener(|view, event: &MouseDownEvent, window, cx| {
+        cx.stop_propagation();
+        view.show_context(Popup::Workspaces, event.position, window, cx);
+    })
+}
 
 /// The hue of the tokens a tab group or container is drawn in.
 pub(crate) fn hue(color: GroupColor) -> design_tokens::Hue {
