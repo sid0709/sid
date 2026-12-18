@@ -199,6 +199,10 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             eprintln!("Sid: could not restore the window capture preference: {error}");
         }
         crate::locale::init(engine_settings.preferences().ui_language);
+        // Settings is drawn in Figtree, which comes with Sid (`design_tokens::text`).
+        if let Err(error) = design_tokens::text::install(cx) {
+            eprintln!("Sid: could not load Figtree, so Settings uses the system's face: {error}");
+        }
         // The agent's harness says its words in the person's language and logs where Sid logs.
         sid_harness::words::set(sid_harness::words::Words {
             sentence: crate::locale::t,

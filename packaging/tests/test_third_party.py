@@ -92,7 +92,8 @@ class RenderTests(unittest.TestCase):
                       third_party.Crate(package("nolicense", "0.1.0", "MIT", authors=["Someone <someone@example.com>"]))]
             text = third_party.render(crates, "158.0.7", "abc123")
             self.assertEqual(text, third_party.render(crates, "158.0.7", "abc123"))
-            for needle in ("# Third-party notices", "CEF 158.0.7", "FFmpeg", "| adblock | 0.13.6 | MPL-2.0 |", "Crates whose licence asks for more",
+            for needle in ("# Third-party notices", "CEF 158.0.7", "FFmpeg", "## Fonts", "Figtree", "SIL OPEN FONT LICENSE Version 1.1",
+                           "| adblock | 0.13.6 | MPL-2.0 |", "Crates whose licence asks for more",
                            "Crates that ship no licence file", "by Someone)", "Mozilla Public License text", "cargo-lock-sha256: abc123"):
                 self.assertIn(needle, text)
             self.assertNotIn("someone@example.com", text)

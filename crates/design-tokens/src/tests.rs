@@ -214,3 +214,26 @@ fn a_shadow_is_drawn_as_its_layers_and_the_switch_fits_its_knob() {
     );
     assert_eq!(AGENT_MARK[0], AGENT_MARK[4]);
 }
+
+#[test]
+fn figtree_comes_with_the_crate_in_its_four_weights() {
+    for (font, weight) in text::FONTS
+        .iter()
+        .zip(["Regular", "Medium", "SemiBold", "Bold"])
+    {
+        // A TrueType font, and Figtree in that weight by the names it gives itself.
+        assert_eq!(&font[..4], &[0, 1, 0, 0], "{weight}");
+        // A name is written in ASCII, or in UTF-16 big-endian in the table's Windows records.
+        let named = |name: &str| {
+            let wide: Vec<u8> = name.encode_utf16().flat_map(u16::to_be_bytes).collect();
+            [name.as_bytes(), &wide[..]]
+                .iter()
+                .any(|form| font.windows(form.len()).any(|bytes| bytes == *form))
+        };
+        assert!(named("Figtree"), "{weight}");
+        assert!(
+            named(weight) || named(&weight.replace("Bold", " Bold")),
+            "{weight}"
+        );
+    }
+}

@@ -28,6 +28,8 @@ from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "THIRD_PARTY.md"
+# The face Sid's screens are drawn in comes with Sid, built into the program (`design_tokens::text`).
+FIGTREE_LICENSE = ROOT / "crates" / "design-tokens" / "fonts" / "OFL.txt"
 MANIFEST = ROOT / "third_party/cef/manifest.toml"
 # Workspace crates that are tools of this repository, not parts of a release.
 NOT_SHIPPED = {"sid-bench", "sid-harness"}
@@ -185,6 +187,18 @@ CEF {cef_version} (`third_party/cef/manifest.toml`).
 """
 
 
+def fonts_notice(license_path: Path = FIGTREE_LICENSE) -> str:
+    license_text = license_path.read_text(errors="replace").strip() if license_path.is_file() else "SIL Open Font License, Version 1.1"
+    return f"""## Fonts
+
+Sid's screens are drawn in Figtree, by The Figtree Project Authors (<https://github.com/erikdkennedy/figtree>), whose
+regular, medium, semibold and bold faces are built into Sid (`crates/design-tokens/fonts/`). Figtree is licensed under
+the SIL Open Font License, Version 1.1:
+
+{fence(license_text)}
+"""
+
+
 def render(crates: Sequence[Crate], cef_version: str, digest: str) -> str:
     groups = group_texts(crates)
     lines: List[str] = []
@@ -197,10 +211,12 @@ def render(crates: Sequence[Crate], cef_version: str, digest: str) -> str:
     out("Sid is built on the work of others. The root `LICENSE` covers Sid's own code, designs and names, and everything that")
     out("is listed here keeps its own licence, which Sid's licence does not change. This file lists the Rust crates that can end")
     out("up in a Sid program (with each one's licence and where it comes from), the texts of those licences, and the notices")
-    out("for CEF, Chromium and FFmpeg. It is the same in every Sid package; a package that lacks a platform's crate lists a few")
-    out("more than it uses.")
+    out("for CEF, Chromium and FFmpeg and for the font Sid's screens are drawn in. It is the same in every Sid package; a")
+    out("package that lacks a platform's crate lists a few more than it uses.")
     out("")
     out(cef_notice(cef_version).rstrip())
+    out("")
+    out(fonts_notice().rstrip())
     out("")
     out("## The mobile apps")
     out("")

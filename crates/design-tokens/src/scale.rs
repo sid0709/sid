@@ -91,18 +91,35 @@ pub mod switch {
     pub const TRAVEL: Pixels = px(14.);
 }
 
-/// Type: Figtree where it is installed, the system's face where it is not, on a scale of sizes
-/// with their line heights.
+/// Type: Figtree, which comes with Sid, on a scale of sizes with their line heights.
 pub mod text {
-    use gpui::{FontWeight, Pixels, px};
+    use std::borrow::Cow;
+
+    use gpui::{App, FontWeight, Pixels, px};
 
     pub const FAMILY: &str = "Figtree";
     /// The system's face, as Sid's other GPUI views name it.
     pub const SYSTEM_FAMILY: &str = ".SystemUIFont";
 
+    /// Figtree's faces, regular, medium, semibold and bold, as they come from its designers
+    /// (github.com/erikdkennedy/figtree), under the SIL Open Font License (`fonts/OFL.txt`).
+    pub const FONTS: [&[u8]; 4] = [
+        include_bytes!("../fonts/Figtree-Regular.ttf"),
+        include_bytes!("../fonts/Figtree-Medium.ttf"),
+        include_bytes!("../fonts/Figtree-SemiBold.ttf"),
+        include_bytes!("../fonts/Figtree-Bold.ttf"),
+    ];
+
+    /// Gives the text system Figtree's faces: once, as the app starts, before a view is drawn.
+    pub fn install(cx: &mut App) -> gpui::Result<()> {
+        let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
+        cx.text_system().add_fonts(fonts)
+    }
+
     /// The face to draw in, from the families the text system has
-    /// (`cx.text_system().all_font_names()`). GPUI draws a family it cannot find in Helvetica,
-    /// not in the system's face, so Figtree is named only where it is installed.
+    /// (`cx.text_system().all_font_names()`): Figtree once `install` gave it. GPUI draws a family
+    /// it cannot find in Helvetica, not in the system's face, so Figtree is named only when it is
+    /// there.
     pub fn family(installed: &[String]) -> &'static str {
         if installed.iter().any(|name| name == FAMILY) {
             FAMILY
