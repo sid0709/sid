@@ -43,20 +43,23 @@ impl BrowserWindow {
     }
 
     /// Changes a setting from Settings in GPUI, as the page's form with these fields would, on
-    /// the profile as it is now.
+    /// the profile as it is now. Whether the change was taken: one that is not says so on the
+    /// section, as the page does.
     pub(crate) fn change_setting_form(
         &mut self,
         key: &str,
         fields: &[(&str, &str)],
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         self.settings_menu = None;
         self.publish_internal_pages(cx);
-        if self.internal_pages.change(key, fields) {
+        let taken = self.internal_pages.change(key, fields);
+        if taken {
             self.apply_internal_pages(window, cx);
         }
         cx.notify();
+        taken
     }
 
     /// Opens the menu of choices `id` in Settings in GPUI, or closes it when it is open.
@@ -84,7 +87,7 @@ impl BrowserWindow {
     ) {
         self.settings_search
             .update(cx, |input, cx| input.set_text("", cx));
-        self.settings_menu = None;
+        self.forget_settings_fields();
         self.command(NavigationCommand::Load(address.to_owned()));
         window.focus(&self.page_focus);
         cx.notify();

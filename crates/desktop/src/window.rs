@@ -29,6 +29,7 @@ mod history_text;
 mod lasso;
 mod menu;
 mod native_settings;
+mod settings_fields;
 mod tab_actions;
 pub(crate) mod tab_drag;
 mod tab_overview;
@@ -92,6 +93,7 @@ pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
 pub(crate) use scheduled::StartError;
 pub(crate) use settings::AliasView;
 pub(crate) use settings::PasswordAction;
+pub(crate) use settings_fields::SettingsForm;
 use state::visible_address;
 pub(crate) use state::{local_now, set_local_offset};
 
@@ -132,6 +134,9 @@ pub(crate) struct BrowserWindow {
     pub(crate) settings_search: Entity<AddressBar>,
     /// The menu of choices open in Settings drawn in GPUI, by its id.
     pub(crate) settings_menu: Option<SharedString>,
+    /// The fields typed in, and the sheet open, in Settings drawn in GPUI.
+    pub(crate) settings_fields: settings_fields::SettingsFields,
+    pub(crate) settings_sheet: Option<SharedString>,
     find_input: Entity<AddressBar>,
     find: find::FindState,
     translation: translation::Translations,

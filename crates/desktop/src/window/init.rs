@@ -77,6 +77,8 @@ impl BrowserWindow {
                 AddressBar::with_placeholder(cx, "", crate::locale::t("Search settings"))
             }),
             settings_menu: None,
+            settings_fields: Default::default(),
+            settings_sheet: None,
             find_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Find in page")),
             find: Default::default(),
             translation: Default::default(),

@@ -11,7 +11,9 @@ use gpui::{
 use super::{
     GROUPS, Section,
     choices::{Choice, Open, chips, menu},
-    first_match, parts,
+    first_match,
+    forms::{field, sheet},
+    parts,
     side::matching,
     wire::turned,
 };
@@ -177,8 +179,11 @@ fn the_icons_of_the_sections_are_served_as_svg_gpui_reads() {
 fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
     for section in [
         Section::DefaultBrowser,
-        Section::Gestures,
+        Section::OnStartup,
+        Section::Performance,
         Section::Downloads,
+        Section::Languages,
+        Section::Gestures,
         Section::System,
     ] {
         let entry = section
@@ -186,8 +191,13 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
             .unwrap_or_else(|| panic!("{section:?} is not in the list"));
         assert_eq!(Section::of(&entry.href()), Some(section));
     }
-    // The pages under System that describe this build stay pages.
+    // The pages under System that describe this build stay pages; the page's second name for a
+    // section is that section.
     assert_eq!(Section::of("sid://settings/system/information"), None);
+    assert_eq!(
+        Section::of("sid://settings/startup"),
+        Some(Section::OnStartup)
+    );
     assert_eq!((turned(true), turned(false)), ("off", "on"));
 }
 
@@ -285,4 +295,81 @@ fn an_open_menu_lists_its_choices_under_its_field_and_closes_on_a_press_elsewher
     // A press anywhere else lands on the veil, which closes the menu.
     cx.simulate_click(point(px(20.), px(300.)), Modifiers::none());
     assert!(closed.get());
+}
+
+#[test]
+fn a_field_shows_what_it_holds_until_it_is_pressed() {
+    let pressed = Rc::new(Cell::new(false));
+    let mut app = TestAppContext::single();
+    let (_, cx) = app.add_window_view({
+        let pressed = pressed.clone();
+        move |_, _| {
+            Harness(Box::new(move || {
+                let pressed = pressed.clone();
+                let shown = field(
+                    LIGHT,
+                    "site",
+                    ("example.com".into(), "Site"),
+                    px(180.),
+                    None,
+                    move |_, _, _| pressed.set(true),
+                );
+                div()
+                    .child(shown.debug_selector(|| "field".into()))
+                    .into_any_element()
+            }))
+        }
+    });
+    let field = bounds(cx, "field");
+    assert!(near(field.size.width, px(180.)) && near(field.size.height, px(36.)));
+    cx.simulate_click(field.center(), Modifiers::none());
+    assert!(pressed.get());
+}
+
+#[test]
+fn a_sheet_covers_the_section_and_takes_the_presses_under_it() {
+    let (under, cancelled) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(false)));
+    let mut app = TestAppContext::single();
+    let (_, cx) = app.add_window_view({
+        let (under, cancelled) = (under.clone(), cancelled.clone());
+        move |_, _| {
+            Harness(Box::new(move || {
+                let (under, cancelled) = (under.clone(), cancelled.clone());
+                let beneath = parts::button(
+                    LIGHT,
+                    text::REGULAR,
+                    "beneath",
+                    "Beneath",
+                    move |_, _, _| under.set(true),
+                );
+                let cancel =
+                    parts::button(LIGHT, text::REGULAR, "cancel", "Cancel", move |_, _, _| {
+                        cancelled.set(true)
+                    })
+                    .debug_selector(|| "cancel".into());
+                let over = sheet(
+                    LIGHT,
+                    ("Edit".into(), None),
+                    Vec::new(),
+                    vec![cancel.into_any_element()],
+                )
+                .debug_selector(|| "sheet".into());
+                div()
+                    .relative()
+                    .w(px(800.))
+                    .h(px(600.))
+                    .child(beneath)
+                    .child(over)
+                    .into_any_element()
+            }))
+        }
+    });
+    let sheet = bounds(cx, "sheet");
+    assert!(near(sheet.size.width, px(800.)) && near(sheet.size.height, px(600.)));
+    // The button beneath is at the top left, under the scrim: a press there does not reach it.
+    cx.simulate_click(point(px(10.), px(10.)), Modifiers::none());
+    assert!(!under.get());
+    let cancel = bounds(cx, "cancel");
+    cx.simulate_click(cancel.center(), Modifiers::none());
+    assert!(cancelled.get());
 }

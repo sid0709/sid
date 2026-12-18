@@ -134,7 +134,7 @@ fn script_memory(megabytes: u32) -> String {
     )
 }
 
-fn rate_key(rate: u8) -> &'static str {
+pub(crate) fn rate_key(rate: u8) -> &'static str {
     match rate {
         1 => "1",
         2 => "2",
@@ -144,7 +144,7 @@ fn rate_key(rate: u8) -> &'static str {
     }
 }
 
-fn rate_label(rate: u8) -> &'static str {
+pub(crate) fn rate_label(rate: u8) -> &'static str {
     match rate {
         1 => "Off",
         2 => "2× slower",
@@ -154,7 +154,7 @@ fn rate_label(rate: u8) -> &'static str {
     }
 }
 
-fn sleep_key(minutes: u16) -> &'static str {
+pub(crate) fn sleep_key(minutes: u16) -> &'static str {
     match minutes {
         0 => "0",
         5 => "5",
@@ -164,7 +164,7 @@ fn sleep_key(minutes: u16) -> &'static str {
     }
 }
 
-fn sleep_label(minutes: u16) -> &'static str {
+pub(crate) fn sleep_label(minutes: u16) -> &'static str {
     match minutes {
         0 => "Never",
         5 => "After 5 minutes",
@@ -174,7 +174,7 @@ fn sleep_label(minutes: u16) -> &'static str {
     }
 }
 
-fn megabytes_key(megabytes: u32) -> &'static str {
+pub(crate) fn megabytes_key(megabytes: u32) -> &'static str {
     match megabytes {
         0 => "0",
         512 => "512",
@@ -185,7 +185,7 @@ fn megabytes_key(megabytes: u32) -> &'static str {
     }
 }
 
-fn heap_label(megabytes: u32) -> &'static str {
+pub(crate) fn heap_label(megabytes: u32) -> &'static str {
     match megabytes {
         0 => "Default",
         512 => "512 MB",

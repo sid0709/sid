@@ -2,14 +2,21 @@
 //! press is one of the window's: a change as the page's form sends it, another page of Settings, or
 //! a menu opened or closed.
 
-use gpui::{AnyElement, ClickEvent, Context, Div, MouseDownEvent, SharedString, prelude::*};
+use gpui::{
+    AnyElement, ClickEvent, Context, Div, Focusable as _, MouseDownEvent, Pixels, SharedString,
+    prelude::*,
+};
 
 use super::{
     Look,
     choices::{Choice, Open, chips, menu},
+    forms::field,
     parts::{Press, button, row, switch},
 };
-use crate::{locale::t, window::BrowserWindow};
+use crate::{
+    locale::t,
+    window::{BrowserWindow, SettingsForm},
+};
 
 /// The label of a row, in English (the row says it in the language of Sid's screens), and what
 /// is said under it, as it is shown.
@@ -128,8 +135,8 @@ pub(super) fn menu_for(
     options: &[(&'static str, SharedString)],
     chosen: &str,
 ) -> Div {
-    let open = (look.open_menu.as_ref() == Some(&id)).then(|| Open {
-        window: look.window,
+    let open = (look.browser.settings_menu.as_ref() == Some(&id)).then(|| Open {
+        window: look.window.viewport_size(),
         close: Box::new(cx.listener(|view, _: &MouseDownEvent, _, cx| {
             view.close_settings_menu(cx);
         })),
@@ -153,4 +160,96 @@ pub(super) fn menu_for(
         })
         .collect();
     menu(look.tk, look.medium, id, choices, open, toggle)
+}
+
+/// A field of `form`: its name, what it shows while it is empty (words already said in the
+/// language of Sid's screens), and its width. It shows what it holds until it is pressed, and is
+/// then a field to type in.
+pub(super) type FieldOf = (&'static str, &'static str, Pixels);
+
+/// The field `name` of `form`, as `FieldOf` describes it.
+pub(super) fn form_field(
+    look: &Look,
+    cx: &Context<BrowserWindow>,
+    form: &SettingsForm,
+    (name, placeholder, width): FieldOf,
+) -> AnyElement {
+    let held = form
+        .fields
+        .iter()
+        .find(|(field, _)| *field == name)
+        .map(|(_, value)| value.clone())
+        .unwrap_or_default();
+    let typing = look
+        .browser
+        .settings_fields
+        .field(&form.id, name)
+        .map(|editor| {
+            let focused = editor.read(cx).focus_handle(cx).is_focused(look.window);
+            (editor.clone().into_any_element(), focused)
+        });
+    let press = {
+        let form = form.clone();
+        cx.listener(move |view, _: &ClickEvent, window, cx| {
+            view.edit_settings_field(form.clone(), name, placeholder, window, cx);
+        })
+    };
+    let id = SharedString::from(format!("{}-{name}", form.id));
+    field(look.tk, id, (held, placeholder), width, typing, press).into_any_element()
+}
+
+/// What sends `form` as the page's form is sent.
+pub(super) fn send_form(cx: &Context<BrowserWindow>, form: &SettingsForm) -> Press {
+    let form = form.clone();
+    Box::new(cx.listener(move |view, _: &ClickEvent, window, cx| {
+        view.send_settings_form(&form, window, cx);
+    }))
+}
+
+/// A row with a form in it: its fields, then the button `name` that sends it.
+pub(super) fn form_row(
+    look: &Look,
+    cx: &Context<BrowserWindow>,
+    (label, detail): Words,
+    form: &SettingsForm,
+    fields: &[FieldOf],
+    name: &'static str,
+) -> AnyElement {
+    let mut controls: Vec<AnyElement> = fields
+        .iter()
+        .map(|field| form_field(look, cx, form, *field))
+        .collect();
+    let id = SharedString::from(format!("{}-send", form.id));
+    controls
+        .push(button(look.tk, look.medium, id, t(name), send_form(cx, form)).into_any_element());
+    row(look.tk, look.medium, t(label), detail, controls)
+}
+
+/// What opens the sheet `id` over the section.
+pub(super) fn open_sheet(cx: &Context<BrowserWindow>, id: impl Into<SharedString>) -> Press {
+    let id: SharedString = id.into();
+    Box::new(cx.listener(move |view, _: &ClickEvent, _, cx| {
+        view.open_settings_sheet(id.clone(), cx);
+    }))
+}
+
+/// What closes the sheet, and forgets what was typed in it.
+pub(super) fn close_sheet(cx: &Context<BrowserWindow>) -> Press {
+    Box::new(cx.listener(|view, _: &ClickEvent, window, cx| {
+        view.close_settings_sheet(window, cx);
+    }))
+}
+
+/// A change of `key` to `value` made in a sheet: when it is taken, the sheet closes.
+pub(super) fn set_and_close(
+    cx: &Context<BrowserWindow>,
+    key: &'static str,
+    value: impl Into<SharedString>,
+) -> Press {
+    let value: SharedString = value.into();
+    Box::new(cx.listener(move |view, _: &ClickEvent, window, cx| {
+        if view.change_setting_form(key, &[("value", &value)], window, cx) {
+            view.close_settings_sheet(window, cx);
+        }
+    }))
 }

@@ -54,6 +54,9 @@ impl BrowserWindow {
     }
 
     pub(super) fn submit(&mut self, _: &Submit, window: &mut Window, cx: &mut Context<Self>) {
+        if self.submit_settings_field(window, cx) {
+            return;
+        }
         // The model list searches as it is typed in.
         if self
             .sidebar
@@ -200,6 +203,9 @@ impl BrowserWindow {
             self.hide_find();
             self.focus_page(window);
             cx.notify();
+            return;
+        }
+        if self.cancel_settings_field(window, cx) {
             return;
         }
         // Escape in the search of Settings clears it, as the page's does, and then leaves it.

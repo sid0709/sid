@@ -9,9 +9,14 @@
 
 mod choices;
 mod downloads;
+mod forms;
 mod gestures;
+mod languages;
+mod limits;
 mod parts;
+mod performance;
 mod side;
+mod startup;
 mod system;
 #[cfg(test)]
 mod tests;
@@ -21,7 +26,7 @@ use std::sync::OnceLock;
 
 use browser_core::Route;
 use design_tokens::{Tokens, text};
-use gpui::{App, Context, FontWeight, Pixels, SharedString, Size, Window, div, prelude::*, px};
+use gpui::{App, Context, FontWeight, Window, div, prelude::*, px};
 
 pub(crate) use side::first_match;
 
@@ -35,8 +40,11 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Section {
     DefaultBrowser,
-    Gestures,
+    OnStartup,
+    Performance,
     Downloads,
+    Languages,
+    Gestures,
     System,
 }
 
@@ -49,10 +57,14 @@ impl Section {
         if url.host != "settings" {
             return None;
         }
+        // The page knows some sections by a second name too (`pages/settings.rs`).
         match url.path.as_str() {
             "defaultBrowser" => Some(Self::DefaultBrowser),
-            "gestures" => Some(Self::Gestures),
+            "onStartup" | "startup" => Some(Self::OnStartup),
+            "performance" => Some(Self::Performance),
             "downloads" => Some(Self::Downloads),
+            "languages" => Some(Self::Languages),
+            "gestures" => Some(Self::Gestures),
             "system" => Some(Self::System),
             _ => None,
         }
@@ -62,8 +74,11 @@ impl Section {
     pub(crate) fn id(self) -> &'static str {
         match self {
             Self::DefaultBrowser => "defaultBrowser",
-            Self::Gestures => "gestures",
+            Self::OnStartup => "onStartup",
+            Self::Performance => "performance",
             Self::Downloads => "downloads",
+            Self::Languages => "languages",
+            Self::Gestures => "gestures",
             Self::System => "system",
         }
     }
@@ -77,13 +92,13 @@ impl Section {
 }
 
 /// What a section is drawn with: the tokens, the weight of medium text in the face Settings is
-/// drawn in, the menu of choices that is open, and the window's size, which an open menu's veil
-/// covers.
-pub(super) struct Look {
+/// drawn in, and the browser and window it is drawn in (the menu open, the fields typed in, the
+/// sheet open, the window's size).
+pub(super) struct Look<'a> {
     pub tk: Tokens,
     pub medium: FontWeight,
-    pub open_menu: Option<SharedString>,
-    pub window: Size<Pixels>,
+    pub browser: &'a BrowserWindow,
+    pub window: &'a Window,
 }
 
 /// The face Settings is drawn in: Figtree where it is installed, the system's where it is not.
@@ -107,14 +122,25 @@ pub(super) fn render(
     let look = Look {
         tk,
         medium,
-        open_menu: browser.settings_menu.clone(),
-        window: window.viewport_size(),
+        browser,
+        window,
     };
-    let body = browser.with_settings(|snap| match section {
-        Section::DefaultBrowser => system::default_browser(snap, &look, cx),
-        Section::Gestures => gestures::render(snap, &look, cx),
-        Section::Downloads => downloads::render(snap, &look, cx),
-        Section::System => system::system(snap, &look, cx),
+    let (status, body, sheet) = browser.with_settings(|snap| {
+        let body = match section {
+            Section::DefaultBrowser => system::default_browser(snap, &look, cx),
+            Section::OnStartup => startup::render(snap, &look, cx),
+            Section::Performance => performance::render(snap, &look, cx),
+            Section::Downloads => downloads::render(snap, &look, cx),
+            Section::Languages => languages::render(snap, &look, cx),
+            Section::Gestures => gestures::render(snap, &look, cx),
+            Section::System => system::system(snap, &look, cx),
+        };
+        let sheet = match section {
+            Section::Performance => performance::sheet(snap, &look, cx),
+            Section::Languages => languages::sheet(snap, &look, cx),
+            _ => None,
+        };
+        (snap.status.clone(), body, sheet)
     });
     div()
         .id("native-settings")
@@ -143,8 +169,12 @@ pub(super) fn render(
                         .flex()
                         .flex_col()
                         .gap(px(12.))
+                        .when_some(status, |content, (said, error)| {
+                            content.child(forms::feedback(tk, said.into(), error))
+                        })
                         .child(parts::section_head(tk, title, line))
                         .children(body),
                 ),
         )
+        .when_some(sheet, |settings, sheet| settings.child(sheet))
 }
