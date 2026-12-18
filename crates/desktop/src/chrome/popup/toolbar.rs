@@ -93,6 +93,19 @@ pub(crate) struct Placement {
     buttons: (f32, f32, f32, f32),
 }
 
+/// How far the middle of the button a menu hangs from is from the menu button's, for the buttons
+/// at the row's end (the extensions', the shields' and the profile's): `stride` is a button and its
+/// gap, `profile_slot` what the profile's button takes (or the badge of a private window), and
+/// `line` the line before the profile's button.
+fn end_offset(popup: Popup, stride: f32, profile_slot: f32, line: f32) -> Option<f32> {
+    match popup {
+        Popup::Extensions => Some(2. * stride + profile_slot + line),
+        Popup::Shields => Some(stride + profile_slot + line),
+        Popup::Profile => Some(stride),
+        _ => None,
+    }
+}
+
 pub(crate) fn placement(
     browser: &BrowserWindow,
     popup: Popup,
@@ -114,15 +127,15 @@ pub(crate) fn placement(
     } else {
         0.
     };
-    let buttons_left = buttons_right - stride * 2. - profile_slot - button_size;
-    let offset = match popup {
-        Popup::Extensions => 2. * stride + profile_slot,
-        Popup::Shields => stride + profile_slot,
-        Popup::Profile => stride,
+    // The line that stands before the profile's button puts the buttons before it that much
+    // farther from the menu's.
+    let line = toolbar::profile_line(browser, layout);
+    let buttons_left = buttons_right - stride * 2. - profile_slot - button_size - line;
+    let offset = end_offset(popup, stride, profile_slot, line).unwrap_or_else(|| match popup {
         // Under its own button, wherever the person's choice of buttons put it.
         Popup::Downloads => toolbar::downloads_offset(browser, layout).unwrap_or(0.),
         _ => 0.,
-    };
+    });
     let center_y = layout.center();
     let buttons_bottom = center_y + button_size / 2.;
     let center_x = chip.map_or(buttons_right - button_size / 2. - offset, |chip| {
@@ -236,4 +249,28 @@ pub(crate) fn press_outside(
         .left(px(placement.left))
         .size(px(1.))
         .on_mouse_down_out(close_when_pressed_outside(popup, placement, cx))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Popup, end_offset};
+
+    #[test]
+    fn the_line_before_the_profile_moves_the_buttons_before_it_and_not_the_profile() {
+        let (stride, slot, line) = (34., 34., 11.);
+        // The menu button, the profile's, the shields' and the extensions' in a row.
+        assert_eq!(end_offset(Popup::Profile, stride, slot, line), Some(34.));
+        assert_eq!(
+            end_offset(Popup::Shields, stride, slot, line),
+            Some(34. + 34. + 11.)
+        );
+        assert_eq!(
+            end_offset(Popup::Extensions, stride, slot, line),
+            Some(2. * 34. + 34. + 11.)
+        );
+        // Without the profile's button, or with no line before it, nothing is added.
+        assert_eq!(end_offset(Popup::Shields, stride, 0., 0.), Some(34.));
+        // The other menus find their own button.
+        assert_eq!(end_offset(Popup::Downloads, stride, slot, line), None);
+    }
 }

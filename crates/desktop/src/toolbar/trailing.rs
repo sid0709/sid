@@ -95,6 +95,16 @@ fn profile_divided(buttons: &[Button]) -> bool {
 /// What the line before the profile's button adds to the row: its room, and the gap after it.
 const PROFILE_DIVIDER_WIDTH: f32 = DIVIDER_ROOM + MENU_BUTTON_GAP;
 
+/// How much room the line before the profile's button takes, which the buttons before it are that
+/// much farther from the menu button's: nothing where there is no such line.
+pub(crate) fn profile_line(browser: &BrowserWindow, layout: BarLayout) -> f32 {
+    if profile_divided(&buttons(browser, layout)) {
+        PROFILE_DIVIDER_WIDTH
+    } else {
+        0.
+    }
+}
+
 /// How far the download button's middle is from the menu button's, in points, for the list of
 /// downloads to hang from it: the buttons after it, the line before the profile's, and the private
 /// badge, stand between.

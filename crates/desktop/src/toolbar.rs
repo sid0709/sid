@@ -5,7 +5,7 @@ mod side;
 mod trailing;
 
 pub(crate) use address::Look;
-pub(crate) use trailing::downloads_offset;
+pub(crate) use trailing::{downloads_offset, profile_line};
 
 use browser_core::NavigationCommand;
 use design_tokens::Fills;
