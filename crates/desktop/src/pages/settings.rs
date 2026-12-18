@@ -64,6 +64,14 @@ use browser_core::InternalUrl;
 use super::{CEF_VERSION, CHROMIUM_VERSION, PageSnapshot, SID_VERSION, frame::esc};
 use icons::icon;
 
+/// What Settings drawn in GPUI (`viewport::native_settings`) shares with this page: the list of
+/// sections, their icons, and what both say alike.
+pub(crate) mod shared {
+    pub(crate) use super::downloads::folder_label;
+    pub(crate) use super::icons::icon;
+    pub(crate) use super::navigation::{Entry, GROUPS};
+}
+
 pub(super) fn page(
     url: &InternalUrl,
     snap: &PageSnapshot,

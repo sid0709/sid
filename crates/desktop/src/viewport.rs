@@ -1,5 +1,6 @@
 mod devtools;
 mod extension_panel;
+pub(crate) mod native_settings;
 mod split;
 mod start_page;
 
@@ -145,6 +146,8 @@ impl ViewportState {
                     crate::icons::icon("agent-cursor", 26., crate::lively::ACCENT),
                 ));
             }
+        } else if let Some(section) = browser.native_settings() {
+            root = root.child(native_settings::render(browser, section, window, cx));
         }
         if let Some(error) = &browser.error
             && !browser.shows_start_page()
@@ -157,7 +160,7 @@ impl ViewportState {
             root = root.child(renderer_exit_page(tab.id, reason, palette, cx));
         }
         #[cfg(target_os = "linux")]
-        let root = if browser.shows_start_page() || browser.shows_renderer_exit_page() {
+        let root = if browser.shows_native_page() || browser.shows_renderer_exit_page() {
             root
         } else {
             self.bind_input(root, None, cx)

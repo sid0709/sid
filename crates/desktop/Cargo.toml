@@ -18,6 +18,7 @@ path = "src/main.rs"
 account.workspace = true
 agent-home.workspace = true
 browser-core.workspace = true
+design-tokens.workspace = true
 dirs = "5"
 engine-cef.workspace = true
 memory-vault.workspace = true

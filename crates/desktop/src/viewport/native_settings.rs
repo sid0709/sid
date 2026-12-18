@@ -1,0 +1,120 @@
+//! Settings drawn in GPUI, on Sid's design tokens (`design_tokens`), as the design canvas draws
+//! it: a column on the left with the title, the search and the list of sections, and the section
+//! shown beside it, its title and line over cards of rows.
+//!
+//! It is drawn over the page of Settings it stands for, which stays loaded beneath it: the address,
+//! the history and every section not drawn here yet are the page's, and going from one section to
+//! another loads the page's address. The sections move here one at a time; `Section` names those
+//! that have.
+
+mod downloads;
+mod parts;
+mod side;
+#[cfg(test)]
+mod tests;
+
+use std::sync::OnceLock;
+
+use browser_core::Route;
+use design_tokens::{Tokens, text};
+use gpui::{App, Context, Window, div, prelude::*, px};
+
+pub(crate) use side::first_match;
+
+use crate::{
+    locale::t,
+    pages::settings_shared::{Entry, GROUPS},
+    window::BrowserWindow,
+};
+
+/// A section of Settings drawn here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Section {
+    Downloads,
+}
+
+impl Section {
+    /// The section an address shows, when it is a section of Settings drawn here.
+    pub(crate) fn of(address: &str) -> Option<Self> {
+        let Some(Route::Page(url)) = browser_core::route(address) else {
+            return None;
+        };
+        if url.host != "settings" {
+            return None;
+        }
+        match url.path.as_str() {
+            "downloads" => Some(Self::Downloads),
+            _ => None,
+        }
+    }
+
+    /// Its id in the list of sections.
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            Self::Downloads => "downloads",
+        }
+    }
+
+    fn entry(self) -> Option<&'static Entry> {
+        GROUPS
+            .iter()
+            .flat_map(|(_, entries)| *entries)
+            .find(|entry| entry.id == self.id())
+    }
+}
+
+/// The face Settings is drawn in: Figtree where it is installed, the system's where it is not.
+fn family(cx: &App) -> &'static str {
+    static FAMILY: OnceLock<&'static str> = OnceLock::new();
+    FAMILY.get_or_init(|| text::family(&cx.text_system().all_font_names()))
+}
+
+pub(super) fn render(
+    browser: &BrowserWindow,
+    section: Section,
+    window: &Window,
+    cx: &Context<BrowserWindow>,
+) -> impl IntoElement {
+    let tk = Tokens::of(!browser.is_light());
+    let family = family(cx);
+    let medium = text::medium(family);
+    let (title, line) = section
+        .entry()
+        .map_or(("", ""), |entry| (t(entry.title), t(entry.detail)));
+    let body = match section {
+        Section::Downloads => {
+            downloads::render(&browser.profile.preferences.downloads, tk, medium, cx)
+        }
+    };
+    div()
+        .id("native-settings")
+        .absolute()
+        .inset_0()
+        .flex()
+        .bg(tk.panel)
+        .text_color(tk.ink)
+        .font_family(family)
+        .text_size(text::BODY.size)
+        .line_height(text::BODY.line_height)
+        .child(side::render(browser, section, tk, medium, window, cx))
+        .child(
+            div()
+                .id("native-settings-content")
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .overflow_y_scroll()
+                .child(
+                    div()
+                        .max_w(px(820.))
+                        .px(px(40.))
+                        .pt(px(28.))
+                        .pb(px(64.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(12.))
+                        .child(parts::section_head(tk, title, line))
+                        .child(body),
+                ),
+        )
+}

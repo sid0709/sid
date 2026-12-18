@@ -325,7 +325,7 @@ impl BrowserWindow {
             || self.full_agent
             || self.tab_overview.is_open()
             || self.private_lock.locked()
-            || self.shows_start_page()
+            || self.shows_native_page()
             || self.shows_renderer_exit_page();
         let shown = [
             if previewing {

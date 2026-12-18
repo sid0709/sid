@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use super::{esc, icons::icon};
 
-pub(super) use entries::GROUPS;
+pub(crate) use entries::GROUPS;
 use entries::LIBRARY;
 
 pub(super) fn navigation(path: &str) -> (String, Option<&'static Entry>) {
@@ -44,7 +44,7 @@ pub(super) fn navigation(path: &str) -> (String, Option<&'static Entry>) {
     (nav, current)
 }
 
-pub(super) struct Entry {
+pub(crate) struct Entry {
     pub id: &'static str,
     pub title: &'static str,
     pub icon: &'static str,

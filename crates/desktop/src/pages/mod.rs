@@ -12,6 +12,7 @@ mod settings;
 mod snapshot;
 mod warning;
 
+pub(crate) use settings::shared as settings_shared;
 use snapshot::{PageSnapshot, snapshot};
 
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -262,6 +263,17 @@ impl Pages {
     pub(crate) fn set_ip_protection(&self, view: crate::app::ip_protection::View) {
         self.lock().snapshot.ip_protection = view;
     }
+    /// Changes a setting as a form of the Settings page sends it, `value` being its one field: for
+    /// Settings drawn in GPUI. The window applies it as it applies the page's (`take_update`).
+    pub(crate) fn change(&self, key: &str, value: &str) -> bool {
+        let form = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("value", value)
+            .finish();
+        let mut state = self.lock();
+        state.snapshot.status = None;
+        state.mutate(key, &form)
+    }
+
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();
         if !std::mem::take(&mut state.pending) {

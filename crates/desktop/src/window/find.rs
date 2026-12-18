@@ -20,6 +20,11 @@ pub(super) struct FindState {
 
 impl BrowserWindow {
     pub(crate) fn show_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.native_settings().is_some() {
+            window.focus(&self.settings_search.read(cx).focus_handle(cx));
+            cx.notify();
+            return;
+        }
         if self.shows_start_page() {
             engine_cef::diagnostic("find", "the start page has no page to search");
             return;

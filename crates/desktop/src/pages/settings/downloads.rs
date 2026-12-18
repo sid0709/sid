@@ -2,10 +2,10 @@ use browser_core::DownloadPreferences;
 
 use super::{PageSnapshot, controls::*};
 
-pub(super) fn page(snap: &PageSnapshot) -> String {
-    let downloads = &snap.preferences.downloads;
+/// Where downloads go, as a person reads it: under the home folder as `~/…`.
+pub(crate) fn folder_label(downloads: &DownloadPreferences) -> String {
     let directory = downloads.directory.clone().or_else(dirs::download_dir);
-    let directory = directory.map_or_else(
+    directory.map_or_else(
         || "System default".into(),
         |path| {
             if let Some(home) = dirs::home_dir()
@@ -17,7 +17,12 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
             }
             path.display().to_string()
         },
-    );
+    )
+}
+
+pub(super) fn page(snap: &PageSnapshot) -> String {
+    let downloads = &snap.preferences.downloads;
+    let directory = folder_label(downloads);
     let change = submit("downloads-folder", "choose", "downloads", "Change…");
     let reset = if downloads.directory.is_some() {
         submit(

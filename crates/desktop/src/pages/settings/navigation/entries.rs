@@ -12,7 +12,7 @@ macro_rules! entry {
     };
 }
 
-pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
+pub(crate) const GROUPS: &[(&str, &[Entry])] = &[
     (
         "You",
         &[

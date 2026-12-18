@@ -28,6 +28,7 @@ mod find;
 mod history_text;
 mod lasso;
 mod menu;
+mod native_settings;
 mod tab_actions;
 pub(crate) mod tab_drag;
 mod tab_overview;
@@ -127,6 +128,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) home_search: Entity<AddressBar>,
     pub(crate) popup_input: Entity<AddressBar>,
     pub(crate) bookmark_url: Entity<AddressBar>,
+    /// The search over the list of sections of Settings drawn in GPUI.
+    pub(crate) settings_search: Entity<AddressBar>,
     find_input: Entity<AddressBar>,
     find: find::FindState,
     translation: translation::Translations,

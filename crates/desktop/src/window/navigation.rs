@@ -82,6 +82,15 @@ impl BrowserWindow {
             return;
         }
         if self
+            .settings_search
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+        {
+            self.submit_settings_search(window, cx);
+            return;
+        }
+        if self
             .popup_input
             .read(cx)
             .focus_handle(cx)
@@ -193,6 +202,14 @@ impl BrowserWindow {
             cx.notify();
             return;
         }
+        // Escape in the search of Settings clears it, as the page's does, and then leaves it.
+        let search = self.settings_search.read(cx);
+        if search.focus_handle(cx).is_focused(window) && !search.text().is_empty() {
+            self.settings_search
+                .update(cx, |input, cx| input.set_text("", cx));
+            cx.notify();
+            return;
+        }
         self.dismiss_popup();
         self.sync_address(cx);
         self.focus_page(window);
@@ -211,7 +228,7 @@ impl BrowserWindow {
 
     pub(crate) fn focus_page(&self, window: &mut Window) {
         window.focus(&self.page_focus);
-        self.engine.focus(!self.shows_start_page());
+        self.engine.focus(!self.shows_native_page());
     }
 
     pub(crate) fn command(&self, command: NavigationCommand) {

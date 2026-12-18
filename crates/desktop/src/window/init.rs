@@ -73,6 +73,9 @@ impl BrowserWindow {
             }),
             popup_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "")),
             bookmark_url: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Address")),
+            settings_search: cx.new(|cx| {
+                AddressBar::with_placeholder(cx, "", crate::locale::t("Search settings"))
+            }),
             find_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Find in page")),
             find: Default::default(),
             translation: Default::default(),
@@ -220,6 +223,13 @@ impl BrowserWindow {
             },
         )
         .detach();
+        // What is typed narrows the list of sections of Settings drawn in GPUI.
+        cx.observe(&browser.settings_search, |view, _, cx| {
+            if view.native_settings().is_some() {
+                cx.notify();
+            }
+        })
+        .detach();
         cx.observe(&browser.popup_input, |view, _, cx| {
             if matches!(view.popup, Some(Popup::TabSearch | Popup::AddFolder(_))) {
                 cx.notify();
@@ -235,6 +245,7 @@ impl BrowserWindow {
             &browser.home_search,
             &browser.popup_input,
             &browser.bookmark_url,
+            &browser.settings_search,
             &browser.find_input,
             &browser.sidebar.input,
             browser.sidebar.model_search(),
