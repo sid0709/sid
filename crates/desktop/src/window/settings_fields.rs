@@ -34,8 +34,10 @@ pub(crate) struct SettingsFields {
 /// A field of the form sent as `form` that holds a secret, such as an API key or a key of the Key
 /// Vault: what is typed in it is not shown.
 pub(crate) fn is_secret(form: &str, name: &str) -> bool {
-    matches!(name, "key" | "password" | "passphrase")
-        || name.ends_with("-key")
+    matches!(
+        name,
+        "key" | "password" | "passphrase" | "new-password" | "recovery"
+    ) || name.ends_with("-key")
         || (form == "key-add" && matches!(name, "value" | "number" | "expiry" | "cvc"))
         || (form == "private-save" && matches!(name, "number" | "totp"))
 }

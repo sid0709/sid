@@ -76,6 +76,7 @@ pub(crate) mod shared {
     pub(crate) use super::shortcuts::{canonical, chord_parts, chord_text};
     pub(crate) use super::theme::PRESETS;
     pub(crate) use super::privacy::safe_browsing_lists;
+    pub(crate) use super::account::device_time;
 }
 
 pub(super) fn page(

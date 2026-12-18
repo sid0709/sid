@@ -208,6 +208,7 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::Keys,
         Section::SignIn,
         Section::Autofill,
+        Section::Account,
         Section::Gestures,
         Section::Accessibility,
         Section::System,

@@ -296,7 +296,7 @@ pub(super) fn account_field(
     )
 }
 
-pub(super) fn device_time(seconds: u64) -> String {
+pub(crate) fn device_time(seconds: u64) -> String {
     let Some(time) = i64::try_from(seconds)
         .ok()
         .and_then(|seconds| time::OffsetDateTime::from_unix_timestamp(seconds).ok())
