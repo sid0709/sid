@@ -14,16 +14,14 @@ use gpui::{AnyElement, ClickEvent, Context, SharedString, div, prelude::*, px};
 
 use super::super::{
     Look,
+    days::describe,
     forms::{icon_button, primary_button, sheet as sheet_over},
     parts::{button, card, group, link_row, plain, row},
     wire::{close_sheet, form_field, go, open_sheet, pick_menu, send_form, set},
 };
 use crate::{
     locale::{phrase, t},
-    pages::{
-        PageSnapshot,
-        settings_shared::{date_text, describe, time_text},
-    },
+    pages::{PageSnapshot, date_text, time_text},
     window::{BrowserWindow, SettingsForm},
 };
 

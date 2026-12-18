@@ -10,13 +10,13 @@ use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
 
 use super::super::{
     Look,
+    days::device_time,
     parts::{button, card, group, plain, row},
     wire::{form_field, open_sheet, send_form, set},
 };
 use crate::{
     app::account::{JoinStatus, PendingView, SignupView, View},
     locale::{phrase, t},
-    pages::settings_shared::device_time,
     services::sign_in::Provider,
     window::{BrowserWindow, SettingsForm},
 };

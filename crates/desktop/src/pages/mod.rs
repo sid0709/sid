@@ -5,7 +5,9 @@ mod mutations;
 mod operations;
 
 pub(crate) use agent::{AgentRequest, AgentView, plan_detail};
-pub(crate) use operations::{ControlAction, Operation, RoutineAction, ScheduleAction, Transfer};
+pub(crate) use operations::{
+    ControlAction, Operation, RoutineAction, ScheduleAction, Transfer, date_text, time_text,
+};
 mod context_documents;
 mod frame;
 mod probe;
@@ -17,7 +19,6 @@ mod warning;
 pub(crate) use probe::{
     Answer as ProbeAnswer, FORMATS as PROBED_FORMATS, RENDERING as PROBED_RENDERING,
 };
-pub(crate) use settings::shared as settings_shared;
 pub(crate) use snapshot::PageSnapshot;
 use snapshot::snapshot;
 

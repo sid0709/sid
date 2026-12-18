@@ -7,7 +7,7 @@ use design_tokens::Tokens;
 use gpui::{AnyElement, Context, FontWeight, SharedString, prelude::*};
 
 use super::{
-    Look, Section,
+    Entry, GROUPS, Look, Section,
     parts::{card, group, link_row},
     sections,
     seen::{Said, collecting},
@@ -16,7 +16,6 @@ use super::{
 };
 use crate::{
     locale::{phrase, t},
-    pages::settings_shared::{Entry, GROUPS},
     window::BrowserWindow,
 };
 
@@ -187,7 +186,7 @@ pub(super) fn results(
 #[cfg(test)]
 mod tests {
     use super::{Hit, address, found_words, hits, words};
-    use crate::{pages::settings_shared::GROUPS, viewport::native_settings::seen::Said};
+    use crate::viewport::native_settings::{GROUPS, seen::Said};
 
     fn said(label: &str, detail: Option<&str>) -> Said {
         Said {
@@ -196,7 +195,7 @@ mod tests {
         }
     }
 
-    fn entry(id: &str) -> &'static crate::pages::settings_shared::Entry {
+    fn entry(id: &str) -> &'static crate::viewport::native_settings::Entry {
         GROUPS
             .iter()
             .flat_map(|(_, entries)| entries.iter())

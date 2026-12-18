@@ -15,12 +15,7 @@ use super::{
 };
 use crate::{
     locale::t,
-    pages::{
-        PageSnapshot,
-        settings_shared::{
-            heap_label, megabytes_key, rate_key, rate_label, sleep_key, sleep_label,
-        },
-    },
+    pages::PageSnapshot,
     window::{BrowserWindow, SettingsForm},
 };
 
@@ -184,4 +179,65 @@ pub(super) fn heap_sheet(
         vec![cancel.into_any_element()],
     )
     .into_any_element()
+}
+
+fn rate_key(rate: u8) -> &'static str {
+    match rate {
+        1 => "1",
+        2 => "2",
+        4 => "4",
+        6 => "6",
+        _ => "20",
+    }
+}
+
+fn rate_label(rate: u8) -> &'static str {
+    match rate {
+        1 => "Off",
+        2 => "2× slower",
+        4 => "4× slower",
+        6 => "6× slower",
+        _ => "20× slower",
+    }
+}
+
+fn sleep_key(minutes: u16) -> &'static str {
+    match minutes {
+        0 => "0",
+        5 => "5",
+        15 => "15",
+        30 => "30",
+        _ => "60",
+    }
+}
+
+fn sleep_label(minutes: u16) -> &'static str {
+    match minutes {
+        0 => "Never",
+        5 => "After 5 minutes",
+        15 => "After 15 minutes",
+        30 => "After 30 minutes",
+        _ => "After 1 hour",
+    }
+}
+
+fn megabytes_key(megabytes: u32) -> &'static str {
+    match megabytes {
+        0 => "0",
+        512 => "512",
+        1024 => "1024",
+        2048 => "2048",
+        4096 => "4096",
+        _ => "",
+    }
+}
+
+fn heap_label(megabytes: u32) -> &'static str {
+    match megabytes {
+        0 => "Default",
+        512 => "512 MB",
+        1024 => "1 GB",
+        2048 => "2 GB",
+        _ => "4 GB",
+    }
 }

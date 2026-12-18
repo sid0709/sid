@@ -10,12 +10,13 @@ use gpui::{AnyElement, ClickEvent, Context, SharedString, prelude::*, px};
 
 use super::{
     Look,
+    days::heading as day_heading,
     parts::{button, card, group, link_row, row},
     wire::{button_row, confirm_sheet, form_field, form_row, go, open_sheet, set, turned},
 };
 use crate::{
     locale::{phrase, t},
-    pages::{PageSnapshot, settings_shared::day_heading},
+    pages::PageSnapshot,
     window::{BrowserWindow, SettingsForm},
 };
 

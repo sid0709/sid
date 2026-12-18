@@ -5,12 +5,8 @@
 use design_tokens::{Tokens, nav, text};
 use gpui::{Context, Focusable as _, FontWeight, Window, div, prelude::*, px};
 
-use super::{Section, parts};
-use crate::{
-    locale::t,
-    pages::settings_shared::{Entry, GROUPS},
-    window::BrowserWindow,
-};
+use super::{Entry, GROUPS, Section, parts};
+use crate::{locale::t, window::BrowserWindow};
 
 pub(super) fn render(
     browser: &BrowserWindow,

@@ -1,6 +1,7 @@
 //! Settings > Downloads in GPUI: where files go and what is done when they come. Its rows, words
 //! and changes are the page's (`pages/settings/downloads.rs`).
 
+use browser_core::DownloadPreferences;
 use gpui::{AnyElement, Context, SharedString, prelude::*};
 
 use super::{
@@ -8,11 +9,7 @@ use super::{
     parts::{button, card, link_pill, row},
     wire::{button_row, set, switch_row},
 };
-use crate::{
-    locale::t,
-    pages::{PageSnapshot, settings_shared::folder_label},
-    window::BrowserWindow,
-};
+use crate::{locale::t, pages::PageSnapshot, window::BrowserWindow};
 
 pub(super) fn render(
     snap: &PageSnapshot,
@@ -98,4 +95,22 @@ pub(super) fn render(
         set(cx, "downloads-folder", "reveal"),
     ));
     vec![card(tk, rows).into_any_element()]
+}
+
+/// Where downloads go, as a person reads it: under the home folder as `~/…`.
+fn folder_label(downloads: &DownloadPreferences) -> String {
+    let directory = downloads.directory.clone().or_else(dirs::download_dir);
+    directory.map_or_else(
+        || "System default".into(),
+        |path| {
+            if let Some(home) = dirs::home_dir()
+                && let Ok(relative) = path.strip_prefix(home)
+                && !relative.as_os_str().is_empty()
+                && cfg!(unix)
+            {
+                return format!("~/{}", relative.display());
+            }
+            path.display().to_string()
+        },
+    )
 }

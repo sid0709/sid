@@ -15,7 +15,6 @@ use super::{
 };
 use crate::{
     locale::{phrase, t},
-    pages::settings_shared::{canonical, chord_parts, chord_text},
     window::{BrowserWindow, Heard, ShortcutRecorder},
 };
 
@@ -206,4 +205,87 @@ pub(super) fn recorder_sheet(
         actions,
     )
     .into_any_element()
+}
+
+/// Keys as the keymap writes them, in one order.
+fn canonical(keys: &str) -> String {
+    browser_core::KeyChord::parse(keys)
+        .and_then(|chord| chord.canonical())
+        .unwrap_or_else(|| keys.to_owned())
+}
+
+/// The keys of a chord as a person reads them, one by one: ⌘ ⇧ T on the Mac, Ctrl Shift T
+/// elsewhere. The recorder shows the keys it records the same way.
+fn chord_parts(keys: &str) -> Vec<String> {
+    let mac = cfg!(target_os = "macos");
+    let mut rest = keys;
+    let mut parts: Vec<String> = Vec::new();
+    while let Some((word, tail)) = rest.split_once('-') {
+        let symbol = match (word, mac) {
+            ("ctrl", true) => "⌃",
+            ("alt", true) => "⌥",
+            ("shift", true) => "⇧",
+            ("cmd", true) => "⌘",
+            ("ctrl", false) => "Ctrl",
+            ("alt", false) => "Alt",
+            ("shift", false) => "Shift",
+            ("cmd", false) => "Win",
+            _ => break,
+        };
+        parts.push(symbol.to_owned());
+        rest = tail;
+    }
+    let key = match rest {
+        "escape" => "Esc".to_owned(),
+        "enter" => "Enter".to_owned(),
+        "backspace" => "Backspace".to_owned(),
+        "delete" => "Delete".to_owned(),
+        "pageup" => "Page Up".to_owned(),
+        "pagedown" => "Page Down".to_owned(),
+        "left" => "←".to_owned(),
+        "right" => "→".to_owned(),
+        "up" => "↑".to_owned(),
+        "down" => "↓".to_owned(),
+        other => {
+            let mut chars = other.chars();
+            match (chars.next(), chars.next()) {
+                (Some(single), None) => single.to_uppercase().to_string(),
+                _ => {
+                    let mut word = other.to_owned();
+                    word[..1].make_ascii_uppercase();
+                    word
+                }
+            }
+        }
+    };
+    parts.push(key);
+    parts
+}
+
+/// The keys of a chord in one line of text, for a sentence.
+fn chord_text(keys: &str) -> String {
+    chord_parts(keys).join(if cfg!(target_os = "macos") { "" } else { "+" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::chord_text;
+
+    #[test]
+    fn keys_are_written_the_way_a_person_reads_them() {
+        let mac = cfg!(target_os = "macos");
+        let (ctrl, shift, cmd) = if mac {
+            ("⌃", "⇧", "⌘")
+        } else {
+            ("Ctrl", "Shift", "Win")
+        };
+        let join = if mac { "" } else { "+" };
+        assert_eq!(
+            chord_text("shift-cmd-y"),
+            format!("{shift}{join}{cmd}{join}Y")
+        );
+        assert_eq!(chord_text("ctrl-,"), format!("{ctrl}{join},"));
+        assert_eq!(chord_text("f6"), "F6");
+        assert_eq!(chord_text("ctrl--"), format!("{ctrl}{join}-"));
+    }
 }

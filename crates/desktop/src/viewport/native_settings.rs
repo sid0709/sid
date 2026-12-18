@@ -20,14 +20,17 @@ mod command_line;
 mod connected_apps;
 mod content;
 mod content_site;
+mod days;
 mod detail;
 mod diary;
 mod display;
 mod downloads;
+mod entries;
 mod extensions;
 mod forms;
 mod found;
 mod gestures;
+mod icons;
 mod keys;
 mod languages;
 mod lasso;
@@ -64,13 +67,11 @@ use gpui::{App, Context, FontWeight, Window, div, prelude::*};
 pub(crate) use design_ui::glyph;
 pub(crate) use detail::Detail;
 pub(crate) use found::first_found;
+pub(crate) use icons::icon;
 pub(crate) use side::first_match;
 
-use crate::{
-    locale::t,
-    pages::settings_shared::{Entry, GROUPS, LIBRARY},
-    window::BrowserWindow,
-};
+use crate::{locale::t, window::BrowserWindow};
+use entries::{Entry, GROUPS, LIBRARY};
 
 /// A section of Settings drawn here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

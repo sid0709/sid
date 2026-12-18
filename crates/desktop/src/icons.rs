@@ -35,7 +35,7 @@ impl AssetSource for Icons {
         // page's.
         if let Some(name) = path.strip_prefix("settings/") {
             let svg = crate::viewport::native_settings::glyph(name).unwrap_or_else(|| {
-                crate::pages::settings_shared::icon(name, 24, 1.9).replacen(
+                crate::viewport::native_settings::icon(name, 24, 1.9).replacen(
                     "<svg ",
                     r#"<svg xmlns="http://www.w3.org/2000/svg" "#,
                     1,

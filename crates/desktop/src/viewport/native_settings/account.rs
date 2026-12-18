@@ -14,13 +14,14 @@ use gpui::{AnyElement, Context, SharedString, prelude::*};
 
 use super::{
     Look,
+    days::device_time,
     parts::{button, card, group, link_row, plain, row, switch},
     wire::{button_row, chips_row, confirm_sheet, go, open_sheet, send, set},
 };
 use crate::{
     app::account::{Failure, View},
     locale::{phrase, t},
-    pages::{PageSnapshot, settings_shared::device_time},
+    pages::PageSnapshot,
     window::BrowserWindow,
 };
 

@@ -9,11 +9,14 @@
 mod accounts;
 mod checks;
 mod clear;
+mod lists;
 
 use browser_core::{FingerprintLevel, SecureDns, USER_AGENTS, user_agent_preset};
 use design_ui::Value;
 use engine_cef::threats::{WebRiskProblem, WebRiskStatus};
 use gpui::{AnyElement, Context, SharedString, prelude::*, px};
+
+use lists::safe_browsing_lists;
 
 use super::{
     Look,
@@ -22,7 +25,7 @@ use super::{
 };
 use crate::{
     locale::t,
-    pages::{PageSnapshot, settings_shared::safe_browsing_lists},
+    pages::PageSnapshot,
     window::{BrowserWindow, SettingsForm},
 };
 
