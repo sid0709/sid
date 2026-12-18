@@ -13,7 +13,8 @@ mod snapshot;
 mod warning;
 
 pub(crate) use settings::shared as settings_shared;
-use snapshot::{PageSnapshot, snapshot};
+pub(crate) use snapshot::PageSnapshot;
+use snapshot::snapshot;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -263,15 +264,23 @@ impl Pages {
     pub(crate) fn set_ip_protection(&self, view: crate::app::ip_protection::View) {
         self.lock().snapshot.ip_protection = view;
     }
-    /// Changes a setting as a form of the Settings page sends it, `value` being its one field: for
-    /// Settings drawn in GPUI. The window applies it as it applies the page's (`take_update`).
-    pub(crate) fn change(&self, key: &str, value: &str) -> bool {
-        let form = url::form_urlencoded::Serializer::new(String::new())
-            .append_pair("value", value)
-            .finish();
+    /// Changes a setting as a form of the Settings page sends it, with these fields: for Settings
+    /// drawn in GPUI. The window applies it as it applies the page's (`take_update`).
+    pub(crate) fn change(&self, key: &str, fields: &[(&str, &str)]) -> bool {
+        let mut form = url::form_urlencoded::Serializer::new(String::new());
+        for (name, value) in fields {
+            form.append_pair(name, value);
+        }
+        let form = form.finish();
         let mut state = self.lock();
         state.snapshot.status = None;
         state.mutate(key, &form)
+    }
+
+    /// Reads the settings as the pages draw them: Settings drawn in GPUI draws from the same
+    /// snapshot.
+    pub(crate) fn with_snapshot<R>(&self, read: impl FnOnce(&PageSnapshot) -> R) -> R {
+        read(&self.lock().snapshot)
     }
 
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {

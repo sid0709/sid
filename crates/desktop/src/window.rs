@@ -130,6 +130,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) bookmark_url: Entity<AddressBar>,
     /// The search over the list of sections of Settings drawn in GPUI.
     pub(crate) settings_search: Entity<AddressBar>,
+    /// The menu of choices open in Settings drawn in GPUI, by its id.
+    pub(crate) settings_menu: Option<SharedString>,
     find_input: Entity<AddressBar>,
     find: find::FindState,
     translation: translation::Translations,

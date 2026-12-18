@@ -1,32 +1,26 @@
 //! Settings > Downloads in GPUI: where files go and what is done when they come. Its rows, words
-//! and changes are the page's (`pages/settings/downloads.rs`): a change goes through Settings' own
-//! (`BrowserWindow::change_setting`), as the page's forms did.
+//! and changes are the page's (`pages/settings/downloads.rs`).
 
-use browser_core::DownloadPreferences;
-use design_tokens::Tokens;
-use gpui::{AnyElement, ClickEvent, Context, FontWeight, SharedString, prelude::*};
+use gpui::{AnyElement, Context, SharedString, prelude::*};
 
-use super::parts::{button, card, row, switch};
-use crate::{locale::t, pages::settings_shared::folder_label, window::BrowserWindow};
-
-/// What a switch asks for: the other of what it is.
-fn turned(on: bool) -> &'static str {
-    if on { "off" } else { "on" }
-}
+use super::{
+    Look,
+    parts::{button, card, row},
+    wire::{button_row, set, switch_row},
+};
+use crate::{
+    locale::t,
+    pages::{PageSnapshot, settings_shared::folder_label},
+    window::BrowserWindow,
+};
 
 pub(super) fn render(
-    downloads: &DownloadPreferences,
-    tk: Tokens,
-    medium: FontWeight,
+    snap: &PageSnapshot,
+    look: &Look,
     cx: &Context<BrowserWindow>,
-) -> AnyElement {
-    let change = |key: &'static str, value: &'static str| {
-        cx.listener(
-            move |view: &mut BrowserWindow, _: &ClickEvent, window, cx| {
-                view.change_setting(key, value, window, cx);
-            },
-        )
-    };
+) -> Vec<AnyElement> {
+    let downloads = &snap.preferences.downloads;
+    let (tk, medium) = (look.tk, look.medium);
     let mut location = Vec::new();
     if downloads.directory.is_some() {
         location.push(
@@ -35,7 +29,7 @@ pub(super) fn render(
                 medium,
                 "downloads-default-folder",
                 t("Use Downloads"),
-                change("download-directory", "default"),
+                set(cx, "download-directory", "default"),
             )
             .into_any_element(),
         );
@@ -46,7 +40,7 @@ pub(super) fn render(
             medium,
             "downloads-change-folder",
             t("Change…"),
-            change("downloads-folder", "choose"),
+            set(cx, "downloads-folder", "choose"),
         )
         .into_any_element(),
     );
@@ -58,20 +52,15 @@ pub(super) fn render(
             Some(folder_label(downloads).into()),
             location,
         ),
-        row(
-            tk,
-            medium,
-            t("Ask where to save each file before downloading"),
-            Some(t("Choose the destination when you download a file.").into()),
-            vec![
-                switch(
-                    tk,
-                    "downloads-prompt",
-                    downloads.prompt,
-                    change("download-prompt", turned(downloads.prompt)),
-                )
-                .into_any_element(),
-            ],
+        switch_row(
+            look,
+            cx,
+            "download-prompt",
+            (
+                "Ask where to save each file before downloading",
+                Some(t("Choose the destination when you download a file.").into()),
+            ),
+            downloads.prompt,
         ),
     ];
     if !downloads.auto_open_types.is_empty() {
@@ -81,58 +70,37 @@ pub(super) fn render(
             .map(|extension| format!(".{extension}"))
             .collect::<Vec<_>>()
             .join(", ");
-        rows.push(row(
-            tk,
-            medium,
-            t("Open certain file types automatically after downloading"),
-            Some(SharedString::from(types)),
-            vec![
-                button(
-                    tk,
-                    medium,
-                    "downloads-auto-clear",
-                    t("Clear"),
-                    change("download-auto-clear", "clear"),
-                )
-                .into_any_element(),
-            ],
+        rows.push(button_row(
+            look,
+            "downloads-auto-clear",
+            (
+                "Open certain file types automatically after downloading",
+                Some(SharedString::from(types)),
+            ),
+            "Clear",
+            set(cx, "download-auto-clear", "clear"),
         ));
     }
-    let reveal = if cfg!(target_os = "macos") {
-        t("Show in Finder")
-    } else {
-        t("Show in folder")
-    };
-    rows.push(row(
-        tk,
-        medium,
-        t("Show downloads when they’re done"),
-        Some(t("Open the Downloads page after a file finishes.").into()),
-        vec![
-            switch(
-                tk,
-                "downloads-completion",
-                downloads.show_on_completion,
-                change("download-completion", turned(downloads.show_on_completion)),
-            )
-            .into_any_element(),
-        ],
+    rows.push(switch_row(
+        look,
+        cx,
+        "download-completion",
+        (
+            "Show downloads when they’re done",
+            Some(t("Open the Downloads page after a file finishes.").into()),
+        ),
+        downloads.show_on_completion,
     ));
-    rows.push(row(
-        tk,
-        medium,
-        t("Open the folder"),
-        None,
-        vec![
-            button(
-                tk,
-                medium,
-                "downloads-reveal",
-                reveal,
-                change("downloads-folder", "reveal"),
-            )
-            .into_any_element(),
-        ],
+    rows.push(button_row(
+        look,
+        "downloads-reveal",
+        ("Open the folder", None),
+        if cfg!(target_os = "macos") {
+            "Show in Finder"
+        } else {
+            "Show in folder"
+        },
+        set(cx, "downloads-folder", "reveal"),
     ));
-    card(tk, rows).into_any_element()
+    vec![card(tk, rows).into_any_element()]
 }

@@ -7,17 +7,21 @@
 //! another loads the page's address. The sections move here one at a time; `Section` names those
 //! that have.
 
+mod choices;
 mod downloads;
+mod gestures;
 mod parts;
 mod side;
+mod system;
 #[cfg(test)]
 mod tests;
+mod wire;
 
 use std::sync::OnceLock;
 
 use browser_core::Route;
 use design_tokens::{Tokens, text};
-use gpui::{App, Context, Window, div, prelude::*, px};
+use gpui::{App, Context, FontWeight, Pixels, SharedString, Size, Window, div, prelude::*, px};
 
 pub(crate) use side::first_match;
 
@@ -30,7 +34,10 @@ use crate::{
 /// A section of Settings drawn here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Section {
+    DefaultBrowser,
+    Gestures,
     Downloads,
+    System,
 }
 
 impl Section {
@@ -43,7 +50,10 @@ impl Section {
             return None;
         }
         match url.path.as_str() {
+            "defaultBrowser" => Some(Self::DefaultBrowser),
+            "gestures" => Some(Self::Gestures),
             "downloads" => Some(Self::Downloads),
+            "system" => Some(Self::System),
             _ => None,
         }
     }
@@ -51,7 +61,10 @@ impl Section {
     /// Its id in the list of sections.
     pub(crate) fn id(self) -> &'static str {
         match self {
+            Self::DefaultBrowser => "defaultBrowser",
+            Self::Gestures => "gestures",
             Self::Downloads => "downloads",
+            Self::System => "system",
         }
     }
 
@@ -61,6 +74,16 @@ impl Section {
             .flat_map(|(_, entries)| *entries)
             .find(|entry| entry.id == self.id())
     }
+}
+
+/// What a section is drawn with: the tokens, the weight of medium text in the face Settings is
+/// drawn in, the menu of choices that is open, and the window's size, which an open menu's veil
+/// covers.
+pub(super) struct Look {
+    pub tk: Tokens,
+    pub medium: FontWeight,
+    pub open_menu: Option<SharedString>,
+    pub window: Size<Pixels>,
 }
 
 /// The face Settings is drawn in: Figtree where it is installed, the system's where it is not.
@@ -81,11 +104,18 @@ pub(super) fn render(
     let (title, line) = section
         .entry()
         .map_or(("", ""), |entry| (t(entry.title), t(entry.detail)));
-    let body = match section {
-        Section::Downloads => {
-            downloads::render(&browser.profile.preferences.downloads, tk, medium, cx)
-        }
+    let look = Look {
+        tk,
+        medium,
+        open_menu: browser.settings_menu.clone(),
+        window: window.viewport_size(),
     };
+    let body = browser.with_settings(|snap| match section {
+        Section::DefaultBrowser => system::default_browser(snap, &look, cx),
+        Section::Gestures => gestures::render(snap, &look, cx),
+        Section::Downloads => downloads::render(snap, &look, cx),
+        Section::System => system::system(snap, &look, cx),
+    });
     div()
         .id("native-settings")
         .absolute()
@@ -114,7 +144,7 @@ pub(super) fn render(
                         .flex_col()
                         .gap(px(12.))
                         .child(parts::section_head(tk, title, line))
-                        .child(body),
+                        .children(body),
                 ),
         )
 }

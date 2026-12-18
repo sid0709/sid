@@ -1,13 +1,17 @@
-//! The parts Settings is drawn with in GPUI, on Sid's design tokens: a section's head, a card of
-//! rows, a row, a switch, a pill button, the search field and the items of the list of sections.
-//! Each takes what it shows and what a press does, and nothing of the window, so the tests draw
-//! them as the window does.
+//! The parts Settings is drawn with in GPUI, on Sid's design tokens: a section's head, a group of
+//! rows under a heading, a card of rows, a row, a row that leads elsewhere, a switch, a pill
+//! button, the search field and the items of the list of sections (the choices are in
+//! `choices.rs`). Each takes what it shows and what a press does, and nothing of the window, so
+//! the tests draw them as the window does.
 
 use design_tokens::{Tokens, radius, shadow, switch as track, text};
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, FontWeight, SharedString, Stateful, Window, div,
     prelude::*, px, svg, transparent_black,
 };
+
+/// What a press does, for parts that are given it among other things.
+pub(super) type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
 /// An icon of Settings' sections, as the page draws it (`icons::Icons` serves `settings/…`).
 pub(super) fn icon(name: &str, size: f32, color: gpui::Rgba) -> gpui::Svg {
@@ -40,6 +44,39 @@ pub(super) fn section_head(tk: Tokens, title: &'static str, line: &'static str) 
                     .child(line),
             )
         })
+}
+
+/// A group of rows under a heading of its own and the line that says what they are for.
+pub(super) fn group(tk: Tokens, title: &'static str, line: &'static str, card: Div) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .mt(px(16.))
+        .child(
+            div()
+                .px(px(2.))
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(text::LEAD.size)
+                        .line_height(text::LEAD.line_height)
+                        .font_weight(text::SEMIBOLD)
+                        .child(title),
+                )
+                .when(!line.is_empty(), |head| {
+                    head.child(
+                        div()
+                            .text_size(text::DETAIL.size)
+                            .line_height(text::DETAIL.line_height)
+                            .text_color(tk.ink_secondary)
+                            .child(line),
+                    )
+                }),
+        )
+        .child(card)
 }
 
 /// A card of rows, with a hairline between each two.
@@ -174,6 +211,46 @@ pub(super) fn button(
         .hover(move |style| style.bg(tk.fill_hover))
         .on_click(press)
         .child(label.into())
+}
+
+/// A row that leads to another page. The whole row is pressed; at its end, a pill with what it
+/// leads to (if anything is said of it) and a chevron lights up while the pointer is on the row.
+pub(super) fn link_row(
+    tk: Tokens,
+    medium: FontWeight,
+    id: impl Into<ElementId>,
+    (label, detail): (SharedString, Option<SharedString>),
+    value: Option<SharedString>,
+    press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let pill = div()
+        .h(px(32.))
+        .min_w(px(32.))
+        .px(px(9.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(6.))
+        .rounded(radius::PILL)
+        .text_size(text::DETAIL.size)
+        .line_height(text::DETAIL.line_height)
+        .text_color(tk.ink_secondary)
+        .group_hover("settings-link-row", move |style| style.bg(tk.fill_hover))
+        .when_some(value, |pill, value| pill.child(value))
+        .child(icon("chevron-right", 13., tk.ink_secondary));
+    div()
+        .id(id)
+        .group("settings-link-row")
+        .cursor_pointer()
+        .on_click(press)
+        .child(row(
+            tk,
+            medium,
+            label,
+            detail,
+            vec![pill.into_any_element()],
+        ))
+        .into_any_element()
 }
 
 /// The search over the list of sections: a field with a magnifier before what is typed.

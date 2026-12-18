@@ -2,10 +2,13 @@
 //! over the page of Settings, the changes it makes, and going to another section.
 
 use browser_core::NavigationCommand;
-use gpui::{Context, Window};
+use gpui::{Context, SharedString, Window};
 
 use super::BrowserWindow;
-use crate::viewport::native_settings::{Section, first_match};
+use crate::{
+    pages::PageSnapshot,
+    viewport::native_settings::{Section, first_match},
+};
 
 impl BrowserWindow {
     /// The section of Settings the window draws over the page in front, when it draws that one: not
@@ -23,8 +26,12 @@ impl BrowserWindow {
         self.shows_start_page() || self.native_settings().is_some()
     }
 
-    /// Changes a setting from Settings in GPUI, as the page's form would, on the profile as it is
-    /// now.
+    /// The settings as Settings draws them, for Settings in GPUI: the page's own snapshot.
+    pub(crate) fn with_settings<R>(&self, read: impl FnOnce(&PageSnapshot) -> R) -> R {
+        self.internal_pages.with_snapshot(read)
+    }
+
+    /// Changes a setting from Settings in GPUI, as the page's form with one `value` would.
     pub(crate) fn change_setting(
         &mut self,
         key: &str,
@@ -32,10 +39,38 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.change_setting_form(key, &[("value", value)], window, cx);
+    }
+
+    /// Changes a setting from Settings in GPUI, as the page's form with these fields would, on
+    /// the profile as it is now.
+    pub(crate) fn change_setting_form(
+        &mut self,
+        key: &str,
+        fields: &[(&str, &str)],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings_menu = None;
         self.publish_internal_pages(cx);
-        if self.internal_pages.change(key, value) {
+        if self.internal_pages.change(key, fields) {
             self.apply_internal_pages(window, cx);
         }
+        cx.notify();
+    }
+
+    /// Opens the menu of choices `id` in Settings in GPUI, or closes it when it is open.
+    pub(crate) fn toggle_settings_menu(&mut self, id: SharedString, cx: &mut Context<Self>) {
+        self.settings_menu = if self.settings_menu.as_ref() == Some(&id) {
+            None
+        } else {
+            Some(id)
+        };
+        cx.notify();
+    }
+
+    pub(crate) fn close_settings_menu(&mut self, cx: &mut Context<Self>) {
+        self.settings_menu = None;
         cx.notify();
     }
 
@@ -49,6 +84,7 @@ impl BrowserWindow {
     ) {
         self.settings_search
             .update(cx, |input, cx| input.set_text("", cx));
+        self.settings_menu = None;
         self.command(NavigationCommand::Load(address.to_owned()));
         window.focus(&self.page_focus);
         cx.notify();

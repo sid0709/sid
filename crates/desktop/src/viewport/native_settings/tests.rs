@@ -1,11 +1,20 @@
 //! Which addresses Settings in GPUI draws, what its search finds, and how its parts are laid out.
 
+use std::{cell::Cell, rc::Rc};
+
 use design_tokens::{DARK, LIGHT, text};
 use gpui::{
-    AnyElement, Bounds, Pixels, Render, TestAppContext, VisualTestContext, div, prelude::*, px,
+    AnyElement, Bounds, Modifiers, Pixels, Render, TestAppContext, VisualTestContext, div, point,
+    prelude::*, px, size,
 };
 
-use super::{GROUPS, Section, first_match, parts, side::matching};
+use super::{
+    GROUPS, Section,
+    choices::{Choice, Open, chips, menu},
+    first_match, parts,
+    side::matching,
+    wire::turned,
+};
 
 struct Harness(Box<dyn Fn() -> AnyElement>);
 
@@ -162,4 +171,118 @@ fn the_icons_of_the_sections_are_served_as_svg_gpui_reads() {
         );
         assert_eq!(svg.matches("xmlns=").count(), 1, "{path}");
     }
+}
+
+#[test]
+fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
+    for section in [
+        Section::DefaultBrowser,
+        Section::Gestures,
+        Section::Downloads,
+        Section::System,
+    ] {
+        let entry = section
+            .entry()
+            .unwrap_or_else(|| panic!("{section:?} is not in the list"));
+        assert_eq!(Section::of(&entry.href()), Some(section));
+    }
+    // The pages under System that describe this build stay pages.
+    assert_eq!(Section::of("sid://settings/system/information"), None);
+    assert_eq!((turned(true), turned(false)), ("off", "on"));
+}
+
+/// `count` choices, the one at `chosen` chosen, each pressed telling `pressed` its place.
+fn choices(pressed: &Rc<Cell<Option<usize>>>, count: usize, chosen: usize) -> Vec<Choice> {
+    (0..count)
+        .map(|index| {
+            let pressed = pressed.clone();
+            Choice {
+                label: format!("Choice {index}").into(),
+                chosen: index == chosen,
+                press: Box::new(move |_, _, _| pressed.set(Some(index))),
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn a_few_choices_are_chips_on_one_line_and_a_press_picks_one() {
+    let pressed = Rc::new(Cell::new(None));
+    let mut app = TestAppContext::single();
+    let (_, cx) = app.add_window_view({
+        let pressed = pressed.clone();
+        move |_, _| {
+            Harness(Box::new(move || {
+                let chips = chips(
+                    LIGHT,
+                    text::REGULAR,
+                    "test".into(),
+                    choices(&pressed, 3, 1),
+                    false,
+                );
+                div()
+                    .w(px(600.))
+                    .flex()
+                    .justify_end()
+                    .child(chips.debug_selector(|| "chips".into()))
+                    .into_any_element()
+            }))
+        }
+    });
+    let chips = bounds(cx, "chips");
+    assert!(near(chips.size.height, px(32.)), "{chips:?}");
+    assert!(near(chips.right(), px(600.)), "{chips:?}");
+    cx.simulate_click(
+        point(chips.right() - px(12.), chips.center().y),
+        Modifiers::none(),
+    );
+    assert_eq!(pressed.get(), Some(2));
+}
+
+#[test]
+fn an_open_menu_lists_its_choices_under_its_field_and_closes_on_a_press_elsewhere() {
+    let pressed = Rc::new(Cell::new(None));
+    let closed = Rc::new(Cell::new(false));
+    let mut app = TestAppContext::single();
+    let (_, cx) = app.add_window_view({
+        let (pressed, closed) = (pressed.clone(), closed.clone());
+        move |_, _| {
+            Harness(Box::new(move || {
+                let closed = closed.clone();
+                let open = Open {
+                    window: size(px(800.), px(600.)),
+                    close: Box::new(move |_, _, _| closed.set(true)),
+                };
+                let choices = choices(&pressed, 3, 0);
+                let menu = menu(
+                    LIGHT,
+                    text::REGULAR,
+                    "test-menu".into(),
+                    choices,
+                    Some(open),
+                    Box::new(|_, _, _| {}),
+                );
+                div()
+                    .w(px(600.))
+                    .flex()
+                    .justify_end()
+                    .child(menu.debug_selector(|| "menu".into()))
+                    .into_any_element()
+            }))
+        }
+    });
+    let menu = bounds(cx, "menu");
+    // The field is all the menu takes in its row: the list hangs under it, over the rest.
+    assert!(near(menu.size.height, px(36.)), "{menu:?}");
+    // The second choice: under the field, the list's gap, its edge and padding, and the first.
+    let second = point(
+        menu.right() - px(40.),
+        menu.bottom() + px(4. + 1. + 4. + 32. + 16.),
+    );
+    cx.simulate_click(second, Modifiers::none());
+    assert_eq!(pressed.get(), Some(1));
+    assert!(!closed.get());
+    // A press anywhere else lands on the veil, which closes the menu.
+    cx.simulate_click(point(px(20.), px(300.)), Modifiers::none());
+    assert!(closed.get());
 }
