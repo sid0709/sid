@@ -173,7 +173,7 @@ pub(crate) fn shadow_at(layers: &[Layer], t: f32) -> Vec<BoxShadow> {
         .map(|layer| BoxShadow {
             color: faded(layer.color, t).into(),
             offset: point(px(0.), px(layer.y)),
-            blur_radius: px(layer.blur),
+            blur_radius: design_tokens::blur_radius(layer.blur),
             spread_radius: px(layer.spread),
         })
         .collect()

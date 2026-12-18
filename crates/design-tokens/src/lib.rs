@@ -25,7 +25,7 @@ mod scale;
 mod size;
 mod themes;
 
-use gpui::{BoxShadow, Rgba, point, px};
+use gpui::{BoxShadow, Pixels, Rgba, point, px};
 
 pub use chrome::{
     Fills, Hue, Space, Tone, agent, full, pane, plain_frame, popup, rail, space, strip, surface,
@@ -161,6 +161,16 @@ pub struct Layer {
     pub color: Rgba,
 }
 
+/// What GPUI is told for the blur of a canvas shadow. CSS blurs a shadow with a Gaussian whose
+/// deviation is half the radius it is given, and GPUI's shader takes the radius as the deviation
+/// itself (`shadow_fragment` weighs its samples with `gaussian(y, blur_radius)`): the canvas's
+/// number goes in halved. Passed as it stands, a shadow spreads twice as far as the canvas draws it,
+/// a grey haze round every popup, and in a panel of its own one that the panel's edge cuts off in
+/// a straight line.
+pub fn blur_radius(blur: f32) -> Pixels {
+    px(blur / 2.)
+}
+
 /// A shadow's layers as GPUI draws them: `div().shadow(shadow(t.shadow_card))`.
 pub fn shadow(layers: &[Layer]) -> Vec<BoxShadow> {
     layers
@@ -168,7 +178,7 @@ pub fn shadow(layers: &[Layer]) -> Vec<BoxShadow> {
         .map(|layer| BoxShadow {
             color: layer.color.into(),
             offset: point(px(0.), px(layer.y)),
-            blur_radius: px(layer.blur),
+            blur_radius: blur_radius(layer.blur),
             spread_radius: px(layer.spread),
         })
         .collect()
@@ -190,6 +200,8 @@ pub fn over(ground: Rgba, wash: Rgba) -> Rgba {
     }
 }
 
+#[cfg(test)]
+mod shadow_tests;
 #[cfg(test)]
 mod tests;
 

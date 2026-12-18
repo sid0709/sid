@@ -205,7 +205,7 @@ fn a_shadow_is_drawn_as_its_layers_and_the_switch_fits_its_knob() {
     let drawn = shadow(LIGHT.shadow_card);
     assert_eq!(drawn.len(), 2);
     assert_eq!(drawn[1].offset.y, px(2.));
-    assert_eq!(drawn[1].blur_radius, px(6.));
+    assert_eq!(drawn[1].blur_radius, px(3.)); // CSS's `0 2px 6px`, as a deviation
     assert_eq!(drawn[0].spread_radius, px(0.));
     assert_eq!(switch::KNOB + switch::INSET * 2., switch::HEIGHT);
     assert_eq!(
