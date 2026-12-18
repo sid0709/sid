@@ -194,3 +194,74 @@ impl RenderOnce for Labeled {
             })
     }
 }
+
+/// A form of its own inside a sheet: its title, what it says, its fields and its button.
+#[derive(IntoElement)]
+pub struct Block {
+    ui: Ui,
+    title: SharedString,
+    notes: Vec<SharedString>,
+    fields: Vec<AnyElement>,
+    action: Option<AnyElement>,
+}
+
+impl Block {
+    pub fn new(ui: Ui, title: impl Into<SharedString>) -> Self {
+        Self {
+            ui,
+            title: title.into(),
+            notes: Vec::new(),
+            fields: Vec::new(),
+            action: None,
+        }
+    }
+
+    pub fn note(mut self, note: impl Into<SharedString>) -> Self {
+        self.notes.push(note.into());
+        self
+    }
+
+    pub fn field(mut self, field: impl IntoElement) -> Self {
+        self.fields.push(field.into_any_element());
+        self
+    }
+
+    pub fn action(mut self, action: impl IntoElement) -> Self {
+        self.action = Some(action.into_any_element());
+        self
+    }
+}
+
+impl RenderOnce for Block {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let tk = self.ui.tk;
+        div()
+            .flex()
+            .flex_col()
+            .gap(design_tokens::sheet::BLOCK_GAP)
+            .child(
+                div()
+                    .text_size(text::BODY.size)
+                    .line_height(text::BODY.line_height)
+                    .font_weight(text::SEMIBOLD)
+                    .child(self.title),
+            )
+            .children(self.notes.into_iter().map(move |note| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .text_size(text::CAPTION.size)
+                    .line_height(text::CAPTION.line_height)
+                    .text_color(tk.ink_secondary)
+                    .child(note)
+            }))
+            .children(
+                self.fields
+                    .into_iter()
+                    .map(|field| div().flex().child(field)),
+            )
+            .when_some(self.action, |block, action| {
+                block.child(div().flex().justify_end().child(action))
+            })
+    }
+}

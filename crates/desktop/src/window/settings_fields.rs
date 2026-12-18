@@ -33,7 +33,7 @@ pub(crate) struct SettingsFields {
 
 /// A field that holds a secret, such as an API key: what is typed in it is not shown.
 pub(crate) fn is_secret(name: &str) -> bool {
-    name == "key" || name.ends_with("-key")
+    matches!(name, "key" | "password" | "passphrase") || name.ends_with("-key")
 }
 
 impl SettingsFields {

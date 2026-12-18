@@ -21,6 +21,7 @@ mod limits;
 mod parts;
 mod performance;
 mod privacy;
+mod profiles;
 mod search;
 mod shortcuts;
 mod side;
@@ -58,6 +59,7 @@ pub(crate) enum Section {
     Content,
     Tor,
     Reset,
+    Profiles,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -92,6 +94,7 @@ impl Section {
             // A site's own page belongs to Site Settings.
             "content" | "content/site" => Some(Self::Content),
             "tor" => Some(Self::Tor),
+            "profiles" => Some(Self::Profiles),
             "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
@@ -114,6 +117,7 @@ impl Section {
             Self::Privacy => "privacy",
             Self::Content => "content",
             Self::Tor => "tor",
+            Self::Profiles => "profiles",
             Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
@@ -176,6 +180,7 @@ pub(super) fn render(
             Section::Privacy => privacy::render(snap, &look, cx),
             Section::Content => content::render(snap, &look, cx),
             Section::Tor => tor::render(snap, &look, cx),
+            Section::Profiles => profiles::render(snap, &look, cx),
             Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
@@ -190,6 +195,7 @@ pub(super) fn render(
             Section::Privacy => privacy::sheet(snap, &look, cx),
             Section::Content => content::sheet(&look, cx),
             Section::Tor => tor::sheet(&look, cx),
+            Section::Profiles => profiles::sheet(&look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };

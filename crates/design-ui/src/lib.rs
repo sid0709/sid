@@ -48,7 +48,7 @@ pub use button::{Button, IconButton, LinkPill};
 pub use check::{Bars, Checkbox, Progress};
 pub use choice::{Chips, Choice, Menu, PressDown};
 pub use color::{Hue, Swatch, TintPad, hue_color};
-pub use field::{Field, Labeled, SearchField};
+pub use field::{Block, Field, Labeled, SearchField};
 pub use glyph::glyph;
 pub use keys::Keycaps;
 pub use motion::{reduced_motion, set_reduced_motion};

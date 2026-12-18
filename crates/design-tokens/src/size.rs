@@ -136,6 +136,8 @@ pub mod sheet {
     /// The sheet keeps this far from the window's edges.
     pub const MARGIN: Pixels = px(16.);
     pub const ACTIONS_TOP: Pixels = px(4.);
+    /// Inside a form of its own in a sheet: between its title, notes, fields and button.
+    pub const BLOCK_GAP: Pixels = px(8.);
     pub const ACTIONS_GAP: Pixels = px(8.);
 }
 

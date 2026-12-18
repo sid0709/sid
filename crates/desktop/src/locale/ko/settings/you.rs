@@ -377,6 +377,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Mist" => "안개",
         "Sage" => "세이지",
         "Lilac" => "라일락",
+        // Profiles drawn in GPUI: what a profile's row says of it.
+        "The agent works in this profile" => "에이전트가 이 프로필에서 작업합니다",
+        "This window" => "이 창",
+        "Through {}" => "{} 경유",
         _ => return None,
     })
 }
