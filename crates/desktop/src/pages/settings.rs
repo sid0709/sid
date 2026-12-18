@@ -73,6 +73,7 @@ pub(crate) mod shared {
         heap_label, megabytes_key, rate_key, rate_label, sleep_key, sleep_label,
     };
     pub(crate) use super::navigation::{Entry, GROUPS};
+    pub(crate) use super::shortcuts::{canonical, chord_parts, chord_text};
 }
 
 pub(super) fn page(

@@ -97,7 +97,7 @@ fn dialog(chosen: &BTreeMap<String, String>, mac: bool) -> String {
 }
 
 /// Keys as the keymap writes them, in one order.
-fn canonical(keys: &str) -> String {
+pub(crate) fn canonical(keys: &str) -> String {
     browser_core::KeyChord::parse(keys)
         .and_then(|chord| chord.canonical())
         .unwrap_or_else(|| keys.to_owned())
@@ -105,7 +105,7 @@ fn canonical(keys: &str) -> String {
 
 /// The keys of a chord as a person reads them, one by one: ⌘ ⇧ T on the Mac, Ctrl Shift T
 /// elsewhere. The page shows the keys it records the same way (`keyParts` in `settings.js`).
-fn chord_parts(keys: &str) -> Vec<String> {
+pub(crate) fn chord_parts(keys: &str) -> Vec<String> {
     let mac = cfg!(target_os = "macos");
     let mut rest = keys;
     let mut parts: Vec<String> = Vec::new();
@@ -152,7 +152,7 @@ fn chord_parts(keys: &str) -> Vec<String> {
 }
 
 /// The keys of a chord in one line of text, for a sentence.
-fn chord_text(keys: &str) -> String {
+pub(crate) fn chord_text(keys: &str) -> String {
     chord_parts(keys).join(if cfg!(target_os = "macos") { "" } else { "+" })
 }
 

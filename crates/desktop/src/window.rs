@@ -30,6 +30,7 @@ mod lasso;
 mod menu;
 mod native_settings;
 mod settings_fields;
+mod shortcut_recorder;
 mod tab_actions;
 pub(crate) mod tab_drag;
 mod tab_overview;
@@ -94,6 +95,7 @@ pub(crate) use scheduled::StartError;
 pub(crate) use settings::AliasView;
 pub(crate) use settings::PasswordAction;
 pub(crate) use settings_fields::SettingsForm;
+pub(crate) use shortcut_recorder::{Heard, ShortcutRecorder};
 use state::visible_address;
 pub(crate) use state::{local_now, set_local_offset};
 
@@ -137,6 +139,8 @@ pub(crate) struct BrowserWindow {
     /// The fields typed in, and the sheet open, in Settings drawn in GPUI.
     pub(crate) settings_fields: settings_fields::SettingsFields,
     pub(crate) settings_sheet: Option<SharedString>,
+    /// The keyboard shortcut being recorded in Settings drawn in GPUI.
+    pub(crate) settings_recorder: Option<ShortcutRecorder>,
     find_input: Entity<AddressBar>,
     find: find::FindState,
     translation: translation::Translations,

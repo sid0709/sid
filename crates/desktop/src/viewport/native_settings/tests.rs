@@ -185,6 +185,7 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::Downloads,
         Section::Languages,
         Section::Gestures,
+        Section::Accessibility,
         Section::System,
     ] {
         let entry = section

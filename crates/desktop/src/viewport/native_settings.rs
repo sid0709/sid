@@ -7,6 +7,7 @@
 //! another loads the page's address. The sections move here one at a time; `Section` names those
 //! that have.
 
+mod accessibility;
 mod choices;
 mod downloads;
 mod forms;
@@ -16,6 +17,7 @@ mod languages;
 mod limits;
 mod parts;
 mod performance;
+mod shortcuts;
 mod side;
 mod start_page;
 mod startup;
@@ -49,6 +51,7 @@ pub(crate) enum Section {
     Downloads,
     Languages,
     Gestures,
+    Accessibility,
     System,
 }
 
@@ -70,6 +73,7 @@ impl Section {
             "downloads" => Some(Self::Downloads),
             "languages" => Some(Self::Languages),
             "gestures" => Some(Self::Gestures),
+            "accessibility" => Some(Self::Accessibility),
             "system" => Some(Self::System),
             _ => None,
         }
@@ -85,6 +89,7 @@ impl Section {
             Self::Downloads => "downloads",
             Self::Languages => "languages",
             Self::Gestures => "gestures",
+            Self::Accessibility => "accessibility",
             Self::System => "system",
         }
     }
@@ -140,12 +145,14 @@ pub(super) fn render(
             Section::Downloads => downloads::render(snap, &look, cx),
             Section::Languages => languages::render(snap, &look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
+            Section::Accessibility => accessibility::render(snap, &look, cx),
             Section::System => system::system(snap, &look, cx),
         };
         let sheet = match section {
             Section::Performance => performance::sheet(snap, &look, cx),
             Section::Languages => languages::sheet(snap, &look, cx),
             Section::StartPage => start_page::sheet(&look, cx),
+            Section::Accessibility => accessibility::sheet(&look, cx),
             _ => None,
         };
         (snap.status.clone(), body, sheet)

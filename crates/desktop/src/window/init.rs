@@ -79,6 +79,7 @@ impl BrowserWindow {
             settings_menu: None,
             settings_fields: Default::default(),
             settings_sheet: None,
+            settings_recorder: None,
             find_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Find in page")),
             find: Default::default(),
             translation: Default::default(),

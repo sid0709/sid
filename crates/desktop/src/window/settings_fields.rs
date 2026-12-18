@@ -172,6 +172,7 @@ impl BrowserWindow {
         self.settings_fields.forms.clear();
         self.settings_sheet = None;
         self.settings_menu = None;
+        self.settings_recorder = None;
     }
 }
 
