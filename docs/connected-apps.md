@@ -293,7 +293,7 @@ Built and unit tested; nothing was run in the app (the owner tries it by hand).
 | A2 | app `pages/settings/connected_apps.rs`, `pages/operations/connect.rs`, `window/settings/connections.rs`, the Korean words | committed (1.92.0) |
 | G1–G3 | harness `skillset/google_calendar.rs`, `google_drive.rs`, `google_slides.rs` and their texts; app the Korean of their lines | committed 93e8f71; app 1.93.0 |
 | M1 | app `services/mcp/oauth.rs` (and `oauth/discover.rs`), the grant kept with the server (`services/mcp.rs`), `window/settings/mcp_sign_in.rs`, tools' hints | committed (1.94.0) |
-| M2 | sid-server `web/public/oauth/client.json` | committed 5bb0204 on sid-server's branch `feat/oauth-client-document`; not deployed (the owner's yes) |
+| M2 | sid-server `web/public/oauth/client.json` | merged in sid-server PR #10 (4ae906e) at the owner's yes and deployed 2026-12-18; `https://helpmesid.com/oauth/client.json` answers 200 as JSON |
 | M3 | harness `connect/catalog.json`, `connect/catalog.rs`, the catalog's part of the page and its intents; app the rows, their buttons, servers added by address moved here | committed 6b5ee10; app 1.95.0 |
 | H1 | harness `conduct/toolbox` (the hints weighed, `toolbox/servers.rs`); app each server's address and hints handed to the harness | committed 725a9d6; app 1.96.0 |
 | G4 | harness `connect/agenda.rs` (e2ca17c, bbe771d), the OAuth tools and the Sheets provider gone (bdcb8cd); app the Today rail on the agenda (1.97.0), the OAuth connection gone and its grants revoked once (1.98.0); `google-client.md`, `release.py` | committed |
@@ -319,7 +319,7 @@ Where the build differs from the plan above:
   calendar, a public folder, a public presentation). What only a login shows is the owner's runs to check.
 - The MCP sign-in's code comes back to Sid's listener on this computer (`http://127.0.0.1:<port>/callback`, as Google's
   sign-in does), not to `helpmesid.com/oauth/callback` (§7.1 step 4, §11.6). This works before the website has its
-  pages (M2 waits for the owner's yes to deploy), and the code never leaves the Mac: a tab caught at the website's
+  pages (M2 was deployed after the sign-in was built), and the code never leaves the Mac: a tab caught at the website's
   address would have sent it there first. The server's sign-in page still opens in a Sid tab, and closing the tab gives
   the sign-in up. Sid's client ID metadata document lists that address, and is used only when a server takes such
   documents and the document is on the website; otherwise Sid registers dynamically, with the listener's exact address.
