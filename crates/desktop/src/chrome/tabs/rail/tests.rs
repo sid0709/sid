@@ -154,6 +154,7 @@ fn panels_hang_from_what_opens_them_and_those_from_the_foot_sit_above_it() {
     let hang = Hang {
         favorites_start: 100.,
         favorite_lines: 1,
+        from_foot: false,
     };
     assert_eq!(
         panel_top(Popup::AddFavorite, hang),
@@ -183,6 +184,41 @@ fn panels_hang_from_what_opens_them_and_those_from_the_foot_sit_above_it() {
     assert_eq!(panel_top(Popup::History, hang), None);
     assert_eq!(panel_top(Popup::Bookmarks, hang), None);
     assert_eq!(panel_top(Popup::AddWorkspace, hang), None);
+}
+
+#[test]
+fn the_spaces_hang_from_the_foot_when_the_foot_opened_them() {
+    let top = Hang {
+        favorites_start: 100.,
+        favorite_lines: 1,
+        from_foot: false,
+    };
+    let foot = Hang {
+        from_foot: true,
+        ..top
+    };
+    // Opened from the row with the space's name, they hang under it, and so does the choice of an
+    // icon; opened from the foot, they sit above it with the rest of what the foot opens.
+    for popup in [Popup::Workspaces, Popup::WorkspaceIcon(1)] {
+        assert!(panel_top(popup, top).is_some(), "{popup:?} from the top");
+        assert_eq!(panel_top(popup, foot), None, "{popup:?} from the foot");
+    }
+    // What hangs from the favorites does so wherever the press was.
+    assert_eq!(
+        panel_top(Popup::AddFavorite, foot),
+        panel_top(Popup::AddFavorite, top)
+    );
+}
+
+#[test]
+fn a_press_in_the_lower_half_of_the_window_is_the_foots() {
+    use gpui::{point, px};
+    // A window 800 tall: the row with the space's name is near its top, the foot near its bottom.
+    assert!(!opened_from_foot(Some(point(px(80.), px(130.))), 800.));
+    assert!(opened_from_foot(Some(point(px(80.), px(760.))), 800.));
+    // Right at the middle is still the top's, and a panel opened with no pointer hangs from it.
+    assert!(!opened_from_foot(Some(point(px(80.), px(400.))), 800.));
+    assert!(!opened_from_foot(None, 800.));
 }
 
 #[test]

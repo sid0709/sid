@@ -12,14 +12,19 @@ pub(super) struct Hang {
     pub(super) favorites_start: f32,
     /// How many lines of favorites there are, the one with the tile that pins another included.
     pub(super) favorite_lines: usize,
+    /// Whether the panel was opened from the foot of the sidebar and not from its top. The spaces
+    /// are opened from both, and hang from the one that did.
+    pub(super) from_foot: bool,
 }
 
 impl Hang {
-    pub(super) fn of(browser: &BrowserWindow, favorites_start: f32) -> Self {
+    /// `height` is the window's, which the pointer's place when the panel opened is told against.
+    pub(super) fn of(browser: &BrowserWindow, favorites_start: f32, height: f32) -> Self {
         let pinned = browser.tabs.visible().filter(|tab| tab.pinned).count();
         Self {
             favorites_start,
             favorite_lines: (pinned + 1).div_ceil(4),
+            from_foot: opened_from_foot(browser.popup_anchor, height),
         }
     }
 
@@ -38,12 +43,24 @@ impl Hang {
     }
 }
 
+/// Whether the pointer was at the foot of the sidebar when a panel opened: in the lower half of the
+/// window, `height` tall, where the foot is, and not in the upper half, where the row with the
+/// space's name is. A panel that was opened with no pointer to tell hangs from the top.
+pub(super) fn opened_from_foot(anchor: Option<gpui::Point<gpui::Pixels>>, height: f32) -> bool {
+    anchor.is_some_and(|point| point.y.to_f64() as f32 > height / 2.)
+}
+
 /// How far down a panel starts, when it hangs from something at the top of the sidebar: the spaces
-/// from the row with the space's name, and the panel that pins a favorite from the favorites, each
-/// right under what has the button that opens it. The others open from the foot, and sit above it.
+/// and the choice of an icon for one from the row with the space's name, and the panel that pins a
+/// favorite from the favorites, each right under what has the button that opens it. The others
+/// open from the foot, and sit above it, as do the spaces and their icons when the foot opened
+/// them: a press on a space there, or on the tile that stands for the spaces in a collapsed
+/// sidebar.
 pub(super) fn panel_top(popup: Popup, hang: Hang) -> Option<f32> {
     match popup {
-        Popup::Workspaces => Some(hang.space_end() + PANEL_GAP),
+        Popup::Workspaces | Popup::WorkspaceIcon(_) if !hang.from_foot => {
+            Some(hang.space_end() + PANEL_GAP)
+        }
         Popup::AddFavorite => Some(hang.favorites_end() + PANEL_GAP),
         _ => None,
     }

@@ -39,11 +39,13 @@ fn shade(reveal: f32) -> f32 {
 }
 
 /// The flyout, placed in the window under the toolbar. It starts left of the window's edge, so
-/// that only its right corners are round. `reveal` is how far open it is, 0 to 1.
+/// that only its right corners are round. `reveal` is how far open it is, 0 to 1, and `height` is
+/// the window's.
 pub(crate) fn flyout(
     browser: &BrowserWindow,
     palette: Palette,
     reveal: f32,
+    height: f32,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     div()
@@ -108,7 +110,7 @@ pub(crate) fn flyout(
                 )
                 .children(popup_in_rail(
                     browser,
-                    Hang::of(browser, CONTROLS_HEIGHT + 1. + RAIL_PAD),
+                    Hang::of(browser, CONTROLS_HEIGHT + 1. + RAIL_PAD, height),
                     (RAIL_PAD, RAIL_PAD),
                     palette,
                     cx,

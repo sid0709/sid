@@ -46,9 +46,9 @@ pub(crate) use collapsed::collapsed;
 pub(crate) use flyout::flyout;
 
 use body::body;
-#[cfg(test)]
-use popups::panel_top;
 use popups::{Hang, popup_in_rail};
+#[cfg(test)]
+use popups::{opened_from_foot, panel_top};
 
 /// A tile of the collapsed sidebar: the width left between its two paddings.
 const TILE: f32 = COLLAPSED_WIDTH - 2. * RAIL_PAD;
@@ -76,7 +76,8 @@ pub(crate) fn vertical(
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let pads = (f32::from(rail::PAD_LEFT), f32::from(rail::PAD_RIGHT));
-    let hang = Hang::of(browser, top::body_start());
+    let height = window.viewport_size().height.to_f64() as f32;
+    let hang = Hang::of(browser, top::body_start(), height);
     div()
         .w(px(width))
         .h_full()

@@ -269,7 +269,8 @@ impl BrowserWindow {
             root.child(gpui::deferred(preview).with_priority(2))
         })
         .when(flyout, |root| {
-            let flyout = rings::in_layer(1, || tabs::flyout(self, palette, peeked, cx));
+            let height = size.height.to_f64() as f32;
+            let flyout = rings::in_layer(1, || tabs::flyout(self, palette, peeked, height, cx));
             root.child(gpui::deferred(flyout).with_priority(1))
         })
         .child(super::tab_transfer::tear_off_listener(cx.weak_entity()))
