@@ -13,7 +13,7 @@ use std::{
 
 use browser_core::{NavigationCommand, TabId};
 use engine_cef::{PageReply, SessionRequest};
-use gpui::{Context, Window};
+use gpui::{AppContext as _, Context, Window};
 use serde_json::Value;
 use sid_harness::{browse::SessionFetch, connect};
 
@@ -45,6 +45,9 @@ pub(in crate::window) struct Connections {
     checking: bool,
     /// Another check is due once the one under way is done.
     again: bool,
+    /// The Google accounts once connected with OAuth were revoked and forgotten in this window
+    /// (`services::google::retire`).
+    retired: bool,
     /// A tab opened to sign in.
     sign_in: Option<SignIn>,
     checked: Option<Instant>,
@@ -129,6 +132,7 @@ impl BrowserWindow {
     pub(in crate::window) fn watch_connections(&mut self, cx: &mut Context<Self>) {
         self.watch_mcp_sign_in_tab();
         self.answer_connect_asks();
+        self.retire_google_grants(cx);
         let opened = self.internal_pages.take_connect_opened();
         let mut due = opened
             && self
@@ -222,6 +226,31 @@ impl BrowserWindow {
                     browser.check_connections(cx);
                 }
             });
+        })
+        .detach();
+    }
+
+    /// Once a window has its private store: the Google accounts connected with OAuth before
+    /// Google's apps were read with the browser's sign-in are revoked at Google and forgotten
+    /// (docs/connected-apps.md §8), on a thread of its own.
+    fn retire_google_grants(&mut self, cx: &mut Context<Self>) {
+        if self.connections.retired {
+            return;
+        }
+        let Some(store) = self.private_store() else {
+            return;
+        };
+        self.connections.retired = true;
+        cx.background_spawn(async move {
+            match crate::services::google::retire(&store) {
+                Ok(0) => {}
+                Ok(retired) => eprintln!(
+                    "Sid: revoked and forgot {retired} Google account(s) once connected with OAuth."
+                ),
+                Err(error) => eprintln!(
+                    "Sid: could not forget the Google accounts once connected with OAuth: {error}"
+                ),
+            }
         })
         .detach();
     }

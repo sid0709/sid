@@ -7,86 +7,13 @@ use crate::{
 
 use super::{PageSnapshot, controls::*, esc};
 
-/// The apps signed in with the browser (`connected_apps.rs`), then Google's API access and the
-/// servers of Plugins & MCPs.
+/// The apps signed in with the browser and those of the catalog (`connected_apps.rs`), then the
+/// servers the person added by their address.
 pub(super) fn apps(url: &InternalUrl, snap: &PageSnapshot) -> String {
     if snap.guest {
         return guest("Connected accounts");
     }
-    let existing: String = snap
-        .private_rows
-        .iter()
-        .filter(|row| row.kind == RecordKind::Google)
-        .map(google_account)
-        .collect();
-    let choices = [
-        r#"<label><input type="checkbox" name="gmail"> Gmail</label>"#,
-        r#"<label><input type="checkbox" name="calendar"> Google Calendar</label>"#,
-        r#"<label><input type="checkbox" name="sheets"> Google Sheets</label>"#,
-    ]
-    .concat();
-    let connect = if snap.google_pending {
-        row(
-            "Waiting for Google",
-            "Finish signing in in the browser window that opened.",
-            &submit(
-                "service-google-cancel",
-                "cancel",
-                "connected-apps",
-                "Cancel sign-in",
-            ),
-        )
-    } else {
-        row(
-            "Google",
-            "Choose which permissions to grant. Gmail and Calendar are read-only. Sheets can create and update files used with Sid.",
-            &form(
-                "service-google",
-                "connected-apps",
-                &choices,
-                "Connect Google",
-            ),
-        )
-    };
-    super::connected_apps::page(url, snap)
-        + &servers(snap)
-        + &group(
-            "Google API access",
-            "Manage Google access for this profile.",
-            &(connect + &existing),
-        )
-}
-
-fn google_account(account: &Summary) -> String {
-    let id = hidden("id", &account.id);
-    let mut actions = String::new();
-    for (scope, key, text) in [
-        ("Gmail", "gmail", "Recent email"),
-        ("Calendar", "calendar", "Upcoming events"),
-    ] {
-        if account.detail.contains(scope) {
-            actions.push_str(&form(
-                "service-google-data",
-                "connected-apps",
-                &(id.clone() + &hidden("value", key)),
-                text,
-            ));
-        }
-    }
-    actions.push_str(&disclosure(
-        "Disconnect",
-        &form(
-            "service-google-remove",
-            "connected-apps",
-            &id,
-            "Revoke access",
-        ),
-    ));
-    row(
-        &account.title,
-        &account.detail,
-        &format!(r#"<div class="form-controls">{actions}</div>"#),
-    )
+    super::connected_apps::page(url, snap) + &servers(snap)
 }
 
 /// The servers the person added by their address, beside the apps of the catalog (whose servers

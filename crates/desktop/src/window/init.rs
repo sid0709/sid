@@ -132,7 +132,6 @@ impl BrowserWindow {
             engine,
             session_file,
             closing: false,
-            google_sign_in: None,
             account_google: None,
             connections: Default::default(),
             mcp_sign_in: None,

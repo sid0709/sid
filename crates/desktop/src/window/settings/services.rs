@@ -6,8 +6,8 @@ use std::sync::{
 use gpui::{AppContext as _, ClipboardItem, Context, PromptLevel, Window};
 
 use crate::{
-    private_data::{Change, Record, Store},
-    services::{Action, Output, google::SignIn},
+    private_data::Store,
+    services::{Action, Output},
     window::BrowserWindow,
 };
 
@@ -40,71 +40,9 @@ impl BrowserWindow {
             return;
         };
         match action {
-            Action::ConnectGoogle { gmail, calendar, sheets } => {
-                self.connect_google(store, gmail, calendar, sheets, window, cx)
-            }
-            Action::CancelGoogle => {
-                self.google_sign_in.take();
-                self.internal_pages.google_pending(false);
-                self.refresh_settings_page();
-            }
             Action::SaveMcp(server) => self.add_mcp_server(store, server, window, cx),
             other => self.service_job(store, other, window, cx),
         }
-    }
-
-    fn connect_google(
-        &mut self,
-        store: Store,
-        gmail: bool,
-        calendar: bool,
-        sheets: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.google_sign_in.is_some() {
-            return;
-        }
-        let sign_in = match SignIn::begin(gmail, calendar, sheets) {
-            Ok(sign_in) => sign_in,
-            Err(error) => {
-                self.internal_pages.status(error, true);
-                self.refresh_settings_page();
-                return;
-            }
-        };
-        let cancelled = Arc::new(AtomicBool::new(false));
-        self.google_sign_in = Some(GoogleSignIn(cancelled.clone()));
-        self.internal_pages.google_pending(true);
-        self.refresh_settings_page();
-        let url = sign_in.url.clone();
-        cx.spawn_in(window, async move |view, cx| {
-            let work_cancelled = cancelled.clone();
-            let result = cx
-                .background_spawn(async move {
-                    open_for_sign_in(&url)?;
-                    let account = sign_in.finish(&work_cancelled)?;
-                    store
-                        .update(Change::Save {
-                            id: None,
-                            record: Record::Google(account),
-                        })
-                        .map(Output::Rows)
-                })
-                .await;
-            let _ = view.update_in(cx, |browser, window, cx| {
-                if browser
-                    .google_sign_in
-                    .as_ref()
-                    .is_some_and(|current| Arc::ptr_eq(&current.0, &cancelled))
-                {
-                    browser.google_sign_in.take();
-                    browser.internal_pages.google_pending(false);
-                    browser.show_service_result(result, window, cx);
-                }
-            });
-        })
-        .detach();
     }
 
     pub(super) fn service_job(
@@ -206,44 +144,4 @@ impl BrowserWindow {
         })
         .detach();
     }
-}
-
-pub(super) fn open_for_sign_in(url: &str) -> Result<(), String> {
-    use std::process::{Command, Stdio};
-    if let Some(browser) = std::env::var_os("SID_OAUTH_BROWSER") {
-        return Command::new(browser)
-            .arg(url)
-            .spawn()
-            .map(|_| ())
-            .map_err(|_| "Could not open the configured external browser.".into());
-    }
-    #[cfg(target_os = "macos")]
-    let mut launch = {
-        let mut open = Command::new("/usr/bin/open");
-        open.args(["-a", "Safari", url]);
-        open
-    };
-    #[cfg(target_os = "windows")]
-    let mut launch = {
-        let root = std::env::var_os("ProgramFiles(x86)").ok_or("Could not locate Microsoft Edge. Set SID_OAUTH_BROWSER to an external browser executable.")?;
-        let mut edge = Command::new(
-            std::path::PathBuf::from(root).join("Microsoft/Edge/Application/msedge.exe"),
-        );
-        edge.arg(url);
-        edge
-    };
-    #[cfg(target_os = "linux")]
-    let mut launch = {
-        let mut firefox = Command::new("firefox");
-        firefox.arg(url);
-        firefox
-    };
-    launch
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map(|_| ())
-        .map_err(|_| {
-            "Could not open an external browser. Set SID_OAUTH_BROWSER to its executable.".into()
-        })
 }

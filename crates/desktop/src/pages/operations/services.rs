@@ -14,24 +14,6 @@ pub(super) fn action(action: &str, field: Field<'_>) -> Option<Action> {
         .then(|| id.to_owned())
     };
     match action {
-        "service-google" => {
-            let gmail = field("gmail") == "on";
-            let calendar = field("calendar") == "on";
-            let sheets = field("sheets") == "on";
-            (gmail || calendar || sheets).then_some(Action::ConnectGoogle {
-                gmail,
-                calendar,
-                sheets,
-            })
-        }
-        "service-google-cancel" => Some(Action::CancelGoogle),
-        "service-google-data" if matches!(field("value"), "gmail" | "calendar") => {
-            Some(Action::GoogleData {
-                id: id()?,
-                service: field("value").into(),
-            })
-        }
-        "service-google-remove" => Some(Action::DisconnectGoogle(id()?)),
         "service-mcp-add" => Some(Action::SaveMcp(mcp::Server::new(
             field("name"),
             field("target"),

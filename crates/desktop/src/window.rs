@@ -218,7 +218,6 @@ pub(crate) struct BrowserWindow {
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,
     closing: bool,
-    google_sign_in: Option<settings::GoogleSignIn>,
     /// A Google sign-in for the Sid account, running in a tab of this window.
     account_google: Option<settings::AccountGoogle>,
     /// Settings > Connected Apps: the check of the sign-ins under way, and a sign-in tab it watches.

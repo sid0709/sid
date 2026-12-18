@@ -1,7 +1,8 @@
 # Connected Apps: the browser's sign-ins and MCP apps on one page
 
-**Status (2026-12-17):** agreed, and built through H1 (§10.1); G4 waits for the owner (below). The owner set the
-rules of §1 and said yes to the plan with every recommendation of §11 ("추천안대로 진행").
+**Status (2026-12-17):** agreed, and built, G4 included (§10.1). The owner set the rules of §1 and said yes to the
+plan with every recommendation of §11 ("추천안대로 진행"), then to G4 at once, before a run of the calendar skill with
+a login ("지금 바로 진행").
 
 The owner asked for a "Connect apps" page like the ones other assistants have: a list of apps, each connected in a
 click. Sid has the parts but not the page. Its agent already uses Gmail, Google Docs and Sheets, Slack, X, Notion and
@@ -295,7 +296,7 @@ Built and unit tested; nothing was run in the app (the owner tries it by hand).
 | M2 | sid-server `web/public/oauth/client.json` | committed 5bb0204 on sid-server's branch `feat/oauth-client-document`; not deployed (the owner's yes) |
 | M3 | harness `connect/catalog.json`, `connect/catalog.rs`, the catalog's part of the page and its intents; app the rows, their buttons, servers added by address moved here | committed 6b5ee10; app 1.95.0 |
 | H1 | harness `conduct/toolbox` (the hints weighed, `toolbox/servers.rs`); app each server's address and hints handed to the harness | committed 725a9d6; app 1.96.0 |
-| G4 | — | waits: see below |
+| G4 | harness `connect/agenda.rs` (e2ca17c, bbe771d), the OAuth tools and the Sheets provider gone (bdcb8cd); app the Today rail on the agenda (1.97.0), the OAuth connection gone and its grants revoked once (1.98.0); `google-client.md`, `release.py` | committed |
 
 Where the build differs from the plan above:
 
@@ -340,23 +341,24 @@ Where the build differs from the plan above:
   (all of them when it names none, as before). Giving a run an app's tools on its asking needs the engine's grants to
   know the tool a call is for, and is left for a later step.
 
-### 10.2 Why G4 waits
+### 10.2 G4, as it was built
 
-The Google OAuth connection has one more user the plan missed: the Today rail of the Full Agent reads the next two
-days of each account's calendar through it (`sidebar/today/calendar.rs`, `Account::upcoming_events`). Taking the
-connection out as §8 says would leave the rail with no events. The rail can read the `google-calendar` skill instead,
-through the same kind of port as Connected Apps' check, but that skill was checked only on a public calendar: whether
-Calendar's agenda for embedding gives a signed-in account its own calendar is the owner's run to see. So G4 goes in two
-parts, once that run shows it does:
+The Google OAuth connection had one more user the plan missed: the Full Agent's Today rail read the next two days of
+each account's calendar through it. G4 went in two parts:
 
-1. The Today rail reads the agenda through the skill (a harness call with no page, as `connect::check` makes).
-2. Then the connection comes out as §8 says: the "Google API access" row, `services/google`'s data, calendar and sheets
-   parts, the Sheets provider, `Connected::Google` and its two tools, and the Gmail client's part of `google-client.md`;
-   kept tokens revoked once. The Sid Account's Google sign-in and the listener (`google/loopback.rs`, which the MCP
-   sign-in uses too) stay.
+1. The Today rail reads the agenda through the calendar skill, with the browser's sign-in and no page
+   (`connect::agenda`, asked through the window's `session_port`, as Connected Apps' check is). A timed event shows
+   an hour long, since the agenda gives no end; nothing is read while the person has the calendar skill off.
+2. The connection came out as §8 says: the "Google API access" row and its actions, `services/google`'s data, calendar
+   and sheets parts and its Gmail client, the Sheets provider, `Connected::Google` and its two tools, the router's
+   mail and calendar lines of those tools, and the Gmail client of `google-client.md` and `release.py`. An account
+   connected that way is revoked at Google and forgotten the first time a window of the new build opens its private
+   store (`services::google::retire`). The Sid Account's Google sign-in and the listener (`google/loopback.rs`, which
+   the MCP sign-in uses too) stay.
 
-Until then nothing changes for a person who connected Google that way: the row is still there, titled "Google API
-access".
+The owner asked for G4 before a run of the calendar skill with a login: whether Calendar's agenda for embedding gives a
+signed-in account its own calendar is still the owner's run to see. If it does not, the rail shows no events and
+Connected Apps still shows Google Calendar connected; the skill's error then says to read Calendar in a tab.
 
 ## 11. For the owner to decide
 

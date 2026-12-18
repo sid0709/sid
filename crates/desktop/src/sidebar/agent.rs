@@ -119,7 +119,6 @@ impl Run {
                                 cancelled: stop.clone(),
                                 kit,
                                 gate: None,
-                                store,
                                 view: if full { "full" } else { "sidebar" },
                                 hand: Some(browser_hand),
                             }),

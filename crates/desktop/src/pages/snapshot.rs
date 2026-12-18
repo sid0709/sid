@@ -19,7 +19,6 @@ pub(crate) struct PageSnapshot {
     /// The folder of the window's profile, whose diary and Memory Vault the pages read; none in a window that keeps
     /// nothing.
     pub(super) folder: Option<std::path::PathBuf>,
-    pub(super) google_pending: bool,
     /// What the last check of the person's sign-ins found, for Settings > Connected Apps
     /// (`sid_harness::connect`); none before the first.
     pub(super) connect_found: Option<std::sync::Arc<sid_harness::connect::Found>>,
@@ -114,7 +113,6 @@ pub(super) fn snapshot(
         preferences: profile.preferences.clone(),
         status: None,
         folder: None,
-        google_pending: false,
         connect_found: None,
         agent: None,
         default_browser: None,

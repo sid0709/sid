@@ -5,17 +5,6 @@ use crate::private_data::{Change, Record, RecordKind, Store, Summary};
 use super::mcp::Server;
 
 pub(crate) enum Action {
-    ConnectGoogle {
-        gmail: bool,
-        calendar: bool,
-        sheets: bool,
-    },
-    CancelGoogle,
-    GoogleData {
-        id: String,
-        service: String,
-    },
-    DisconnectGoogle(String),
     SaveMcp(Server),
     RefreshMcp(String),
     SetMcpEnabled {
@@ -42,39 +31,6 @@ pub(crate) enum Output {
 impl Action {
     pub(crate) fn perform(self, store: &Store) -> Result<Output, String> {
         match self {
-            Self::ConnectGoogle { .. } | Self::CancelGoogle => {
-                Err("The browser window must start Google sign-in.".into())
-            }
-            Self::GoogleData { id, service } => {
-                let Some(Record::Google(mut account)) = store.entry(&id)? else {
-                    return Err("This Google account is no longer connected.".into());
-                };
-                let text = account.recent(&service)?;
-                let rows = store.update(Change::Save {
-                    id: Some(id),
-                    record: Record::Google(account),
-                })?;
-                let title = if service == "gmail" {
-                    "Recent Gmail messages"
-                } else {
-                    "Upcoming Google Calendar events"
-                };
-                Ok(Output::Data {
-                    title: title.into(),
-                    text,
-                    rows: Some(rows),
-                })
-            }
-            Self::DisconnectGoogle(id) => {
-                let Some(Record::Google(account)) = store.entry(&id)? else {
-                    return Err("This Google account is no longer connected.".into());
-                };
-                account.revoke()?;
-                Ok(Output::Rows(store.update(Change::Delete {
-                    id,
-                    kind: RecordKind::Google,
-                })?))
-            }
             Self::SaveMcp(mut server) => {
                 server.refresh()?;
                 save_server(store, None, server)

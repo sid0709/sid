@@ -106,7 +106,6 @@ impl Run {
             commands: commands_rx,
             cancelled: cancelled.clone(),
             host: Box::new(TabHost {
-                store: None,
                 view: "scheduled",
                 events: events.clone(),
                 cancelled: cancelled.clone(),

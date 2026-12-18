@@ -55,7 +55,6 @@ pub(super) fn page(url: &InternalUrl, snap: &PageSnapshot) -> String {
     head + &filter + &sections + &empty
 }
 
-
 /// The servers the profile keeps, as the harness's page needs them.
 fn servers(snap: &PageSnapshot) -> Vec<connect::Server> {
     snap.private_rows

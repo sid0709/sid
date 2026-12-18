@@ -164,7 +164,6 @@ impl Pages {
         state.snapshot.system_light = system_light;
         if !state.pending {
             let status = state.snapshot.status.take();
-            let google_pending = state.snapshot.google_pending;
             let connect_found = state.snapshot.connect_found.take();
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
@@ -188,7 +187,6 @@ impl Pages {
             state.snapshot.tasks = tasks;
             state.snapshot.tasks_at = tasks_at;
             state.snapshot.web_risk = web_risk;
-            state.snapshot.google_pending = google_pending;
             state.snapshot.connect_found = connect_found;
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
@@ -334,10 +332,6 @@ impl Pages {
         // The line of Settings says it in the language of Sid's screens when it is a sentence of
         // Sid's; what the system said (an error) stays as it came.
         self.lock().snapshot.status = Some((crate::locale::message(message.into()), error));
-    }
-
-    pub(crate) fn google_pending(&self, pending: bool) {
-        self.lock().snapshot.google_pending = pending;
     }
 
     pub(crate) fn set_default_browser(&self, status: Option<bool>) {
