@@ -85,6 +85,7 @@ pub(crate) mod tor;
 mod translation;
 mod view;
 pub(crate) mod workspace_swipe;
+mod workspaces;
 
 pub(crate) use annotations::AnnotationEdit;
 pub(crate) use app_list::WebAppEdit;

@@ -1,8 +1,12 @@
 use super::*;
 
 impl BrowserWindow {
+    /// The names of the workspaces, Main's first: the one the person gave it, or its own.
     pub(crate) fn workspace_names(&self) -> impl Iterator<Item = &str> {
-        std::iter::once(MAIN_WORKSPACE).chain(self.profile.workspaces.iter().map(String::as_str))
+        let main = Some(self.profile.main_name.as_str())
+            .filter(|name| !name.is_empty())
+            .unwrap_or(MAIN_WORKSPACE);
+        std::iter::once(main).chain(self.profile.workspaces.iter().map(String::as_str))
     }
 
     pub(crate) fn favicon(

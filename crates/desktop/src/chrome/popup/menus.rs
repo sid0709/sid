@@ -60,6 +60,24 @@ pub(super) fn workspaces(
                                     })),
                             )
                         })
+                        .when(index > 0, |row| {
+                            // Its tabs are not lost: they go to Main, which the question says.
+                            row.child(
+                                div()
+                                    .id(("remove-workspace", index))
+                                    .p(px(4.))
+                                    .rounded(px(8.))
+                                    .hover(move |style| style.bg(rgb(palette.wash)))
+                                    .child(icon("trash", 13., palette.muted))
+                                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
+                                    .on_click(cx.listener(move |view, _, window, cx| {
+                                        cx.stop_propagation();
+                                        view.ask_remove_workspace(index, window, cx)
+                                    })),
+                            )
+                        })
                         .when(index == browser.tabs.workspace(), |row| {
                             row.child(icon("check", 14., accent(palette)))
                         })

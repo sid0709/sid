@@ -23,6 +23,8 @@ impl Profile {
             muted_sites,
             shortcuts,
             workspaces,
+            main_name,
+            workspace_icons,
             horizontal_tabs,
             show_full_urls,
             hide_tabs,
