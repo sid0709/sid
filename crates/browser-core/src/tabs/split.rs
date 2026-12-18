@@ -29,22 +29,37 @@ impl Tabs {
         self.split_pair(id).is_some_and(|(left, _)| left == id)
     }
 
-    /// Shows `left` and `right` side by side, `left` in the left pane. They are put next to each
-    /// other in the strip, in that order, and `right` joins the group of `left` (or has none, as
-    /// `left` has none), so that the two stay one run. Tabs that are pinned, in different
-    /// workspaces or the same tab cannot be paired; a tab that was in another split view leaves it.
-    pub fn pair(&mut self, left: TabId, right: TabId) {
+    /// Whether two tabs can be shown side by side at all: two tabs that are not the same one, not
+    /// pinned and in the same workspace.
+    fn pairable(&self, left: TabId, right: TabId) -> bool {
         if left == right {
-            return;
+            return false;
         }
         let mut pair = self
             .pages
             .iter()
             .filter(|tab| tab.id == left || tab.id == right);
         let (Some(first), Some(second)) = (pair.next(), pair.next()) else {
-            return;
+            return false;
         };
-        if first.pinned || second.pinned || first.workspace != second.workspace {
+        !first.pinned && !second.pinned && first.workspace == second.workspace
+    }
+
+    /// Whether `pair(left, right)` would make a split view of two tabs that are in none yet: a
+    /// menu that offers to show two tabs together asks this first, so that it never takes a tab
+    /// out of the split view it is in.
+    pub fn can_pair(&self, left: TabId, right: TabId) -> bool {
+        self.pairable(left, right)
+            && self.split_pair(left).is_none()
+            && self.split_pair(right).is_none()
+    }
+
+    /// Shows `left` and `right` side by side, `left` in the left pane. They are put next to each
+    /// other in the strip, in that order, and `right` joins the group of `left` (or has none, as
+    /// `left` has none), so that the two stay one run. Tabs that are pinned, in different
+    /// workspaces or the same tab cannot be paired; a tab that was in another split view leaves it.
+    pub fn pair(&mut self, left: TabId, right: TabId) {
+        if !self.pairable(left, right) {
             return;
         }
         self.remove_split(left);
@@ -195,6 +210,28 @@ mod tests {
         assert_eq!(tabs.split_pair(ids[1]), None);
         tabs.pair(ids[1], TabId(999));
         assert_eq!(tabs.split_pair(ids[1]), None);
+    }
+
+    #[test]
+    fn two_tabs_are_offered_a_split_view_only_when_neither_is_pinned_or_in_one_already() {
+        let (mut tabs, ids) = window(6);
+        assert!(tabs.can_pair(ids[0], ids[3]));
+        assert!(tabs.can_pair(ids[3], ids[0]));
+        // One tab, a tab that is not there, a pinned tab and a tab of another workspace.
+        assert!(!tabs.can_pair(ids[0], ids[0]));
+        assert!(!tabs.can_pair(ids[0], TabId(999)));
+        tabs.toggle_pin(ids[1]);
+        assert!(!tabs.can_pair(ids[0], ids[1]));
+        assert!(tabs.move_to_workspace(ids[2], 1));
+        assert!(!tabs.can_pair(ids[0], ids[2]));
+        // A tab of a split view is not taken out of it, whichever side it is asked on.
+        tabs.pair(ids[3], ids[4]);
+        assert!(!tabs.can_pair(ids[0], ids[3]));
+        assert!(!tabs.can_pair(ids[4], ids[0]));
+        assert!(tabs.can_pair(ids[0], ids[5]));
+        // Asking changed nothing.
+        assert_eq!(tabs.split_pair(ids[3]), Some((ids[3], ids[4])));
+        assert_eq!(tabs.split_pair(ids[0]), None);
     }
 
     #[test]

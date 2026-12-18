@@ -6,6 +6,10 @@ use crate::window::{BrowserWindow, context_tabs::site};
 use super::{Entry, Entry::Separator, tab_groups::group_entries};
 use crate::chrome::popup::{Popup, menus::close_related};
 
+mod split;
+pub(super) use split::split_view;
+use split::{picked_entries, split_entries};
+
 pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<Entry> {
     let Some(tab) = browser.tabs.iter().find(|tab| tab.id == id) else {
         return Vec::new();
@@ -138,39 +142,6 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
     entries
 }
 
-/// What a tab's menu offers for split views: to start one with the tab, which is done at once with
-/// a new tab beside it, or, when the tab is in one, to separate its two tabs or to trade the sides
-/// they are on.
-fn split_entries(id: TabId, paired: bool, pinned: bool) -> Vec<Entry> {
-    if paired {
-        vec![
-            Entry::item("Separate Split View", move |view, window, cx| {
-                view.separate_split(id, window, cx)
-            }),
-            Entry::item("Swap Split View Sides", move |view, window, cx| {
-                view.swap_split_sides(id, window, cx)
-            }),
-        ]
-    } else {
-        vec![
-            Entry::item("Add Tab to New Split View", move |view, window, cx| {
-                view.open_split(id, NEW_TAB.to_owned(), window, cx)
-            })
-            .enabled(!pinned),
-        ]
-    }
-}
-
-/// The menu of a split view, from the split view's button in the toolbar.
-pub(super) fn split_view(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
-    let pinned = browser
-        .tabs
-        .iter()
-        .find(|tab| tab.id == id)
-        .is_none_or(|tab| tab.pinned);
-    split_entries(id, browser.tabs.split_partner(id).is_some(), pinned)
-}
-
 /// The menu for a tab that is part of a multi-selection: its actions apply to every picked tab.
 fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
     let count = ids.len();
@@ -194,7 +165,8 @@ fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
         ids.clone(),
         ids.clone(),
     );
-    vec![
+    let split = picked_entries(browser, &ids);
+    let mut entries = vec![
         Entry::item(
             format!("Add {count} Tabs to New Group…"),
             move |view, window, cx| view.begin_input(Popup::GroupTab(first), "", window, cx),
@@ -251,7 +223,10 @@ fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
             view.tabs.clear_selection();
             view.close_popup(window, cx);
         }),
-    ]
+    ];
+    // In front of the entry that groups the tabs, where a single tab's menu has it too.
+    entries.splice(0..0, split);
+    entries
 }
 
 /// The actions for the group a tab belongs to.

@@ -32,6 +32,36 @@ impl BrowserWindow {
         }
     }
 
+    /// A split view started from a tab's menu. The page in front and the tab are shown together,
+    /// the page in front on the left and still in front, as the page and the tab were chosen; when
+    /// they cannot be (the tab is the page in front, or one of them is pinned or in a split view
+    /// already) the tab is shown beside a new tab.
+    pub(crate) fn start_split(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        match self.tabs.active().map(|tab| tab.id) {
+            Some(front) if self.tabs.can_pair(front, id) => {
+                self.tabs.pair(front, id);
+                self.selection_changed(window, cx);
+                self.close_popup(window, cx);
+            }
+            _ => self.open_split(id, NEW_TAB.to_owned(), window, cx),
+        }
+    }
+
+    /// Two picked tabs are shown together, the one that is first in the strip on the left. The
+    /// picking ends: the two are one tab in the strip now.
+    pub(crate) fn split_picked(
+        &mut self,
+        left: TabId,
+        right: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.tabs.pair(left, right);
+        self.tabs.clear_selection();
+        self.selection_changed(window, cx);
+        self.close_popup(window, cx);
+    }
+
     pub(crate) fn separate_split(
         &mut self,
         id: TabId,
