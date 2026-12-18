@@ -362,7 +362,14 @@ mod tests {
         // and the page's own top is under it.
         assert_eq!((BarLayout::Side.top(), BarLayout::Side.height()), (6., 36.));
         assert_eq!(BarLayout::Side.center(), 24.);
-        assert_eq!(BarLayout::Row.center(), 22.);
+        assert_eq!(BarLayout::Row.center(), 24.);
+        // Under the strip the row is the canvas's: 48 px from the strip's 50, so that its middle,
+        // where the buttons are centered, is 74 px from the top of the window.
+        assert_eq!(
+            (BarLayout::Strip.top(), BarLayout::Strip.height()),
+            (50., 48.)
+        );
+        assert_eq!(BarLayout::Strip.center(), 74.);
     }
 
     #[test]

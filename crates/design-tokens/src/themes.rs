@@ -101,6 +101,10 @@ pub const LIGHT: Tokens = Tokens {
         layer(1., 2., rgba(BLACK, 0.06)),
         layer(2., 6., rgba(BLACK, 0.08)),
     ],
+    shadow_chip: &[
+        layer(1., 1., rgba(BLACK, 0.06)),
+        layer(2., 6., rgba(BLACK, 0.08)),
+    ],
     shadow_soft: &[layer(1., 2., rgba(BLACK, 0.04))],
     card_edge: &[ring(rgba(HAIR, 0.08)), layer(1., 2., rgba(BLACK, 0.04))],
     chosen_edge: &[ring(rgba(HAIR, 0.08)), layer(1., 2., rgba(BLACK, 0.05))],
@@ -193,6 +197,10 @@ pub const DARK: Tokens = Tokens {
 
     shadow_card: &[
         layer(1., 2., rgba(BLACK, 0.192)),
+        layer(2., 6., rgba(BLACK, 0.236)),
+    ],
+    shadow_chip: &[
+        layer(1., 1., rgba(BLACK, 0.192)),
         layer(2., 6., rgba(BLACK, 0.236)),
     ],
     shadow_soft: &[layer(1., 2., rgba(BLACK, 0.148))],

@@ -258,7 +258,7 @@ pub(super) fn render(
         )
 }
 
-/// The agent's button, as the canvas draws it: a pill with the agent's mark and a word. A press
+/// The agent's button, as the canvas draws it: a field with the agent's mark and a word. A press
 /// opens the agent's panel, or sends what is typed in the address to the agent.
 fn agent_button(
     browser: &BrowserWindow,
@@ -277,7 +277,7 @@ fn agent_button(
         .items_center()
         .gap(px(MARK_GAP))
         .pl(px(MARK_INSET))
-        .rounded_full()
+        .rounded(design_tokens::toolbar::AGENT_RADIUS)
         .when(open, |button| {
             button.bg(tokens.card).shadow(shadow(tokens.chosen_edge))
         })

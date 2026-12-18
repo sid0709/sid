@@ -6,6 +6,15 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
     // The × of a tab, which is drawn small and heavy.
     ("tab-close", (2.8, r#"<path d="M6 6l12 12M18 6L6 18"/>"#)),
     ("tab-actions", (2.4, r#"<path d="M6 9l6 6 6-6"/>"#)),
+    // The folder at the start of a group's label in the strip, drawn a little heavier than the
+    // folders of the sidebar.
+    (
+        "group-folder",
+        (
+            2.2,
+            r#"<path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>"#,
+        ),
+    ),
     // The agent's panel made as big as the window, and made small again.
     (
         "expand",

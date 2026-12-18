@@ -22,7 +22,7 @@ use crate::{
 };
 
 /// The toolbar's height, and the size of its buttons: the canvas's (`design_tokens::toolbar`).
-pub(crate) const HEIGHT: f32 = 44.;
+pub(crate) const HEIGHT: f32 = 48.;
 pub(crate) const MENU_BUTTON_SIZE: f32 = 32.;
 pub(crate) const MENU_BUTTON_GAP: f32 = 2.;
 /// Between the navigation buttons, and between the parts of the row.
@@ -38,6 +38,18 @@ pub(crate) fn round_button(
     palette: Palette,
     enabled: bool,
 ) -> Stateful<Div> {
+    round_button_with(id, size, (size * 0.3).round(), palette, enabled)
+}
+
+/// A button like `round_button` with the corners the canvas gives it: 8 for the ones that go back,
+/// on and again, 10 for the ones at the row's end, 7 for those inside the address.
+pub(crate) fn round_button_with(
+    id: &'static str,
+    size: f32,
+    radius: f32,
+    palette: Palette,
+    enabled: bool,
+) -> Stateful<Div> {
     let fills = Fills::of(palette.dark);
     let base = div()
         .id(id)
@@ -46,7 +58,7 @@ pub(crate) fn round_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px((size * 0.3).round()));
+        .rounded(px(radius));
     if enabled {
         base.cursor_pointer()
             .hover(move |style| style.bg(fills.ghost))
@@ -65,6 +77,32 @@ pub(crate) fn chrome_button(
     round_button(glyph, size, palette, enabled).child(icon(
         glyph,
         (size * 0.53).round(),
+        if enabled {
+            palette.icon
+        } else {
+            palette.disabled
+        },
+    ))
+}
+
+/// A button of the row's start (back, on, again, home) as the canvas draws it: 32 px with 8 px
+/// corners, and its glyph `glyph_size` across (18 for the arrows, 17 for the rest).
+pub(crate) fn nav_button(
+    glyph: &'static str,
+    glyph_size: f32,
+    palette: Palette,
+    enabled: bool,
+) -> Stateful<Div> {
+    round_button_with(
+        glyph,
+        MENU_BUTTON_SIZE,
+        design_tokens::toolbar::NAV_RADIUS.into(),
+        palette,
+        enabled,
+    )
+    .child(icon(
+        glyph,
+        glyph_size,
         if enabled {
             palette.icon
         } else {
@@ -245,7 +283,7 @@ fn navigation(
             row.child(chrome::drag_region(inset))
                 .when(hidden, |row| {
                     row.child(
-                        chrome_button("rail", MENU_BUTTON_SIZE, palette, true)
+                        nav_button("rail", 17., palette, true)
                             .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
                     )
                 })
@@ -257,10 +295,10 @@ fn navigation(
         .when(browser.profile.preferences.toolbar.forward, |row| {
             row.child(navigation_button(false, nav.can_go_forward, palette, cx))
         })
-        .child(reload_button(nav.loading, MENU_BUTTON_SIZE, palette, cx))
+        .child(reload_button(nav.loading, palette, cx))
         .when(browser.profile.show_home_button, |row| {
             row.child(
-                chrome_button("home", MENU_BUTTON_SIZE, palette, true)
+                nav_button("home", 17., palette, true)
                     .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
             )
         })
@@ -275,12 +313,7 @@ fn navigation_button(
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let glyph = if back { "back" } else { "forward" };
-    go_on(
-        chrome_button(glyph, MENU_BUTTON_SIZE, palette, enabled),
-        back,
-        enabled,
-        cx,
-    )
+    go_on(nav_button(glyph, 18., palette, enabled), back, enabled, cx)
 }
 
 /// What a press on Back or Forward does, whatever the button looks like: the sidebar's are
@@ -322,19 +355,9 @@ pub(crate) fn go_on(
 }
 
 /// Reload, which is Stop while the page loads.
-fn reload_button(
-    loading: bool,
-    size: f32,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Stateful<Div> {
+fn reload_button(loading: bool, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
     reload_on(
-        chrome_button(
-            if loading { "close" } else { "reload" },
-            size,
-            palette,
-            true,
-        ),
+        nav_button(if loading { "close" } else { "reload" }, 17., palette, true),
         cx,
     )
 }

@@ -58,7 +58,7 @@ pub(super) fn render(
                 .child(chrome::drag_handle().h_full().flex_1().min_w(px(12.))),
         )
         .when(bookmarked, |row| {
-            row.child(bookmarks::all_button(labelled, palette, cx))
+            row.child(bookmarks::all_button(labelled, false, palette, cx))
         })
         .children(chip.map(|chip| chip.element))
         .when(bookmarked, |row| row.child(divider(palette)))

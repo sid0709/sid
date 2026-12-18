@@ -1,7 +1,7 @@
 //! The group of spaces in the strip, each a chip with its glyph in its ink, the space in front
 //! showing its name.
 
-use design_tokens::{Fills, Tokens, shadow};
+use design_tokens::{Fills, Tokens, shadow, strip};
 use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
@@ -76,7 +76,7 @@ pub(super) fn group(
         .items_center()
         .gap(px(GROUP_GAP))
         .p(px(GROUP_PAD))
-        .rounded(px(10.))
+        .rounded(strip::SPACES_RADIUS)
         .bg(fills.group)
         .on_mouse_down(
             gpui::MouseButton::Right,
@@ -124,13 +124,13 @@ fn chip(
         .items_center()
         .justify_center()
         .gap(px(6.))
-        .rounded(px(8.))
+        .rounded(strip::SPACE_RADIUS)
         .text_size(px(13.))
         .line_height(px(18.))
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .when(front, |chip| {
-            let chip = chip.bg(tokens.card).shadow(shadow(tokens.chosen_edge));
+            let chip = chip.bg(tokens.card).shadow(shadow(tokens.shadow_chip));
             if names {
                 chip.pl(px(8.)).pr(px(10.))
             } else {
@@ -178,7 +178,7 @@ fn add(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(8.))
+        .rounded(strip::SPACE_RADIUS)
         .cursor_pointer()
         .hover(move |style| style.bg(fills.ghost))
         .child(icon("plus", 14., plain(tokens.ink_icon)))

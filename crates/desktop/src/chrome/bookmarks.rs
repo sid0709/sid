@@ -50,7 +50,7 @@ pub(crate) fn bar(
                 }),
             )
             .child(chips(browser, palette, cx).flex_1())
-            .child(all_button(true, palette, cx))
+            .child(all_button(true, true, palette, cx))
     })
 }
 
@@ -88,30 +88,33 @@ pub(crate) fn chips(
 }
 
 /// The button for all the bookmarks, which opens their page. `labelled` is whether it names
-/// itself: a window too narrow for that shows only the icon.
+/// itself: a window too narrow for that shows only the icon. `on_bar` is whether it ends the bar
+/// under the toolbar, where the canvas draws it 28 px tall with 6 px corners and a 15 px icon; in
+/// the row beside the sidebar it is 30 tall with 9 px corners.
 pub(crate) fn all_button(
     labelled: bool,
+    on_bar: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let fills = Fills::of(palette.dark);
     div()
         .id("all-bookmarks")
-        .h(px(30.))
+        .h(px(if on_bar { 28. } else { 30. }))
         .flex_none()
         .flex()
         .items_center()
         .gap(px(6.))
         .pl(px(8.))
         .pr(px(if labelled { 10. } else { 8. }))
-        .rounded(px(9.))
+        .rounded(px(if on_bar { 6. } else { 9. }))
         .text_size(px(13.))
-        .line_height(px(18.))
+        .line_height(px(if on_bar { 20. } else { 18. }))
         .font_weight(FontWeight::MEDIUM)
         .text_color(gpui::rgb(palette.icon))
         .cursor_pointer()
         .hover(move |style| style.bg(fills.ghost))
-        .child(icon("bookmark", 16., palette.icon))
+        .child(icon("bookmark", if on_bar { 15. } else { 16. }, palette.icon))
         .when(labelled, |button| button.child(t("All bookmarks")))
         .on_click(cx.listener(|view, _, window, cx| {
             view.open_builtin("sid://settings/bookmarks", window, cx)

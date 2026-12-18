@@ -5,7 +5,7 @@ use gpui::{
     point, prelude::*, px, rgb, rgba,
 };
 
-use super::{chrome_button, round_button};
+use super::{round_button, round_button_with};
 use crate::{
     chrome::{self, plain, popup::Popup},
     icons::{icon, site_icon},
@@ -52,13 +52,15 @@ pub(super) fn render(
         .flex_none()
         .flex()
         .items_center()
-        .gap(px(8.))
+        // The canvas: the site's icon at 12 px, its name at 38 (6 + the 28 px button + 4), and the
+        // link 4 px from the end; the sidebar's address keeps its own room.
+        .gap(px(if look == Look::Rail { 8. } else { 4. }))
         .pl(px(6.))
-        .pr(px(6.))
+        .pr(px(if look == Look::Rail { 6. } else { 4. }))
         .when(look == Look::Rail, |pill| {
             pill.rounded(rail::ADDRESS_RADIUS)
         })
-        .when(look != Look::Rail, |pill| pill.rounded_full())
+        .when(look != Look::Rail, |pill| pill.rounded(bar::ADDRESS_RADIUS))
         .text_size(px(14.))
         .line_height(px(20.))
         .when(editing, |pill| {
@@ -112,6 +114,7 @@ pub(super) fn render(
                 .id("edit-address")
                 .flex_1()
                 .min_w_0()
+                .when(look != Look::Rail, |text| text.mr(px(6.)))
                 .cursor(gpui::CursorStyle::IBeam)
                 .flex()
                 .items_center()
@@ -127,8 +130,7 @@ pub(super) fn render(
             pill = pill
                 .when(!browser.kind.is_private(), |pill| {
                     pill.child(
-                        round_button("bookmark-page", 28., palette, true)
-                            .when(look != Look::Rail, |button| button.rounded_full())
+                        inner_button("bookmark-page", look, palette)
                             .child(icon(
                                 if bookmarked { "star-fill" } else { "star" },
                                 16.,
@@ -142,13 +144,24 @@ pub(super) fn render(
                     )
                 })
                 .child(
-                    chrome_button("link", 28., palette, true)
-                        .when(look != Look::Rail, |button| button.rounded_full())
+                    inner_button("link", look, palette)
+                        .when(look != Look::Rail, |button| button.ml(px(-2.)))
+                        .child(icon("link", 15., palette.icon))
                         .on_click(cx.listener(|view, _, _, cx| view.copy_address(cx))),
                 );
         }
     }
     pill
+}
+
+/// A button inside the address, 28 px: the corners of the canvas's (7) in the field under the strip,
+/// and the sidebar's (8) in its narrower one.
+fn inner_button(id: &'static str, look: Look, palette: Palette) -> Stateful<Div> {
+    if look == Look::Rail {
+        round_button(id, 28., palette, true)
+    } else {
+        round_button_with(id, 28., bar::INNER_RADIUS.into(), palette, true)
+    }
 }
 
 /// The start of the address: the site's icon, which opens what the site is allowed and what the
@@ -179,8 +192,7 @@ fn site_button(
             ),
         }
     };
-    round_button("site-info", 28., palette, true)
-        .when(look != Look::Rail, |button| button.rounded_full())
+    inner_button("site-info", look, palette)
         .child(glyph)
         .on_click(cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)))
 }

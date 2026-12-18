@@ -111,6 +111,8 @@ pub struct Tokens {
 
     /// Under a card that stands off the page.
     pub shadow_card: &'static [Layer],
+    /// Under the chip in front among the spaces, and under the bookmark in front on the bar.
+    pub shadow_chip: &'static [Layer],
     /// Under a card on a panel, as Settings' are.
     pub shadow_soft: &'static [Layer],
     /// Round a card on a panel: a hairline ring and the soft shadow, which take no room.
@@ -174,3 +176,6 @@ pub fn shadow(layers: &[Layer]) -> Vec<BoxShadow> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod top_tests;

@@ -32,11 +32,17 @@ use layout::{
 };
 use tab::{Place, Run};
 
-/// How tall the strip across the top is: the canvas's 46 px, whatever the system makes of the
-/// window's buttons. They are put in the middle of it (`window_buttons::position_in`), so that
-/// they, the spaces and the tabs all stand on one line.
+/// How tall the strip across the top is: the canvas's 50 px (the `header`: 4 px of the frame, then
+/// the row of 46 px where the spaces, the tabs and the buttons stand), whatever the system makes of
+/// the window's buttons.
 pub(crate) fn horizontal_height() -> f32 {
     strip::HEIGHT.into()
+}
+
+/// The height of a row whose middle is the middle of the strip's row, which the window's buttons
+/// are put in the middle of (`window_buttons::position_in`) as far as the title bar lets them go.
+pub(crate) fn lights_row() -> f32 {
+    2. * (f32::from(strip::PAD_TOP) + (horizontal_height() - f32::from(strip::PAD_TOP)) / 2.)
 }
 
 pub(crate) fn horizontal(
@@ -144,14 +150,26 @@ pub(crate) fn horizontal(
         .flex()
         .items_center()
         .gap(px(GAP))
+        // The frame above the row, as the canvas leaves it.
+        .pt(strip::PAD_TOP)
         .pr(px(TRAILING_INSET))
-        .child(browser.tab_drag.rects.strip_across().absolute().size_full())
+        .child(
+            browser
+                .tab_drag
+                .rects
+                .strip_across()
+                .absolute()
+                .top(px(0.))
+                .left(px(0.))
+                .size_full(),
+        )
         .child(
             browser
                 .tab_drag
                 .rects
                 .viewport()
                 .absolute()
+                .top(px(0.))
                 .left(px(scrolls_from))
                 .w(px(viewport))
                 .h_full(),
@@ -193,7 +211,7 @@ pub(crate) fn horizontal(
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(10.))
+                .rounded(strip::NEW_TAB_RADIUS)
                 .cursor_pointer()
                 .hover(move |style| style.bg(fills.ghost))
                 .child(icon("plus", 17., plain(tokens.ink_icon)))
@@ -311,7 +329,9 @@ impl HorizontalTabScroll {
 mod tests {
     use browser_core::Tabs;
 
-    use super::{MIN_ACTIVE_WIDTH, STRIP_PADDING, horizontal_height, measure, tab::Fit};
+    use super::{
+        MIN_ACTIVE_WIDTH, STRIP_PADDING, horizontal_height, lights_row, measure, tab::Fit,
+    };
     use crate::chrome::tabs::TabTransitions;
 
     /// The width `measure` gives each tab of a strip of `count` tabs, the last of them active, in
@@ -331,12 +351,12 @@ mod tests {
         )
     }
 
-    /// The strip is as tall as the canvas draws it whatever the window's buttons are, which are put
-    /// in the middle of it, so that they, the badge and the tabs, which all center in the strip,
-    /// share one line.
+    /// The strip is as tall as the canvas draws it whatever the window's buttons are: 4 px of the
+    /// frame, then a row of 46 whose middle is 27 px from the top of the window.
     #[test]
     fn the_strip_is_as_tall_as_the_canvas_draws_it() {
-        assert_eq!(horizontal_height(), 46.);
+        assert_eq!(horizontal_height(), 50.);
+        assert_eq!(lights_row(), 54.);
     }
 
     const ACTIVE: Fit = Fit {

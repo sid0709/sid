@@ -27,7 +27,7 @@ use super::{popup::Popup, rings::turning};
 
 use drag::TabPreview;
 pub(crate) use drag::{DraggedTab, DraggingTab};
-pub(crate) use horizontal::{HorizontalTabScroll, horizontal, horizontal_height};
+pub(crate) use horizontal::{HorizontalTabScroll, horizontal, horizontal_height, lights_row};
 pub(crate) use rail::{address_end, collapsed, flyout, vertical};
 pub(crate) use transitions::TabTransitions;
 use transitions::VisualTab;

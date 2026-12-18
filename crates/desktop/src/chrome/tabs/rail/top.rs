@@ -6,10 +6,10 @@ use design_tokens::{Fills, rail, toolbar as bar};
 
 use super::*;
 
-/// How tall the row with the window's buttons is: as tall as the strip across the top would be, so
-/// that the window's buttons, and what is beside them, line up on one line either way.
+/// How tall the row with the window's buttons is. The window's buttons stand in the middle of the
+/// strip's row (`tabs::lights_row`), which is about where the middle of this one is.
 pub(crate) fn title_height() -> f32 {
-    crate::chrome::tabs::horizontal_height()
+    46.
 }
 
 /// How far down the address ends, for what hangs from it.

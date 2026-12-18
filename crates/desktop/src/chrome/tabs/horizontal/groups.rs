@@ -11,7 +11,11 @@ use gpui::{
 };
 
 use super::VisualTab;
-use crate::{chrome::popup::Popup, chrome::tabs::hue, window::BrowserWindow};
+use crate::{
+    chrome::{plain, popup::Popup, tabs::hue},
+    icons::icon,
+    window::BrowserWindow,
+};
 
 /// The label of a group in the strip.
 pub(super) struct Label {
@@ -79,13 +83,14 @@ pub(super) fn layout<'a>(pages: &[&'a VisualTab], tabs: &Tabs) -> Vec<Item<'a>> 
             .copied()
             .collect();
         let collapsed = tabs.group_collapsed(name);
+        let count = run.iter().filter(|member| !member.closing).count();
         items.push(Item::Group(Label {
             name: name.to_owned(),
             color: slot.tab.group_color,
             collapsed,
-            count: run.iter().filter(|member| !member.closing).count(),
+            count,
             first: slot.tab.id,
-            width: label_width(name, collapsed),
+            width: label_width(name, collapsed, count),
         }));
         items.extend(
             run.iter()
@@ -103,9 +108,30 @@ pub(super) fn estimate(text: &str, take: usize) -> f32 {
     crate::chrome::text_width(&text.chars().take(take).collect::<String>(), 13.)
 }
 
-/// How wide a label is drawn: its name, its padding, and the count of a collapsed group.
-fn label_width(name: &str, collapsed: bool) -> f32 {
-    (18. + estimate(name, 16) + if collapsed { 28. } else { 0. }).clamp(30., 170.)
+/// The most of a label that its name takes.
+const NAME_MAX: f32 = 130.;
+
+/// How wide the name of a label is drawn at most: the first of its letters, cut at `NAME_MAX`.
+fn name_box(name: &str) -> f32 {
+    estimate(name, 16).min(NAME_MAX)
+}
+
+/// How wide the count of a folded group is: 16 px at the least, and 4 px each side of its digits.
+fn count_width(count: usize) -> f32 {
+    (8. + 6.5 * count.to_string().len() as f32).max(16.)
+}
+
+/// How wide a label is drawn, as the canvas builds it: 9 px, the folder and the 6 px after it, the
+/// name, and for a folded group 6 px and its count, then 9 px.
+fn label_width(name: &str, collapsed: bool, count: usize) -> f32 {
+    18. + strip::LABEL_FOLDER
+        + 6.
+        + name_box(name)
+        + if collapsed {
+            6. + count_width(count)
+        } else {
+            0.
+        }
 }
 
 /// The label of a group: a chip in the group's tray, and the start of the line under its tabs. The
@@ -118,11 +144,9 @@ pub(super) fn render(label: &Label, dark: bool, cx: &Context<BrowserWindow>) -> 
         .id(SharedString::from(format!("tab-group-{}", first.value())))
         .flex_none()
         .h(strip::LABEL_HEIGHT)
-        .w(px(label.width))
         .px(px(9.))
         .flex()
         .items_center()
-        .justify_center()
         .gap(px(6.))
         .rounded(strip::LABEL_RADIUS)
         .bg(tone.tray)
@@ -132,9 +156,10 @@ pub(super) fn render(label: &Label, dark: bool, cx: &Context<BrowserWindow>) -> 
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .hover(|style| style.opacity(0.85))
+        .child(icon("group-folder", strip::LABEL_FOLDER, plain(tone.ink)))
         .child(
             div()
-                .min_w_0()
+                .max_w(px(name_box(&label.name)))
                 .truncate()
                 .child(SharedString::from(label.name.clone())),
         )
@@ -260,14 +285,19 @@ mod tests {
 
     #[test]
     fn a_label_is_as_wide_as_its_name_within_bounds() {
-        assert!(label_width("Work", false) < label_width("Research papers", false));
-        assert!(label_width("여행", false) > label_width("ab", false));
-        assert!(label_width("Work", true) > label_width("Work", false));
+        assert!(label_width("Work", false, 2) < label_width("Research papers", false, 2));
+        assert!(label_width("여행", false, 2) > label_width("ab", false, 2));
+        assert!(label_width("Work", true, 2) > label_width("Work", false, 2));
+        // The folder is in it: 9 + 14 + 6 + the name + 9.
+        assert!((label_width("Work", false, 2) - (38. + estimate("Work", 16))).abs() < 1e-3);
+        // A folded group adds 6 px and its count, which is 16 px for a digit and wider for more.
+        assert!((label_width("Work", true, 2) - label_width("Work", false, 2) - 22.).abs() < 1e-3);
+        assert!(count_width(12) > count_width(2));
         // A long name is cut: the label grows no further.
         assert_eq!(
-            label_width(&"x".repeat(80), true),
-            label_width(&"x".repeat(16), true)
+            label_width(&"x".repeat(80), true, 2),
+            label_width(&"x".repeat(16), true, 2)
         );
-        assert!(label_width(&"가".repeat(80), true) <= 170.);
+        assert!(label_width(&"가".repeat(80), true, 2) <= 38. + NAME_MAX + 6. + 16.001);
     }
 }

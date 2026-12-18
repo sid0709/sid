@@ -30,7 +30,7 @@ const TITLE_WIDTH: f32 = 66.;
 /// The narrowest inactive tab that offers its ×, which shows while the pointer is over the tab. The
 /// title beside it keeps 30 px.
 const INACTIVE_CLOSE_WIDTH: f32 = 96.;
-/// The narrowest active tab that shows its ×: the icon, a gap, and the button's 20 px with 7 px
+/// The narrowest active tab that shows its ×: the icon, a gap, and the button's 20 px with 8 px
 /// from the edge.
 const CLOSE_WIDTH: f32 = 62.;
 /// The narrowest active tab that shows its title beside its ×: 30 px of title.
@@ -216,12 +216,12 @@ fn close(
         }))
 }
 
-/// Where the × stands: 20 px, 7 px in from the tab's end and 8 px down.
+/// Where the × stands, as the canvas puts it: 20 px, 8 px in from the tab's end and 9 px down.
 fn close_frame() -> Div {
     div()
         .absolute()
-        .right(px(7.))
-        .top(px(8.))
+        .right(strip::CLOSE_END)
+        .top(strip::CLOSE_TOP)
         .size(strip::CLOSE)
 }
 
@@ -248,8 +248,8 @@ fn tick(group: SharedString, previous: Option<SharedString>, fills: Fills) -> Di
     div()
         .absolute()
         .left(px(-2.))
-        .top(px(14.))
-        .bottom(px(15.))
+        .top(strip::TICK_TOP)
+        .bottom(strip::TICK_BOTTOM)
         .w(px(1.))
         .when_some(previous, |tick, previous| {
             tick.group_hover(previous, |style| style.opacity(0.))
@@ -468,7 +468,7 @@ mod tests {
                     if fit.close {
                         let close = bounds(cx, "close");
                         assert!(
-                            near(close.right(), width - 7.),
+                            near(close.right(), width - 8.),
                             "× at the end: {which}: icon {icon:?}, × {close:?}"
                         );
                         assert!(close.left() >= icon.right(), "× clear of the icon: {which}");

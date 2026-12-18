@@ -72,15 +72,17 @@ pub fn surface(frame: Rgba, dark: bool) -> Rgba {
 pub mod strip {
     use gpui::{Pixels, px};
 
-    /// From the top of the window to the toolbar: the window's buttons, the tabs, and the
-    /// controls beside them sit on this row.
-    pub const HEIGHT: Pixels = px(46.);
+    /// From the top of the window to the toolbar (the canvas's `header`): 4 px of the frame above
+    /// the row where the window's buttons, the tabs and the controls beside them sit.
+    pub const HEIGHT: Pixels = px(50.);
+    /// The frame left above the row.
+    pub const PAD_TOP: Pixels = px(4.);
     /// A tab stands on the strip's bottom edge and is this tall.
-    pub const TAB_HEIGHT: Pixels = px(38.);
-    /// The active tab's top corners.
-    pub const TAB_RADIUS: Pixels = px(10.);
+    pub const TAB_HEIGHT: Pixels = px(40.);
+    /// The active tab's top corners (and the curve at each foot, which has the same radius).
+    pub const TAB_RADIUS: Pixels = px(7.);
     /// The curve that joins the active tab to the surface under the strip, on each side.
-    pub const FLARE: Pixels = px(10.);
+    pub const FLARE: Pixels = px(7.);
     pub const TAB_MIN_WIDTH: Pixels = px(120.);
     pub const TAB_MAX_WIDTH: Pixels = px(216.);
     /// A favourite, which shows only its icon.
@@ -94,29 +96,47 @@ pub mod strip {
     pub const WASH_INSET_X: Pixels = px(3.);
     pub const WASH_INSET_TOP: Pixels = px(4.);
     pub const WASH_INSET_BOTTOM: Pixels = px(6.);
-    pub const WASH_RADIUS: Pixels = px(8.);
-    /// The close button of a tab.
+    pub const WASH_RADIUS: Pixels = px(6.);
+    /// The tick between two tabs: how far from the tab's top and bottom it starts and ends.
+    pub const TICK_TOP: Pixels = px(12.);
+    pub const TICK_BOTTOM: Pixels = px(14.);
+    /// The close button of a tab, and where it stands: this far from the tab's end and top.
     pub const CLOSE: Pixels = px(20.);
-    pub const CLOSE_RADIUS: Pixels = px(6.);
-    /// A group's label over its tabs, and the line under them.
+    pub const CLOSE_RADIUS: Pixels = px(4.);
+    pub const CLOSE_END: Pixels = px(8.);
+    pub const CLOSE_TOP: Pixels = px(9.);
+    /// A group's label over its tabs, and the line under them. The label carries a folder (14 px)
+    /// before the name.
     pub const LABEL_HEIGHT: Pixels = px(26.);
-    pub const LABEL_RADIUS: Pixels = px(8.);
+    pub const LABEL_RADIUS: Pixels = px(6.);
+    pub const LABEL_FOLDER: f32 = 14.;
     pub const GROUP_LINE: Pixels = px(2.);
     /// The button that opens the tab actions, and the one that opens a new tab.
     pub const ACTIONS_BUTTON: Pixels = px(30.);
     pub const ACTIONS_RADIUS: Pixels = px(9.);
+    pub const NEW_TAB_RADIUS: Pixels = px(6.);
+    /// The spaces: the tray they stand in, and a chip (or the button that adds one) in it.
+    pub const SPACES_RADIUS: Pixels = px(8.);
+    pub const SPACE_RADIUS: Pixels = px(6.);
 }
 
 /// The row of buttons and the address under the strip, or beside the sidebar.
 pub mod toolbar {
     use gpui::{Pixels, px};
 
-    pub const HEIGHT: Pixels = px(44.);
-    /// A button, and its corners.
+    pub const HEIGHT: Pixels = px(48.);
+    /// A button, and its corners: the buttons at the row's end have 10, the ones that go back, on
+    /// and again have 8, and the star and the link inside the address have 7.
     pub const BUTTON: Pixels = px(32.);
     pub const BUTTON_RADIUS: Pixels = px(10.);
-    /// The address is a pill this tall.
+    pub const NAV_RADIUS: Pixels = px(8.);
+    pub const INNER_BUTTON: Pixels = px(28.);
+    pub const INNER_RADIUS: Pixels = px(7.);
+    /// The address is a field this tall with squarer corners than a pill.
     pub const ADDRESS_HEIGHT: Pixels = px(36.);
+    pub const ADDRESS_RADIUS: Pixels = px(10.);
+    /// The agent's button at the row's end.
+    pub const AGENT_RADIUS: Pixels = px(8.);
     /// Between buttons.
     pub const GAP: Pixels = px(4.);
     /// A thin line between two groups of buttons.
