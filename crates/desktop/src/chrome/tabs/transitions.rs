@@ -99,6 +99,21 @@ impl TabTransitions {
     }
 }
 
+/// Where in `slots` the other half of a split view stands, when the tab at `index` is its left
+/// half: the next tab that is not on its way out, when it is the right half, in the same group.
+/// A tab closing between the halves, for the moment it takes to leave, does not part them.
+pub(super) fn partner_at(slots: &[&VisualTab], index: usize, tabs: &Tabs) -> Option<usize> {
+    let slot = slots.get(index)?;
+    if slot.closing {
+        return None;
+    }
+    let (_, right) = tabs
+        .split_pair(slot.tab.id)
+        .filter(|&(left, _)| left == slot.tab.id)?;
+    let at = index + 1 + slots[index + 1..].iter().position(|other| !other.closing)?;
+    (slots[at].tab.id == right && slots[at].tab.group == slot.tab.group).then_some(at)
+}
+
 impl VisualTab {
     fn new(tab: &Tab, visible: bool) -> Self {
         Self {
@@ -115,7 +130,30 @@ impl VisualTab {
 mod tests {
     use browser_core::{DropAt, Tabs};
 
-    use super::TabTransitions;
+    use super::{TabTransitions, partner_at};
+
+    /// The right half of a split view is found after its left half, past a tab that is leaving
+    /// between them, and from the left half alone.
+    #[test]
+    fn the_other_half_of_a_split_view_is_found_past_a_tab_that_is_leaving() {
+        let mut tabs = Tabs::default();
+        let left = tabs.open("https://a.example/".into());
+        let between = tabs.open("https://b.example/".into());
+        let right = tabs.open("https://c.example/".into());
+        tabs.open("https://d.example/".into());
+        let mut transitions = TabTransitions::default();
+        transitions.sync(&tabs);
+        tabs.close(between);
+        tabs.pair(left, right);
+        transitions.sync(&tabs);
+        let slots: Vec<_> = transitions.iter().collect();
+        assert!(slots[1].closing && slots[1].tab.id == between);
+        assert_eq!(partner_at(&slots, 0, &tabs), Some(2));
+        // The tab leaving, the right half and a tab of no split view have none to look for.
+        for index in [1, 2, 3] {
+            assert_eq!(partner_at(&slots, index, &tabs), None, "slot {index}");
+        }
+    }
 
     /// A drag moves several tabs at once, from places that are not next to each other. The strip
     /// takes the tabs to their new places, and none is left behind as one that is closing.

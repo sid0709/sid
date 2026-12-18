@@ -5,9 +5,9 @@ plugins {
 }
 
 // Version name and code come from Gradle properties, so a release job can set them:
-//   ./gradlew :app:assembleRelease -PsidVersionName=1.137.0 -PsidVersionCode=363
-val sidVersionName: String = providers.gradleProperty("sidVersionName").orElse("1.137.0").get()
-val sidVersionCode: Int = providers.gradleProperty("sidVersionCode").orElse("363").get().toInt()
+//   ./gradlew :app:assembleRelease -PsidVersionName=1.137.1 -PsidVersionCode=364
+val sidVersionName: String = providers.gradleProperty("sidVersionName").orElse("1.137.1").get()
+val sidVersionCode: Int = providers.gradleProperty("sidVersionCode").orElse("364").get().toInt()
 
 fun env(name: String): String = System.getenv(name).orEmpty()
 

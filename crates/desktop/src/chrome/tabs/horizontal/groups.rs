@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use super::{VisualTab, layout::Span, pair::pair_hover};
+use crate::chrome::tabs::transitions::partner_at;
 use crate::{
     chrome::{plain, popup::Popup, tabs::hue},
     icons::icon,
@@ -140,15 +141,7 @@ fn units<'a>(pages: &[&'a VisualTab], tabs: &Tabs) -> Vec<Unit<'a>> {
     let mut index = 0;
     while index < pages.len() {
         let slot = pages[index];
-        let partner = (!slot.closing)
-            .then(|| tabs.split_pair(slot.tab.id))
-            .flatten()
-            .filter(|&(left, _)| left == slot.tab.id);
-        let next = partner.and_then(|(_, right)| {
-            let at = index + 1 + pages[index + 1..].iter().position(|other| !other.closing)?;
-            (pages[at].tab.id == right && pages[at].tab.group == slot.tab.group).then_some(at)
-        });
-        match next {
+        match partner_at(pages, index, tabs) {
             Some(at) => {
                 units.push(Unit::Two(slot, pages[at]));
                 units.extend(pages[index + 1..at].iter().map(|gone| Unit::One(gone)));

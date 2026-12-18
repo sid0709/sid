@@ -7,7 +7,10 @@ use gpui::{Context, Div, FontWeight, SharedString, div, prelude::*, px, rgb};
 
 use crate::{chrome::plain, icons::icon, lively::Palette, window::BrowserWindow};
 
-use super::super::{VisualTab, hue, row};
+use super::{
+    super::{VisualTab, hue},
+    pair,
+};
 
 pub(super) fn group(
     name: &str,
@@ -98,7 +101,14 @@ pub(super) fn group(
                     .flex()
                     .flex_col()
                     .gap(rail::ROW_GAP)
-                    .children(members().map(|tab| row(tab, browser, show_ring, true, palette, cx))),
+                    .children(pair::rows(
+                        &members().collect::<Vec<_>>(),
+                        true,
+                        browser,
+                        show_ring,
+                        palette,
+                        cx,
+                    )),
             )
         })
 }

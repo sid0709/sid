@@ -3,6 +3,7 @@
 
 mod folder;
 mod header;
+mod pair;
 
 use std::collections::HashSet;
 
@@ -10,7 +11,7 @@ use gpui::{AnyElement, Context, Div, FontWeight, div, prelude::*, px, rgb};
 
 use crate::{lively::Palette, window::BrowserWindow};
 
-use super::row;
+use super::{VisualTab, row, transitions::partner_at};
 
 pub(super) fn sections(
     browser: &BrowserWindow,
@@ -19,14 +20,26 @@ pub(super) fn sections(
 ) -> Vec<AnyElement> {
     let show_ring = browser.profile.preferences.performance.show_inactive_ring;
     let day = browser.clock.date().to_julian_day();
-    let (earlier, today): (Vec<_>, Vec<_>) = browser
+    let unpinned: Vec<&VisualTab> = browser
         .tab_transitions
         .iter()
         .filter(|slot| !slot.tab.pinned)
-        .partition(|slot| {
-            slot.tab.group.is_none()
-                && !slot.selected
-                && slot.tab.last_viewed_day.is_some_and(|last| last < day)
+        .collect();
+    let stale = |slot: &VisualTab| {
+        slot.tab.group.is_none()
+            && !slot.selected
+            && slot.tab.last_viewed_day.is_some_and(|last| last < day)
+    };
+    // The two tabs of a split view are as old as the newer of them, so that they stay in one place.
+    let (earlier, today): (Vec<&VisualTab>, Vec<&VisualTab>) =
+        unpinned.iter().copied().partition(|slot| {
+            stale(slot)
+                && browser.tabs.split_partner(slot.tab.id).is_none_or(|other| {
+                    unpinned
+                        .iter()
+                        .find(|candidate| candidate.tab.id == other)
+                        .is_none_or(|partner| stale(partner))
+                })
         });
     let mut children = vec![
         header::space(browser, palette, cx).into_any_element(),
@@ -36,7 +49,9 @@ pub(super) fn sections(
     // The order the tabs are shown in, which a range picked from one to another follows.
     let mut listed = Vec::new();
     let mut groups = HashSet::new();
-    for tab in &today {
+    let mut index = 0;
+    while index < today.len() {
+        let tab = today[index];
         if let Some(group) = tab.tab.group.as_deref() {
             if groups.insert(group) {
                 listed.extend(
@@ -48,9 +63,23 @@ pub(super) fn sections(
                 children
                     .push(folder::group(group, &today, browser, palette, cx).into_any_element());
             }
+            index += 1;
+        } else if let Some(at) = partner_at(&today, index, &browser.tabs) {
+            // The two tabs of a split view stand on one tray.
+            listed.extend([tab.tab.id, today[at].tab.id]);
+            children.extend(pair::rows(
+                &today[index..=at],
+                false,
+                browser,
+                show_ring,
+                palette,
+                cx,
+            ));
+            index = at + 1;
         } else {
             listed.extend((!tab.closing).then_some(tab.tab.id));
             children.push(row(tab, browser, show_ring, false, palette, cx).into_any_element());
+            index += 1;
         }
     }
     if !earlier.is_empty() {
@@ -61,11 +90,7 @@ pub(super) fn sections(
                 .filter(|slot| !slot.closing)
                 .map(|slot| slot.tab.id),
         );
-        children.extend(
-            earlier
-                .into_iter()
-                .map(|tab| row(tab, browser, show_ring, false, palette, cx).into_any_element()),
-        );
+        children.extend(pair::rows(&earlier, false, browser, show_ring, palette, cx));
     }
     browser.tab_drag.rects.note_listed(listed);
     children
