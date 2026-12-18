@@ -184,6 +184,7 @@ impl RenderOnce for Row {
 pub struct Value {
     ui: Ui,
     said: SharedString,
+    good: bool,
 }
 
 impl Value {
@@ -191,7 +192,15 @@ impl Value {
         Self {
             ui,
             said: said.into(),
+            good: false,
         }
+    }
+
+    /// Said of something as it should be, such as an app that is connected: in the colour of
+    /// success.
+    pub fn good(mut self) -> Self {
+        self.good = true;
+        self
     }
 }
 
@@ -201,7 +210,11 @@ impl RenderOnce for Value {
             .flex_none()
             .text_size(text::DETAIL.size)
             .line_height(text::DETAIL.line_height)
-            .text_color(self.ui.tk.ink_secondary)
+            .text_color(if self.good {
+                self.ui.tk.success
+            } else {
+                self.ui.tk.ink_secondary
+            })
             .whitespace_nowrap()
             .child(self.said)
     }

@@ -243,3 +243,13 @@ pub mod identity {
     pub const PAD_X: Pixels = px(20.);
     pub const PAD_Y: Pixels = px(16.);
 }
+
+/// The tile of an app with no picture of its own: its first letter on a colour of its own.
+pub mod tile {
+    use gpui::{Pixels, px};
+
+    pub const SIZE: Pixels = px(32.);
+    pub const RADIUS: Pixels = px(9.);
+    pub const SATURATION: f32 = 0.52;
+    pub const LIGHTNESS: f32 = 0.46;
+}

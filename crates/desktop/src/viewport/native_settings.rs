@@ -16,6 +16,7 @@ mod appearance;
 mod autofill;
 mod choices;
 mod command_line;
+mod connected_apps;
 mod content;
 mod content_site;
 mod diary;
@@ -83,6 +84,7 @@ pub(crate) enum Section {
     CommandLine,
     Diary,
     Plugins,
+    ConnectedApps,
     Lasso,
     Extensions,
     About,
@@ -132,6 +134,7 @@ impl Section {
             "command-line" | "terminal" => Some(Self::CommandLine),
             "diary" => Some(Self::Diary),
             "plugins" => Some(Self::Plugins),
+            "connected-apps" | "apps" => Some(Self::ConnectedApps),
             "lasso" => Some(Self::Lasso),
             "extensions" => Some(Self::Extensions),
             // Its credits stay the page's own (`help/credits`).
@@ -170,6 +173,7 @@ impl Section {
             Self::CommandLine => "command-line",
             Self::Diary => "diary",
             Self::Plugins => "plugins",
+            Self::ConnectedApps => "connected-apps",
             Self::Lasso => "lasso",
             Self::Extensions => "extensions",
             Self::About => "help",
@@ -250,6 +254,7 @@ pub(super) fn render(
             Section::CommandLine => command_line::render(snap, &look, cx),
             Section::Diary => diary::render(snap, &look, cx),
             Section::Plugins => plugins::render(snap, &look, cx),
+            Section::ConnectedApps => connected_apps::render(snap, &look, cx),
             Section::Lasso => lasso::render(snap, &look, cx),
             Section::Extensions => extensions::render(snap, &look, cx),
             Section::About => about::render(snap, &look, cx),
@@ -277,6 +282,7 @@ pub(super) fn render(
             Section::WebApps => web_apps::sheet(snap, &look, cx),
             Section::Diary => diary::sheet(&look, cx),
             Section::Plugins => plugins::sheet(snap, &look, cx),
+            Section::ConnectedApps => connected_apps::sheet(snap, &look, cx),
             Section::Lasso => lasso::sheet(snap, &look, cx),
             Section::Highlights => annotations::sheet(snap, &look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),

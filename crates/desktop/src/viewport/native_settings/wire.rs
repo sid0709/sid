@@ -66,15 +66,31 @@ pub(super) fn pick_menu(
     options: &[(&'static str, &'static str)],
     chosen: &str,
 ) -> design_ui::Menu {
+    let options: Vec<(SharedString, SharedString)> = options
+        .iter()
+        .map(|&(value, label)| (value.into(), t(label).into()))
+        .collect();
+    pick_menu_of(look, cx, (form, name, id), &options, chosen)
+}
+
+/// The same, over choices that are not words of Sid's own, such as the tools of a server: each
+/// value with what it is called.
+pub(super) fn pick_menu_of(
+    look: &Look,
+    cx: &Context<BrowserWindow>,
+    (form, name, id): (SharedString, &'static str, SharedString),
+    options: &[(SharedString, SharedString)],
+    chosen: &str,
+) -> design_ui::Menu {
     let choices = options
         .iter()
-        .map(|&(value, label)| {
-            let form = form.clone();
+        .map(|(value, label)| {
+            let (form, value) = (form.clone(), value.clone());
             Choice {
-                label: t(label).into(),
-                chosen: value == chosen,
+                label: label.clone(),
+                chosen: value.as_ref() == chosen,
                 press: Box::new(cx.listener(move |view, _: &ClickEvent, _, cx| {
-                    view.pick_settings_value(form.clone(), name, value.into(), cx);
+                    view.pick_settings_value(form.clone(), name, value.clone(), cx);
                 })),
             }
         })
@@ -327,4 +343,55 @@ pub(super) fn confirm_sheet(
         actions,
     )
     .into_any_element()
+}
+
+/// A button that shows, beside it, the press it holds back, as the page's `<details>` does: the
+/// button it shows does it, and the first, pressed again, hides it. `which` names this one among
+/// those of `group`, of which one shows at a time.
+pub(super) fn disclosure(
+    look: &Look,
+    cx: &Context<BrowserWindow>,
+    (group, which): (&'static str, &str),
+    (label, held): (&'static str, &'static str),
+    press: Press,
+) -> Vec<AnyElement> {
+    let (tk, medium) = (look.tk, look.medium);
+    let open = look
+        .browser
+        .settings_fields
+        .pick(group, "open")
+        .is_some_and(|shown| shown.as_ref() == which);
+    let toggle = {
+        let which: SharedString = if open {
+            "".into()
+        } else {
+            which.to_owned().into()
+        };
+        cx.listener(move |view, _: &ClickEvent, _, cx| {
+            view.pick_settings_value(group.into(), "open", which.clone(), cx);
+        })
+    };
+    let mut buttons = vec![
+        button(
+            tk,
+            medium,
+            SharedString::from(format!("{group}-{which}")),
+            t(label),
+            toggle,
+        )
+        .into_any_element(),
+    ];
+    if open {
+        buttons.push(
+            button(
+                tk,
+                medium,
+                SharedString::from(format!("{group}-{which}-held")),
+                t(held),
+                press,
+            )
+            .into_any_element(),
+        );
+    }
+    buttons
 }

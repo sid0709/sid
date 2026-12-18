@@ -39,7 +39,9 @@ pub(crate) fn lines_of(form: &str, name: &str) -> Option<usize> {
             Some(6)
         }
         ("memory-edit" | "memory-add", "text") => Some(4),
-        ("lasso-save-shortcut", "value") | ("annotation-edit", "note") => Some(4),
+        ("lasso-save-shortcut", "value")
+        | ("annotation-edit", "note")
+        | ("service-mcp-call", "arguments") => Some(4),
         ("schedule-save", "sites") => Some(3),
         _ => None,
     }
@@ -55,6 +57,7 @@ pub(crate) fn is_secret(form: &str, name: &str) -> bool {
         || (form == "key-add" && matches!(name, "value" | "number" | "expiry" | "cvc"))
         || (form == "private-save" && matches!(name, "number" | "totp"))
         || form == "agent/key-keep"
+        || (form == "service-mcp-add" && name == "token")
 }
 
 impl SettingsFields {

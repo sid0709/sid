@@ -40,6 +40,7 @@ mod surface;
 mod switch;
 #[cfg(test)]
 mod tests;
+mod tile;
 
 use design_tokens::{Tokens, text};
 use gpui::{App, ClickEvent, FontWeight, Hsla, Pixels, SharedString, Svg, Window, prelude::*, svg};
@@ -57,6 +58,7 @@ pub use page::{Group, Notice, Page, SectionHead};
 pub use sheet::Sheet;
 pub use surface::{Card, Row, Value};
 pub use switch::Switch;
+pub use tile::Monogram;
 
 /// What a part is drawn with: the theme's tokens, and the medium weight of the face drawn in.
 #[derive(Clone, Copy, Debug, PartialEq)]

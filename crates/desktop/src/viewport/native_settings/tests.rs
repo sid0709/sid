@@ -215,6 +215,7 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::CommandLine,
         Section::Diary,
         Section::Plugins,
+        Section::ConnectedApps,
         Section::Lasso,
         Section::Extensions,
         Section::About,
