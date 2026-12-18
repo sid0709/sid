@@ -287,9 +287,9 @@ fn place(items: &[Item<'_>], index: usize) -> Place {
         previous: before.and_then(Item::hover_group),
         run: slot.tab.group.as_deref().map(|name| Run {
             color: slot.tab.group_color,
-            last: !after
+            last: after
                 .and_then(Item::lead)
-                .is_some_and(|next| next.tab.group.as_deref() == Some(name)),
+                .is_none_or(|next| next.tab.group.as_deref() != Some(name)),
         }),
     }
 }
