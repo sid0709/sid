@@ -446,6 +446,9 @@ pub(super) fn page_overlay(
     let tabs = popup == popup::Popup::TabSearch;
     let menu_width = if tabs {
         (width - 16.).clamp(1., design_tokens::popup::WIDE_WIDTH)
+    } else if popup.drawn_by_window() {
+        // The context menus of the tabs are 240 wide, as the canvas draws them.
+        (width - 16.).clamp(1., design_tokens::popup::MENU_WIDTH)
     } else {
         (width - 16.).clamp(1., 280.)
     };

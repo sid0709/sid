@@ -109,6 +109,13 @@ impl Popup {
         )
     }
 
+    /// The context menus of the tabs and of the strip they stand in, which the window draws
+    /// itself on every system, 240 wide as the canvas draws them, rather than asking the system
+    /// for a menu.
+    pub(crate) fn drawn_by_window(self) -> bool {
+        matches!(self, Self::Tab(_) | Self::GroupMenu(_) | Self::TabBar)
+    }
+
     /// The panels the sidebar draws itself, in its flyout when it is collapsed.
     pub(crate) fn in_rail(self) -> bool {
         matches!(

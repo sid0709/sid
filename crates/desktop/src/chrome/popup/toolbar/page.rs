@@ -214,6 +214,48 @@ pub(super) fn layout_row(
     )
 }
 
+/// How the browser is lit, as the canvas has it: a choice of light or dark in place. A private
+/// window is always dark, and has no choice to make.
+pub(super) fn theme_row(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Option<Div> {
+    if browser.kind.is_private() {
+        return None;
+    }
+    let tokens = Tokens::of(palette.dark);
+    let light = browser.is_light();
+    Some(
+        control_row(44., "menu-moon", "Theme", palette).child(
+            div()
+                .flex_none()
+                .flex()
+                .gap(px(2.))
+                .p(px(2.))
+                .rounded(px(10.))
+                .bg(tokens.fill_track)
+                .children(
+                    [
+                        ("theme-light", "menu-sun", "Light", true),
+                        ("theme-dark", "menu-moon", "Dark", false),
+                    ]
+                    .map(|(id, glyph, name, is_light)| {
+                        let chip = chip(id, glyph, name, light == is_light, palette);
+                        chip.on_click(super::listen(cx, move |view, _, window, cx| {
+                            view.change_setting(
+                                "theme",
+                                if is_light { "light" } else { "dark" },
+                                window,
+                                cx,
+                            );
+                        }))
+                    }),
+                ),
+        ),
+    )
+}
+
 /// What can be done with the tab in front: bookmark it, pin it, put it beside another, open the
 /// menu of its tab, copy its address.
 pub(super) fn tab_rows(

@@ -52,6 +52,8 @@ fn entry(item: &PageMenuItem, tab: TabId) -> Entry {
                 shortcut: Shortcut::default(),
                 enabled: *enabled,
                 checked: *checked,
+                icon: None,
+                danger: false,
             })
         }
     }

@@ -8,6 +8,7 @@ mod bookmarks;
 mod collections;
 mod extension_items;
 mod extension_menu;
+mod glyphs;
 mod page;
 mod send_tabs;
 mod tab_groups;
@@ -49,6 +50,10 @@ struct Item {
     shortcut: Shortcut,
     enabled: bool,
     checked: bool,
+    /// What the row shows in its column of icons when the window draws the menu itself, and
+    /// whether it is drawn in red: the system's menus have neither.
+    icon: Option<&'static str>,
+    danger: bool,
 }
 
 #[derive(Default)]
@@ -72,12 +77,16 @@ impl Entry {
     }
 
     fn new(title: impl Into<Cow<'static, str>>, action: Option<Action>) -> Self {
+        let title = title.into();
+        let (icon, danger) = (glyphs::of(&title), glyphs::is_destructive(&title));
         Self::Item(Item {
-            title: crate::locale::menu_title(title.into()),
+            title: crate::locale::menu_title(title),
             enabled: action.is_some(),
             action,
             shortcut: Shortcut::default(),
             checked: false,
+            icon,
+            danger,
         })
     }
 
@@ -146,6 +155,11 @@ pub(crate) fn show(
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> bool {
+    // The menus of the tabs and of the strip are drawn by the window, as the canvas draws them,
+    // not by the system.
+    if popup.drawn_by_window() {
+        return false;
+    }
     let Some(entries) = entries(browser, popup, window, cx) else {
         return false;
     };

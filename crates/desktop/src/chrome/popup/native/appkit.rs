@@ -94,6 +94,7 @@ unsafe fn menu(
                     shortcut,
                     enabled,
                     checked,
+                    ..
                 }) => {
                     let item = add_item(*menu, &title, target, &shortcut);
                     actions.push(action);

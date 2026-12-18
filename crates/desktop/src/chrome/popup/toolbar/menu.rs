@@ -10,7 +10,7 @@ use crate::{chrome::popup::look, icons::icon, lively::Palette, window::BrowserWi
 use super::{
     Popup,
     avatar::profile_avatar,
-    page::{layout_row, page_tools, tab_rows, zoom_row},
+    page::{layout_row, page_tools, tab_rows, theme_row, zoom_row},
     rows::{actionable, hint, keys, menu_row, popup_row},
 };
 
@@ -28,6 +28,7 @@ pub(in crate::chrome::popup) fn browser_menu(
         .child(look::separator(palette))
         .child(zoom_row(browser, palette, cx))
         .child(layout_row(browser, palette, cx))
+        .children(theme_row(browser, palette, cx))
         .child(look::separator(palette))
         .child(tab_rows(browser, palette, cx))
         .child(look::separator(palette))

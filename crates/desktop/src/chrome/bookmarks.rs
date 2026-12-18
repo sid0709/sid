@@ -114,7 +114,11 @@ pub(crate) fn all_button(
         .text_color(gpui::rgb(palette.icon))
         .cursor_pointer()
         .hover(move |style| style.bg(fills.ghost))
-        .child(icon("bookmark", if on_bar { 15. } else { 16. }, palette.icon))
+        .child(icon(
+            "bookmark",
+            if on_bar { 15. } else { 16. },
+            palette.icon,
+        ))
         .when(labelled, |button| button.child(t("All bookmarks")))
         .on_click(cx.listener(|view, _, window, cx| {
             view.open_builtin("sid://settings/bookmarks", window, cx)
