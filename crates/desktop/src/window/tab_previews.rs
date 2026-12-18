@@ -2,13 +2,18 @@ use std::{collections::VecDeque, sync::Arc, time::Duration};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use browser_core::TabId;
-use engine_cef::PageRequest;
+use engine_cef::{Engine, PageRequest};
 use gpui::{AppContext as _, Context, Pixels, Point, RenderImage, Task, Timer, Window};
 
 use super::{BrowserWindow, page_interaction::PageInteraction};
 
 const CACHE_SIZE: usize = 12;
-const LARGE: u64 = 800_000_000;
+/// The memory above which the card always shows it, counted in the task manager's megabytes.
+const LARGE: u64 = 800 * 1_048_576;
+/// How soon the card looks again for a memory that Chromium has not measured yet, and how often
+/// once it has one: Chromium measures every second or two.
+const SEARCH: Duration = Duration::from_millis(300);
+const FOLLOW: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 pub(super) struct TabPreviews {
@@ -17,6 +22,8 @@ pub(super) struct TabPreviews {
     card: Option<(TabId, Point<Pixels>, Option<u64>)>,
     capture: Option<Task<()>>,
     delay: Option<Task<()>>,
+    /// Keeps the memory on the card current while it is up (`follow_tab_memory`).
+    follow: Option<Task<()>>,
 }
 
 pub(super) struct Preview {
@@ -109,21 +116,53 @@ impl BrowserWindow {
             return;
         }
         self.tab_previews.hover = Some(id);
+        // Chromium measures a page's memory a moment after it is first asked to, so the asking
+        // starts as the pointer arrives and the number is there when the card is.
+        Engine::watch_tasks();
         self.tab_previews.delay = Some(cx.spawn_in(window, async move |view, cx| {
             Timer::after(Duration::from_millis(550)).await;
             let _ = view.update_in(cx, |browser, window, cx| {
                 if browser.tab_previews.hover == Some(id) && browser.popup.is_none() {
                     browser.tab_previews.card =
                         Some((id, window.mouse_position(), browser.engine.tab_memory(id)));
+                    browser.follow_tab_memory(id, window, cx);
                     cx.notify();
                 }
             });
         }));
     }
 
+    /// Keeps the memory on the card current while it is up: it looks again soon while Chromium has
+    /// not measured the page, then as often as Chromium measures.
+    fn follow_tab_memory(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        self.tab_previews.follow = Some(cx.spawn_in(window, async move |view, cx| {
+            let mut wait = SEARCH;
+            loop {
+                Timer::after(wait).await;
+                let next = view.update_in(cx, |browser, _, cx| {
+                    let (tab, _, shown) = browser.tab_previews.card.as_mut()?;
+                    if *tab != id || !browser.tabs.iter().any(|entry| entry.id == id) {
+                        return None;
+                    }
+                    let now = browser.engine.tab_memory(id);
+                    if now.is_some() && now != *shown {
+                        *shown = now;
+                        cx.notify();
+                    }
+                    Some(if shown.is_some() { FOLLOW } else { SEARCH })
+                });
+                let Ok(Some(next)) = next else {
+                    break;
+                };
+                wait = next;
+            }
+        }));
+    }
+
     pub(super) fn hide_tab_preview(&mut self, cx: &mut Context<Self>) {
         self.tab_previews.hover = None;
         self.tab_previews.delay = None;
+        self.tab_previews.follow = None;
         if self.tab_previews.card.take().is_some() {
             self.viewport.clear_overlay();
             cx.notify();

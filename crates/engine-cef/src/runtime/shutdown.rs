@@ -138,6 +138,7 @@ impl MessagePump {
         }
         super::pump_schedule::running();
         cef::do_message_loop_work();
+        super::task_watch::release_idle(Instant::now());
         extensions.retain(|(window, _)| window.is_closed() == 0);
         state.retired_extensions.borrow_mut().extend(extensions);
         retired.retain_mut(|batch| {
@@ -163,6 +164,9 @@ impl MessagePump {
         if turn == Turn::Wait {
             return false;
         }
+        // The task manager's observer goes while the engine still runs: letting go reaches
+        // Chromium's task manager, which `CefShutdown` frees.
+        super::task_watch::release();
         if !state.stopped.replace(true) {
             if turn == Turn::ShutDown {
                 // Its timer would otherwise read what the shutdown frees (`occlusion.rs`).

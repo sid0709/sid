@@ -14,9 +14,13 @@ use super::super::{
 };
 use crate::{
     locale::{phrase, t},
+    memory_size::megabytes,
     pages::PageSnapshot,
     window::BrowserWindow,
 };
+
+/// What stands for a memory that Chromium has not measured yet, in the moment after it starts.
+const UNMEASURED: &str = "—";
 
 pub(super) fn render(
     snap: &PageSnapshot,
@@ -43,7 +47,6 @@ pub(super) fn render(
         ];
     }
     let tasks = heaviest_first(&snap.tasks);
-    let total: i64 = tasks.iter().map(|task| task.bytes.max(0)).sum();
     let mut rows = vec![row(
         tk,
         medium,
@@ -52,7 +55,7 @@ pub(super) fn render(
             t("Everything Sid has running: its tabs, extensions and helper processes together.")
                 .into(),
         ),
-        vec![Value::new(plain(tk), megabytes(total)).into_any_element()],
+        vec![Value::new(plain(tk), total_text(&tasks)).into_any_element()],
     )];
     if tasks.is_empty() {
         rows.push(row(
@@ -66,7 +69,10 @@ pub(super) fn render(
     for (index, task) in tasks.into_iter().enumerate() {
         let usage = phrase(
             "Memory {} · CPU {}%",
-            &[&megabytes(task.bytes), &format!("{:.1}", task.cpu.max(0.0))],
+            &[
+                &memory_text(task.bytes),
+                &format!("{:.1}", task.cpu.max(0.0)),
+            ],
         );
         let end = task.can_end.then(|| {
             icon_button(
@@ -95,13 +101,21 @@ fn heaviest_first(tasks: &[BrowserTask]) -> Vec<&BrowserTask> {
     tasks
 }
 
-/// A size as the task manager shows it: whole megabytes below a gigabyte, one decimal above.
-fn megabytes(bytes: i64) -> String {
-    let megabytes = bytes.max(0) as f64 / 1_048_576.0;
-    if megabytes >= 1024.0 {
-        format!("{:.1} GB", megabytes / 1024.0)
+/// A task's memory, or a dash until Chromium has measured it (`BrowserTask::bytes` is below zero).
+fn memory_text(bytes: i64) -> String {
+    if bytes < 0 {
+        UNMEASURED.to_owned()
     } else {
-        format!("{megabytes:.0} MB")
+        megabytes(bytes)
+    }
+}
+
+/// What the tasks take together: a dash until Chromium has measured any of them.
+fn total_text(tasks: &[&BrowserTask]) -> String {
+    if tasks.iter().all(|task| task.bytes < 0) {
+        UNMEASURED.to_owned()
+    } else {
+        megabytes(tasks.iter().map(|task| task.bytes.max(0)).sum())
     }
 }
 
@@ -120,12 +134,21 @@ mod tests {
     }
 
     #[test]
-    fn sizes_read_in_megabytes_and_then_gigabytes() {
-        assert_eq!(megabytes(0), "0 MB");
-        assert_eq!(megabytes(-5), "0 MB");
-        assert_eq!(megabytes(150 * 1_048_576), "150 MB");
-        assert_eq!(megabytes(1024 * 1_048_576), "1.0 GB");
-        assert_eq!(megabytes(1536 * 1_048_576), "1.5 GB");
+    fn memory_not_measured_yet_reads_as_a_dash() {
+        assert_eq!(memory_text(-1), "—");
+        assert_eq!(memory_text(150 * 1_048_576), "150 MB");
+    }
+
+    #[test]
+    fn the_total_is_a_dash_until_a_task_is_measured_and_counts_the_measured_after() {
+        let unmeasured = BrowserTask {
+            bytes: -1,
+            ..task(1, "Browser", 0, false)
+        };
+        let measured = task(2, "Tab: Example", 200, true);
+        assert_eq!(total_text(&[]), "—");
+        assert_eq!(total_text(&[&unmeasured]), "—");
+        assert_eq!(total_text(&[&unmeasured, &measured]), "200 MB");
     }
 
     #[test]

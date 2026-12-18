@@ -1,9 +1,9 @@
 use std::sync::mpsc;
 
 use browser_core::{EditCommand, TabId};
-use cef::{CefString, ImplBrowserHost as _, ImplTaskManager as _, TaskInfo, task_manager_get};
+use cef::{CefString, ImplBrowserHost as _, ImplTaskManager as _, TaskInfo};
 
-use super::Engine;
+use super::{Engine, task_watch};
 use crate::{Viewport, devtools::DevToolsPanel};
 
 #[derive(Clone, Debug)]
@@ -11,6 +11,7 @@ pub struct BrowserTask {
     pub id: i64,
     pub title: String,
     pub cpu: f64,
+    /// The memory the task takes, or -1 while Chromium has not measured it.
     pub bytes: i64,
     pub can_end: bool,
 }
@@ -166,44 +167,57 @@ impl Engine {
         }
     }
 
+    /// The memory a tab's page takes, as Chromium's task manager measures it: its process's, which
+    /// the tabs that share the process share. None for a tab with no page, and until the task
+    /// manager has measured it, which takes a moment after it is first asked (`watch_tasks`).
     pub fn tab_memory(&self, id: TabId) -> Option<u64> {
         let browser = self.pages.get(&id)?.browser_id();
-        let manager = task_manager_get()?;
-        let task = manager.task_id_for_browser_id(browser);
-        let mut info = TaskInfo::default();
-        (manager.task_info(task, Some(&mut info)) != 0)
-            .then(|| u64::try_from(info.memory).ok())
-            .flatten()
+        task_watch::read(|manager| {
+            let task = manager.task_id_for_browser_id(browser);
+            let mut info = TaskInfo::default();
+            (manager.task_info(task, Some(&mut info)) != 0).then_some(info.memory)
+        })
+        .flatten()
+        .and_then(task_watch::measured)
+    }
+
+    /// Has Chromium's task manager measure from now on, ahead of a read that is about to come: a
+    /// task's memory is there a moment after the first ask, not at once. It goes on measuring for
+    /// a while after the last read, and stops when nobody asks.
+    pub fn watch_tasks() {
+        task_watch::read(|_| ());
     }
 
     pub fn browser_tasks() -> Vec<BrowserTask> {
-        let Some(manager) = task_manager_get() else {
-            return Vec::new();
-        };
-        let mut ids = vec![0; manager.tasks_count()];
-        if manager.task_ids_list(Some(&mut ids)) == 0 {
-            return Vec::new();
-        }
-        ids.into_iter()
-            .filter_map(|id| {
-                let mut info = TaskInfo::default();
-                (manager.task_info(id, Some(&mut info)) != 0).then(|| BrowserTask {
-                    id,
-                    title: info.title.to_string(),
-                    cpu: info.cpu_usage,
-                    bytes: info.memory,
-                    can_end: info.is_killable != 0,
+        task_watch::read(|manager| {
+            let mut ids = vec![0; manager.tasks_count()];
+            if manager.task_ids_list(Some(&mut ids)) == 0 {
+                return Vec::new();
+            }
+            ids.into_iter()
+                .filter_map(|id| {
+                    let mut info = TaskInfo::default();
+                    (manager.task_info(id, Some(&mut info)) != 0).then(|| BrowserTask {
+                        id,
+                        title: info.title.to_string(),
+                        cpu: info.cpu_usage,
+                        bytes: task_watch::measured(info.memory)
+                            .and_then(|bytes| i64::try_from(bytes).ok())
+                            .unwrap_or(-1),
+                        can_end: info.is_killable != 0,
+                    })
                 })
-            })
-            .collect()
+                .collect()
+        })
+        .unwrap_or_default()
     }
 
     pub fn end_browser_task(id: i64) {
-        if let Some(manager) = task_manager_get() {
+        task_watch::read(|manager| {
             let mut info = TaskInfo::default();
             if manager.task_info(id, Some(&mut info)) != 0 && info.is_killable != 0 {
                 manager.kill_task(id);
             }
-        }
+        });
     }
 }

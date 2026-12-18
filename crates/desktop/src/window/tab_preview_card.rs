@@ -2,7 +2,7 @@ use design_tokens::{Tokens, radius, shadow};
 use gpui::{Div, FontWeight, ObjectFit, Window, div, img, prelude::*, px};
 
 use super::{BrowserWindow, tab_previews::Preview};
-use crate::lively::Palette;
+use crate::{lively::Palette, memory_size::megabytes};
 
 pub(super) fn render(
     browser: &BrowserWindow,
@@ -84,11 +84,8 @@ pub(super) fn render(
         );
     }
     if let Some(memory) = preview.memory {
-        let mem = if memory >= 1_000_000_000 {
-            format!("{:.1} GB", memory as f64 / 1_000_000_000.)
-        } else {
-            format!("{} MB", memory / 1_000_000)
-        };
+        // Counted as the task manager's page counts, so the same tab reads the same on both.
+        let mem = megabytes(i64::try_from(memory).unwrap_or(i64::MAX));
         card = card.child(
             div()
                 .px(px(14.))

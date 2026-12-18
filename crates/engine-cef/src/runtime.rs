@@ -29,6 +29,7 @@ mod session;
 mod shutdown;
 mod split;
 mod startup;
+mod task_watch;
 mod transfer;
 mod web_app;
 

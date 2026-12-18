@@ -3,7 +3,7 @@ use std::time::Duration;
 use engine_cef::Engine;
 use gpui::{Context, Div, Timer, Window, div, prelude::*, px, rgb};
 
-use crate::{lively::Palette, window::BrowserWindow};
+use crate::{lively::Palette, memory_size::megabytes, window::BrowserWindow};
 
 use super::{Popup, body, detail, row, scroll};
 
@@ -41,11 +41,13 @@ pub(super) fn panel(palette: Palette, cx: &Context<BrowserWindow>) -> Div {
         })
         .child(
             scroll("chromium-tasks").children(tasks.into_iter().map(|task| {
-                let usage = format!(
-                    "{:.1}% CPU · {:.0} MB",
-                    task.cpu.max(0.),
-                    task.bytes.max(0) as f64 / 1_048_576.
-                );
+                // Below zero is a memory Chromium has not measured yet.
+                let memory = if task.bytes < 0 {
+                    "—".to_owned()
+                } else {
+                    megabytes(task.bytes)
+                };
+                let usage = format!("{:.1}% CPU · {memory}", task.cpu.max(0.));
                 div()
                     .flex()
                     .items_center()

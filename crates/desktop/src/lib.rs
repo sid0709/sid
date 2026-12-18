@@ -13,6 +13,7 @@ mod icons;
 mod keymap;
 mod lively;
 mod locale;
+mod memory_size;
 mod pages;
 mod panic_log;
 mod private_data;
