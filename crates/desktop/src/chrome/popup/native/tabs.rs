@@ -39,31 +39,21 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
     // beyond it (the workspaces, when there is more than one, and the containers) follows the
     // entries that move a tab elsewhere. Reopening and the recently closed are in the tab bar's
     // menu, and a tab's sound is muted from its speaker.
-    let mut entries = vec![
-        Entry::item(
-            if horizontal {
-                "New Tab to the Right"
-            } else {
-                "New Tab Below"
-            },
-            move |view, window, cx| view.new_tab_after(id, window, cx),
-        ),
-        if paired {
-            Entry::item("Separate Split View", move |view, window, cx| {
-                view.separate_split(id, window, cx)
-            })
+    let mut entries = vec![Entry::item(
+        if horizontal {
+            "New Tab to the Right"
         } else {
-            Entry::item("Add Tab to New Split View", move |view, window, cx| {
-                view.dismiss_popup();
-                view.toggle_popup(Popup::SplitPicker(id), window, cx);
-            })
-            .enabled(!tab.pinned)
+            "New Tab Below"
         },
+        move |view, window, cx| view.new_tab_after(id, window, cx),
+    )];
+    entries.extend(split_entries(id, paired, tab.pinned));
+    entries.push(
         Entry::item("Add Tab to New Group", move |view, window, cx| {
             view.begin_input(Popup::GroupTab(id), "", window, cx)
         })
         .enabled(!tab.pinned),
-    ];
+    );
     if let Some(group) = tab.group.clone() {
         entries.push(Entry::Submenu("Tab Group", group_entries(browser, &group)));
     }
@@ -146,6 +136,29 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
         .enabled(!browser.tabs.related_to_close(id, true).is_empty()),
     ]);
     entries
+}
+
+/// What a tab's menu offers for split views: to start one with the tab, or, when the tab is in
+/// one, to separate its two tabs or to trade the sides they are on.
+fn split_entries(id: TabId, paired: bool, pinned: bool) -> Vec<Entry> {
+    if paired {
+        vec![
+            Entry::item("Separate Split View", move |view, window, cx| {
+                view.separate_split(id, window, cx)
+            }),
+            Entry::item("Swap Split View Sides", move |view, window, cx| {
+                view.swap_split_sides(id, window, cx)
+            }),
+        ]
+    } else {
+        vec![
+            Entry::item("Add Tab to New Split View", move |view, window, cx| {
+                view.dismiss_popup();
+                view.toggle_popup(Popup::SplitPicker(id), window, cx);
+            })
+            .enabled(!pinned),
+        ]
+    }
 }
 
 /// The menu for a tab that is part of a multi-selection: its actions apply to every picked tab.

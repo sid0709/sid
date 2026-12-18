@@ -72,6 +72,11 @@ impl ViewportState {
         }
     }
 
+    /// The two pages traded sides: each keeps the width it had, now on the other side.
+    pub(crate) fn flip_split_ratio(&self) {
+        self.set_split_ratio(1. - self.split_ratio());
+    }
+
     pub(super) fn render_split(
         &self,
         browser: &BrowserWindow,
@@ -153,5 +158,17 @@ mod tests {
         assert_eq!(viewport.split_ratio(), 1. - NARROWEST);
         viewport.set_split_ratio(f32::NAN);
         assert_eq!(viewport.split_ratio(), 1. - NARROWEST);
+    }
+
+    #[test]
+    fn trading_sides_keeps_the_width_of_each_page() {
+        let viewport = ViewportState::default();
+        viewport.flip_split_ratio();
+        assert_eq!(viewport.split_ratio(), 0.5);
+        viewport.set_split_ratio(0.7);
+        viewport.flip_split_ratio();
+        assert!((viewport.split_ratio() - 0.3).abs() < 1e-6);
+        viewport.flip_split_ratio();
+        assert!((viewport.split_ratio() - 0.7).abs() < 1e-6);
     }
 }

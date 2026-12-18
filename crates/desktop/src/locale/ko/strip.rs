@@ -29,6 +29,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "No open tabs match." => "일치하는 열린 탭이 없습니다.",
         "Nothing closed yet." => "아직 닫은 탭이 없습니다.",
         "Nothing closed matches." => "일치하는 닫은 탭이 없습니다.",
+        "Swap Split View Sides" => "분할 화면 좌우 바꾸기",
         _ => return None,
     })
 }

@@ -42,6 +42,20 @@ impl BrowserWindow {
         self.close_popup(window, cx);
     }
 
+    /// The split view the tab is in trades its sides: each page goes to the other side with the
+    /// width it had, and the strip shows the two halves the other way round.
+    pub(crate) fn swap_split_sides(
+        &mut self,
+        id: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.tabs.swap_split(id) {
+            self.viewport.flip_split_ratio();
+        }
+        self.close_popup(window, cx);
+    }
+
     pub(crate) fn open_bookmark_tabs(
         &mut self,
         addresses: Vec<String>,

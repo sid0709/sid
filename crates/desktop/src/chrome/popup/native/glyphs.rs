@@ -14,7 +14,9 @@ pub(super) fn of(title: &str) -> Option<&'static str> {
         "Save and Close Group" | "Saved Groups" => "menu-archive",
         "Move Tab to New Window" => "menu-new-window",
         "Move to Workspace" => "menu-spaces",
-        "Add Tab to New Split View" | "Separate Split View" => "menu-split",
+        "Add Tab to New Split View" | "Separate Split View" | "Swap Split View Sides" => {
+            "menu-split"
+        }
         "Add Tab to Reading List" => "menu-reading",
         "Bookmark All Tabs..." => "menu-bookmark",
         "Close" | "Close Tab" | "Close Group" | "Close Other Tabs" | "Close Tabs to the Right" => {
