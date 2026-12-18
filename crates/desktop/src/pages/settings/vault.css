@@ -1,28 +1,44 @@
-/* The vault's own names, on Sid's design tokens (tokens.css), which hold both themes. */
 body[data-section="memory"] {
-  --v-tertiary: var(--sid-ink-tertiary);
-  --v-placeholder: var(--sid-ink-tertiary);
-  --v-amber: var(--sid-waiting);
-  --v-card-lift: var(--sid-shadow-soft);
-  --v-track: var(--sid-fill-track);
-  --v-track-line: var(--sid-hairline);
-  --v-menu: var(--sid-card);
-  --v-menu-line: var(--sid-hairline);
-  --v-backdrop: var(--sid-scrim);
+  --v-tertiary: #6a6a6a;
+  --v-placeholder: #404040;
+  --v-amber: #9a5b00;
+  --v-badge: 12%;
+  --v-card-lift: 0 1px 2px #0000000f, 0 2px 8px #00000012;
+  --v-button-near: #0000001a;
+  --v-button-far: 30%;
+  --v-track: #f0f0f0;
+  --v-track-line: #dfdfdf;
+  --v-menu: #fafafafa;
+  --v-menu-line: #0000001f;
+  --v-backdrop: #0000002e;
+}
+[data-theme="dark"] body[data-section="memory"] {
+  --v-tertiary: #909098;
+  --v-placeholder: #d3d3d4;
+  --v-amber: #f2b866;
+  --v-badge: 20%;
+  --v-card-lift: 0 1px 2px #00000080, 0 2px 10px #00000059;
+  --v-button-near: #00000066;
+  --v-button-far: 35%;
+  --v-track: #333337;
+  --v-track-line: #3b3b3f;
+  --v-menu: #2c2c30fa;
+  --v-menu-line: #ffffff1f;
+  --v-backdrop: #00000059;
 }
 
 #vault { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 /* A paragraph does not end in a word alone, as the Mac's text does not. */
 #vault, .vc-dialog { text-wrap: pretty; }
-.vc-card { position: relative; border-radius: var(--sid-radius-card); background: var(--card); box-shadow: var(--v-card-lift); overflow: hidden; }
+.vc-card { position: relative; border-radius: 14px; background: var(--card); box-shadow: var(--v-card-lift); overflow: hidden; }
 .vc-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--card-line); pointer-events: none; }
-.vc-divider { height: 1px; margin-left: 18px; background: var(--line); }
+.vc-divider { height: 1px; margin-left: 20px; background: var(--line); }
 
-.vc-pill { display: inline-flex; flex: none; justify-content: center; align-items: center; height: 32px; padding: 0 13px; border: 1px solid var(--sid-hairline-strong); border-radius: var(--sid-radius-pill); background: var(--control); color: var(--ink); font-size: 13px; font-weight: 500; line-height: 16px; white-space: nowrap; }
-.vc-pill:hover:not(:disabled), .vc-pill:active:not(:disabled) { background: var(--hover); }
+.vc-pill { display: inline-flex; flex: none; justify-content: center; align-items: center; height: 32px; padding: 0 13px; border: 1px solid var(--outline); border-radius: 999px; background: var(--control); color: var(--ink); font-size: 13px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.vc-pill:hover:not(:disabled), .vc-pill:active:not(:disabled) { background: var(--wash); border-color: color-mix(in srgb, var(--v-tertiary) 60%, transparent); }
 .vc-pill:disabled { opacity: .45; }
-.vc-pill.vc-primary { padding: 0 14px; border: 0; background: var(--accent-strong); color: var(--on-accent); }
-.vc-pill.vc-primary:hover:not(:disabled) { background: var(--accent-hover); }
+.vc-pill.vc-primary { padding: 0 14px; border: 0; background: var(--accent-strong); color: #fff; box-shadow: 0 1px 2px var(--v-button-near), 0 3px 8px color-mix(in srgb, var(--accent-strong) var(--v-button-far), transparent); }
+.vc-pill.vc-primary:hover:not(:disabled) { background: var(--accent-strong); }
 .vc-pill.vc-primary:active:not(:disabled) { background: color-mix(in srgb, var(--accent-strong) 85%, transparent); }
 .vc-pill.vc-primary:disabled { opacity: 1; background: var(--hover); color: var(--v-tertiary); box-shadow: none; }
 .vc-pill.vc-tall { height: 36px; }
@@ -35,7 +51,10 @@ body[data-section="memory"] {
 .vc-notice-icon { color: var(--v-amber); }
 .vc-notice-text { flex: 1; min-width: 0; margin-right: 16px; font-size: 12px; line-height: 15px; overflow-wrap: anywhere; user-select: text; }
 
-[data-section="memory"] .vc-head { gap: 48px; min-height: 60px; padding: 14px 18px; flex-wrap: nowrap; }
+[data-section="memory"] .vc-head { gap: 48px; min-height: 60px; padding: 14px 20px; flex-wrap: nowrap; }
+.vc-head > .texts strong { font-size: 14px; line-height: 17px; }
+/* 16 pt lines 2 pt apart: a CSS line of 18 spreads that gap above and below it. */
+.vc-head > .texts .detail { margin-top: 2px; margin-bottom: -1px; font-size: 13px; line-height: 18px; }
 .vc-actions { display: flex; flex: none; gap: 8px; }
 
 .vc-activity { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; }
@@ -85,36 +104,36 @@ body[data-section="memory"] {
 .vc-more { color: var(--accent-strong); }
 
 .vc-drop { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
-.vc-drop rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: 15px; fill: none; stroke: var(--accent); stroke-width: 2px; stroke-dasharray: 6px 4px; }
+.vc-drop rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: 13px; fill: none; stroke: var(--accent); stroke-width: 2px; stroke-dasharray: 6px 4px; }
 .vc-dropping .vc-drop { opacity: 1; }
 
-.vc-menu { position: fixed; z-index: 30; display: grid; min-width: 168px; max-width: min(360px, calc(100vw - 16px)); padding: 5px; border-radius: var(--sid-radius-field); background: var(--v-menu); box-shadow: 0 0 0 1px var(--v-menu-line), var(--sid-shadow-pop); color: var(--ink); }
+.vc-menu { position: fixed; z-index: 30; display: grid; min-width: 168px; max-width: min(360px, calc(100vw - 16px)); padding: 5px; border-radius: 12px; background: var(--v-menu); box-shadow: 0 0 0 .5px var(--v-menu-line), 0 10px 30px #0000002e, 0 2px 8px #00000014; color: var(--ink); }
 .vc-choice { display: flex; align-items: center; gap: 20px; height: 24px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; font-size: 13px; text-align: left; white-space: nowrap; }
 .vc-choice > span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-.vc-choice:hover:not(:disabled), .vc-choice:focus-visible, .vc-choice.vc-open { background: var(--sid-fill-track); outline: 0; }
+.vc-choice:hover:not(:disabled), .vc-choice:focus-visible, .vc-choice.vc-open { background: var(--accent-strong); color: #fff; outline: 0; }
 .vc-choice:disabled { color: var(--v-tertiary); opacity: .55; }
 .vc-separator { height: 1px; margin: 5px 10px; background: var(--line); }
 
-.vc-dialog { border: 0; border-radius: var(--sid-radius-sheet); color: var(--ink); background: var(--control); box-shadow: 0 0 0 1px var(--sid-hairline), var(--sid-shadow-sheet); }
+.vc-dialog { border: 0; border-radius: 16px; color: var(--ink); background: var(--control); box-shadow: 0 0 0 1px var(--card-line), 0 24px 60px #00000047; }
 .vc-dialog::backdrop { background: var(--v-backdrop); }
 .vc-dialog:focus-visible { outline: 0; }
 .vc-dialog[open] { display: flex; flex-direction: column; }
 .vc-sheet { gap: 12px; width: min(480px, calc(100vw - 32px)); padding: 16px; }
 .vc-sheet h3 { margin: 0; font-size: 15px; line-height: 19px; font-weight: 600; }
-.vc-field { width: 100%; height: 36px; flex: none; padding: 0 11px; border: 1px solid var(--outline); border-radius: var(--sid-radius-field); background: var(--control); font-size: 13.5px; outline: 0; }
-.vc-field:focus, .vc-field:focus-visible { border-color: var(--accent); box-shadow: inset 0 0 0 .5px var(--accent); outline: 0; }
+.vc-field { width: 100%; height: 36px; flex: none; padding: 0 11px; border: 1px solid var(--outline); border-radius: 12px; background: var(--control); font-size: 13.5px; outline: 0; }
+.vc-field:focus, .vc-field:focus-visible { border-color: var(--accent); box-shadow: inset 0 0 0 .5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); outline: 0; }
 .vc-switch-row { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 16px; }
-.vc-switch { position: relative; flex: none; width: 34px; height: 20px; padding: 0; border: 0; border-radius: var(--sid-radius-pill); background: var(--sid-switch-off); }
-.vc-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--sid-switch-knob); box-shadow: var(--sid-shadow-knob); }
+.vc-switch { position: relative; flex: none; width: 40px; height: 24px; padding: 0; border: 0; border-radius: 12px; background: var(--outline); }
+.vc-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #00000033; }
 .vc-switch[aria-checked="true"] { background: var(--accent-strong); }
-.vc-switch[aria-checked="true"]::after { transform: translateX(14px); }
-.vc-area { width: 100%; height: 160px; flex: none; padding: 5px 10px; resize: none; border: 1px solid var(--outline); border-radius: var(--sid-radius-field); background: var(--control); font-size: 13px; line-height: 16px; outline: 0; }
+.vc-switch[aria-checked="true"]::after { transform: translateX(16px); }
+.vc-area { width: 100%; height: 160px; flex: none; padding: 5px 10px; resize: none; border: 1px solid var(--line); border-radius: 12px; background: var(--control); font-size: 13px; line-height: 16px; outline: 0; }
 .vc-area:focus-visible { outline: 0; }
 .vc-footer { display: flex; justify-content: flex-end; gap: 8px; }
 
 .vc-alert { gap: 16px; width: min(420px, calc(100vw - 32px)); padding: 22px; }
-.vc-badge { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--accent); background: var(--sid-fill-track); }
-.vc-badge.vc-amber { color: var(--sid-waiting); background: var(--sid-waiting-wash); }
+.vc-badge { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) var(--v-badge), transparent); }
+.vc-badge.vc-amber { color: var(--v-amber); background: color-mix(in srgb, var(--v-amber) var(--v-badge), transparent); }
 .vc-words { display: grid; gap: 6px; }
 .vc-words h3 { margin: 0; font-size: 17px; line-height: 20px; font-weight: 700; overflow-wrap: anywhere; }
 [data-section="memory"] .vc-words p { margin: -1px 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }

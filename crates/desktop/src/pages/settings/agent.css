@@ -1,30 +1,33 @@
 /* Settings > You and the Agent, the model list and its question, in the reference app's sizes. */
-:root { --amber: var(--sid-waiting); }
+:root { --amber: #9a5b00; }
+:root[data-theme="dark"] { --amber: #f2b866; }
 
 .agent-settings { display: grid; gap: 16px; }
-.agent-settings .row { position: relative; gap: 48px; padding: 14px 18px; }
+.agent-settings .row { position: relative; gap: 48px; min-height: 60px; padding: 14px 20px; }
 .agent-settings .row + .row { margin-top: 1px; }
 .agent-settings .row + .row,
 .agent-settings .row + [data-row-divider] { box-shadow: none; }
 .agent-settings .row + .row::before,
-.agent-settings .row + [data-row-divider]::before { content: ""; position: absolute; top: -1px; right: 0; left: 18px; height: 1px; background: var(--line); }
+.agent-settings .row + [data-row-divider]::before { content: ""; position: absolute; top: -1px; right: 0; left: 20px; height: 1px; background: var(--line); }
 .agent-settings .row + [data-row-divider] { position: relative; margin-top: 1px; }
+.agent-settings .texts strong { line-height: 17px; }
 /* As the reference breaks the key's status, no word is left alone on its last line. */
 .agent-settings [data-key-detail] { text-wrap: pretty; }
-.agent-settings .texts .detail { margin-top: 2px; }
+.agent-settings .texts .detail { margin: 2px 0 -1px; font-size: 13px; line-height: 18px; }
 .agent-settings .control { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; }
 .agent-settings .popup-row .texts { flex: 0 1 auto; max-width: 336px; }
 .agent-settings .popup-row .control { flex: 1 1 0; min-width: 0; }
 
-.popup-face { display: flex; flex: 1 1 0; align-items: center; justify-content: space-between; gap: 22px; min-width: 110px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--sid-radius-field); background: var(--control); box-shadow: inset 0 0 0 1px var(--outline); color: var(--ink); font-size: 13px; font-weight: 500; text-align: left; }
+.popup-face { display: flex; flex: 1 1 0; align-items: center; justify-content: space-between; gap: 22px; min-width: 110px; height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--control); box-shadow: inset 0 0 0 1px var(--outline); color: var(--ink); font-size: 13.5px; font-weight: 500; text-align: left; }
 .popup-face .popup-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .popup-face svg { margin: 0 -2.5px; color: var(--muted); }
 .popup-face.unset .popup-title { color: var(--muted); }
-.popup-face:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--sid-hairline-strong); }
-.popup-face[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.popup-face:hover:not(:disabled) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tertiary) 60%, transparent); }
+.popup-face[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 6px var(--accent-ring); }
 .popup-face:disabled { opacity: .5; }
 
-.agent-settings .agent-field { width: 220px; height: 36px; padding: 0 12px; font-size: 13px; }
+.agent-settings .agent-field { width: 220px; height: 36px; padding: 0 12px; font-size: 13.5px; }
+.agent-settings .field::placeholder { color: color-mix(in srgb, var(--ink) 85%, transparent); }
 
 .key-card .key-body { gap: 12px; }
 .key-mark { display: grid; place-items: center; width: 16px; height: 16px; }
@@ -36,7 +39,7 @@
 .key-card .key-header { min-height: 36px; }
 .key-card .key-header .segment { gap: 2px; }
 .key-card .segment button:disabled { cursor: default; }
-.key-card .key-entry .field { height: 36px; padding: 0 12px; font-size: 13px; }
+.key-card .key-entry .field { height: 36px; padding: 0 12px; font-size: 13.5px; }
 .key-card .field:disabled { opacity: .5; }
 .key-outcome { font-size: 12px; line-height: 15.5px; color: var(--mint); }
 .key-outcome.refused { color: var(--amber); }
@@ -50,14 +53,16 @@
 .agent-settings .button.primary:disabled { opacity: 1; background: var(--hover); box-shadow: none; color: var(--tertiary); }
 
 /* The model list, as a popover under the choice that opened it. */
-.picker { position: fixed; z-index: 20; display: flex; flex-direction: column; width: 460px; max-height: calc(100vh - 16px); border-radius: var(--sid-radius-field); background: var(--control); box-shadow: 0 0 0 1px var(--sid-hairline), var(--sid-shadow-pop); color: var(--ink); font-size: 13px; line-height: 16px; }
+.picker { position: fixed; z-index: 20; display: flex; flex-direction: column; width: 460px; max-height: calc(100vh - 16px); border-radius: 12px; background: var(--control); box-shadow: 0 0 0 .5px #0000002e, 0 2px 6px #00000014, 0 12px 36px #00000030; color: var(--ink); font-size: 13px; line-height: 16px; }
+[data-theme="dark"] .picker { box-shadow: 0 0 0 .5px #ffffff24, 0 2px 6px #00000066, 0 12px 36px #000000a6; }
 .picker-arrow { position: absolute; top: -9px; left: calc(var(--arrow, 230px) - 10px); width: 20px; height: 9px; background: var(--control); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .picker.above .picker-arrow { top: auto; bottom: -9px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .picker.free .picker-arrow { display: none; }
 .picker-search { display: flex; flex: none; align-items: center; gap: 8px; height: 44px; padding: 10px; color: var(--muted); }
 .picker-search > svg { margin: 0 -.75px; }
 .picker-search input { flex: 1; min-width: 0; border: 0; padding: 0; background: transparent; color: var(--ink); font-size: 13px; outline: 0; }
-.picker-search input::placeholder { color: var(--sid-ink-tertiary); }
+.picker-search input::placeholder { color: #808080; }
+[data-theme="dark"] .picker-search input::placeholder { color: #9f9fa1; }
 .picker-refresh { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; padding: 0; background: transparent; color: var(--muted); }
 .picker-refresh:hover { background: var(--wash); color: var(--ink); }
 .spinner { flex: none; width: 16px; height: 16px; margin: 4px; border: 2px solid var(--outline); border-top-color: var(--muted); border-radius: 50%; animation: picker-spin .8s linear infinite; }
@@ -67,7 +72,7 @@
 .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .check input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .check .box { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: var(--control); box-shadow: inset 0 0 0 1.5px var(--outline); }
-.check .box svg { visibility: hidden; color: var(--on-accent); }
+.check .box svg { visibility: hidden; color: white; }
 .check input:checked + .box { background: var(--accent-strong); box-shadow: none; }
 .check input:checked + .box svg { visibility: visible; }
 .check input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -82,8 +87,10 @@
 .picker-effort button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .picker-list { flex: 0 1 240px; height: 240px; min-height: 86px; overflow: auto; }
 .picker-row { position: relative; display: flex; gap: 16px; height: 43px; padding: 6px 10px 4px 8px; cursor: default; }
-.picker-row + .picker-row::before { content: ""; position: absolute; z-index: 1; top: -1px; right: 0; left: 8px; height: 1px; background: var(--sid-hairline); }
-.picker-row[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.picker-row + .picker-row::before { content: ""; position: absolute; z-index: 1; top: -1px; right: 0; left: 8px; height: 1px; background: #0000001a; }
+[data-theme="dark"] .picker-row + .picker-row::before { background: #ffffff1f; }
+.picker-row[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+[data-theme="dark"] .picker-row[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 16.8%, transparent); }
 .picker-row .row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .picker-row .name,
 .picker-row .id,
@@ -98,7 +105,7 @@
 .picker-row .modalities span[title="video"] { width: 11px; }
 .picker-row .price { max-width: 100%; font-size: 10px; font-weight: 500; line-height: 13px; }
 .picker-row.typed { align-items: center; gap: 6px; height: 24px; padding: 4.5px 10px 3.5px 8px; }
-.picker-row.typed svg { flex: none; margin: -7px -4px; color: var(--sid-link); }
+.picker-row.typed svg { flex: none; margin: -7px -4px; color: #007aff; }
 .picker-row.typed + .picker-row::before { left: 30px; }
 .picker-row.typed span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker-detail { flex: 0 1 280px; height: 280px; min-height: 60px; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; user-select: text; }
@@ -111,9 +118,10 @@
 .picker-detail .tier { color: var(--muted); font-size: 10px; font-weight: 700; line-height: 13px; }
 
 /* The question asked before a key is removed. */
-.alert-veil { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--sid-scrim); }
-.alert { width: 420px; max-width: calc(100% - 32px); padding: 22px; border-radius: var(--sid-radius-sheet); background: var(--control); box-shadow: 0 0 0 1px var(--sid-hairline), var(--sid-shadow-sheet); }
-.alert-badge { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 15.5px; border-radius: 50%; background: var(--sid-waiting-wash); color: var(--sid-waiting); }
+.alert-veil { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #0003; }
+[data-theme="dark"] .alert-veil { background: #0007; }
+.alert { width: 420px; max-width: calc(100% - 32px); padding: 22px; border-radius: 20px; background: var(--control); box-shadow: 0 0 0 .5px #0000001f, 0 18px 48px #00000038; }
+.alert-badge { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 15.5px; border-radius: 50%; background: color-mix(in srgb, var(--amber) 12%, transparent); color: var(--amber); }
 .alert h2 { font-size: 17px; font-weight: 700; line-height: 20px; }
 .alert p { margin-top: 5.5px; color: var(--muted); font-size: 13px; line-height: 18px; }
 .alert-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 21px; }

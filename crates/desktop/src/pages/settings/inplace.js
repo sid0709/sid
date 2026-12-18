@@ -266,10 +266,6 @@
     const style = document.head.querySelector('style');
     const next = doc.head.querySelector('style');
     if (next && style.textContent !== next.textContent) style.textContent = next.textContent;
-    // The title over the list of sections is outside the list, in the language of the screens.
-    const brand = document.querySelector('.brand');
-    const nextBrand = doc.querySelector('.brand');
-    if (brand && nextBrand && brand.textContent !== nextBrand.textContent) brand.textContent = nextBrand.textContent;
     document.title = doc.title;
     document.body.dataset.section = doc.body.dataset.section;
   }

@@ -144,15 +144,15 @@ pub(super) fn page(
     };
     let theme = if snap.is_light() { "light" } else { "dark" };
     let diagnostic_css = include_str!("settings/diagnostics.css");
-    let tokens = include_str!("tokens.css");
     let css = include_str!("settings.css");
     let controls = include_str!("settings/controls.css");
     let find_css = include_str!("settings/find.css");
     let theme_css = include_str!("settings/theme.css");
     let theme_script = crate::locale::script(include_str!("settings/theme.js"));
-    // A colour the person chose stands for the accent, which is otherwise ink, and tints the page.
     let accent = snap.accent.map_or_else(String::new, |color| {
-        format!(r#":root[data-theme]{{--accent:color-mix(in srgb, #{color:06x} 68%, var(--ink));--accent-strong:#{color:06x};--accent-hover:#{color:06x};--on-accent:#fff;--bg:color-mix(in srgb, #{color:06x} 6%, var(--sid-panel));}}"#)
+        format!(r#":root[data-theme="light"]{{--tint-base:#f7f7f7}}
+:root[data-theme="dark"]{{--tint-base:#161618}}
+:root[data-theme]{{--accent:color-mix(in srgb, #{color:06x} 68%, var(--ink));--accent-strong:#{color:06x};--bg:color-mix(in srgb, #{color:06x} 6%, var(--tint-base));}}"#)
     });
     let canvas = theme::canvas(snap)
         .map_or_else(String::new, |canvas| format!(":root{{--canvas:{canvas};}}"));
@@ -202,19 +202,18 @@ pub(super) fn page(
     let html = format!(
         r#"<!doctype html><html lang="{lang}" data-theme="{theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{}</title><style>{tokens}{css}{controls}{agent_css}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}">
-<div class="app"><div class="side"><div class="side-head"><div class="brand">{settings_title}</div><div class="search">{}<input id="find" type="text" placeholder="{search_label}" aria-label="{search_label}" autocomplete="off" spellcheck="false" value="{}"><button class="erase" type="button" aria-label="{clear_label}" hidden>{}</button></div></div>
-<nav class="nav" aria-label="{sections_label}">{nav}</nav></div>
-<main><div class="scroll"><div class="content" id="sections" data-find="{}">{status}{pages}</div><div class="content" id="matches" aria-live="polite" hidden></div></div>
+<title>{}</title><style>{css}{controls}{agent_css}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}">
+<div class="app"><nav class="nav" aria-label="{sections_label}">{nav}</nav>
+<main><div class="search-bar"><div class="search">{}<input id="find" type="text" placeholder="{search_label}" aria-label="{search_label}" autocomplete="off" spellcheck="false" value="{}"><button class="erase" type="button" aria-label="{clear_label}" hidden>{}</button></div></div>
+<div class="scroll"><div class="content" id="sections" data-find="{}">{status}{pages}</div><div class="content" id="matches" aria-live="polite" hidden></div></div>
 </main></div><div id="overlays">{overlays}</div><template id="settings-index">{index}</template><script>{script}</script><script>{find_script}</script><script>{theme_script}</script><script>{inplace_script}</script>{page_scripts}</body></html>"#,
         esc(window_title),
-        icon("search", 15, 2.2),
+        icon("search", 19, 2.0),
         esc(&global_query),
         icon("xmark", 9, 3.2),
         esc(&query("find")),
         path = esc(path),
         lang = crate::locale::html_lang(),
-        settings_title = esc(t("Settings")),
         sections_label = esc(t("Settings sections")),
         search_label = esc(t("Search settings")),
         clear_label = esc(t("Clear the search")),
@@ -347,23 +346,6 @@ mod tests {
             }
         }
         assert_eq!(marked, ["agent", "memory"]);
-    }
-
-    /// The page takes Sid's design tokens before its own style, which names them. Its title and
-    /// search are drawn outside the list of sections, which inplace.js may swap whole.
-    #[test]
-    fn a_page_stands_on_the_design_tokens_with_its_search_outside_the_list() {
-        let html = render("appearance");
-        let style = &html[html.find("<style>").unwrap()..html.find("</style>").unwrap()];
-        let tokens = style.find("--sid-ink:").expect("the design tokens");
-        let names = style
-            .find("--ink: var(--sid-ink)")
-            .expect("Settings' own names");
-        assert!(tokens < names);
-        let nav = &html[html.find(r#"<nav class="nav""#).unwrap()..];
-        let nav = &nav[..nav.find("</nav>").unwrap()];
-        assert!(!nav.contains(r#"id="find""#) && !nav.contains(r#"class="brand""#));
-        assert!(html.find(r#"class="brand""#).unwrap() < html.find(r#"id="find""#).unwrap());
     }
 
     #[test]

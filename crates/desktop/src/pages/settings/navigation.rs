@@ -7,11 +7,13 @@ use super::{esc, icons::icon};
 pub(super) use entries::GROUPS;
 use entries::LIBRARY;
 
-/// The list of sections. The title and the search above it are drawn with the page (settings.rs),
-/// outside the list, which inplace.js swaps when another section is shown.
 pub(super) fn navigation(path: &str) -> (String, Option<&'static Entry>) {
     let t = crate::locale::t;
-    let mut nav = String::new();
+    let mut nav = format!(
+        r#"<div class="brand"><span class="badge">{}</span><strong>{}</strong></div>"#,
+        icon("gear-fill", 20, 0.9),
+        esc(t("Settings"))
+    );
     let mut current = LIBRARY.iter().find(|entry| entry.id == path);
     for (group, entries) in GROUPS {
         write!(nav, r#"<div class="group">{}</div>"#, esc(t(group))).unwrap();
