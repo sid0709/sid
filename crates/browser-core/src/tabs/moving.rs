@@ -146,8 +146,10 @@ impl Tabs {
     }
 
     /// What a drop of these tabs at this place is made of, or None when it is no drop: no tab to
-    /// carry, or a place that is not a tab that stays.
+    /// carry, or a place that is not a tab that stays. A split view is carried whole, and a
+    /// place between its two halves is the place before it or after it, as the drop leans.
     fn drop_of(&self, ids: &[TabId], at: DropAt) -> Option<Placement> {
+        let ids = self.with_split_partners(ids);
         let order = self.strip_order();
         let moving: Vec<TabId> = order
             .iter()
@@ -163,7 +165,17 @@ impl Tabs {
             return None;
         }
         let place = rest.iter().position(|id| *id == at.tab())?;
-        let index = place + usize::from(matches!(at, DropAt::After(_)));
+        let mut index = place + usize::from(matches!(at, DropAt::After(_)));
+        if index > 0
+            && index < rest.len()
+            && self.split_partner(rest[index - 1]) == Some(rest[index])
+        {
+            if matches!(at, DropAt::Before(_)) {
+                index -= 1;
+            } else {
+                index += 1;
+            }
+        }
         let rest_pinned = rest
             .iter()
             .filter(|id| self.pages.iter().any(|tab| tab.id == **id && tab.pinned))

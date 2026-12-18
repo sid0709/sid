@@ -54,7 +54,10 @@ impl Tabs {
             renderer_exit: None,
         };
         match source {
-            Some(index) => self.pages.insert(index + 1, tab),
+            Some(index) => {
+                let at = self.after_split(index);
+                self.pages.insert(at + 1, tab);
+            }
             None => self.pages.push(tab),
         }
         if !background {
