@@ -132,8 +132,9 @@ pub(super) fn workspaces(
                                         )
                                     })),
                             )
-                            .when(index > 0, |row| {
-                                // Its tabs are not lost: they go to Main, which the question says.
+                            .when(browser.profile.can_remove_workspace(index), |row| {
+                                // Its tabs are not lost: they go to another workspace, which the
+                                // question names. The last one is not offered.
                                 row.child(
                                     row_button(("remove-workspace", index), palette)
                                         .child(icon("trash", 13., palette.muted))

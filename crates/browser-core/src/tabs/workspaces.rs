@@ -5,14 +5,13 @@ use std::cmp::Ordering;
 use super::{ClosedEntry, Tabs};
 
 impl Tabs {
-    /// Takes the workspace at `removed` away. Its tabs go to the first workspace, which is always
-    /// there, and each workspace after it moves up one place, in the tabs, in the tab shown in
-    /// each, in the groups that are folded and in the recently closed. A window that showed the
-    /// removed workspace shows the first. The first cannot be removed.
+    /// Takes the workspace at `removed` away. Its tabs go to the first workspace, and each
+    /// workspace after it moves up one place, in the tabs, in the tab shown in each, in the groups
+    /// that are folded and in the recently closed. A window that showed the removed workspace
+    /// shows the first. When the first is the one removed, its tabs go to the one after it, which
+    /// is the first now: the places move up the same way, so that is the one place they all go to.
+    /// That a workspace is left to take its place is for whoever asks (`Profile::remove_workspace`).
     pub fn remove_workspace(&mut self, removed: usize) {
-        if removed == 0 {
-            return;
-        }
         let after = |workspace: usize| match workspace.cmp(&removed) {
             Ordering::Less => workspace,
             Ordering::Equal => 0,
@@ -130,11 +129,34 @@ mod tests {
     }
 
     #[test]
-    fn the_first_workspace_cannot_be_removed() {
+    fn the_first_workspace_can_be_removed_and_its_tabs_join_the_one_that_takes_its_place() {
         let (mut tabs, ids) = four_workspaces();
         tabs.remove_workspace(0);
         let places: Vec<_> = ids.iter().map(|id| workspace_of(&tabs, *id)).collect();
-        assert_eq!(places, [0, 1, 2, 3]);
+        // The first's tab is with the second's, which is the first now, and the rest moved up.
+        assert_eq!(places, [0, 0, 1, 2]);
+    }
+
+    #[test]
+    fn a_window_in_the_first_workspace_shows_the_one_that_took_its_place() {
+        let (mut tabs, ids) = four_workspaces();
+        tabs.switch_workspace(0);
+        tabs.remove_workspace(0);
+        assert_eq!(tabs.workspace(), 0);
+        assert_eq!(
+            tabs.active().unwrap().id,
+            ids[1],
+            "it shows the tab the second one showed"
+        );
+        let shown: Vec<_> = tabs.visible().map(|tab| tab.id).collect();
+        assert_eq!(shown, [ids[0], ids[1]], "with the tab of the one removed");
+
+        // A window on a later one stays on it, which is one place earlier now.
+        let (mut tabs, ids) = four_workspaces();
+        tabs.switch_workspace(2);
+        tabs.remove_workspace(0);
+        assert_eq!(tabs.workspace(), 1);
+        assert_eq!(tabs.active().unwrap().id, ids[2]);
     }
 
     #[test]

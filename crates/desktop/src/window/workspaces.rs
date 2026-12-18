@@ -10,23 +10,22 @@ use crate::{
 };
 
 impl BrowserWindow {
-    /// Asks whether to remove the workspace at `index`, and removes it if the answer is yes. Main,
-    /// which is built in, is never asked about.
+    /// Asks whether to remove the workspace at `index`, and removes it if the answer is yes. Any
+    /// can be removed while there is another, Main too; the last one is never asked about.
     pub(crate) fn ask_remove_workspace(
         &mut self,
         index: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if index == 0 {
+        if !self.profile.can_remove_workspace(index) {
             return;
         }
-        let Some(name) = self.workspace_names().nth(index).map(str::to_owned) else {
-            return;
-        };
-        let main = self.workspace_names().next().unwrap_or_default().to_owned();
-        let title = phrase("Remove the workspace “{}”?", &[&name]);
-        let detail = phrase("Its tabs are not closed: they move to {}.", &[&main]);
+        let names: Vec<String> = self.workspace_names().map(str::to_owned).collect();
+        // The tabs go to the first workspace, or to the one after it when the first is removed.
+        let (name, to) = (&names[index], &names[usize::from(index == 0)]);
+        let title = phrase("Remove the workspace “{}”?", &[name]);
+        let detail = phrase("Its tabs are not closed: they move to {}.", &[to]);
         let answer = window.prompt(
             PromptLevel::Warning,
             &title,
@@ -65,15 +64,16 @@ impl BrowserWindow {
         self.close_popup(window, cx);
     }
 
-    /// Takes the workspace at `index` away: its tabs go to Main, the workspaces after it move up,
-    /// and the window shows Main if it was showing this one.
+    /// Takes the workspace at `index` away: its tabs go to the first, or to the one after it when
+    /// the first is removed, the workspaces after it move up, and the window shows the first if it
+    /// was showing this one.
     pub(crate) fn remove_workspace(
         &mut self,
         index: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if index == 0 || index >= self.profile.workspace_count() {
+        if !self.profile.can_remove_workspace(index) {
             return;
         }
         // The recently closed tabs are the profile's, shared by its windows, so they are moved
@@ -87,9 +87,11 @@ impl BrowserWindow {
 
     /// Brings the tabs in step with the workspaces the profile has now, after another window
     /// changed the list: if it took one away, the tabs of this window follow the ones after it up,
-    /// as that window's did. Whatever else changed, no tab is left in a workspace that is gone.
+    /// as that window's did. `before` is the names this window knew them by, the first's included.
+    /// Whatever else changed, no tab is left in a workspace that is gone.
     pub(super) fn follow_workspaces(&mut self, before: &[String]) {
-        if let Some(index) = removed_workspace(before, &self.profile.workspaces) {
+        let now: Vec<String> = self.workspace_names().map(str::to_owned).collect();
+        if let Some(index) = removed_workspace(before, &now) {
             self.tabs.remove_workspace(index);
             // A name being typed follows its workspace up, or goes with it.
             self.workspace_edit = self
@@ -101,8 +103,8 @@ impl BrowserWindow {
 }
 
 /// The place of the workspace that `before` had and `after` has not, when `after` is `before` less
-/// that one and no more: the workspace's place is its place in the list less Main's, which makes
-/// the first of the list the first workspace after Main.
+/// that one and no more. Both are the names of the workspaces in their order, the first's
+/// included, so that the first's removal is found too: the one after it is named in its place.
 fn removed_workspace(before: &[String], after: &[String]) -> Option<usize> {
     if before.len() != after.len() + 1 {
         return None;
@@ -112,7 +114,7 @@ fn removed_workspace(before: &[String], after: &[String]) -> Option<usize> {
         .zip(after)
         .position(|(old, new)| old != new)
         .unwrap_or(after.len());
-    (before[at + 1..] == after[at..]).then_some(at + 1)
+    (before[at + 1..] == after[at..]).then_some(at)
 }
 
 #[cfg(test)]
@@ -124,34 +126,55 @@ mod tests {
     }
 
     #[test]
-    fn the_workspace_that_is_gone_is_found_by_its_place_after_main() {
-        let before = names(&["Work", "Play", "Read"]);
+    fn the_workspace_that_is_gone_is_found_by_its_place() {
+        let before = names(&["Main", "Work", "Play", "Read"]);
         assert_eq!(
-            removed_workspace(&before, &names(&["Play", "Read"])),
+            removed_workspace(&before, &names(&["Main", "Play", "Read"])),
             Some(1)
         );
         assert_eq!(
-            removed_workspace(&before, &names(&["Work", "Read"])),
+            removed_workspace(&before, &names(&["Main", "Work", "Read"])),
             Some(2)
         );
         assert_eq!(
-            removed_workspace(&before, &names(&["Work", "Play"])),
+            removed_workspace(&before, &names(&["Main", "Work", "Play"])),
             Some(3)
         );
-        assert_eq!(removed_workspace(&names(&["Work"]), &names(&[])), Some(1));
+    }
+
+    #[test]
+    fn the_first_workspace_is_found_when_the_one_after_it_is_named_in_its_place() {
+        // Removing Main: the next is the first now, and has the name of it.
+        let before = names(&["Main", "Work", "Play"]);
+        assert_eq!(
+            removed_workspace(&before, &names(&["Work", "Play"])),
+            Some(0)
+        );
+        assert_eq!(
+            removed_workspace(&names(&["Home", "Work"]), &names(&["Work"])),
+            Some(0)
+        );
     }
 
     #[test]
     fn a_change_that_is_not_one_removal_is_not_taken_for_one() {
-        let before = names(&["Work", "Play"]);
+        let before = names(&["Main", "Work", "Play"]);
         // Nothing changed, one was added, one was renamed, and one was removed while another was
         // renamed.
         assert_eq!(removed_workspace(&before, &before), None);
         assert_eq!(
-            removed_workspace(&before, &names(&["Work", "Play", "Read"])),
+            removed_workspace(&before, &names(&["Main", "Work", "Play", "Read"])),
             None
         );
-        assert_eq!(removed_workspace(&before, &names(&["Work", "Games"])), None);
-        assert_eq!(removed_workspace(&before, &names(&["Games"])), None);
+        assert_eq!(
+            removed_workspace(&before, &names(&["Main", "Work", "Games"])),
+            None
+        );
+        assert_eq!(removed_workspace(&before, &names(&["Main", "Games"])), None);
+        // Main given another name is a rename, not a removal.
+        assert_eq!(
+            removed_workspace(&before, &names(&["Home", "Work", "Play"])),
+            None
+        );
     }
 }

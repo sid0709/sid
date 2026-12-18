@@ -1,16 +1,24 @@
 //! What the person made of the workspaces: their names, their icons, and taking one away.
 //!
-//! The first workspace, Main, is built in and is not in `workspaces`, which lists the ones after
-//! it. Its name, if the person gave it one, is `main_name`. The icon of every workspace, Main's
-//! included, is in `workspace_icons`, by its place in the order: an icon that is empty, or that
-//! the list does not reach, is the workspace's own default.
+//! The first workspace is built in and is not in `workspaces`, which lists the ones after it. It
+//! is Main until the person names it otherwise, which `main_name` keeps. It can be removed too,
+//! when there is another: the one after it takes its place as the first, with its name in
+//! `main_name`. The icon of every workspace, the first's included, is in `workspace_icons`, by its
+//! place in the order: an icon that is empty, or that the list does not reach, is the workspace's
+//! own default.
 
 use super::Profile;
 
 impl Profile {
-    /// How many workspaces there are: Main and the ones after it.
+    /// How many workspaces there are: the first and the ones after it.
     pub fn workspace_count(&self) -> usize {
         1 + self.workspaces.len()
+    }
+
+    /// Whether the workspace at `index` can be removed: any of them can while there is another to
+    /// stay, the first included, and the last one cannot.
+    pub fn can_remove_workspace(&self, index: usize) -> bool {
+        self.workspace_count() > 1 && index < self.workspace_count()
     }
 
     /// The icon the person chose for the workspace at `index`, an emoji or the name of one of
@@ -63,12 +71,17 @@ impl Profile {
     }
 
     /// Takes the workspace at `index` away, with its icon, and moves the icons of the ones after
-    /// it up. Main cannot be removed. Whether a workspace was.
+    /// it up. When it is the first, the one after it is the first now, and its name is Main's.
+    /// Whether a workspace was removed: not the last one, and not one that is not there.
     pub fn remove_workspace(&mut self, index: usize) -> bool {
-        if index == 0 || index > self.workspaces.len() {
+        if !self.can_remove_workspace(index) {
             return false;
         }
-        self.workspaces.remove(index - 1);
+        if index == 0 {
+            self.main_name = self.workspaces.remove(0);
+        } else {
+            self.workspaces.remove(index - 1);
+        }
         if index < self.workspace_icons.len() {
             self.workspace_icons.remove(index);
         }
@@ -161,11 +174,54 @@ mod tests {
     }
 
     #[test]
-    fn main_and_workspaces_that_are_not_there_cannot_be_removed() {
+    fn a_workspace_that_is_not_there_cannot_be_removed_and_neither_can_the_last_one() {
         let mut profile = with_workspaces(&["Work"]);
-        assert!(!profile.remove_workspace(0));
+        assert!(!profile.can_remove_workspace(2));
         assert!(!profile.remove_workspace(2));
         assert_eq!(profile.workspaces, ["Work"]);
+        // Only the built-in first is there: nothing would be left.
+        let mut profile = Profile::default();
+        assert!(!profile.can_remove_workspace(0));
+        assert!(!profile.remove_workspace(0));
+        assert_eq!(profile.workspace_count(), 1);
+    }
+
+    #[test]
+    fn the_first_workspace_can_be_removed_when_there_is_another_and_the_next_takes_its_place() {
+        let mut profile = with_workspaces(&["Work", "Play"]);
+        assert!(profile.rename_workspace(0, "Home"));
+        for (index, icon) in [(0, "🏠"), (1, "💼"), (2, "🎮")] {
+            assert!(profile.set_workspace_icon(index, Some(icon)));
+        }
+        assert!(profile.can_remove_workspace(0));
+        assert!(profile.remove_workspace(0));
+        assert_eq!(
+            profile.main_name, "Work",
+            "the first has the name of the one that took its place, not the name it had"
+        );
+        assert_eq!(profile.workspaces, ["Play"]);
+        assert_eq!(
+            profile.workspace_icons,
+            ["💼", "🎮"],
+            "the icons follow their workspaces"
+        );
+        // Again, down to the last, which stays.
+        assert!(profile.remove_workspace(0));
+        assert_eq!(profile.main_name, "Play");
+        assert!(profile.workspaces.is_empty());
+        assert_eq!(profile.workspace_icons, ["🎮"]);
+        assert!(!profile.remove_workspace(0));
+        assert_eq!(profile.workspace_count(), 1);
+    }
+
+    #[test]
+    fn a_first_workspace_that_took_the_place_can_be_given_its_own_name_again() {
+        let mut profile = with_workspaces(&["Work"]);
+        assert!(profile.remove_workspace(0));
+        assert_eq!(profile.main_name, "Work");
+        // An empty name is the first's way of keeping the name it is born with.
+        assert!(profile.rename_workspace(0, ""));
+        assert!(profile.main_name.is_empty());
     }
 
     #[test]
