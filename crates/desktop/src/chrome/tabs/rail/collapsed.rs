@@ -11,7 +11,7 @@ use design_tokens::{Fills, Tokens, shadow};
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{COLLAPSED_WIDTH, GUTTER, RAIL_PAD, popup::Popup, space_glyph, space_ink},
+    chrome::{COLLAPSED_WIDTH, GUTTER, RAIL_PAD, popup::Popup, space_ink},
     icons::icon,
     lively::Palette,
     locale::t,
@@ -342,14 +342,7 @@ fn workspace_tile(
         .rounded(px(10.))
         .cursor_pointer()
         .hover(move |style| style.bg(fills.ghost))
-        .child(match space_glyph(workspace) {
-            Some(glyph) => icon(glyph, 16., ink).into_any_element(),
-            None => div()
-                .size(px(11.))
-                .rounded_full()
-                .bg(rgb(ink))
-                .into_any_element(),
-        })
+        .child(browser.workspace_mark(workspace).element(16., ink))
         .child(browser.popup_openers.mark(Popup::Workspaces))
         .tooltip(tip(name, palette))
         .on_click(

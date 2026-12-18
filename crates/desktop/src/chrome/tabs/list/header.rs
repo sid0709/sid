@@ -6,7 +6,7 @@ use design_tokens::{Fills, radius, rail};
 use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{popup::Popup, space_glyph, space_ink},
+    chrome::{popup::Popup, space_ink},
     hint::hint,
     icons::icon,
     lively::Palette,
@@ -30,15 +30,10 @@ pub(super) fn space(
             .unwrap_or("Main")
             .to_owned(),
     );
-    let ink = space_ink(workspace, palette.dark);
-    let glyph = match space_glyph(workspace) {
-        Some(glyph) => icon(glyph, 16., ink).into_any_element(),
-        None => div()
-            .size(px(10.))
-            .rounded_full()
-            .bg(rgb(ink))
-            .into_any_element(),
-    };
+    let mark = browser
+        .workspace_mark(workspace)
+        .element(16., space_ink(workspace, palette.dark));
+    let fills = Fills::of(palette.dark);
     div()
         .id("space-row")
         .h(rail::SPACE_HEIGHT)
@@ -50,13 +45,30 @@ pub(super) fn space(
         .pr(px(2.))
         .rounded(rail::ROW_RADIUS)
         .child(
+            // The icon is where a row's icon is, in a column 16 wide; its button is bigger than that.
             div()
-                .w(px(16.))
+                .id("space-icon")
                 .flex_none()
+                .size(px(24.))
+                .mx(px(-4.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(glyph),
+                .rounded(px(7.))
+                .cursor_pointer()
+                .hover(move |style| style.bg(fills.ghost))
+                .child(mark)
+                .child(browser.popup_openers.mark(Popup::WorkspaceIcon(workspace)))
+                .when(browser.popup.is_none(), |button| {
+                    button.tooltip(hint(
+                        t("Change Icon"),
+                        browser.viewport.overlay_cell(),
+                        palette.dark,
+                    ))
+                })
+                .on_click(cx.listener(move |view, _, window, cx| {
+                    view.toggle_popup(Popup::WorkspaceIcon(workspace), window, cx)
+                })),
         )
         .child(
             div()

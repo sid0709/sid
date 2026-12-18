@@ -15,6 +15,7 @@ mod bottom;
 mod collapsed;
 mod flyout;
 mod popups;
+mod spaces;
 #[cfg(test)]
 mod tests;
 mod top;

@@ -1,3 +1,4 @@
+pub(crate) mod command_bar;
 mod context;
 pub(crate) mod folder_dialog;
 mod form;
@@ -6,7 +7,6 @@ pub(crate) mod look;
 mod menus;
 pub(crate) mod native;
 mod openers;
-pub(crate) mod command_bar;
 mod site;
 mod task_manager;
 pub(crate) mod toolbar;
@@ -73,6 +73,8 @@ pub(crate) enum Popup {
     AddWorkspace,
     /// Renames the workspace at this place in the list.
     RenameWorkspace(usize),
+    /// The choice of an icon for the workspace at this place in the list.
+    WorkspaceIcon(usize),
     GroupTab(TabId),
     /// Renames the group the tab is in.
     RenameGroup(TabId),
@@ -125,6 +127,7 @@ impl Popup {
                 | Self::AddFavorite
                 | Self::AddWorkspace
                 | Self::RenameWorkspace(_)
+                | Self::WorkspaceIcon(_)
                 | Self::GroupTab(_)
                 | Self::RenameGroup(_)
         )
@@ -138,6 +141,7 @@ impl Popup {
             Self::Workspaces
                 | Self::AddWorkspace
                 | Self::RenameWorkspace(_)
+                | Self::WorkspaceIcon(_)
                 | Self::TabSearch
                 | Self::CommandBar
         )
@@ -232,6 +236,7 @@ pub(crate) fn panel(
                 Popup::Downloads => toolbar::downloads(browser, palette, cx),
                 Popup::Profile => toolbar::profile(browser, palette, cx),
                 Popup::Workspaces => menus::workspaces(browser, palette, cx),
+                Popup::WorkspaceIcon(index) => menus::workspace_icons(browser, index, palette, cx),
                 Popup::Bookmarks => bookmarks::manager(browser, palette, cx),
                 Popup::History => bookmarks::history(browser, palette, cx),
                 Popup::Folder(index) => bookmarks::folder(browser, index, palette, cx),

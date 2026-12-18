@@ -3,6 +3,7 @@ pub(crate) mod motion;
 pub(crate) mod popup;
 pub(crate) mod rings;
 pub(crate) mod tabs;
+pub(crate) mod workspace_mark;
 
 use std::time::{Duration, Instant};
 
@@ -23,13 +24,6 @@ pub(crate) const RAIL_PAD: f32 = 8.;
 pub(crate) const PRIVATE_BADGE_WIDTH: f32 = 26.;
 /// The workspace that is always there, before the ones a person makes.
 pub(crate) const MAIN_WORKSPACE: &str = "Main";
-/// The glyph and the color each workspace is drawn in, in their order, going round again after
-/// the last. The colors are the inks of the canvas's spaces (`design_tokens::space`).
-const WORKSPACE_STYLES: [(&str, u32); 3] = [
-    ("home", 0x9a6a00),
-    ("code", 0x4a5ba8),
-    ("research", 0x56682a),
-];
 
 /// About how wide `text` is drawn at `size`: Latin letters, digits and punctuation take about .55
 /// of it, Korean and other wide scripts nearly all of it. It is for parts of the chrome whose room
@@ -106,10 +100,6 @@ pub(crate) fn private_badge(kind: WindowProfile, palette: Palette) -> Stateful<D
         .bg(rgb(palette.surface))
         .child(icon(glyph, 12., palette.ink))
         .tooltip(crate::sidebar::composer::tip(help, palette))
-}
-
-pub(crate) fn workspace_style(index: usize) -> (&'static str, u32) {
-    WORKSPACE_STYLES[index % WORKSPACE_STYLES.len()]
 }
 
 pub(crate) fn accent(palette: Palette) -> u32 {

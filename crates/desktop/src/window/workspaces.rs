@@ -4,7 +4,10 @@
 use gpui::{Context, PromptLevel, Window};
 
 use super::BrowserWindow;
-use crate::locale::{phrase, t};
+use crate::{
+    chrome::workspace_mark::Mark,
+    locale::{phrase, t},
+};
 
 impl BrowserWindow {
     /// Asks whether to remove the workspace at `index`, and removes it if the answer is yes. Main,
@@ -39,6 +42,27 @@ impl BrowserWindow {
             }
         })
         .detach();
+    }
+
+    /// What marks the workspace at `index`: the icon the person chose for it, or the one its place
+    /// gives it.
+    pub(crate) fn workspace_mark(&self, index: usize) -> Mark {
+        Mark::of(self.profile.workspace_icon(index), index)
+    }
+
+    /// Gives the workspace at `index` the icon the person chose, or with None the one its place
+    /// gives it, and closes the choice.
+    pub(crate) fn set_workspace_icon(
+        &mut self,
+        index: usize,
+        icon: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.profile.set_workspace_icon(index, icon) {
+            self.save_profile();
+        }
+        self.close_popup(window, cx);
     }
 
     /// Takes the workspace at `index` away: its tabs go to Main, the workspaces after it move up,

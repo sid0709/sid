@@ -16,7 +16,7 @@ use gpui::{
 
 use super::Popup;
 use crate::{
-    chrome::{space_glyph, space_ink},
+    chrome::space_ink,
     icons::{icon, site_icon},
     lively::{self, Palette},
     locale::t,
@@ -294,17 +294,9 @@ fn tile(browser: &BrowserWindow, tile: &Tile, palette: Palette) -> Div {
             },
             None => icon("globe", 16., palette.icon).into_any_element(),
         },
-        Tile::Space(index) => {
-            let ink = space_ink(*index, palette.dark);
-            match space_glyph(*index) {
-                Some(glyph) => icon(glyph, 16., ink).into_any_element(),
-                None => div()
-                    .size(px(11.))
-                    .rounded_full()
-                    .bg(rgb(ink))
-                    .into_any_element(),
-            }
-        }
+        Tile::Space(index) => browser
+            .workspace_mark(*index)
+            .element(16., space_ink(*index, palette.dark)),
     };
     div()
         .flex_none()

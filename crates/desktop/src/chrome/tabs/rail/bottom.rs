@@ -4,12 +4,7 @@
 use design_tokens::{Fills, Tokens, radius, rail, shadow};
 
 use super::*;
-use crate::{
-    app::media::MediaCommand,
-    chrome::{space_glyph, space_ink},
-    hint::hint,
-    sidebar::Pulse,
-};
+use crate::{app::media::MediaCommand, hint::hint, sidebar::Pulse};
 
 /// The agent's button: its mark, what it is for and, as it works, what it does. A press opens the
 /// agent's panel, or sends what is typed in the address to the agent.
@@ -247,8 +242,6 @@ fn foot_button(
 /// The row at the foot, as the canvas draws it: the archive of what was closed at its start, the
 /// spaces in its middle, and the button that makes another space at its end.
 pub(super) fn foot(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
-    let (tokens, fills) = (Tokens::of(palette.dark), Fills::of(palette.dark));
-    let workspace = browser.tabs.workspace();
     div()
         .h(rail::FOOT_HEIGHT)
         .flex_none()
@@ -269,69 +262,7 @@ pub(super) fn foot(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
             ),
         )
         .child(div().flex_1())
-        .child(
-            div()
-                .id("workspace-footer")
-                .min_w_0()
-                .flex()
-                .items_center()
-                .gap(px(2.))
-                .overflow_x_scroll()
-                .children(browser.workspace_names().enumerate().map(|(index, name)| {
-                    let ink = space_ink(index, palette.dark);
-                    let front = index == workspace;
-                    let glyph = match space_glyph(index) {
-                        Some(glyph) => icon(glyph, 16., if front { ink } else { palette.icon })
-                            .into_any_element(),
-                        None => div()
-                            .size(px(11.))
-                            .rounded_full()
-                            .bg(rgb(ink))
-                            .into_any_element(),
-                    };
-                    let name = SharedString::from(name.to_owned());
-                    div()
-                        .id(("workspace-footer-button", index))
-                        .flex_none()
-                        .size(rail::FOOT_BUTTON)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(rail::FOOT_RADIUS)
-                        .cursor_pointer()
-                        .when(front, |button| {
-                            button.bg(tokens.card).shadow(shadow(tokens.row_edge))
-                        })
-                        .when(!front, |button| {
-                            button.hover(move |style| style.bg(fills.ghost))
-                        })
-                        .drag_over::<DraggedTab>(move |style, _, _, _| {
-                            style.border_1().border_color(rgb(ink))
-                        })
-                        .child(glyph)
-                        .when(browser.popup.is_none(), |button| {
-                            button.tooltip(hint(
-                                name.clone(),
-                                browser.viewport.overlay_cell(),
-                                palette.dark,
-                            ))
-                        })
-                        .on_click(cx.listener(move |view, _, window, cx| {
-                            view.switch_workspace(index, window, cx)
-                        }))
-                        .on_drop(cx.listener(move |view, dragged: &DraggedTab, window, cx| {
-                            // The tabs dragged are this one, or the picked ones when it is one of them.
-                            view.tab_drop_taken();
-                            let mut moved = false;
-                            for id in view.tabs.targets(dragged.0) {
-                                moved |= view.tabs.move_to_workspace(id, index);
-                            }
-                            if moved {
-                                view.selection_changed(window, cx);
-                            }
-                        }))
-                })),
-        )
+        .child(spaces::group(browser, palette, cx))
         .child(div().flex_1())
         .child(
             foot_button(

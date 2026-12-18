@@ -2,10 +2,10 @@
 //! showing its name.
 
 use design_tokens::{Fills, Tokens, shadow, strip};
-use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
+use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
 
 use crate::{
-    chrome::{plain, popup::Popup, space_glyph, space_ink, tabs::DraggedTab},
+    chrome::{plain, popup::Popup, space_ink, tabs::DraggedTab, workspace_mark::Mark},
     icons::icon,
     lively::Palette,
     window::BrowserWindow,
@@ -85,18 +85,17 @@ pub(super) fn group(
                 view.show_context(Popup::Workspaces, event.position, window, cx);
             }),
         )
-        .children(
-            browser
-                .workspace_names()
-                .enumerate()
-                .map(|(index, name)| chip(index, name, index == front, names, palette, cx)),
-        )
+        .children(browser.workspace_names().enumerate().map(|(index, name)| {
+            let mark = browser.workspace_mark(index);
+            chip(index, name, mark, index == front, names, palette, cx)
+        }))
         .child(add(browser, palette, cx))
 }
 
 fn chip(
     index: usize,
     name: &str,
+    mark: Mark,
     front: bool,
     names: bool,
     palette: Palette,
@@ -104,17 +103,7 @@ fn chip(
 ) -> Stateful<Div> {
     let (fills, tokens) = (Fills::of(palette.dark), Tokens::of(palette.dark));
     let ink = space_ink(index, palette.dark);
-    let glyph = match space_glyph(index) {
-        Some(glyph) => {
-            icon(glyph, 16., if front { ink } else { plain(tokens.ink_icon) }).into_any_element()
-        }
-        None => div()
-            .flex_none()
-            .size(px(10.))
-            .rounded_full()
-            .bg(rgb(if front { ink } else { plain(tokens.ink_icon) }))
-            .into_any_element(),
-    };
+    let glyph = mark.element(16., if front { ink } else { plain(tokens.ink_icon) });
     div()
         .id(("workspace", index))
         .flex_none()
