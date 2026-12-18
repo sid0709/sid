@@ -132,6 +132,32 @@ impl BrowserWindow {
         self.show_context(popup, position, window, cx);
     }
 
+    /// Opens the menu of a tab from the row "Tab" of the browser menu, which goes. The menu hangs
+    /// from the ⋮ button, its right edge at the button's, where the browser menu hung: a menu
+    /// that opens from a row has no pointer of its own to stand at, and the pointer is on a row
+    /// of the menu that has just gone.
+    pub(crate) fn show_tab_menu_from_browser_menu(
+        &mut self,
+        id: browser_core::TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let pointer =
+            super::screen::pointer_in_window(window).unwrap_or_else(|| window.mouse_position());
+        let anchor = self
+            .popup_openers
+            .bounds_at(Popup::More, pointer)
+            .map(|button| {
+                gpui::point(
+                    button.right() - gpui::px(design_tokens::popup::MENU_WIDTH),
+                    button.bottom() + gpui::px(design_tokens::popup::GAP),
+                )
+            });
+        self.dismiss_popup();
+        cx.notify();
+        self.show_context(Popup::Tab(id), anchor.unwrap_or(pointer), window, cx);
+    }
+
     pub(crate) fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
         // A page menu that is closed without an extension's entry having run leaves nothing

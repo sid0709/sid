@@ -33,7 +33,6 @@ pub(crate) enum Popup {
     ReadingList,
     /// The tabs with media, to play, pause or go to.
     Media,
-    TranslateLanguages,
     SplitPicker(TabId),
     Page,
     Share,
@@ -104,7 +103,6 @@ impl Popup {
                 | Self::Downloads
                 | Self::ReadingList
                 | Self::Media
-                | Self::TranslateLanguages
                 | Self::SplitPicker(_)
         )
     }
@@ -179,7 +177,6 @@ pub(crate) fn panel(
             Popup::More => toolbar::browser_menu(browser, palette, cx),
             Popup::ReadingList => toolbar::reading_list(browser, palette, cx),
             Popup::Media => toolbar::media(browser, palette, cx),
-            Popup::TranslateLanguages => toolbar::language_picker(palette, cx),
             Popup::SplitPicker(id) => toolbar::split_picker(browser, id, palette, cx),
             Popup::Page
             | Popup::Share

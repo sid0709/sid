@@ -257,7 +257,7 @@ pub(super) fn theme_row(
 }
 
 /// What can be done with the tab in front: bookmark it, pin it, put it beside another, open the
-/// menu of its tab, copy its address.
+/// menu of its tab.
 pub(super) fn tab_rows(
     browser: &BrowserWindow,
     palette: Palette,
@@ -339,22 +339,12 @@ pub(super) fn tab_rows(
                 actionable(menu_row("tab", "menu-tab", "Tab", palette), palette)
                     .child(chevron(palette))
                     .on_click(super::listen(cx, move |view, _, window, cx| {
-                        // The menu the tab's right click opens, where the pointer is: on macOS a
-                        // menu of the system's, which no window's edge cuts off.
-                        view.show_context_at_pointer(Popup::Tab(id), window, cx)
+                        // The menu the tab's right click opens, hung from the ⋮ button where this
+                        // menu hung: a menu that opens from a row has no pointer to stand at.
+                        view.show_tab_menu_from_browser_menu(id, window, cx)
                     })),
             )
         })
-        .child(usable_when(
-            menu_row("copy-link", "menu-link", "Copy link", palette)
-                .child(hint(keys("⇧⌘C", "Ctrl+Shift+C"), palette)),
-            on_page,
-            palette,
-            super::listen(cx, |view, _, window, cx| {
-                view.copy_address(cx);
-                view.close_popup(window, cx);
-            }),
-        ))
 }
 
 /// What the page offers that is of the page: find in it, translate it, print it.
@@ -400,20 +390,6 @@ pub(super) fn page_tools(
                 } else {
                     view.translate_page(code, window, cx);
                 }
-            }),
-        ))
-        .child(usable_when(
-            menu_row(
-                "translate-other",
-                "menu-globe",
-                "Translate to another language…",
-                palette,
-            )
-            .child(chevron(palette)),
-            enabled,
-            palette,
-            super::listen(cx, |view, _, window, cx| {
-                view.toggle_popup(Popup::TranslateLanguages, window, cx);
             }),
         ))
         .child(usable_when(

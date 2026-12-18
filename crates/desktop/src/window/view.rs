@@ -13,9 +13,11 @@ use super::{BrowserWindow, rail_peek::flyout_shown};
 
 mod banner;
 mod keys;
+mod overlay;
 mod widths;
 
 use banner::{debugging_banner, with_debugging_banner};
+pub(super) use overlay::page_overlay;
 use widths::Widths;
 
 impl Render for BrowserWindow {
@@ -430,65 +432,4 @@ impl BrowserWindow {
             })
             .child(surface)
     }
-}
-
-pub(super) fn page_overlay(
-    browser: &BrowserWindow,
-    popup: popup::Popup,
-    width: f32,
-    height: f32,
-    palette: crate::lively::Palette,
-    window: &Window,
-    cx: &Context<BrowserWindow>,
-) -> impl IntoElement {
-    // The search of tabs hangs from the button that opens it, 384 wide and as tall as the canvas
-    // gives it; the other panels are 280 wide.
-    let tabs = popup == popup::Popup::TabSearch;
-    let menu_width = if tabs {
-        (width - 16.).clamp(1., design_tokens::popup::WIDE_WIDTH)
-    } else if popup.drawn_by_window() {
-        // The context menus of the tabs are 240 wide, as the canvas draws them.
-        (width - 16.).clamp(1., design_tokens::popup::MENU_WIDTH)
-    } else {
-        (width - 16.).clamp(1., 280.)
-    };
-    let (x, y) = browser
-        .popup_anchor
-        .map_or((width - menu_width - 8., 94.), |point| {
-            (point.x.to_f64() as f32, point.y.to_f64() as f32)
-        });
-    let left = x.clamp(8., (width - menu_width - 8.).max(8.));
-    let top = if popup.at_pointer() || tabs {
-        y
-    } else {
-        y + 24.
-    };
-    let top = top.clamp(
-        4.,
-        (height - if popup.at_pointer() { 370. } else { 300. }).max(4.),
-    );
-    let room = (height - top - 8.).max(30.);
-    let room = if tabs {
-        room.min(design_tokens::popup::TABS_MAX_HEIGHT)
-    } else {
-        room
-    };
-    div()
-        .id("page-menu-overlay")
-        .absolute()
-        .top(px(top))
-        .left(px(left))
-        .w(px(menu_width))
-        .child(popup::look::lifted(
-            popup,
-            palette,
-            Some(room),
-            [
-                browser
-                    .viewport
-                    .capture_overlay(popup::corner(popup) as i32)
-                    .into_any_element(),
-                popup::panel(browser, popup, palette, Some(window), cx).into_any_element(),
-            ],
-        ))
 }

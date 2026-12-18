@@ -25,43 +25,6 @@ fn panel(title: &'static str, palette: Palette, cx: &Context<BrowserWindow>) -> 
     )
 }
 
-pub(in crate::chrome::popup) fn language_picker(
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Div {
-    panel("Translate to", palette, cx)
-        .child(
-            div()
-                .px(px(9.))
-                .text_color(rgb(palette.muted))
-                .child("Page text is sent to Google Translate."),
-        )
-        .children(
-            browser_core::TRANSLATION_LANGUAGES
-                .iter()
-                .map(|&(code, label)| {
-                    let code = match code {
-                        "he" => "iw",
-                        "jv" => "jw",
-                        "fil" => "tl",
-                        code => code,
-                    };
-                    actionable(
-                        menu_row(
-                            gpui::SharedString::from(format!("translation-language-{code}")),
-                            "globe",
-                            label,
-                            palette,
-                        ),
-                        palette,
-                    )
-                    .on_click(super::listen(cx, move |view, _, window, cx| {
-                        view.translate_page(code, window, cx)
-                    }))
-                }),
-        )
-}
-
 pub(in crate::chrome::popup) fn split_picker(
     browser: &BrowserWindow,
     current: TabId,

@@ -252,6 +252,8 @@ pub(super) fn render(
                     button.bg(fills.ghost)
                 })
                 .child(icon("menu-dots", 18., palette.icon))
+                // Where the button is, for what opens from a row of its menu to hang from it.
+                .child(browser.popup_openers.mark(Popup::More))
                 .on_click(
                     cx.listener(|view, _, window, cx| view.toggle_popup(Popup::More, window, cx)),
                 ),

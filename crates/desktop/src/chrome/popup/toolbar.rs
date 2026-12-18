@@ -17,7 +17,7 @@ pub(crate) use avatar::{profile_avatar, ringed};
 pub(super) use downloads::downloads;
 pub(crate) use extensions::can_pin;
 pub(super) use extensions::extensions;
-pub(super) use extras::{language_picker, media, reading_list, split_picker};
+pub(super) use extras::{media, reading_list, split_picker};
 pub(super) use menu::browser_menu;
 #[cfg(target_os = "macos")]
 pub(crate) use panel::MenuPanels;
