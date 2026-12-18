@@ -10,7 +10,7 @@ use gpui::{
 use super::{
     Look,
     choices::{Choice, Open, chips, menu},
-    forms::field,
+    forms::{field, primary_button, sheet},
     parts::{Press, button, row, switch},
 };
 use crate::{
@@ -252,4 +252,42 @@ pub(super) fn set_and_close(
             view.close_settings_sheet(window, cx);
         }
     }))
+}
+
+/// Choices (value, name) for a menu, each name said in the language of Sid's screens.
+pub(super) fn named(choices: &[(&'static str, &'static str)]) -> Vec<(&'static str, SharedString)> {
+    choices
+        .iter()
+        .map(|&(value, name)| (value, t(name).into()))
+        .collect()
+}
+
+/// The sheet that asks before a change that cannot be taken back, as the page's does: titled
+/// with what the button says, then the question, Cancel, and the button that sends `key` with
+/// `value`.
+pub(super) fn confirm_sheet(
+    look: &Look,
+    cx: &Context<BrowserWindow>,
+    (key, value): (&'static str, &'static str),
+    (label, question): (&'static str, &'static str),
+) -> AnyElement {
+    let (tk, medium) = (look.tk, look.medium);
+    let actions = vec![
+        button(tk, medium, "sheet-cancel", t("Cancel"), close_sheet(cx)).into_any_element(),
+        primary_button(
+            tk,
+            medium,
+            "sheet-confirm",
+            t(label),
+            set_and_close(cx, key, value),
+        )
+        .into_any_element(),
+    ];
+    sheet(
+        tk,
+        (t(label).into(), Some(t(question).into())),
+        Vec::new(),
+        actions,
+    )
+    .into_any_element()
 }

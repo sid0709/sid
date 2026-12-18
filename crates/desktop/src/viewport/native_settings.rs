@@ -16,6 +16,7 @@ mod limits;
 mod parts;
 mod performance;
 mod side;
+mod start_page;
 mod startup;
 mod system;
 #[cfg(test)]
@@ -41,6 +42,7 @@ use crate::{
 pub(crate) enum Section {
     DefaultBrowser,
     OnStartup,
+    StartPage,
     Performance,
     Downloads,
     Languages,
@@ -61,6 +63,7 @@ impl Section {
         match url.path.as_str() {
             "defaultBrowser" => Some(Self::DefaultBrowser),
             "onStartup" | "startup" => Some(Self::OnStartup),
+            "start-page" | "tabs" => Some(Self::StartPage),
             "performance" => Some(Self::Performance),
             "downloads" => Some(Self::Downloads),
             "languages" => Some(Self::Languages),
@@ -75,6 +78,7 @@ impl Section {
         match self {
             Self::DefaultBrowser => "defaultBrowser",
             Self::OnStartup => "onStartup",
+            Self::StartPage => "start-page",
             Self::Performance => "performance",
             Self::Downloads => "downloads",
             Self::Languages => "languages",
@@ -129,6 +133,7 @@ pub(super) fn render(
         let body = match section {
             Section::DefaultBrowser => system::default_browser(snap, &look, cx),
             Section::OnStartup => startup::render(snap, &look, cx),
+            Section::StartPage => start_page::render(snap, &look, cx),
             Section::Performance => performance::render(snap, &look, cx),
             Section::Downloads => downloads::render(snap, &look, cx),
             Section::Languages => languages::render(snap, &look, cx),
@@ -138,6 +143,7 @@ pub(super) fn render(
         let sheet = match section {
             Section::Performance => performance::sheet(snap, &look, cx),
             Section::Languages => languages::sheet(snap, &look, cx),
+            Section::StartPage => start_page::sheet(&look, cx),
             _ => None,
         };
         (snap.status.clone(), body, sheet)

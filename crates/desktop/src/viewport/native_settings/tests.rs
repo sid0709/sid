@@ -180,6 +180,7 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
     for section in [
         Section::DefaultBrowser,
         Section::OnStartup,
+        Section::StartPage,
         Section::Performance,
         Section::Downloads,
         Section::Languages,

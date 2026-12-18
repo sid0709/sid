@@ -11,7 +11,7 @@ use super::{
     forms::{icon_button, primary_button, sheet as sheet_over},
     parts::{button, card, row},
     wire::{
-        button_row, close_sheet, form_field, form_row, menu_for, open_sheet, send_form, set,
+        button_row, close_sheet, form_field, form_row, menu_for, named, open_sheet, send_form, set,
         set_and_close, switch_row,
     },
 };
@@ -23,14 +23,6 @@ use crate::{
 
 /// The sheet that adds a language you read.
 const ADD_LANGUAGE: &str = "language-add";
-
-/// A menu of the languages `languages`, by code, each said in the language of Sid's screens.
-fn named(languages: &[(&'static str, &'static str)]) -> Vec<(&'static str, SharedString)> {
-    languages
-        .iter()
-        .map(|&(code, name)| (code, t(name).into()))
-        .collect()
-}
 
 pub(super) fn render(
     snap: &PageSnapshot,
