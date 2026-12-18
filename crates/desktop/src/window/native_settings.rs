@@ -1,7 +1,6 @@
 //! Settings drawn in GPUI (`viewport::native_settings`) in a window: which section the window draws
 //! over the page of Settings, the changes it makes, and going to another section.
 
-use browser_core::NavigationCommand;
 use gpui::{Context, SharedString, Window};
 
 use super::BrowserWindow;
@@ -78,7 +77,10 @@ impl BrowserWindow {
     }
 
     /// Goes to a section of Settings from the list, as the page's links do: what the window draws
-    /// follows the address.
+    /// follows the address. A tab opened on a section drawn here (restored with the session, or
+    /// opened straight to it) has never shown its page, so it has none to load the address in: the
+    /// address then moves on the tab itself, as `open_url` does for any tab without a page, and a
+    /// section the page draws gets its page when it is shown.
     pub(crate) fn open_settings_section(
         &mut self,
         address: &str,
@@ -88,9 +90,7 @@ impl BrowserWindow {
         self.settings_search
             .update(cx, |input, cx| input.set_text("", cx));
         self.forget_settings_fields();
-        self.command(NavigationCommand::Load(address.to_owned()));
-        window.focus(&self.page_focus);
-        cx.notify();
+        self.open_url(address.to_owned(), false, window, cx);
     }
 
     /// Return in the search over the list of sections: the first section it found.
