@@ -50,34 +50,24 @@ impl BrowserWindow {
                 }
                 Event::ResearchPreload(pages) => {
                     for (tab, address) in pages {
-                        self.preload_link(tab, &address, window);
+                        self.prepare_research_page(tab, &address, window);
                     }
                 }
-                Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply),
+                Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply, cx),
                 event => self.hear(event, full, window, cx),
             }
         }
     }
 
     /// What the run said, as a change of the chat's mission shown in both views. A finished run
-    /// is noted in the profile's record and then lets go of its pages.
+    /// then lets go of its pages.
     fn hear(&mut self, event: Event, full: bool, window: &mut Window, cx: &mut Context<Self>) {
         let finished = matches!(event, Event::Finished(_));
-        if let Event::Finished(result) = &event
-            && let Some(run) = &self.sidebar.run
-        {
-            let outcome = if result.is_ok() {
-                browser_core::RunOutcome::Completed
-            } else {
-                browser_core::RunOutcome::Failed
-            };
-            self.record_agent_run(full, outcome, run.elapsed());
-        }
         // The run's tab as its last look saw it: Full Agent's mission card shows it, and nothing
         // records it.
         if let Event::Preview(image) = event {
             if full {
-                self.show_preview_in_full_agent(image, cx);
+                self.keep_full_preview(image);
             }
             return;
         }
@@ -97,6 +87,7 @@ impl BrowserWindow {
             ),
         }
         if finished {
+            self.remember_after_run(cx);
             self.sidebar.cleanup(&mut self.engine, &mut self.tabs);
             if full {
                 self.focus_full_prompt(window, cx);
@@ -161,6 +152,14 @@ impl BrowserWindow {
                 }
             }
             Change::Resumed => sidebar.told(),
+            Change::Remembered { memories } => sidebar.append(Entry::Remembered(memories.clone())),
+            Change::Forgotten { memory } => sidebar.forgotten(memory),
+            Change::TakenOver => sidebar.append(Entry::Activity(
+                t("You have the tab. Sid waits until you give it back.").into(),
+            )),
+            Change::GivenBack => {
+                sidebar.append(Entry::Activity(t("You gave the tab back to Sid.").into()));
+            }
             Change::Offered { proposals } => sidebar.add_offer(proposals.clone()),
             Change::Kept { offer, kept } => sidebar.offer_kept(offer, *kept),
             Change::Fact { question } => sidebar.add_fact(question.clone()),

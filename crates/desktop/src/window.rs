@@ -16,11 +16,14 @@ pub(crate) mod context_tabs;
 mod crash_restore;
 mod default_browser;
 mod devtools;
-mod diary;
 pub(crate) mod downloads;
 mod engine;
+mod extension_settings;
+mod extension_windows;
 pub(crate) mod extensions;
 mod favicons;
+mod keeper;
+mod poll_pace;
 mod find;
 mod history_text;
 mod lasso;
@@ -115,6 +118,11 @@ use crate::{
 };
 
 pub(crate) struct BrowserWindow {
+    /// The browser view, kept between frames while only its rings turn (docs/ui-cpu.md, step 4).
+    browser_part: Entity<agent_home::part::Part<BrowserWindow>>,
+    /// The places of the rings that turn in the browser view, and the layer over it that draws them.
+    rings: crate::chrome::rings::Rings,
+    motion: Entity<crate::chrome::rings::Motion>,
     pub(crate) address: Entity<AddressBar>,
     pub(crate) home_search: Entity<AddressBar>,
     pub(crate) popup_input: Entity<AddressBar>,
@@ -203,16 +211,19 @@ pub(crate) struct BrowserWindow {
     pub(crate) annotations: annotations::AnnotationState,
     /// Set when this window is a web app's: a site in a window of its own, with no tabs or toolbar.
     pub(crate) web_app: Option<web_app::WebAppMode>,
-    /// The chat of the panel the Full Agent shows as its mission, by its number: a mission is a
-    /// chat of the panel with a view of its own, not a run of its own (`sidebar/full_view.rs`).
-    pub(crate) full_mission: Option<u64>,
+    /// The chats of the panel the Full Agent shows as its missions: a mission is a chat of the
+    /// panel with a view of its own, not a run of its own (`sidebar/full_view.rs`).
+    pub(crate) full: crate::sidebar::FullMissions,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,
     closing: bool,
-    google_sign_in: Option<settings::GoogleSignIn>,
     /// A Google sign-in for the Sid account, running in a tab of this window.
     account_google: Option<settings::AccountGoogle>,
+    /// Settings > Connected Apps: the check of the sign-ins under way, and a sign-in tab it watches.
+    connections: settings::Connections,
+    /// A server's sign-in, running in a tab of this window.
+    mcp_sign_in: Option<settings::McpSignIn>,
     /// The picture of the account a sign-in used, on its way to the profile.
     account_picture: account_picture::AccountPicture,
     /// A sign-in this window asked for: once it is done, the window asks, as Chrome does, whether to turn on sync.

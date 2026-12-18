@@ -6,10 +6,13 @@ mod agent;
 mod agent_files;
 mod aliases;
 mod chrome_along;
+mod chrome_extension_data;
 mod synced_extensions;
 mod command_line;
+mod connections;
 mod folders;
 mod ip_protection;
+mod mcp_sign_in;
 mod operations;
 mod prompts;
 mod services;
@@ -22,6 +25,8 @@ mod web_risk;
 pub(super) use aliases::AliasSession;
 pub(crate) use aliases::View as AliasView;
 pub(super) use account_google::AccountGoogle;
+pub(super) use connections::Connections;
+pub(super) use mcp_sign_in::McpSignIn;
 pub(super) use services::GoogleSignIn;
 pub(super) use vault::VaultWatch;
 mod private_data;
@@ -118,6 +123,7 @@ impl BrowserWindow {
         #[cfg(unix)]
         self.internal_pages
             .set_control(crate::app::control::view(cx));
+        self.internal_pages.set_folder(self.keeping_folder());
     }
 
     pub(crate) fn apply_internal_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {

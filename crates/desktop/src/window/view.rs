@@ -1,22 +1,27 @@
-use browser_core::NavigationCommand;
-use gpui::{Context, Div, ExternalPaths, Render, Window, div, prelude::*, px, rgb};
+use agent_home::part::Part;
+use gpui::{
+    AnyElement, Context, Div, ExternalPaths, Render, StyleRefinement, Window, div, prelude::*, px,
+    rgb,
+};
 
 use crate::{
-    address_bar::{NextSuggestion, PreviousSuggestion},
-    chrome::{self, GUTTER, RailMode, bookmarks, popup, tabs, tabs::DraggedTab},
-    keymap::*,
+    chrome::{self, GUTTER, RailMode, bookmarks, popup, rings, tabs, tabs::DraggedTab},
     toolbar,
 };
 
 use super::{BrowserWindow, rail_peek::flyout_shown};
 
 mod banner;
+mod keys;
 
 use banner::{debugging_banner, with_debugging_banner};
 
 impl Render for BrowserWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        self.publish_internal_pages(cx);
+        // At most twice a second; one put off is taken by the window's tick (`pages/mod.rs`).
+        if self.internal_pages.render_takes_snapshot() {
+            self.publish_internal_pages(cx);
+        }
         // The window shows something other than the browser: a toolbar menu's panel goes.
         #[cfg(target_os = "macos")]
         if self.private_lock.locked()
@@ -35,13 +40,39 @@ impl Render for BrowserWindow {
         if self.full_agent
             && let Some(agent) = &self.agent
         {
-            return with_debugging_banner(agent.clone());
+            // Files dropped on Full Agent open in tabs, as on the browser's own parts, and the browser shows them.
+            let agent = div()
+                .size_full()
+                .on_drop(cx.listener(|view, files: &ExternalPaths, window, cx| {
+                    view.open_dropped_files(files.paths(), window, cx)
+                }))
+                .child(agent.clone());
+            return with_debugging_banner(agent);
         }
         if self.tab_overview.is_open() {
             return with_debugging_banner(self.tab_overview_view(window, cx));
         }
-        self.browser_view(window, cx).into_any_element()
+        // The browser view is a part kept from the frame before while only its rings turn; they are drawn over it.
+        div()
+            .relative()
+            .size_full()
+            .child(Part::view(
+                &self.browser_part,
+                StyleRefinement::default().size_full(),
+            ))
+            .child(self.motion.clone())
+            .into_any_element()
     }
+}
+
+/// Draws the browser view, its rings put in places for the motion layer (`chrome/rings.rs`).
+pub(super) fn draw_browser(
+    browser: &mut BrowserWindow,
+    window: &mut Window,
+    cx: &mut Context<BrowserWindow>,
+) -> AnyElement {
+    let rings = browser.rings.clone();
+    rings.drawing(|| browser.browser_view(window, cx).into_any_element())
 }
 
 impl BrowserWindow {
@@ -231,7 +262,8 @@ impl BrowserWindow {
             root.child(gpui::deferred(preview).with_priority(2))
         })
         .when(flyout, |root| {
-            root.child(gpui::deferred(tabs::flyout(self, palette, cx)).with_priority(1))
+            let flyout = rings::in_layer(1, || tabs::flyout(self, palette, cx));
+            root.child(gpui::deferred(flyout).with_priority(1))
         })
         .child(super::tab_transfer::tear_off_listener(cx.weak_entity()))
         .child(self.layout_follower(cx))
@@ -342,107 +374,6 @@ impl BrowserWindow {
                     .child(self.viewport.render(self, page_width, palette, window, cx))
                     .children(self.link_preview_modal(palette, cx)),
             )
-    }
-}
-
-impl BrowserWindow {
-    pub(super) fn key_handlers(&self, cx: &Context<Self>) -> Div {
-        div()
-            .key_context("Browser")
-            .on_action(cx.listener(|view, _: &Back, _, _| view.command(NavigationCommand::Back)))
-            .on_action(
-                cx.listener(|view, _: &Forward, _, _| view.command(NavigationCommand::Forward)),
-            )
-            .on_action(cx.listener(|view, _: &Refresh, _, _| view.reload(false)))
-            .on_action(
-                cx.listener(|view, _: &FocusAddress, window, cx| view.focus_address(window, cx)),
-            )
-            .on_action(cx.listener(|view, _: &NewTab, window, cx| view.request_new_tab(window, cx)))
-            .on_action(cx.listener(|view, _: &NewWindow, window, cx| {
-                view.open_new_window(view.kind.regular(), window, cx);
-            }))
-            .on_action(cx.listener(|view, _: &Incognito, window, cx| {
-                view.open_new_window(view.kind.incognito(), window, cx);
-            }))
-            .on_action(cx.listener(|view, _: &FindPage, window, cx| view.show_find(window, cx)))
-            .on_action(cx.listener(|view, _: &ZoomIn, _, cx| view.change_zoom(Some(true), cx)))
-            .on_action(cx.listener(|view, _: &ZoomOut, _, cx| view.change_zoom(Some(false), cx)))
-            .on_action(cx.listener(|view, _: &ResetZoom, _, cx| view.change_zoom(None, cx)))
-            .on_action(
-                cx.listener(|view, _: &CloseTab, window, cx| view.close_for_shortcut(window, cx)),
-            )
-            .on_action(cx.listener(|view, _: &CloseWindow, window, cx| {
-                view.prepare_to_close(false, cx);
-                window.remove_window();
-            }))
-            .on_action(cx.listener(|view, _: &ReopenTab, window, cx| view.reopen_tab(window, cx)))
-            .on_action(cx.listener(|view, _: &SearchTabs, window, cx| {
-                view.begin_input(popup::Popup::TabSearch, "", window, cx);
-            }))
-            .on_action(cx.listener(|view, _: &ShowTabOverview, window, cx| {
-                view.toggle_tab_overview(window, cx);
-            }))
-            .on_action(cx.listener(|view, _: &NextTab, window, cx| view.cycle(false, window, cx)))
-            .on_action(
-                cx.listener(|view, _: &PreviousTab, window, cx| view.cycle(true, window, cx)),
-            )
-            .on_action(
-                cx.listener(|view, _: &ToggleSidebar, window, cx| view.toggle_agent(window, cx)),
-            )
-            .on_action(cx.listener(|view, _: &ToggleTabRail, _, cx| view.toggle_rail(cx)))
-            .on_action(cx.listener(|view, _: &BookmarkPage, _, cx| view.toggle_bookmark(cx)))
-            .on_action(cx.listener(|view, _: &OpenHistory, window, cx| {
-                view.open_builtin("sid://settings/history", window, cx)
-            }))
-            .on_action(cx.listener(|view, _: &Quit, window, cx| view.request_quit(window, cx)))
-            .on_action(cx.listener(|view, _: &LassoPage, window, cx| {
-                view.select_for_agent(true, window, cx)
-            }))
-            .on_action(
-                cx.listener(|view, _: &ToggleCaretBrowsing, _, cx| view.toggle_caret_browsing(cx)),
-            )
-            .on_action(cx.listener(|view, _: &AskSelection, window, cx| {
-                view.select_for_agent(false, window, cx)
-            }))
-            .on_action(cx.listener(|view, _: &FillPage, window, cx| view.fill_page(window, cx)))
-            .on_action(cx.listener(|view, _: &OpenSettings, window, cx| {
-                view.open_builtin("sid://settings", window, cx);
-            }))
-            .on_action(cx.listener(|view, _: &CopyAddress, _, cx| view.copy_address(cx)))
-            .on_action(cx.listener(|view, _: &SharePage, window, cx| view.share_page(window, cx)))
-            .on_action(cx.listener(|view, _: &Dismiss, window, cx| {
-                if view.cancel_tab_drag(window, cx) {
-                    // The tabs dragged stay where they were, and that was all Escape was for.
-                } else if view.popup.is_some() {
-                    view.close_popup(window, cx);
-                } else if view.close_link_preview(window, cx) {
-                    // The link's preview closed, and that was all Escape was for.
-                } else if view.dismiss_peek(cx) {
-                    // The flyout closed, and that was all Escape was for.
-                } else if view.hide_find() {
-                    view.focus_page(window);
-                    cx.notify();
-                } else if view.start_customize {
-                    view.start_customize = false;
-                    cx.notify();
-                } else if !view.tabs.selection().is_empty() {
-                    view.tabs.clear_selection();
-                    cx.notify();
-                } else {
-                    view.command(NavigationCommand::Stop);
-                }
-            }))
-            .on_action(cx.listener(Self::submit))
-            .on_action(cx.listener(Self::site_search_shortcut))
-            .on_action(
-                cx.listener(|view, _: &NextSuggestion, _, cx| view.select_suggestion(true, cx)),
-            )
-            .on_action(
-                cx.listener(|view, _: &PreviousSuggestion, _, cx| {
-                    view.select_suggestion(false, cx)
-                }),
-            )
-            .on_action(cx.listener(Self::cancel_edit))
     }
 }
 

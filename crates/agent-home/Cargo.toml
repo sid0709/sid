@@ -7,12 +7,15 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-url.workspace = true
 gpui.workspace = true
 sid-harness.workspace = true
 image.workspace = true
+pulldown-cmark = { version = "0.13", default-features = false }
 time = { version = "0.3", features = ["local-offset"] }
 unicode-segmentation = "1"
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

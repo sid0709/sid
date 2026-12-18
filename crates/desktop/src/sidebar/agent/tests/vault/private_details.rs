@@ -122,7 +122,7 @@ fn a_run_waits_for_a_private_detail_and_types_it_without_ever_reading_it() {
         task.mode = Mode::Dom;
         let id = agent.start(task, Profile::default());
         let finished = events.clone();
-        let mut browser = tab_browser(events, Arc::new(AtomicBool::new(false)), None);
+        let mut browser = tab_browser(events, Arc::new(AtomicBool::new(false)), None, None);
         let result = run(
             &agent,
             &id,

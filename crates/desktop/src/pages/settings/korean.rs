@@ -203,7 +203,6 @@ pub(super) fn busy() -> PageSnapshot {
 /// The same with the other choices.
 fn busy_other() -> PageSnapshot {
     let mut snap = busy();
-    snap.google_pending = true;
     snap.default_browser = Some(true);
     snap.energy_saver = Some(engine_cef::EnergySaver::Unplugged);
     snap.horizontal_tabs = true;
@@ -242,6 +241,7 @@ fn private(
         warning: warning.map(str::to_owned),
         older_sync_version: false,
         code,
+        endpoint: None,
     }
 }
 

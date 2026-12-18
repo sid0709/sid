@@ -56,11 +56,6 @@ fn connected(store: &Store) -> Result<Vec<Connected>, String> {
     let mut connected = Vec::new();
     for row in store.summaries()? {
         match row.kind {
-            RecordKind::Google => connected.push(Connected::Google {
-                scopes: row.detail.split(" · ").map(str::to_owned).collect(),
-                id: row.id,
-                title: row.title,
-            }),
             RecordKind::Mcp if row.enabled => connected.push(Connected::Server {
                 tools: row
                     .tools
@@ -72,12 +67,16 @@ fn connected(store: &Store) -> Result<Vec<Connected>, String> {
                                 .map(|details| details.description.clone())
                                 .unwrap_or_default(),
                             input_schema: details.and_then(|details| details.input_schema.clone()),
+                            read_only: details.and_then(|details| details.read_only),
+                            destructive: details.and_then(|details| details.destructive),
                             name,
                         }
                     })
                     .collect(),
                 id: row.id,
                 title: row.title,
+                // Its address says whether it is a catalog app's, whose hints the harness weighs.
+                address: row.endpoint,
             }),
             _ => {}
         }
@@ -131,10 +130,6 @@ impl ToolHost for WindowTools {
             .as_ref()
             .ok_or("There is no connected profile.")?;
         let action = match call {
-            AppCall::Google { id, service } => Action::GoogleData {
-                id,
-                service: service.into(),
-            },
             AppCall::Server {
                 id,
                 tool,

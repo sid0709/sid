@@ -78,8 +78,21 @@ struct State {
     agent_running: bool,
     agent_requests: Vec<AgentRequest>,
     vault_requests: Vec<crate::vault::Asked>,
+    /// The Diary page was asked for since the window last looked: today's summary is due.
+    diary_opened: bool,
+    /// Connected Apps was asked for since the window last looked: the sign-ins are checked.
+    connect_opened: bool,
     download_drag: Option<(u32, std::time::Instant)>,
+    /// When the snapshot was last taken, and whether a render of the window put one off since.
+    published_at: Option<std::time::Instant>,
+    publish_put_off: bool,
 }
+
+/// How often a render of the window takes the snapshot (`render_takes_snapshot`). A window draws
+/// again whenever anything on it changes (an extension's badge counting what it blocks redraws the
+/// toolbar many times a second), and the snapshot reads the whole profile; what the pages show
+/// does not need it more often. The changes the pages act on publish at once themselves.
+const RENDER_SNAPSHOT_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
 
 #[derive(Clone)]
 pub(crate) struct Pages(Arc<Mutex<State>>);
@@ -119,7 +132,11 @@ impl Pages {
             agent_running: false,
             agent_requests: Vec::new(),
             vault_requests: Vec::new(),
+            diary_opened: false,
+            connect_opened: false,
             download_drag: None,
+            published_at: None,
+            publish_put_off: false,
         })));
         pages.lock().snapshot.web_risk = engine.web_risk();
         let provider = pages.clone();
@@ -142,13 +159,16 @@ impl Pages {
         energy_saver: Option<engine_cef::EnergySaver>,
     ) {
         let mut state = self.lock();
+        state.published_at = Some(std::time::Instant::now());
+        state.publish_put_off = false;
         state.snapshot.system_light = system_light;
         if !state.pending {
             let status = state.snapshot.status.take();
-            let google_pending = state.snapshot.google_pending;
+            let connect_found = state.snapshot.connect_found.take();
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
             let vault = state.snapshot.vault.take();
+            let folder = state.snapshot.folder.take();
             let tasks = std::mem::take(&mut state.snapshot.tasks);
             let tasks_at = state.snapshot.tasks_at;
             let web_risk = state.snapshot.web_risk.take();
@@ -163,10 +183,11 @@ impl Pages {
             state.snapshot.status = status;
             state.snapshot.private_rows = records;
             state.snapshot.vault = vault;
+            state.snapshot.folder = folder;
             state.snapshot.tasks = tasks;
             state.snapshot.tasks_at = tasks_at;
             state.snapshot.web_risk = web_risk;
-            state.snapshot.google_pending = google_pending;
+            state.snapshot.connect_found = connect_found;
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
             state.snapshot.secure_dns = secure_dns;
@@ -277,6 +298,26 @@ impl Pages {
         self.lock().snapshot.vault = vault;
     }
 
+    /// The folder of the window's profile, whose diary and Memory Vault the pages read.
+    pub(crate) fn set_folder(&self, folder: Option<std::path::PathBuf>) {
+        self.lock().snapshot.folder = folder;
+    }
+
+    /// Whether the Diary page was asked for since this was last called.
+    pub(crate) fn take_diary_opened(&self) -> bool {
+        std::mem::take(&mut self.lock().diary_opened)
+    }
+
+    /// Whether Connected Apps was asked for since this was last called.
+    pub(crate) fn take_connect_opened(&self) -> bool {
+        std::mem::take(&mut self.lock().connect_opened)
+    }
+
+    /// What the last check of the person's sign-ins found.
+    pub(crate) fn set_connect_found(&self, found: sid_harness::connect::Found) {
+        self.lock().snapshot.connect_found = Some(Arc::new(found));
+    }
+
     /// What the Memory Vault pages have asked since this was last called.
     pub(crate) fn take_vault_requests(&self) -> Vec<crate::vault::Asked> {
         std::mem::take(&mut self.lock().vault_requests)
@@ -293,16 +334,36 @@ impl Pages {
         self.lock().snapshot.status = Some((crate::locale::message(message.into()), error));
     }
 
-    pub(crate) fn google_pending(&self, pending: bool) {
-        self.lock().snapshot.google_pending = pending;
-    }
-
     pub(crate) fn set_default_browser(&self, status: Option<bool>) {
         self.lock().snapshot.default_browser = status;
     }
 
     pub(crate) fn update_private_rows(&self, rows: Vec<crate::private_data::Summary>) {
         self.lock().snapshot.private_rows = rows;
+    }
+
+    /// A render of the window: whether it takes the snapshot now. Within
+    /// `RENDER_SNAPSHOT_EVERY` of the last one it is put off, for the window's tick to take
+    /// (`snapshot_put_off`).
+    pub(crate) fn render_takes_snapshot(&self) -> bool {
+        let mut state = self.lock();
+        if state
+            .published_at
+            .is_some_and(|at| at.elapsed() < RENDER_SNAPSHOT_EVERY)
+        {
+            state.publish_put_off = true;
+            return false;
+        }
+        true
+    }
+
+    /// Whether a render put off the snapshot and it is due now.
+    pub(crate) fn snapshot_put_off(&self) -> bool {
+        let state = self.lock();
+        state.publish_put_off
+            && state
+                .published_at
+                .is_none_or(|at| at.elapsed() >= RENDER_SNAPSHOT_EVERY)
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {

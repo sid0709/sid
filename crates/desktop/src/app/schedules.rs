@@ -132,6 +132,42 @@ pub(crate) fn stop(cx: &mut App, profile: u64, run: &str) {
         .push((profile, run.to_owned()));
 }
 
+/// The run state of a profile as it is now: the runs that go on, how they ended, what waits for a yes. For the Full
+/// Agent's Today rail.
+pub(crate) fn state(cx: &mut App, profile: u64) -> ScheduleState {
+    entry(cx, profile).state.clone()
+}
+
+/// The person is done with a reminder that came.
+pub(crate) fn reminder_done(cx: &mut App, profile: u64, schedule: &str) {
+    let entry = entry(cx, profile);
+    if entry.state.reminder_done(schedule) {
+        entry.save();
+    }
+}
+
+/// Puts a reminder that came off: for an hour, or until nine tomorrow morning.
+pub(crate) fn snooze(cx: &mut App, profile: u64, schedule: &str, tomorrow: bool) {
+    let now = now();
+    let until = if tomorrow {
+        now.add_days(1).and_then(|day| day.at(9, 0))
+    } else {
+        Moment::from_unix((now.minutes() + 60) * 60, 0)
+    };
+    let Some(until) = until else {
+        return;
+    };
+    let entry = entry(cx, profile);
+    if entry.state.snooze(schedule, until) {
+        entry.save();
+    }
+}
+
+/// Tells the person a reminder came.
+fn tell_reminder(task: &Schedule) {
+    notifications::show("Sid", t("Reminder"), &clip(&task.prompt, 140), None);
+}
+
 // What the windows that host the runs say.
 
 /// The answers waiting for the approvals `ids` of a profile, each taken once.
@@ -306,6 +342,17 @@ fn tick(cx: &mut App) {
             let Some(task) = schedules.iter().find(|task| task.id == due.id) else {
                 continue;
             };
+            // A reminder is told, late or not, and waits for the person; it never runs.
+            if task.is_reminder() {
+                if let Some(at) = due.run.or(due.last_missed) {
+                    entry.state.fired.insert(task.id.clone(), at);
+                    if entry.state.remind(&task.id, at) {
+                        tell_reminder(task);
+                    }
+                    changed = true;
+                }
+                continue;
+            }
             if due.missed > 0
                 && let Some(latest) = due.last_missed
             {
@@ -329,13 +376,23 @@ fn tick(cx: &mut App) {
                 to_run.push((task.clone(), occurrence));
             }
         }
+        // A reminder put off is told again at the time it was put off to.
+        for woken in entry.state.wake(now) {
+            if let Some(task) = schedules.iter().find(|task| task.id == woken.schedule) {
+                tell_reminder(task);
+            }
+            changed = true;
+        }
         if changed {
             entry.save();
         }
-        // Tasks asked for in Settings run now, as their own occurrence.
+        // Tasks asked for in Settings run now, as their own occurrence; a reminder never runs.
         let mut asked = Vec::new();
         for schedule in wanted {
-            if let Some(task) = schedules.iter().find(|task| task.id == schedule) {
+            if let Some(task) = schedules
+                .iter()
+                .find(|task| task.id == schedule && !task.is_reminder())
+            {
                 asked.push((task.clone(), now));
             }
         }

@@ -1,10 +1,12 @@
 //! The window's answers to a run's browser data tools (`agent/tools/browser_data.rs`): the visits of
-//! the profile's history and its bookmarks that hold the words asked for, and a bookmark added.
+//! the profile's history and its bookmarks that hold the words asked for, and a bookmark added. The
+//! reminders are answered in `reminders.rs`.
 
 use std::sync::mpsc::Sender;
 
 use browser_core::{Bookmark, Link, web_address};
 use engine_cef::PageReply;
+use gpui::Context;
 use serde_json::{Value, json};
 
 use super::agent::DataAsk;
@@ -15,7 +17,12 @@ const VISITS: usize = 60;
 const BOOKMARKS: usize = 200;
 
 impl BrowserWindow {
-    pub(crate) fn answer_browser_data(&mut self, ask: DataAsk, reply: Sender<PageReply>) {
+    pub(crate) fn answer_browser_data(
+        &mut self,
+        ask: DataAsk,
+        reply: Sender<PageReply>,
+        cx: &mut Context<Self>,
+    ) {
         let answer = match ask {
             DataAsk::History(words) => {
                 let offset = crate::window::local_now().offset();
@@ -23,6 +30,8 @@ impl BrowserWindow {
             }
             DataAsk::Bookmarks(words) => Ok(bookmarks(&self.profile.bookmarks, &words)),
             DataAsk::AddBookmark { title, url } => self.add_bookmark(&title, &url),
+            DataAsk::Reminders => Ok(self.reminders_told(cx)),
+            DataAsk::AddReminder(ask) => self.add_reminder(&ask),
         };
         let _ = reply.send(answer);
     }

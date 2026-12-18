@@ -236,12 +236,16 @@ impl Page {
     }
 
     pub(crate) fn set_foreground(&self, visible: bool) {
+        self.agent_frames(false);
         self.observe_visibility(visible);
         self.accepts_focus.store(visible, Ordering::Release);
         self.set_visible(visible);
     }
 
     pub(crate) fn set_background(&self, visible: bool) {
+        if !visible {
+            self.agent_frames(false);
+        }
         self.observe_visibility(visible);
         self.accepts_focus.store(false, Ordering::Release);
         self.set_visible(visible);

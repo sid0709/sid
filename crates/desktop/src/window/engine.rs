@@ -28,11 +28,16 @@ impl BrowserWindow {
         }
     }
 
-    pub(super) fn poll(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// One tick of the window: None once it is closing, else whether something happened that
+    /// keeps the next ticks quick (the engine reported something, an agent works).
+    pub(super) fn poll(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<bool> {
         if self.closing {
-            return false;
+            return None;
         }
         self.apply_internal_pages(window, cx);
+        if self.internal_pages.snapshot_put_off() {
+            self.publish_internal_pages(cx);
+        }
         self.front_carried(window, cx);
         self.watch_account(cx);
         self.watch_account_google_tab();
@@ -42,6 +47,8 @@ impl BrowserWindow {
         self.poll_received_tab(window, cx);
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
+        self.watch_diary(cx);
+        self.watch_connections(cx);
         self.refresh_shared_profile(cx);
         self.prune_history_index(false, cx);
         self.close_ai_when_off(window, cx);
@@ -49,7 +56,14 @@ impl BrowserWindow {
         self.publish_tasks();
         self.sync_annotations(window, cx);
         self.sync_web_app(window, cx);
-        if self.refresh_extensions(false) | self.refresh_extension_actions() {
+        let extensions_changed = self.refresh_extensions(false);
+        self.watch_extension_settings();
+        self.answer_extension_requests(window, cx);
+        self.publish_window_layout(window);
+        if extensions_changed {
+            self.chrome_data_after_install();
+        }
+        if extensions_changed | self.refresh_extension_actions() {
             cx.notify();
         }
         // An extension was just installed: the menu of the puzzle piece opens in the window being
@@ -107,7 +121,12 @@ impl BrowserWindow {
         }
         self.ask_about_downloads(window, cx);
         self.reserve_popup_ids();
-        for event in self.engine.take_events() {
+        let events = self.engine.take_events();
+        let busy = !events.is_empty()
+            || self.sidebar.any_task()
+            || self.runs.has_background()
+            || self.connections.busy();
+        for event in events {
             // A web app's window sends the links that leave the app to the browser.
             let Some(event) = self.web_app_event(event, cx) else {
                 continue;
@@ -281,7 +300,7 @@ impl BrowserWindow {
             }
         }
         if self.closing {
-            return false;
+            return None;
         }
         self.poll_page_bridge(window, cx);
         self.poll_download_drag(window, cx);
@@ -366,7 +385,7 @@ impl BrowserWindow {
         let agent_pages = self.sidebar.run_pages();
         let runs = &self.runs;
         self.engine
-            .retain_background(|tab| runs.owns(tab) || agent_pages.contains(&tab));
+            .retain_background(|tab| runs.owns(tab) || agent_pages.contains(&tab) || self.sidebar.research_owns(tab));
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
@@ -385,9 +404,14 @@ impl BrowserWindow {
         self.checkpoint_session();
         self.poll_scheduled(window, cx);
         self.poll_parallel_runs(cx);
-        // The panel's chats, the Full Agent's mission among them, are heard in one place.
+        // The panel's chats, the Full Agent's missions among them, are heard in one place; the
+        // Full Agent is then handed its missions as they are now.
         self.poll_agent(window, cx);
-        self.sync_full_mission(window, cx);
+        let visible = self.full_agent && !self.out_of_sight && !self.private_lock.locked();
+        self.poll_full_preview(visible, window, cx);
+        self.sync_full_missions(cx);
+        // The Full Agent's Today rail, while it is shown.
+        self.poll_today(cx);
         if self.sidebar.tick() {
             cx.notify();
         }
@@ -405,7 +429,7 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
-        true
+        Some(busy)
     }
 
     /// Hands what this window's pages reported through the page bridge to macOS, and runs media

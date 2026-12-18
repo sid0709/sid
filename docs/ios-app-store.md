@@ -51,7 +51,7 @@ Decided by the owner on 2026-12-11: Sid for iPhone ships from the paid team **MK
      signed build add them, section 2).
    - **If Apple still refuses it** some days later: ask Developer Support (membership and account) to release it from
      the personal team (forum reports from earlier years say it would not), or take a new id under a domain you hold,
-     for example `com.acornapply.sid`. Then only `SID_BUNDLE_ID` in `Common.xcconfig` and `SID_APNS_TOPIC` on the
+     for example `com.helpmesid.sid`. Then only `SID_BUNDLE_ID` in `Common.xcconfig` and `SID_APNS_TOPIC` on the
      server change.
    - Delete the free team's Sid from the iPhone before the paid team's first build goes on it: iOS does not update an
      app with one signed by another team (Xcode says the application identifier does not match), and the app's data
@@ -122,7 +122,7 @@ The account page offers Sign in with Apple before Google (review guideline 4.8; 
 free-team build does not, and the button hides.
 
 1. **The App ID**: Identifiers > `org.sid.browser` > tick **Sign in with Apple** > Configure: **Enable as a primary App
-   ID**, and **Server-to-Server Notification Endpoint** `https://browser.acornapply.com/v1/auth/apple/notifications`
+   ID**, and **Server-to-Server Notification Endpoint** `https://helpmesid.com/v1/auth/apple/notifications`
    (Apple requires it of developers based in Korea since 2026; the account server's answer to it is
    `sid-server/docs/federated-sign-in.md` 4.10). Done, Save. With an App Store Connect key the archive's
    `-allowProvisioningUpdates` can tick the capability itself, but not give the endpoint.
@@ -186,14 +186,14 @@ form lists only ids the team has registered, section 1); SKU `sid-ios`.
   and Availability): the Mac app has the same bundle id, and macOS keys the default browser and the privacy
   permissions by it.
 - **Privacy Policy URL (required)** and **Support URL (required):** pages to publish, for example on
-  browser.acornapply.com (a draft of the policy is in section 7).
+  helpmesid.com (a draft of the policy is in section 7).
 - **Export compliance:** `SID/Info.plist` says `ITSAppUsesNonExemptEncryption = NO`. Sid also encrypts synced data
   end to end with its own code (`crates/account`: ChaCha20-Poly1305, X25519, HKDF, Argon2), beyond the system's TLS.
   Check Apple's questions against that before the first upload; if the answer is that the app uses standard
   encryption algorithms of its own, set the key to `YES` and answer so (mass-market encryption; the U.S. rules may ask
   for a yearly self-classification report). This is a legal answer, the owner's to give.
 - **App Review notes:** the browser needs no account. To try sync: Settings > Sid Account, server
-  https://browser.acornapply.com, and a test account made for Apple (email and password, plus the invite code if the
+  https://helpmesid.com, and a test account made for Apple (email and password, plus the invite code if the
   server asks for one). Say that push needs a signed-in account with "notify me of received tabs" on.
 
 ## 6. App Privacy answers (draft for App Store Connect)

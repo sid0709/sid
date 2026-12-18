@@ -1,7 +1,7 @@
 //! Files dropped on the parts of the window Sid draws itself: the start page, the tab strip, the
-//! toolbar, the sidebar. A page takes what is dropped on it, and Chromium asks for the tabs
-//! itself (`engine-cef`'s `open_from_tab`); here no page is under the files, so the window opens
-//! them.
+//! toolbar, the sidebar, and Full Agent. A page takes what is dropped on it, and Chromium asks for
+//! the tabs itself (`engine-cef`'s `open_from_tab`); here no page is under the files, so the
+//! window opens them.
 
 use std::path::PathBuf;
 
@@ -11,8 +11,9 @@ use super::BrowserWindow;
 
 impl BrowserWindow {
     /// Opens each dropped file in a tab of its own, in the order they were dragged, after the tab
-    /// in front, and shows the first. A file opens only once the engine has approved it as the
-    /// start of a tab: a whole path of this computer that was dropped on Sid.
+    /// in front, and shows the first: in the browser, when they were dropped on Full Agent. A file
+    /// opens only once the engine has approved it as the start of a tab: a whole path of this
+    /// computer that was dropped on Sid.
     pub(crate) fn open_dropped_files(
         &mut self,
         paths: &[PathBuf],
@@ -44,6 +45,9 @@ impl BrowserWindow {
         let Some(first) = first else {
             return;
         };
+        if self.full_agent {
+            self.show_browser(window, cx);
+        }
         self.dismiss_popup();
         self.tabs.activate(first);
         self.selection_changed(window, cx);

@@ -30,7 +30,9 @@ pub(crate) fn handle() -> Div {
         .on_mouse_down(MouseButton::Left, press)
 }
 
-fn press(event: &MouseDownEvent, window: &mut Window, _: &mut App) {
+/// A press on a handle: the window follows the pointer, or zooms when pressed twice. Full Agent's top bar, which
+/// knows nothing of the window, is given this for its empty places (`window/panes.rs`).
+pub(crate) fn press(event: &MouseDownEvent, window: &mut Window, _: &mut App) {
     if event.click_count >= 2 {
         // The first press of the two began a drag; the window it held is about to change size.
         #[cfg(target_os = "macos")]

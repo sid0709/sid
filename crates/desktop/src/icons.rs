@@ -66,7 +66,7 @@ pub(crate) fn icon(name: &'static str, size: f32, color: u32) -> Svg {
 }
 
 pub(crate) fn mark(width: f32) -> Svg {
-    icon("sid-mark", width, 0x3d6cf5).h(px(width * 100. / 82.56))
+    icon("sid-mark", width, 0x3d6cf5)
 }
 
 const SHAPES: &[(&str, (f32, &str))] = &[
@@ -234,7 +234,9 @@ const SHAPES: &[(&str, (f32, &str))] = &[
         "extension",
         (
             1.9,
-            r#"<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0V6H18a1 1 0 0 1 1 1v3.5h-1.5a2.5 2.5 0 0 0 0 5H19V19a1 1 0 0 1-1 1h-3.5v-1.5a2.5 2.5 0 0 0-5 0V20H6a1 1 0 0 1-1-1v-3.5h1.5a2.5 2.5 0 0 0 0-5H5V7a1 1 0 0 1 1-1h3.5z"/>"#,
+            // A rounded piece with two round knobs on slim necks (top and right), centred on the grid:
+            // it reads as a puzzle piece at 16 px, where the four-knob shape blurred.
+            r#"<path d="M6 8.3H8.3a2.5 2.5 0 1 1 3.6 0H13.8a2 2 0 0 1 2 2V11.9a2.5 2.5 0 1 1 0 3.6V17.9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10.3a2 2 0 0 1 2-2Z"/>"#,
         ),
     ),
     (
@@ -261,6 +263,11 @@ const SHAPES: &[(&str, (f32, &str))] = &[
             2.4,
             r#"<path d="M12 3a9 9 0 1 1-9 9" opacity=".28"/><path d="M3 12a9 9 0 0 1 9-9"/>"#,
         ),
+    ),
+    // The arc that turns round a loading tab's icon, clear of the icon at a ring 6 px wider than it.
+    (
+        "loading-arc",
+        (2., r#"<path d="M12 1.2a10.8 10.8 0 0 1 10.8 10.8"/>"#),
     ),
     (
         "question",

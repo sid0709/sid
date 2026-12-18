@@ -1,0 +1,68 @@
+diff --git chrome/browser/extensions/api/side_panel/side_panel_service.cc chrome/browser/extensions/api/side_panel/side_panel_service.cc
+--- chrome/browser/extensions/api/side_panel/side_panel_service.cc
++++ chrome/browser/extensions/api/side_panel/side_panel_service.cc
+@@ -13,6 +13,7 @@
+ #include "base/strings/stringprintf.h"
+ #include "base/strings/to_string.h"
+ #include "build/build_config.h"
++#include "cef/libcef/browser/sid/sid_hooks.h"
+ #include "chrome/browser/extensions/extension_tab_util.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+@@ -270,6 +271,12 @@
+         base::StringPrintf("No active side panel for windowId: %d", window_id));
+   }
+ 
++  // Sid: as in OpenSidePanelForTab, for the page in front of the window.
++  if (sid::OpenExtensionSidePanelForWindow(window_controller, extension.id(),
++                                           *global_options.path)) {
++    return true;
++  }
++
+   BrowserWindowInterface* browser_window =
+       window_controller->GetBrowserWindowInterface();
+   if (!browser_window) {
+@@ -297,6 +304,18 @@
+       !window) {
+     return base::unexpected(ErrorUtils::FormatErrorMessage(
+         kTabNotFoundError, base::ToString(tab_id)));
++  }
++
++  // Sid: a page of Sid's has no side panel of Chrome's window. Sid shows the
++  // extension's panel itself, with the page set for this tab
++  // (cef/libcef/browser/sid).
++  {
++    api::side_panel::PanelOptions sid_options = GetOptions(extension, tab_id);
++    if (sid_options.path && sid_options.enabled.value_or(false) &&
++        sid::OpenExtensionSidePanel(web_contents, extension.id(),
++                                    *sid_options.path)) {
++      return true;
++    }
+   }
+ 
+   BrowserWindowInterface* browser_window = window->GetBrowserWindowInterface();
+@@ -408,6 +427,11 @@
+         "No active tab-specific side panel for tabId: %d", tab_id));
+   }
+ 
++  // Sid: the panel Sid showed for this page closes (cef/libcef/browser/sid).
++  if (sid::CloseExtensionSidePanel(web_contents, extension.id())) {
++    return true;
++  }
++
+   side_panel_util::CloseContextualExtensionSidePanel(
+       browser_window, web_contents, extension.id());
+   return true;
+@@ -434,6 +458,12 @@
+         base::StringPrintf("No active side panel for windowId: %d", window_id));
+   }
+ 
++  // Sid: as in CloseSidePanelForTab, for the page in front of the window.
++  if (sid::CloseExtensionSidePanelForWindow(window_controller,
++                                            extension.id())) {
++    return true;
++  }
++
+   BrowserWindowInterface* browser_window =
+       window_controller->GetBrowserWindowInterface();
+   if (!browser_window) {

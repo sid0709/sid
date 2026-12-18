@@ -131,6 +131,8 @@ struct AgMission: Identifiable {
     var runsOn = false
     /// A live mission's tab as its run's last look saw it.
     var preview: UIImage? = nil
+    /// The person took the live mission's tab over; its run waits until they give it back.
+    var taken = false
     var err: AgErrInfo? = nil
     var res: AgRes? = nil
     var ago = ""

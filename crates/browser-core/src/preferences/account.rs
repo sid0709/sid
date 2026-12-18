@@ -31,6 +31,11 @@ pub struct AccountPreferences {
     /// so that one the person removes here does not come back by itself.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub offered_extensions: BTreeSet<String>,
+    /// Extensions whose `chrome.storage` was brought from Chrome on this computer into their copy
+    /// here. The first bringing puts in all of Chrome's items; later ones (each "Sync now") add
+    /// only the keys the extension here does not have, so that what it changed here stays.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub brought_extension_data: BTreeSet<String>,
 }
 
 /// An extension waiting to be installed, as it was where it came from.
@@ -42,7 +47,24 @@ pub struct PendingExtension {
     pub version: String,
 }
 
+/// Account servers that moved, by their old address and their new one: a profile that saved the
+/// old address follows the move (Sid's hosted server left browser.acornapply.com for helpmesid.com
+/// on 2026-12-15).
+const MOVED_SERVERS: &[(&str, &str)] =
+    &[("https://browser.acornapply.com", "https://helpmesid.com")];
+
 impl AccountPreferences {
+    /// Points a saved account server that moved at its new address.
+    pub fn follow_moved_server(&mut self) {
+        let saved = self.server.trim().trim_end_matches('/');
+        if let Some((_, to)) = MOVED_SERVERS
+            .iter()
+            .find(|(from, _)| saved.eq_ignore_ascii_case(from))
+        {
+            self.server = (*to).to_string();
+        }
+    }
+
     /// Whether the collection with this name syncs.
     pub fn syncs(&self, collection: &str) -> bool {
         self.sync_everything || self.sync.contains(collection)
@@ -59,6 +81,34 @@ mod tests {
     use super::AccountPreferences;
 
     #[test]
+    fn a_saved_server_that_moved_follows_the_move() {
+        for old in [
+            "https://browser.acornapply.com",
+            "https://browser.acornapply.com/",
+            " HTTPS://Browser.AcornApply.com ",
+        ] {
+            let mut choices = AccountPreferences {
+                server: old.into(),
+                ..Default::default()
+            };
+            choices.follow_moved_server();
+            assert_eq!(choices.server, "https://helpmesid.com");
+        }
+        for other in [
+            "",
+            "https://own.example.org",
+            "https://browser.acornapply.com.example",
+        ] {
+            let mut choices = AccountPreferences {
+                server: other.into(),
+                ..Default::default()
+            };
+            choices.follow_moved_server();
+            assert_eq!(choices.server, other);
+        }
+    }
+
+    #[test]
     fn sync_everything_covers_collections_the_list_does_not_name() {
         let mut choices = AccountPreferences::default();
         assert!(!choices.syncs_anything() && !choices.syncs("bookmarks"));
@@ -73,6 +123,9 @@ mod tests {
         assert!(!older.bring_chrome && older.pending_extensions.is_empty());
         // Nothing new is written while it is unused, so an older Sid reads the same file.
         let written = serde_json::to_string(&AccountPreferences::default()).unwrap();
-        assert_eq!(written, r#"{"server":"","alias_server":"","sync_everything":false,"sync":[]}"#);
+        assert_eq!(
+            written,
+            r#"{"server":"","alias_server":"","sync_everything":false,"sync":[]}"#
+        );
     }
 }

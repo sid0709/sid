@@ -21,14 +21,24 @@ use sid_harness::{
 
 pub(crate) use sid_harness::conduct::options::{Limits, RunOptions, Unattended};
 
-use crate::agent_settings::{KeyProvider, ProviderConfig, subscription::CliDecider};
+use crate::agent_settings::{AgentHub, KeyProvider, ProviderConfig, subscription::CliDecider};
 
 use super::decisions::Decisions;
 
-/// Whether a skill is on until the person turns it off: the built-in skills that work with the person's
-/// signed-in session (`sid_harness::skillset`), whose functions read their sites with no tab.
+/// Session skills and the new verification watchers are available until turned off.
+/// Keep the existing opt-in for the original captcha skill.
 pub(crate) fn on_by_default(name: &str) -> bool {
-    sid_harness::skillset::by_name(name).is_some()
+    use sid_harness::skill::{HCAPTCHA, TURNSTILE};
+    matches!(name, HCAPTCHA | TURNSTILE) || sid_harness::skillset::by_name(name).is_some()
+}
+
+/// The built-in skills that are on (turned on, or on until turned off), by name: what the harness's
+/// Connected Apps and the Today rail's calendars weigh (`sid_harness::connect`).
+pub(crate) fn skills_on(preferences: &BrowserPreferences) -> Vec<String> {
+    built_in_names()
+        .filter(|name| preferences.agent.skill_on(name, on_by_default(name)))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The skills a run is given: the built-in ones that are on (turned on, or on until turned off), then
@@ -84,7 +94,30 @@ pub(super) fn run_options(
             provider,
             effort: settings.effort.clone(),
         }),
+        // The profile's folder, and its Key Vault's store, are the run's kit's (`agent::job`).
+        keeping: None,
+        key_values: None,
     }
+}
+
+/// The run's profile folder, where the harness reads the person's memories and keys and keeps what lasts, and the
+/// system's store a key sent in a request is read from: the kit's, none in a window that keeps nothing.
+pub(super) fn keep_in(options: &mut RunOptions, kit: &crate::vault::Kit) {
+    options.keeping = kit.keeping.clone();
+    options.key_values = kit.keeping.as_deref().map(|folder| {
+        Arc::new(crate::vault::KeyCredentials::for_runs(folder)) as Arc<dyn sid_harness::keys::KeyValues>
+    });
+}
+
+/// The clients of the person's provider and the models they chose, for the harness's keeper of their diary and Memory
+/// Vault (`sid_harness::mission::Keeper`), which picks the model it writes with.
+pub(crate) fn keeping_clients(hub: &AgentHub) -> Result<(Arc<dyn Clients>, Models), String> {
+    let settings = hub.settings();
+    let clients = ProviderClients {
+        provider: hub.provider()?,
+        effort: settings.effort.clone(),
+    };
+    Ok((Arc::new(clients), models(&settings)))
 }
 
 /// The models of each role the settings name: none where they name none.
@@ -228,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn the_session_skills_are_on_until_turned_off_and_the_others_when_turned_on() {
+    fn the_session_skills_are_on_until_turned_off_and_text_skills_can_be_enabled() {
         let names = |preferences: &BrowserPreferences| -> Vec<String> {
             enabled_skills(preferences).map(|skill| skill.name).collect()
         };
@@ -242,6 +275,23 @@ mod tests {
         preferences.agent.set_skill("pdf", true, on_by_default("pdf"));
         let given = names(&preferences);
         assert!(!given.iter().any(|name| name == "gmail") && given.iter().any(|name| name == "pdf"), "{given:?}");
+    }
+
+    #[test]
+    fn human_verification_watchers_follow_the_individual_switches() {
+        use sid_harness::skill::{CAPTCHA, HCAPTCHA, TURNSTILE};
+        let enabled = |prefs: &BrowserPreferences, key: &str| {
+            enabled_skills(prefs).any(|skill| skill.name == key)
+        };
+        let mut prefs = BrowserPreferences::default();
+        assert!(!enabled(&prefs, CAPTCHA));
+        assert!(enabled(&prefs, HCAPTCHA) && enabled(&prefs, TURNSTILE));
+        prefs.agent.set_skill(HCAPTCHA, false, on_by_default(HCAPTCHA));
+        assert!(!enabled(&prefs, HCAPTCHA) && enabled(&prefs, TURNSTILE));
+        prefs.agent.set_skill(HCAPTCHA, true, on_by_default(HCAPTCHA));
+        prefs.agent.set_skill(TURNSTILE, false, on_by_default(TURNSTILE));
+        assert!(enabled(&prefs, HCAPTCHA) && !enabled(&prefs, TURNSTILE));
+        assert!(!enabled(&prefs, CAPTCHA));
     }
 
     #[test]

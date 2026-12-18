@@ -59,6 +59,7 @@ impl Engine {
                 self.secondary = None;
             }
             page.set_background(true);
+            page.agent_frames(true);
         }
         Ok(())
     }

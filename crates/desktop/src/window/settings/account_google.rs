@@ -116,7 +116,17 @@ impl BrowserWindow {
                 Again::StartOver => self.account_google = None,
             }
         }
-        let Some(server) = server.or_else(|| Some(service.view().server).filter(|s| !s.is_empty()))
+        // A sign-in names its server. Starting over or deleting goes to the signed-in account's server, or, while this
+        // computer still waits for the account key (no account yet), to the one its sign-in used: the profile's own,
+        // else the one this copy of Sid offers.
+        let Some(server) = server
+            .or_else(|| Some(service.view().server).filter(|s| !s.is_empty()))
+            .or_else(|| {
+                super::account::sign_in_server(
+                    &self.profile.preferences.account.server,
+                    option_env!("SID_SERVER_URL"),
+                )
+            })
         else {
             self.internal_pages
                 .status("Sid couldn’t reach the account server.", true);

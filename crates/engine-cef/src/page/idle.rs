@@ -15,6 +15,7 @@ use super::Page;
 #[derive(Default)]
 pub(super) struct Idle {
     since: Cell<Option<Instant>>,
+    virtual_focus: Cell<bool>,
     paused: Cell<bool>,
     probe: RefCell<Option<(Instant, Receiver<PageReply>)>>,
     /// When the page was last hidden, kept until it is shown again. Unlike `since`, which
@@ -99,14 +100,34 @@ impl Page {
         }
     }
 
+    /// Give a parked agent document active frame scheduling without claiming native
+    /// keyboard focus. Undo this as soon as it returns to normal tab management.
+    pub(crate) fn agent_frames(&self, enable: bool) {
+        if self.idle.virtual_focus.get() == enable {
+            return;
+        }
+        if enable {
+            self.resume();
+            self.set_lifecycle(false);
+        }
+        let data: &[u8] = if enable { br#"{"enabled":true}"# } else { br#"{"enabled":false}"# };
+        if self.lifecycle_command("Emulation.setFocusEmulationEnabled", data) {
+            self.idle.virtual_focus.set(enable);
+        }
+    }
+
     fn set_lifecycle(&self, pause: bool) -> bool {
-        let Some(host) = self.host() else {
-            return false;
-        };
         let data: &[u8] = if pause {
             br#"{"state":"frozen"}"#
         } else {
             br#"{"state":"active"}"#
+        };
+        self.lifecycle_command("Page.setWebLifecycleState", data)
+    }
+
+    fn lifecycle_command(&self, name: &str, data: &[u8]) -> bool {
+        let Some(host) = self.host() else {
+            return false;
         };
         let Some(mut params) = parse_json_buffer(Some(data), JsonParserOptions::RFC)
             .and_then(|value| value.dictionary())
@@ -115,7 +136,7 @@ impl Page {
         };
         host.execute_dev_tools_method(
             crate::automation::next_id(&self.protocol_id),
-            Some(&CefString::from("Page.setWebLifecycleState")),
+            Some(&CefString::from(name)),
             Some(&mut params),
         ) != 0
     }

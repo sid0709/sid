@@ -17,7 +17,7 @@ use super::{
     copy::copy_button,
     key_card::key_card,
     timer::{live_row, took_row},
-    words::{CopyWords, SelectAllWords},
+    words::{CopyWords, SelectAllWords, Words},
 };
 pub(super) use parts::text_button;
 use parts::{activity, glyph_button};
@@ -294,13 +294,7 @@ impl Sidebar {
                     .flex()
                     .flex_col()
                     .gap(px(4.))
-                    .children(message.lines().map(|line| {
-                        div()
-                            .min_h(px(6.))
-                            .text_size(px(13.5))
-                            .line_height(px(20.))
-                            .child(self.words.text(line.to_owned()))
-                    }))
+                    .child(self.words.answer(message, palette, Words::opener(cx)))
                     .child(
                         div()
                             .flex()
@@ -380,6 +374,9 @@ impl Sidebar {
                 Entry::Ask(ask) => ask.render(palette, vault, self.run.is_some(), inner, cx),
                 Entry::Offer(offer) => offer.render(palette, cx),
                 Entry::Fact(fact) => fact.render(palette, vault, self.working(), cx),
+                Entry::Remembered(memories) => {
+                    super::ask::remembered(memories, index, palette, cx)
+                }
             }
         }));
         for question in &self.questions {
@@ -448,6 +445,30 @@ impl Sidebar {
                 .on_click(cx.listener(|browser, _, _, cx| {
                     browser.act_on_mission(sid_harness::mission::Intent::Continue, cx);
                 })),
+            );
+        }
+        // The person's hand on the run's tab (docs/full-agent-harness.md §11 W4b): they take it
+        // over while the run works, and give it back once they are done with the page.
+        let mission = self.missions.snapshot(&self.mission);
+        if mission.is_some_and(|mission| mission.taken) {
+            flow = flow.child(
+                text_button(
+                    "sid-give-back".into(),
+                    crate::locale::t("Give back to Sid").into(),
+                    palette,
+                )
+                .on_click(cx.listener(|browser, _, _, cx| {
+                    browser.act_on_mission(sid_harness::mission::Intent::GiveBack, cx);
+                })),
+            );
+        } else if self.run.is_some() && mission.is_some_and(|mission| mission.can_take_over()) {
+            flow = flow.child(
+                text_button(
+                    "sid-take-over".into(),
+                    crate::locale::t("Take over").into(),
+                    palette,
+                )
+                .on_click(cx.listener(|browser, _, window, cx| browser.take_over(window, cx))),
             );
         }
         flow

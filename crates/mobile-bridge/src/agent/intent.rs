@@ -35,6 +35,10 @@ pub enum MobileIntent {
     /// The person is done on the page: the run goes on.
     Continue,
     Stop,
+    /// The person takes the run's tab over: the run waits until they give it back.
+    TakeOver,
+    /// The person gives the tab back to the run.
+    GiveBack,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -93,6 +97,8 @@ impl From<MobileIntent> for Intent {
             },
             MobileIntent::Continue => Intent::Continue,
             MobileIntent::Stop => Intent::Stop,
+            MobileIntent::TakeOver => Intent::TakeOver,
+            MobileIntent::GiveBack => Intent::GiveBack,
         }
     }
 }

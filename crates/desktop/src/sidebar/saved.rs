@@ -79,7 +79,8 @@ impl Entry {
             | Self::NeedsKey { .. }
             | Self::Ask(_)
             | Self::Offer(_)
-            | Self::Fact(_) => return None,
+            | Self::Fact(_)
+            | Self::Remembered(_) => return None,
         })
     }
 }

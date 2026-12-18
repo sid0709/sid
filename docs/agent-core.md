@@ -37,7 +37,7 @@ Lines of code, without tests:
 |---|---|---|
 | `sid-harness` (its own repository, crates.io 0.3.1) | about 27,300 | The step loop (observe, plan, act, verify), route and intake, the OpenRouter client, the thread, the grants, the vault rules and the records. Its ports are already small: `Model`, `Decider`, `Search`, `Browser` (`observe`, `act`) and `ToolPort` (`src/ports.rs`, `src/engine/tools.rs`). |
 | `crates/desktop/src/sidebar/agent` | about 8,200 | Everything between the window and the harness. About 4,500 lines of it decide what the agent does and move in H2 (§2.3). The rest is the CEF `Browser` port (about 3,100 lines) and the desktop's own pieces. Most of the port's logic moves too, in H3. |
-| `crates/agent-home` | about 10,300 | Full Agent's GPUI views, with a view model of their own (`src/model.rs`). |
+| `crates/agent-home` | about 10,300 | Full Agent's GPUI views, with a view model of their own (`src/model.rs`). Since 2026-12-16 (1.77.0) the crate draws the harness's snapshots and `mission::board`, sends the harness's intents, and has no view model: `full-agent-harness.md` §12. |
 | `apps/ios/SID/UI/Agent` | about 7,500 (Swift) | The agent screens, a demo. They say of themselves that nothing in them talks to the Rust core or to the agent harness yet. The simple Sid (`UI/Sid`) answers in a local mode with no model. |
 | `apps/android/.../browser/agent` | about 5,100 (Kotlin) | The same screens, also a demo. |
 | `crates/mobile-bridge` | about 8,800 | UniFFI to both phones: tabs, session, library, sync and shields. No agent and no harness. Swift and Kotlin already implement Rust traits through it (`#[uniffi::export(with_foreign)]` in `sync.rs` and `sync/account_client.rs`). |
@@ -119,7 +119,7 @@ Outside that folder:
 
 - `sidebar/full_view.rs` and `sidebar/events.rs` become views of the harness's snapshot.
 - `engine-cef/src/automation/page.js` becomes the harness's, and engine-cef runs it.
-- `agent-home` uses the harness's protocol types in place of its own view model.
+- `agent-home` uses the harness's protocol types in place of its own view model. Done 2026-12-16 (1.77.0, `full-agent-harness.md` §12).
 
 Targets, as estimates:
 

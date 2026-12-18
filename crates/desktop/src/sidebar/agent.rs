@@ -21,8 +21,8 @@ mod tools;
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
 pub(crate) use event::{DataAsk, Event, tab_state, teller};
-pub(crate) use options::on_by_default;
-pub(crate) use pictures::Picture;
+pub(crate) use options::{keeping_clients, on_by_default, skills_on};
+pub(crate) use pictures::{Picture, preview};
 pub(crate) use scheduled::Started;
 pub(crate) use sid_harness::mission::{RunCommand, Told};
 pub(crate) use talk::Picked;
@@ -40,6 +40,7 @@ use std::{
 use browser_core::{BrowserPreferences, EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs};
 use engine_cef::{Engine, PageReply, PageRequest};
 use serde_json::{Value, json};
+use sid_harness::browse::Hand;
 
 use crate::{agent_settings::AgentHub, vault::Kit};
 
@@ -76,6 +77,8 @@ pub(crate) struct Run {
     pub events: Receiver<Event>,
     commands: Sender<RunCommand>,
     cancelled: Arc<AtomicBool>,
+    /// The person's hand on the run's tab: the run waits while they have it.
+    hand: Hand,
 }
 
 impl Run {
@@ -87,6 +90,7 @@ impl Run {
         profile: &browser_core::Profile,
         store: Option<crate::private_data::Store>,
         kit: Receiver<Kit>,
+        full: bool,
     ) -> Result<Self, String> {
         let hub = hub.clone();
         let preferences = profile.preferences.clone();
@@ -94,6 +98,8 @@ impl Run {
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
         let stop = cancelled.clone();
+        let hand = Hand::default();
+        let browser_hand = hand.clone();
         thread::Builder::new()
             .name("sid-agent".into())
             .spawn(move || {
@@ -103,7 +109,7 @@ impl Run {
                     Err("Stopped.".into())
                 } else {
                     guard::guarded(|| {
-                        let job = job(&hub, goal, chat, &preferences, store, &kit, &events)?;
+                        let job = job(&hub, goal, chat, &preferences, store.clone(), &kit, &events)?;
                         let lines = conduct::Lines {
                             teller: teller(&events),
                             commands: commands_rx,
@@ -113,6 +119,8 @@ impl Run {
                                 cancelled: stop.clone(),
                                 kit,
                                 gate: None,
+                                view: if full { "full" } else { "sidebar" },
+                                hand: Some(browser_hand),
                             }),
                             on_call: Some(crate::agent_settings::stop_calls_with),
                         };
@@ -139,7 +147,12 @@ impl Run {
             events: events_rx,
             commands,
             cancelled,
+            hand,
         })
+    }
+
+    pub(crate) fn hand(&self) -> &Hand {
+        &self.hand
     }
 
     /// Puts the tabs the run works in into a tab group of its own while it works (`tabs.rs`).
@@ -460,7 +473,8 @@ fn job(
     kit: &Kit,
     events: &Sender<Event>,
 ) -> Result<conduct::Job, String> {
-    let options = options::run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
+    let mut options = options::run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
+    options::keep_in(&mut options, kit);
     // A window that keeps nothing keeps no yes either.
     let grants = store.is_some().then(|| hub.root().join("grants.json"));
     let (mut tools, mut catalog) = tools::toolbox(store, events)?;

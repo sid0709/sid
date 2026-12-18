@@ -126,6 +126,85 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sync" => "동기화",
         // Memory Vault.
         "Memory vault" => "메모리 보관함",
+        // The Memory Vault's memories (docs/diary-memory-keys.md §5.4).
+        "Memories" => "메모리",
+        "What the agent remembers for you, and keeps to in every task." => {
+            "에이전트가 당신에 대해 기억하고 모든 작업에서 따르는 것입니다."
+        }
+        "Keep memories by themselves" => "메모리 자동 저장",
+        "After each task, Sid keeps what will matter later from what you said: how it should work for you, what you like, and facts about you. It never keeps a password, a code, or a card or account number." => {
+            "작업이 끝날 때마다 Sid가 당신이 한 말 중 나중에도 필요한 것을 저장합니다. Sid가 일하는 방식, 좋아하는 것, 당신에 관한 사실입니다. 비밀번호, 인증 코드, 카드·계좌 번호는 저장하지 않습니다."
+        }
+        "Add a memory" => "메모리 추가",
+        "Kind" => "종류",
+        "Memory" => "메모리",
+        "Aisle seats on flights." => "비행기는 통로 좌석.",
+        "Instruction" => "지시",
+        "Preference" => "선호",
+        "Fact" => "사실",
+        "Instructions" => "지시",
+        "Preferences" => "선호",
+        "Facts" => "사실",
+        "Kept by Sid" => "Sid가 저장함",
+        "Kept by Sid on {}" => "{}에 Sid가 저장함",
+        "Written by you" => "직접 작성함",
+        "From your earlier vault: {}" => "이전 보관함에서 옮김: {}",
+        "On {} only" => "{}에서만",
+        "Pinned" => "고정됨",
+        "Edit the memory" => "메모리 수정",
+        "A memory you edit is pinned: Sid keeps it as you wrote it." => {
+            "직접 수정한 메모리는 고정되어, Sid가 쓴 그대로 유지합니다."
+        }
+        "Delete this memory?" => "이 메모리를 삭제할까요?",
+        "That looks like a password, a code or a card or account number. Keep it in the Key Vault instead." => {
+            "비밀번호, 인증 코드, 카드·계좌 번호처럼 보입니다. 키 보관함에 보관하세요."
+        }
+        "The Memory Vault already holds that." => "메모리 보관함에 이미 있습니다.",
+        "The Memory Vault is full. Delete a memory first." => {
+            "메모리 보관함이 가득 찼습니다. 먼저 메모리를 삭제하세요."
+        }
+        // The Key Vault (docs/diary-memory-keys.md §6).
+        "The Key Vault belongs to regular profiles." => "키 보관함은 일반 프로필에만 있습니다.",
+        "Values Sid uses for you without ever reading them: each key is a tool of the agent's, typed into a page only on the sites you name, and asked about as you choose. The values stay in this computer's keychain and are never shown here." => {
+            "Sid가 값을 읽지 않고 대신 사용하는 값입니다. 키마다 에이전트의 도구가 되어, 지정한 사이트에서만 페이지에 입력되고, 정한 대로 먼저 묻습니다. 값은 이 컴퓨터의 키체인에만 있고 여기에는 표시되지 않습니다."
+        }
+        "Keys" => "키",
+        "Personal Visa" => "개인 Visa",
+        "Sites" => "사이트",
+        "shop.example, pay.example" => "shop.example, pay.example",
+        "When to ask" => "묻는 때",
+        "Name on the card" => "카드 소유자 이름",
+        "Add a key" => "키 추가",
+        "A card's number, expiry, code and name, or one value for any other kind. Fill in the values its kind takes." => {
+            "카드는 번호·만료일·보안 코드·이름을, 다른 종류는 값 하나를 입력하세요. 종류에 맞는 값만 채우면 됩니다."
+        }
+        "Payment card" => "결제 카드",
+        "API key" => "API 키",
+        "Identity or account number" => "신분증 또는 계좌 번호",
+        "Other secret" => "기타 비밀값",
+        "As its kind does" => "종류에 따라",
+        "Ask me each time" => "매번 묻기",
+        "Ask me once a task" => "작업마다 한 번 묻기",
+        "Don't ask on its sites" => "지정한 사이트에서는 묻지 않기",
+        "Value (an API key, a number or a text)" => "값 (API 키, 번호, 텍스트)",
+        "Expiry (MM/YY)" => "만료일 (MM/YY)",
+        "Security code" => "보안 코드",
+        "Any https page" => "모든 https 페이지",
+        "On {}" => "{}에서",
+        "Asked each time" => "매번 물음",
+        "Asked once a task" => "작업마다 한 번 물음",
+        "Not asked on its sites" => "지정한 사이트에서는 묻지 않음",
+        "Used {} times" => "{}번 사용됨",
+        "Where the key is used" => "키를 쓰는 곳",
+        "With no site named, the key may be used on any https page, and you are asked each time." => {
+            "사이트를 지정하지 않으면 모든 https 페이지에서 쓸 수 있고, 매번 먼저 묻습니다."
+        }
+        "Delete this key and its values?" => "이 키와 값을 삭제할까요?",
+        // What the Memory Vault's writer changed after a task, in the chat.
+        "Remembered" => "기억함",
+        "Memory updated" => "메모리 수정됨",
+        "Forgotten" => "잊음",
+        "Taken back" => "되돌림",
         // Sign-in: the switches, the saved sign-ins and their form.
         "Fill saved sign-ins" => "저장된 로그인 정보 입력",
         "Use Autofill from a site's page menu to fill a saved sign-in." => {
@@ -190,8 +269,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Addresses" => "주소",
         // Connected apps.
         "Connect Google" => "Google 연결",
-        "Choose the services Sid may read. Google asks you to approve each permission." => {
-            "Sid가 읽을 수 있는 서비스를 선택하세요. Google에서 각 권한을 승인하라는 메시지가 표시됩니다."
+        "Choose which permissions to grant. Gmail and Calendar are read-only. Sheets can create and update files used with Sid." => {
+            "허용할 권한을 선택하세요. Gmail과 캘린더는 읽기 전용입니다. Google Sheets에서는 Sid로 사용하는 파일을 만들고 수정할 수 있습니다."
         }
         "Google" => "Google",
         "Manage Google access for this profile." => "이 프로필의 Google 액세스 권한을 관리합니다.",
@@ -278,10 +357,20 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "에이전트가 각 단계에서 본 것, 말한 것, 한 일입니다."
         }
         "Steps and screens of each run" => "각 실행의 단계와 화면",
-        "Finished runs appear here with their status and duration." => {
-            "종료된 실행이 상태 및 소요 시간과 함께 여기에 표시됩니다."
+        "No orders yet" => "아직 지시가 없습니다",
+        "What you ask the agent appears here, with a summary of each day." => {
+            "에이전트에게 지시한 내용이 날짜별 요약과 함께 여기에 표시됩니다."
         }
-        "No agent runs yet" => "아직 에이전트 실행 기록 없음",
+        "Your orders are kept in regular profiles." => "지시 기록은 일반 프로필에만 남습니다.",
+        "{} order" => "지시 {}개",
+        "{} orders" => "지시 {}개",
+        "Summary" => "요약",
+        "Orders came after this summary." => "이 요약 뒤에 들어온 지시가 있습니다.",
+        "Not summarized yet" => "아직 요약되지 않음",
+        "A day is summarized once it is over, and today when you open the Diary." => {
+            "지난 날짜는 하루가 끝나면, 오늘은 활동 기록을 열 때 요약됩니다."
+        }
+        "Your words, as you gave them" => "내가 한 말 그대로",
         // The names of the theme tints.
         "Sunset" => "노을",
         "Chestnut" => "밤색",

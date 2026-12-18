@@ -38,6 +38,11 @@ fn chrome(root: &Path) {
     )
     .unwrap();
     fs::write(
+        mine.join("AccountBookmarks"),
+        bookmarks("Notes", "https://notes.example/"),
+    )
+    .unwrap();
+    fs::write(
         mine.join("Secure Preferences"),
         json!({ "extensions": { "settings": {
             EXTENSION: { "location": 1, "from_webstore": true }
@@ -68,7 +73,11 @@ fn the_chrome_profile_of_the_google_account_is_read() {
     assert!(brought.errors.is_empty(), "{:?}", brought.errors);
     assert_eq!(
         urls(&brought.bookmarks),
-        ["https://mail.example/", "https://board.example/"]
+        [
+            "https://mail.example/",
+            "https://notes.example/",
+            "https://board.example/"
+        ]
     );
     let ids: Vec<_> = brought.extensions.iter().map(|found| found.id.as_str()).collect();
     assert_eq!(ids, [EXTENSION]);
@@ -85,4 +94,21 @@ fn the_chrome_profile_of_the_google_account_is_read() {
 fn no_chrome_brings_nothing() {
     let root = tempfile::tempdir().unwrap();
     assert!(read_from(&root.path().join("missing"), None, None).is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_chrome_folder_that_may_not_be_opened_is_blocked_not_missing() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("Chrome");
+    fs::create_dir_all(root.join("Default")).unwrap();
+    assert!(!blocked(&root));
+    assert!(!blocked(&temp.path().join("none")));
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o000)).unwrap();
+    // Root reads every folder: there the check has nothing to show.
+    let refused = fs::read_dir(&root).is_err();
+    let was = blocked(&root);
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(was, refused);
 }

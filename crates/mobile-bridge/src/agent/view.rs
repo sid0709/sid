@@ -47,6 +47,8 @@ pub struct MobileMission {
     pub ended: Option<MobileEnding>,
     /// When the run going on began.
     pub started_at_ms: Option<u64>,
+    /// The person holds the run's tab, and the run waits until they give it back.
+    pub taken: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -333,6 +335,7 @@ pub(super) fn mission(id: &str, snapshot: &MissionSnapshot) -> MobileMission {
             .collect(),
         ended: snapshot.ended.as_ref().map(ending),
         started_at_ms: snapshot.started_at_ms,
+        taken: snapshot.taken,
     }
 }
 
@@ -388,6 +391,15 @@ fn line(line: &Line) -> MobileLine {
             millis: *millis,
             how: how_of(*how),
         },
+        // What the Memory Vault's writer changed: a note until the iPhone keeps a Memory Vault of its own.
+        Line::Remembered { memories } => MobileLine::Note {
+            text: "Memory".into(),
+            detail: memories
+                .iter()
+                .map(|memory| memory.text.clone())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        },
     }
 }
 
@@ -400,6 +412,8 @@ fn resource(event: &ResourceEvent) -> MobileResource {
             ResourceKind::App => MobileResourceKind::App,
             ResourceKind::Mcp => MobileResourceKind::Mcp,
             ResourceKind::Plugin => MobileResourceKind::Plugin,
+            // The iPhone keeps no Key Vault yet; a key's tool is a tool there.
+            ResourceKind::Key => MobileResourceKind::Mcp,
         },
         status: match event.status {
             ResourceStatus::Opened => MobileResourceStatus::Opened,

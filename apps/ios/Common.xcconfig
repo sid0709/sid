@@ -11,10 +11,10 @@ DEVELOPMENT_TEAM = MKYG9C684S
 SID_BUNDLE_ID = org.sid.browser
 // The account server the sign-in form offers until another is typed (Info.plist SIDServerURL). The $() keeps the two
 // slashes from starting a comment; Local.xcconfig or the command line may set another, or none.
-SID_SERVER_URL = https:/$()/browser.acornapply.com
+SID_SERVER_URL = https:/$()/helpmesid.com
 // Sid's iOS OAuth client in Google Cloud (bundle id org.sid.browser), for "Continue with Google" in Settings > Sid
 // Account. A public value; the account server lists it in SID_OIDC_GOOGLE_CLIENT_IDS. Empty: the button hides.
-SID_GOOGLE_IOS_CLIENT_ID = 130500075312-uivo6dl2bomg4257n6c2eno71d2gb2qf.apps.googleusercontent.com
+SID_GOOGLE_IOS_CLIENT_ID = 673092162433-50qjrbek69mjannkdheq4vnebghaqcd5.apps.googleusercontent.com
 // What the signing team may sign into the app (Build.xcconfig picks the entitlements file by it, Info.plist tells the app
 // as SIDCapabilities; see README, "Signing and capabilities"):
 //   none     a free personal team: no entitlements (the default, so that any team can build);
@@ -23,8 +23,8 @@ SID_GOOGLE_IOS_CLIENT_ID = 130500075312-uivo6dl2bomg4257n6c2eno71d2gb2qf.apps.go
 //            browser and use passkeys.
 SID_CAPABILITIES = none
 
-MARKETING_VERSION = 1.69.0
-CURRENT_PROJECT_VERSION = 251
+MARKETING_VERSION = 1.98.0
+CURRENT_PROJECT_VERSION = 301
 SDKROOT = iphoneos
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 IPHONEOS_DEPLOYMENT_TARGET = 17.0

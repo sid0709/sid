@@ -1,12 +1,16 @@
 //! An extension's toolbar button opens its popup page. Chromium shows that page in a bubble that
 //! hangs from its own toolbar, which a page of Sid's has none of, and CEF has no way to ask for the
 //! bubble. So the popup is the extension's page (`chrome-extension://<id>/<popup>`) in a window of
-//! Chrome style of its own, under the button, that closes when the keyboard goes elsewhere
+//! Chrome style of its own, under the button, that closes when the person goes back to the window
+//! or to another application (`popup/focus.rs`)
 //! (`docs/chrome-runtime.md`: such a page has a window of its own, so `chrome.tabs.query` with
 //! `currentWindow` finds the popup itself, not the page under it).
 //!
 //! The window is a Mac's so far: the pure parts below are tested everywhere.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+
+#[cfg(target_os = "macos")]
+mod focus;
 
 /// The popup's size when its page has not said how big it is, and how far it may shrink and grow:
 /// Chrome's own bounds for an extension's popup (`ExtensionPopup::kMinSize`, `kMaxSize`).
@@ -106,6 +110,7 @@ mod mac {
     use objc::{msg_send, sel, sel_impl};
     use raw_window_handle::{RawWindowHandle, WindowHandle};
 
+    use super::focus::key_window_kind;
     use super::{DEFAULT_SIZE, SIZE_WORD, clamp_size, measuring_script, parse_size, popup_origin};
     use crate::host::macos::chrome::ChromeWindow;
 
@@ -220,6 +225,8 @@ mod mac {
         anchor: (f64, f64),
         opened: Instant,
         seen_key: Cell<bool>,
+        /// The diagnostics log was told the keyboard went to another window and the popup stayed.
+        told_elsewhere: Cell<bool>,
         placed: Cell<(f64, f64)>,
         /// The page this popup belongs to (`CefBrowser::GetIdentifier`), when Sid's own engine can
         /// be told: its "current window" is that page's window (`sid_engine.h`).
@@ -268,6 +275,7 @@ mod mac {
                 anchor: (f64::from(anchor.0), f64::from(anchor.1)),
                 opened: Instant::now(),
                 seen_key: Cell::new(false),
+                told_elsewhere: Cell::new(false),
                 placed: Cell::new((0.0, 0.0)),
                 owner,
                 attached: Cell::new(None),
@@ -319,8 +327,28 @@ mod mac {
             }
             if self.window.is_key() {
                 self.seen_key.set(true);
+                self.told_elsewhere.set(false);
             } else if self.seen_key.get() && self.opened.elapsed() > Duration::from_millis(300) {
-                return false;
+                // As Chrome's: it closes when the person goes back to the window or to another
+                // application. A window of Chromium's own taking the keyboard for a moment (one
+                // an extension or a page makes) leaves it open.
+                let (went_to, closes) = key_window_kind(self.host);
+                if closes {
+                    crate::diagnostics::line(
+                        "popup",
+                        &format!(
+                            "closed {} ms after opening: the keyboard went to {went_to}",
+                            self.opened.elapsed().as_millis()
+                        ),
+                    );
+                    return false;
+                }
+                if !self.told_elsewhere.replace(true) {
+                    crate::diagnostics::line(
+                        "popup",
+                        &format!("kept open: the keyboard went to {went_to}"),
+                    );
+                }
             }
             true
         }

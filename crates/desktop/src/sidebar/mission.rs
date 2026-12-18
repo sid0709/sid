@@ -1,14 +1,17 @@
 //! The panel's chats as missions of the harness (docs/agent-core.md, H1.3). Each chat has a mission in the window's
 //! `MissionHost`. What its run does is recorded there as changes, by one translation (`record_run_event`). What the
 //! person does in either view, the panel or the Full Agent, goes through the harness's one rule
-//! (`sid_harness::mission::intend`) before the run is told anything (`act_on_mission`). Until H1.4 the views still
-//! draw their own lines; the changes an intent makes are shown in the panel's here.
+//! (`sid_harness::mission::intend`) before the run is told anything (`act_on_mission`). The panel draws the changes
+//! as its own lines (`show_in_panel`); the Full Agent draws each mission from its snapshot (`full_view.rs`).
 
 use gpui::{Context, Entity};
 use memory_vault::asks::{self, Answered, Reply};
-use sid_harness::mission::{
-    AskAnswer, AskId, Change, DetailReply, Effects, Intent, KeptDetail, KeptFact, MissionVault,
-    Refusal, Source, intend,
+use sid_harness::{
+    diary::View,
+    mission::{
+        AskAnswer, AskId, Change, DetailReply, Effects, Intent, KeptDetail, KeptFact,
+        MissionVault, Refusal, Source, intend,
+    },
 };
 
 use super::{
@@ -31,6 +34,38 @@ pub(super) struct Acted {
     pub began: Option<bool>,
 }
 
+impl Acted {
+    /// Why the intent was not carried out, in the person's language, for a view that says it in a line of its own.
+    /// Nothing for a question that closed meanwhile: the view shows that it did.
+    pub(super) fn refusal(&self) -> Option<String> {
+        let refused = self.effects.refused.as_ref()?;
+        if let Some(words) = typed_refusal(refused) {
+            return Some(words.to_owned());
+        }
+        match refused {
+            Refusal::Busy => {
+                Some(t("Sid is still working. Answer once the task waits for you.").to_owned())
+            }
+            Refusal::Vault { note } => Some(
+                self.vault_note
+                    .map_or_else(|| note.clone(), |note| t(note).to_owned()),
+            ),
+            _ => None,
+        }
+    }
+}
+
+/// What the person is told when the words they typed cannot answer what Sid asks.
+fn typed_refusal(refused: &Refusal) -> Option<&'static str> {
+    match refused {
+        Refusal::UseDecision => Some(t("Use the approval buttons to answer Sid’s request.")),
+        Refusal::EnterOnPage => Some(t(
+            "Enter this private value on the page itself, then choose Continue.",
+        )),
+        _ => None,
+    }
+}
+
 impl BrowserWindow {
     /// Records what the run of the chat on screen said as a change of its mission. Requests of the window (tabs,
     /// pages, browser data) are no change of the mission.
@@ -48,21 +83,19 @@ impl BrowserWindow {
             .map(|event| event.change)
     }
 
-    /// Shows a change of the chat's mission in both views: in the panel's chat always, and in the
-    /// Full Agent when the chat is its mission. Every change is shown this way: what the run said,
-    /// what the person did in either view, and the beginning of a run.
+    /// Shows a change of the chat's mission in the panel's chat. Every change is shown this way: what the run
+    /// said, what the person did in either view, and the beginning of a run. The Full Agent draws the mission from
+    /// its snapshot, which the change is in already (`sync_full_missions`).
     pub(super) fn show_change(&mut self, change: &Change, cx: &mut Context<Self>) {
         self.show_in_panel(change, cx);
-        if self.shows_in_full_agent() {
-            self.show_in_full_agent(change, cx);
-        }
         cx.notify();
     }
 
     fn change_of(&self, event: &Event) -> Option<Change> {
         Some(match event {
-            // A window with no vault keeps nothing, and is offered nothing to keep.
-            Event::Told(Told::Proposals(_)) if !self.keeps_vault() => return None,
+            // Nothing is offered to keep: the Memory Vault's writer keeps what lasts after the run
+            // (docs/diary-memory-keys.md §5.5).
+            Event::Told(Told::Proposals(_)) => return None,
             // What the run told is the same change of the mission on every platform.
             Event::Told(told) => told.change(self.sidebar.leg()),
             Event::Finished(result) => {
@@ -83,9 +116,21 @@ impl BrowserWindow {
         })
     }
 
-    /// What the person did in either view, decided by the harness's one rule for the chat on screen, shown in the
-    /// panel's lines and carried out: the run is told, or a run begins or stops.
+    /// What the person did in the panel, decided by the harness's one rule for the chat on screen and carried out.
+    /// A run it begins takes the tabs the person gave the panel as reference.
     pub(super) fn act_on_mission(&mut self, intent: Intent, cx: &mut Context<Self>) -> Acted {
+        self.act_on_mission_with(intent, true, cx)
+    }
+
+    /// What the person did in either view, decided by the harness's one rule for the chat on screen, shown in the
+    /// panel's lines and carried out: the run is told, or a run begins or stops. `with_references`: a run that
+    /// begins takes the tabs given to the panel as reference; the Full Agent gives none (`begin_run`).
+    pub(super) fn act_on_mission_with(
+        &mut self,
+        intent: Intent,
+        with_references: bool,
+        cx: &mut Context<Self>,
+    ) -> Acted {
         let asked = match &intent {
             Intent::Answer { ask, .. } => Some(ask.clone()),
             _ => None,
@@ -102,20 +147,22 @@ impl BrowserWindow {
             None => Effects::default(),
         };
         let vault_note = kept.note;
+        // What the intent came to is the harness's keeper's to keep: the person's order in their diary, a memory they
+        // took back. The Full Agent gives no references.
+        if let Some(keeper) = self.keeper(false, cx) {
+            let view = if with_references {
+                View::Panel
+            } else {
+                View::FullAgent
+            };
+            keeper.intended(&effects, &mission, view);
+        }
         for change in effects.changes.iter().cloned() {
             if let Some(change) = self.record_change(change) {
                 self.show_change(&change, cx);
             }
         }
-        let note = match &effects.refused {
-            Some(Refusal::UseDecision) => {
-                Some(t("Use the approval buttons to answer Sid’s request."))
-            }
-            Some(Refusal::EnterOnPage) => Some(t(
-                "Enter this private value on the page itself, then choose Continue.",
-            )),
-            _ => None,
-        };
+        let note = effects.refused.as_ref().and_then(typed_refusal);
         if let Some(note) = note {
             self.sidebar.append(Entry::Activity(note.into()));
         }
@@ -124,16 +171,28 @@ impl BrowserWindow {
         {
             self.sidebar.ask_note(ask, note);
         }
+        // The person's hand on the run's tab is taken before the run hears anything, and given
+        // back once it has heard why (`Effects::taken`).
+        if effects.taken == Some(true)
+            && let Some(run) = &self.sidebar.run
+        {
+            run.hand().take();
+        }
         for command in effects.commands.iter().cloned() {
             if !self.tell_agent(command, cx) {
                 break;
             }
         }
+        if effects.taken == Some(false)
+            && let Some(run) = &self.sidebar.run
+        {
+            run.hand().give_back();
+        }
+        // A run begins in the chat's own tab: the one in front in the panel, the mission's in the Full Agent.
         let began = effects.begin.clone().map(|goal| {
-            self.tabs
-                .active()
-                .map(|tab| tab.id)
-                .is_some_and(|tab| self.begin_agent_run(tab, goal, cx))
+            self.sidebar
+                .run_tab(&self.tabs)
+                .is_some_and(|tab| self.begin_run(tab, goal, with_references, cx))
         });
         if effects.stop {
             self.stop_agent(t("Stopped."), cx);
@@ -144,6 +203,19 @@ impl BrowserWindow {
             vault_note,
             began,
         }
+    }
+}
+
+impl BrowserWindow {
+    /// The person takes the run's tab over from the panel: the run waits, and its tab comes to
+    /// the front for them.
+    pub(super) fn take_over(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
+        let tab = self.sidebar.run.as_ref().map(|run| run.tab);
+        self.act_on_mission(Intent::TakeOver, cx);
+        if let Some(tab) = tab {
+            self.activate(tab, window, cx);
+        }
+        self.focus_page(window);
     }
 }
 
@@ -226,6 +298,12 @@ impl MissionVault for Kept<'_, '_> {
         }
     }
 
+    /// The profile's Memory Vault keeps what lasts of the person's answers after the run: the harness then sends an
+    /// open answer to the run only, and keeps no yes or no here (`intend`).
+    fn keeps_memories(&self) -> bool {
+        self.vault.is_some()
+    }
+
     fn keep_answer(&mut self, title: &str, text: &str) {
         if let Some(vault) = &self.vault {
             vault.update(self.cx, |vault, cx| {
@@ -235,7 +313,8 @@ impl MissionVault for Kept<'_, '_> {
     }
 }
 
-// The intents of each view's controls. Both views build theirs here, so that the same action is the same intent.
+// The intents of the panel's controls. The Full Agent's view sends the harness's intents itself, built from the
+// mission's snapshot (`agent_home::LiveRequest::Tell`).
 
 /// A question's button or option: allowed or not for a decision, its words otherwise.
 pub(super) fn answer_intent(leg: u32, id: &str, text: String, allow: Option<bool>) -> Intent {
@@ -261,33 +340,6 @@ pub(super) fn detail_intent(leg: u32, id: &str, text: String, private: bool) -> 
         },
         answer: AskAnswer::Detail { text, private },
     }
-}
-
-/// What the Full Agent asks, as an intent of the mission it shows (its questions are those of its run, `leg`).
-/// None for what is no intent of a mission's: a new mission, an offered answer kept after its mission ended, and
-/// showing the mission's tab.
-pub(super) fn live_intent(request: &agent_home::LiveRequest, leg: u32) -> Option<Intent> {
-    use agent_home::LiveRequest;
-    Some(match request {
-        LiveRequest::Message(text) => Intent::Type { text: text.clone() },
-        LiveRequest::Answer { id, text, allow } => answer_intent(leg, id, text.clone(), *allow),
-        LiveRequest::Detail {
-            id, text, private, ..
-        } => detail_intent(leg, id, text.clone(), *private),
-        LiveRequest::Skip(id) => Intent::Skip {
-            ask: AskId {
-                leg,
-                id: id.clone(),
-            },
-        },
-        LiveRequest::Fact { question, yes } => Intent::Fact {
-            question: question.clone(),
-            yes: *yes,
-        },
-        LiveRequest::Continue => Intent::Continue,
-        LiveRequest::Stop => Intent::Stop,
-        LiveRequest::Start { .. } | LiveRequest::Keep { .. } | LiveRequest::OpenTab => return None,
-    })
 }
 
 #[cfg(test)]

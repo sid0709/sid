@@ -16,7 +16,7 @@ pub(crate) struct Picture {
 
 /// The preview of the run's tab, from the picture of its last look (a data URL, `browse::Preview`), as Full Agent's
 /// mission card shows it (docs/full-agent-harness.md §11 W4). Made small on the run's thread.
-pub(super) fn preview(picture: &str) -> Option<Arc<RenderImage>> {
+pub(crate) fn preview(picture: &str) -> Option<Arc<RenderImage>> {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     let (_, data) = picture.split_once(";base64,")?;
     if data.len() > 16 * 1024 * 1024 {

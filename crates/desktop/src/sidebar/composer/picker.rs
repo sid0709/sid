@@ -9,10 +9,11 @@ use rows::{model_row, typed_list};
 
 use std::{rc::Rc, time::Duration};
 
+use agent_home::frame::turning;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, AppContext as _, ClickEvent, Context, Div,
-    Entity, IntoElement, SharedString, Stateful, Transformation, UniformListScrollHandle,
-    WeakEntity, Window, div, percentage, prelude::*, px, rgb, rgba, uniform_list,
+    AnyElement, App, AppContext as _, ClickEvent, Context, Div, Entity, IntoElement, SharedString,
+    Stateful, UniformListScrollHandle, WeakEntity, Window, div, prelude::*, px, rgb, rgba,
+    uniform_list,
 };
 
 use crate::{
@@ -385,10 +386,9 @@ fn spinner(palette: Palette) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .child(icon("spinner", 16., palette.muted).with_animation(
-            "sid-models-spinner",
-            Animation::new(Duration::from_millis(800)).repeat(),
-            |spinner, t| spinner.with_transformation(Transformation::rotate(percentage(t))),
+        .child(turning(
+            icon("spinner", 16., palette.muted),
+            Duration::from_millis(800),
         ))
 }
 

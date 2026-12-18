@@ -757,9 +757,12 @@
 "sid_agent_deny" = "허용 안 함";
 "sid_agent_detail_hint" = "아래에 답을 입력하세요.";
 "sid_agent_done_on_page" = "페이지에서 마침";
+"sid_agent_give_back" = "Sid에게 돌려주기";
 "sid_agent_no" = "아니요";
 "sid_agent_skip" = "건너뛰기";
 "sid_agent_stop" = "중지";
+"sid_agent_take_over" = "직접 하기";
+"sid_agent_taken" = "탭을 넘겨받으셨어요. 돌려주실 때까지 기다릴게요.";
 "sid_agent_working" = "작업하는 중";
 "sid_agent_yes" = "예";
 "sid_answer_intro" = "이 페이지에서 가장 관련 있는 내용이에요.";

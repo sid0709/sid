@@ -13,19 +13,22 @@ pub(crate) use unattended::{Gate, Request};
 use std::sync::{Arc, atomic::AtomicBool, mpsc::Sender};
 
 use cef_page::CefPage;
-use sid_harness::browse::{Judge, Pace, Preview, Previews, Tab};
+use sid_harness::browse::{Hand, Judge, Pace, Preview, Previews, Tab};
 
 use super::{Event, event};
 
-/// The run's browser on its tab: stopped by `cancelled`, and held to `gate` when a scheduled
-/// task's run has one. What the run was handed of the vault is given to it after
-/// (`Tab::with_vault`).
+/// The run's browser on its tab: stopped by `cancelled`, held to `gate` when a scheduled task's
+/// run has one, and held while the person has its tab (`hand`). What the run was handed of the
+/// vault is given to it after (`Tab::with_vault`).
 pub(super) fn tab_browser(
     events: Sender<Event>,
     cancelled: Arc<AtomicBool>,
     gate: Option<Gate>,
+    hand: Option<Hand>,
 ) -> Tab {
-    let pace = Pace::new(cancelled).with_pause(gate.as_ref().map(|gate| gate.paused.clone()));
+    let pace = Pace::new(cancelled)
+        .with_pause(gate.as_ref().map(|gate| gate.paused.clone()))
+        .with_hand(hand);
     let judge = gate.map(|gate| {
         Box::new(unattended::Gated::new(
             gate,

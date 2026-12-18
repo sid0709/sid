@@ -5,6 +5,8 @@
 
 mod analysis;
 mod credentials;
+mod keys;
+mod memories;
 mod migration;
 mod page;
 mod reader;
@@ -26,6 +28,7 @@ use crate::agent_settings::AgentHub;
 
 pub(crate) use page::{Other, view};
 pub(crate) use request::{Asked, Request};
+pub(crate) use keys::KeyCredentials;
 pub(crate) use run::Kit;
 
 /// How often a working vault is looked at: what an import or Analyze did reaches the pages at
@@ -117,6 +120,14 @@ impl ProfileVault {
         cx.notify();
         self.pump_while_busy(cx);
         result
+    }
+
+    /// Moves the vault's open notes into the Memory Vault (`memories.rs`) and its private notes into the Key Vault
+    /// (`keys.rs`), as runs and the page find them.
+    pub(crate) fn move_notes(&mut self) {
+        let now = sid_harness::diary::millis(crate::window::local_now());
+        memories::move_notes(&mut self.store, &self.folder, now);
+        keys::move_private_notes(&mut self.store, &self.folder, &KeyCredentials::of(&self.folder), now);
     }
 
     /// Moves the notes of an earlier Sid into the vault, once for each profile. Reading them

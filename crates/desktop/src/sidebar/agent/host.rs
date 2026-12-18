@@ -5,7 +5,10 @@
 
 use std::sync::{Arc, atomic::AtomicBool, mpsc::Sender};
 
-use sid_harness::conduct::{RunBrowser, RunHost};
+use sid_harness::{
+    browse::Hand,
+    conduct::{RunBrowser, RunHost},
+};
 
 use super::{
     Event,
@@ -20,8 +23,11 @@ pub(super) struct TabHost {
     pub cancelled: Arc<AtomicBool>,
     /// What the run was handed of the profile's memory vault, which its browser types from.
     pub kit: Kit,
+    pub view: &'static str,
     /// What holds a scheduled run's browser to its sites, and asks the owner first.
     pub gate: Option<Gate>,
+    /// The person's hand on the run's tab; a scheduled run's is never taken.
+    pub hand: Option<Hand>,
 }
 
 impl RunHost for TabHost {
@@ -35,16 +41,17 @@ impl RunHost for TabHost {
     }
 
     fn browser(&self, tabs: bool, read_only: bool) -> Box<dyn RunBrowser> {
-        Box::new(
-            tab_browser(
-                self.events.clone(),
-                self.cancelled.clone(),
-                self.gate.clone(),
-            )
-            .with_tabs(tabs)
-            .with_vault(self.kit.run.clone(), self.kit.secrets.clone())
-            .reading_only(read_only),
+        let browser = tab_browser(
+            self.events.clone(),
+            self.cancelled.clone(),
+            self.gate.clone(),
+            self.hand.clone(),
         )
+        .with_tabs(tabs)
+        .with_vault(self.kit.run.clone(), self.kit.secrets.clone())
+        .reading_only(read_only)
+        .with_view(self.view);
+        Box::new(browser)
     }
 
     /// By the rule the scheduled run's gate holds its browser to (`browser_core::judge`).
@@ -77,7 +84,9 @@ mod tests {
             events,
             cancelled: Arc::default(),
             kit: Kit::default(),
+            view: "sidebar",
             gate: None,
+            hand: None,
         };
         let seen = host.page_in_view();
         page.join().unwrap();

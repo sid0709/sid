@@ -153,9 +153,58 @@ impl Sidebar {
         self.serial
     }
 
+    /// The number of the chat whose mission is `mission`: the one on screen, or one that waits.
+    pub(super) fn serial_of(&self, mission: &str) -> Option<u64> {
+        if self.mission == mission {
+            return Some(self.serial);
+        }
+        self.parked
+            .iter()
+            .find(|chat| chat.mission == mission)
+            .map(|chat| chat.serial)
+    }
+
     /// Where the waiting chat numbered `serial` is.
     pub(super) fn parked_index(&self, serial: u64) -> Option<usize> {
         self.parked.iter().position(|chat| chat.serial == serial)
+    }
+
+    /// The mission of the chat numbered `serial`, on screen or waiting, as the harness keeps it.
+    pub(super) fn snapshot_of(
+        &self,
+        serial: u64,
+    ) -> Option<&sid_harness::mission::MissionSnapshot> {
+        let mission = if self.serial == serial {
+            &self.mission
+        } else {
+            &self
+                .parked
+                .iter()
+                .find(|chat| chat.serial == serial)?
+                .mission
+        };
+        self.missions.snapshot(mission)
+    }
+
+    /// The tab a run of the chat on screen begins in: the tab in front when it is the chat's, as it is in the
+    /// panel; else the last of the chat's tabs that is open, as for a mission of the Full Agent whose chat waits
+    /// out of sight.
+    pub(super) fn run_tab(&self, tabs: &browser_core::Tabs) -> Option<TabId> {
+        let front = tabs.active().map(|tab| tab.id);
+        front
+            .filter(|tab| self.belongs.is_empty() || self.claims(*tab))
+            .or_else(|| {
+                let open = |tab: &&TabId| tabs.iter().any(|page| page.id == **tab);
+                self.belongs.iter().rev().find(open).copied()
+            })
+    }
+
+    /// The tab the person is shown for the chat on screen: the one its run works in, else the last of its tabs.
+    pub(super) fn shown_tab(&self) -> Option<TabId> {
+        self.run
+            .as_ref()
+            .map(|run| run.tab)
+            .or_else(|| self.belongs.last().copied())
     }
 
     /// The serial numbers of the waiting chats with a run going on.
@@ -165,6 +214,15 @@ impl Sidebar {
             .filter(|chat| chat.run.is_some())
             .map(|chat| chat.serial)
             .collect()
+    }
+
+    pub(super) fn running_tab(&self, serial: u64) -> Option<TabId> {
+        let run = if self.serial == serial {
+            self.run.as_ref()
+        } else {
+            self.parked.iter().find(|chat| chat.serial == serial)?.run.as_ref()
+        };
+        run.map(|run| run.tab)
     }
 
     /// Whether the chat numbered `serial`, on screen or waiting, has a run going on.

@@ -15,6 +15,7 @@ fn task(id: &str, repeat: Repeat) -> Schedule {
         paused: false,
         since: at(1, 0, 0),
         sites: vec!["weather.example".into()],
+        kind: browser_core::ScheduleKind::Task,
     }
 }
 
@@ -224,4 +225,24 @@ fn weekly_days_are_named() {
         describe(&Repeat::Once { at: at(8, 15, 0) }),
         "Once on 2026-12-08 at 15:00"
     );
+}
+
+#[test]
+fn a_reminder_is_listed_as_one_with_no_run_now_and_its_form_asks_no_site() {
+    let mut reminder = task("r", Repeat::Daily { hour: 9, minute: 0 });
+    reminder.kind = browser_core::ScheduleKind::Reminder;
+    reminder.sites.clear();
+    let html = page_at(
+        &snapshot(vec![reminder]),
+        &ScheduleState::default(),
+        at(6, 12, 0),
+    );
+    assert!(html.contains("Reminder · Every day at 09:00"), "{html}");
+    assert!(
+        !html.contains("schedule-run"),
+        "a reminder never runs: {html}"
+    );
+    assert!(html.contains("Edit reminder"), "{html}");
+    assert!(html.contains("Add a reminder"), "{html}");
+    assert!(html.contains(r#"name="kind" value="reminder""#), "{html}");
 }

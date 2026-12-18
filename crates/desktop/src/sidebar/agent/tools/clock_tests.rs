@@ -98,7 +98,7 @@ fn a_model_that_asks_for_the_time_is_given_it_without_a_question() {
             task.tools.push(tool);
             let id = agent.start(task, Profile::default());
             let finished = events_tx.clone();
-            let mut browser = tab_browser(events_tx, Arc::new(AtomicBool::new(false)), None);
+            let mut browser = tab_browser(events_tx, Arc::new(AtomicBool::new(false)), None, None);
             let result = run(
                 &agent,
                 &id,

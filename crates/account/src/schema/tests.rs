@@ -232,3 +232,37 @@ fn an_extension_carries_its_version_and_older_records_still_read() {
     older.data = json!({ "id": extension.id, "name": "", "enabled": true });
     assert_eq!(ExtensionRecord::from_record(&older).unwrap().version, "");
 }
+
+#[test]
+fn an_extension_setting_and_an_extension_never_read_as_each_other() {
+    let setting = ExtensionSettingRecord {
+        extension: "bhghoamapcdpbohphigoooaddinpkbai".into(),
+        key: "UserSettings".into(),
+        value: json!({ "storageLocation": "sync" }),
+    };
+    let record = setting.to_record(ids().random(), 1).unwrap();
+    assert_eq!(
+        ExtensionSettingRecord::from_record(&record).unwrap(),
+        setting
+    );
+    // What an older Sid does with the extensions collection: no extension to install here.
+    assert!(ExtensionRecord::from_record(&record).is_err());
+    let extension = ExtensionRecord {
+        id: "cjpalhdlnbpafiamejdnhcphjbkeiagm".into(),
+        name: "uBlock Origin".into(),
+        enabled: true,
+        version: String::new(),
+    };
+    let record = extension.to_record(ids().random(), 1).unwrap();
+    assert!(ExtensionSettingRecord::from_record(&record).is_err());
+    let key = setting.natural_key().unwrap();
+    assert_eq!(
+        key,
+        "storage.sync/bhghoamapcdpbohphigoooaddinpkbai/UserSettings"
+    );
+    assert!(!is_extension_id(&key));
+    assert_ne!(
+        ids().keyed(Collection::Extensions, &key),
+        ids().keyed(Collection::Extensions, &extension.id)
+    );
+}

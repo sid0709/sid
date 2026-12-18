@@ -228,8 +228,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "The people who use Sid, each with their own windows, history and sign-ins." => {
             "각자 자신의 창, 방문 기록, 로그인 정보를 가진 Sid 사용자입니다."
         }
-        "What Sid knows of you to fill in forms: notes, files and answers." => {
-            "양식을 채울 때 Sid가 참고하는 내 정보: 메모, 파일, 답변."
+        "What Sid remembers of you: your instructions, preferences and facts, and your files." => {
+            "Sid가 기억하는 내 정보: 지시, 선호, 사실, 그리고 파일."
+        }
+        "Key Vault" => "키 보관함",
+        "Cards, numbers and keys Sid uses without ever reading them." => {
+            "Sid가 값을 읽지 않고 사용하는 카드, 번호, 키입니다."
         }
         "Saved passwords, and the accounts Sid signs in with." => {
             "저장된 비밀번호와 Sid가 로그인에 사용하는 계정입니다."
@@ -249,7 +253,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Circle anything on a page and ask Sid about it." => {
             "페이지에서 무엇이든 동그라미로 둘러싸고 Sid에게 물어보세요."
         }
-        "What Sid did, day by day." => "Sid가 한 일을 날짜별로 보여 줍니다.",
+        "What you asked Sid, day by day." => "내가 Sid에게 시킨 일을 날짜별로 보여 줍니다.",
         "How Sid looks: its theme, its tabs and its type." => "Sid의 모양: 테마, 탭, 글꼴.",
         "Where what you type in the address goes, and the shortcuts that search one site." => {
             "주소창에 입력한 내용이 전달되는 곳과 특정 사이트를 검색하는 바로가기입니다."

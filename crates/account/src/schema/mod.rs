@@ -21,7 +21,8 @@ mod tests;
 pub use bookmarks::{BookmarkKind, BookmarkRecord, HistoryRecord};
 pub use credentials::{AddressRecord, PasswordRecord};
 pub use extensions::{
-    AnnotationRecord, CollectionRecord, ExtensionRecord, ReadingListRecord, is_extension_id,
+    AnnotationRecord, CollectionRecord, ExtensionRecord, ExtensionSettingRecord, ReadingListRecord,
+    is_extension_id,
 };
 pub use settings::{SYNCED_SETTINGS, SettingRecord, is_synced_setting};
 pub use tabs::{

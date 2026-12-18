@@ -1,6 +1,9 @@
 mod offers;
+mod remembered;
 #[cfg(test)]
 mod tests;
+
+pub(in crate::sidebar) use remembered::remembered;
 
 use gpui::{Context, Div, ElementId, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
 

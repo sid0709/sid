@@ -93,7 +93,11 @@ impl BrowserWindow {
         } = asked;
         match request {
             Request::Shown => {
-                vault.update(cx, |vault, cx| vault.look_back(cx));
+                vault.update(cx, |vault, cx| {
+                    vault.look_back(cx);
+                    vault.move_notes();
+                    cx.notify();
+                });
                 if let Some(hub) = cx.try_global::<AgentHub>() {
                     hub.refresh_catalog(false);
                 }

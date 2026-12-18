@@ -11,16 +11,6 @@ pub(super) fn agent() -> Agent {
         .into()
 }
 
-pub(super) fn get_json(url: &str, access_token: &str) -> Result<Value, String> {
-    let mut response = agent()
-        .get(url)
-        .header("Authorization", &format!("Bearer {access_token}"))
-        .header("Accept", "application/json")
-        .call()
-        .map_err(network)?;
-    json_body(&mut response, 2 * 1024 * 1024)
-}
-
 pub(super) fn post_form(url: &str, fields: &[(&str, &str)]) -> Result<Value, String> {
     let body = zeroize::Zeroizing::new(
         url::form_urlencoded::Serializer::new(String::new())

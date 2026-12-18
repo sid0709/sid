@@ -146,7 +146,7 @@ fn looking(page: Page, kit: Kit) -> (Tab, thread::JoinHandle<Vec<String>>, Obser
         }
         chromium.done
     });
-    let mut browser = tab_browser(events, Arc::new(AtomicBool::new(false)), None)
+    let mut browser = tab_browser(events, Arc::new(AtomicBool::new(false)), None, None)
         .with_vault(kit.run, kit.secrets);
     let look = browser.observe(false).expect("the page is looked at");
     (browser, chromium, look)

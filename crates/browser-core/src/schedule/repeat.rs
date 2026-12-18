@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::moment::{Moment, Weekday};
+pub use super::task::{Schedule, ScheduleKind};
 
 /// How late an occurrence may start and still run: later than this, it is reported as missed and
 /// never run afterwards.
@@ -109,66 +110,6 @@ impl Repeat {
     }
 }
 
-/// A prompt the agent runs by itself at a time, on the sites it names.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Schedule {
-    /// Names the task in the run state; never shown.
-    pub id: String,
-    /// What the task is called in Settings and in the notifications.
-    #[serde(default)]
-    pub name: String,
-    /// What the agent is asked to do.
-    #[serde(default)]
-    pub prompt: String,
-    pub repeat: Repeat,
-    #[serde(default)]
-    pub paused: bool,
-    /// Occurrences before this moment are not this task's. Set on every save, so a task saved at
-    /// noon with a time of eight does not run the morning that has gone.
-    #[serde(default)]
-    pub since: Moment,
-    /// The sites the run may open: host names, with their subdomains. The run starts on the first.
-    #[serde(default)]
-    pub sites: Vec<String>,
-}
-
-impl Schedule {
-    /// A task that can be saved: it has a prompt, a time that exists and a site to work on.
-    pub fn is_complete(&self) -> bool {
-        !self.id.is_empty()
-            && !self.prompt.trim().is_empty()
-            && self.repeat.is_valid()
-            && !self.sites.is_empty()
-    }
-
-    /// The name shown for the task: its own, else the start of its prompt.
-    pub fn title(&self) -> String {
-        let name = self.name.trim();
-        if !name.is_empty() {
-            return name.chars().take(80).collect();
-        }
-        self.prompt.trim().chars().take(60).collect()
-    }
-
-    /// The next time the task comes up, counted from `now`; none for one that is paused, done or
-    /// not complete.
-    pub fn next(&self, now: Moment, fired: Option<Moment>) -> Option<Moment> {
-        if self.paused || !self.is_complete() {
-            return None;
-        }
-        let floor = [Some(self.since), fired].into_iter().flatten().max()?;
-        self.repeat.next_after(floor.max(now))
-    }
-
-    /// Whether a one-time task has come and gone.
-    pub fn is_finished(&self, fired: Option<Moment>) -> bool {
-        match self.repeat {
-            Repeat::Once { at } => fired.is_some_and(|fired| fired >= at),
-            _ => false,
-        }
-    }
-}
-
 /// What came up for a task since it was last looked at.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Due {
@@ -248,6 +189,7 @@ mod tests {
             paused: false,
             since,
             sites: vec!["weather.example".into()],
+            kind: ScheduleKind::Task,
         }
     }
 

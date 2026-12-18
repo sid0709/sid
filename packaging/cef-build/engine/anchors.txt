@@ -106,3 +106,60 @@ third_party/blink/renderer/core/frame/screen.cc :: Screen::GetRect
 third_party/blink/renderer/modules/webaudio/realtime_analyser.cc :: GetFloatFrequencyData
 third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc :: kUnmaskedRendererWebgl
 base/check.cc :: GetDumpSeverity
+#
+# Extension storage (sid_extension_storage.cc, patches/common/chromium/extension_storage_changes.patch)
+extensions/browser/api/storage/storage_frontend.h :: static StorageFrontend\* Get\(content::BrowserContext\* context\)
+extensions/browser/api/storage/storage_frontend.h :: void GetValues\(scoped_refptr<const Extension> extension,
+extensions/browser/api/storage/storage_frontend.h :: void Set\(scoped_refptr<const Extension> extension,
+extensions/browser/api/storage/storage_frontend.h :: void Remove\(scoped_refptr<const Extension> extension,
+extensions/browser/api/storage/storage_frontend.h :: struct ResultStatus
+extensions/browser/api/storage/storage_frontend.h :: std::optional<base::DictValue> data;
+extensions/browser/api/storage/storage_frontend.cc :: void StorageFrontend::OnSettingsChanged\(
+extensions/browser/api/storage/storage_area_namespace.h :: kSync,
+extensions/browser/api/storage/storage_area_namespace.h :: kLocal,
+extensions/browser/extension_registry.h :: const Extension\* GetInstalledExtension\(const std::string& id\) const;
+base/json/json_reader.h :: JSON_PARSE_RFC
+base/json/json_reader.h :: static std::optional<ListValue> ReadList\(
+#
+# Side panels and keyboard shortcuts (sid_extension_panels.cc, patches/common/chromium/extension_side_panel.patch)
+chrome/browser/extensions/api/side_panel/side_panel_service.h :: static SidePanelService\* Get\(content::BrowserContext\* context\)
+chrome/browser/extensions/api/side_panel/side_panel_service.h :: api::side_panel::PanelOptions GetOptions\(const Extension& extension,
+chrome/browser/extensions/api/side_panel/side_panel_service.cc :: SidePanelService::OpenSidePanelForTab\(
+chrome/browser/extensions/api/side_panel/side_panel_service.cc :: SidePanelService::OpenSidePanelForWindow\(
+chrome/browser/extensions/api/side_panel/side_panel_service.cc :: SidePanelService::CloseSidePanelForTab\(
+chrome/browser/extensions/api/side_panel/side_panel_service.cc :: SidePanelService::CloseSidePanelForWindow\(
+chrome/browser/extensions/window_controller.h :: virtual content::WebContents\* GetActiveTab\(\) const = 0;
+chrome/browser/extensions/commands/command_service.h :: static CommandService\* Get\(content::BrowserContext\* context\);
+chrome/browser/extensions/commands/command_service.h :: bool GetNamedCommands\(const ExtensionId& extension_id,
+chrome/browser/extensions/commands/command_service.h :: bool GetExtensionActionCommand\(const ExtensionId& extension_id,
+chrome/browser/extensions/commands/command_service.h :: ANY_SCOPE
+chrome/browser/extensions/extension_tab_util.h :: static ScrubTabBehavior GetScrubTabBehavior\(const Extension\* extension,
+chrome/browser/extensions/extension_tab_util.h :: static api::tabs::Tab CreateTabObject\(content::WebContents\* web_contents,
+cef/libcef/browser/browser_host_base.h :: GetBrowserForContents
+extensions/browser/permissions/active_tab_permission_granter.h :: void GrantIfRequested\(
+extensions/browser/extension_event_histogram_value.h :: COMMANDS_ON_COMMAND
+extensions/browser/event_router.h :: enum class UserGestureState
+extensions/common/manifest_constants.h :: kActionCommandEvent
+extensions/common/manifest_constants.h :: kBrowserActionCommandEvent
+extensions/common/manifest_constants.h :: kPageActionCommandEvent
+ui/base/accelerators/command.h :: const ui::Accelerator& accelerator\(\) const
+#
+# Sid's windows as extensions see them (sid_extension_windows.cc, patches/common/chromium/extension_windows.patch)
+chrome/browser/extensions/browser_extension_window_controller.cc :: int BrowserExtensionWindowController::GetWindowId\(\) const
+chrome/browser/extensions/browser_extension_window_controller.cc :: BrowserExtensionWindowController::CreateTabList\(
+chrome/browser/extensions/browser_extension_window_controller.h :: static BrowserExtensionWindowController\* From\(
+chrome/browser/extensions/extension_tab_util.cc :: int ExtensionTabUtil::GetWindowIdOfTab\(
+chrome/browser/extensions/api/tabs/tabs_api.cc :: bool TabsQueryFunction::MatchesWindow\(
+chrome/browser/extensions/api/tabs/tabs_api.cc :: base::ListValue TabsQueryFunction::BuildTabList\(
+chrome/browser/extensions/api/tabs/windows_api.cc :: ExtensionFunction::ResponseAction WindowsGetLastFocusedFunction::Run\(\)
+chrome/browser/extensions/api/tabs/windows_api.cc :: ExtensionFunction::ResponseAction WindowsGetAllFunction::Run\(\)
+chrome/browser/extensions/api/tabs/tabs_windows_api.h :: WindowsEventRouter\* windows_event_router\(\);
+chrome/browser/extensions/api/tabs/windows_event_router.h :: void OnActiveWindowChanged\(WindowController\* window_controller\);
+components/tabs/public/tab_interface.h :: static TabInterface\* MaybeGetFromContents\(content::WebContents\* web_contents\);
+components/tabs/public/tab_interface.h :: virtual BrowserWindowInterface\* GetBrowserWindowInterface\(\) = 0;
+extensions/browser/extension_event_histogram_value.h :: TABS_ON_ACTIVATED
+extensions/browser/extension_event_histogram_value.h :: TABS_ON_HIGHLIGHTED
+chrome/browser/extensions/extension_tab_util.cc :: WindowController\* ExtensionTabUtil::GetControllerInProfileWithId\(
+chrome/browser/extensions/api/tabs/tabs_api.cc :: bool TabsMoveFunction::MoveTab\(
+chrome/browser/extensions/api/tabs/tabs_api.cc :: ExtensionFunction::ResponseAction TabsUpdateFunction::Run\(\)
+chrome/browser/profiles/profile.h :: virtual Profile\* GetOriginalProfile\(\) = 0;

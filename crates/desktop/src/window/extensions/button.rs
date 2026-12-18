@@ -125,6 +125,20 @@ impl BrowserWindow {
             self.close_extension_popup(cx);
             return;
         }
+        // The extension finds every tab of the window, as in Chrome: tabs not opened yet get
+        // their pages first, and the press runs once they are there (`all_tabs.rs`).
+        if self.tabs_ready_for_extension(&id, window) {
+            self.press_extension_now(id, window, cx);
+        }
+    }
+
+    /// The press itself, once the window's tabs are there for the extension.
+    pub(in crate::window) fn press_extension_now(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(extension) = self
             .extension_bar
             .all()
@@ -223,7 +237,19 @@ impl BrowserWindow {
         let Ok(parent) = HasWindowHandle::window_handle(window) else {
             return;
         };
-        if let Err(error) = self.engine.toggle_extension_panel(id, parent) {
+        // The page the extension set for this tab (`chrome.sidePanel.setOptions`), where Sid's
+        // own engine says; else the manifest's.
+        let path = self
+            .tabs
+            .active()
+            .and_then(|tab| self.engine.extension_panel_path(tab.id, id));
+        let shown = if self.engine.extension_panel_id().as_deref() == Some(id) {
+            self.engine.toggle_extension_panel(id, parent)
+        } else {
+            self.engine
+                .show_extension_panel(id, path.as_deref(), parent)
+        };
+        if let Err(error) = shown {
             drop(window.prompt(
                 gpui::PromptLevel::Warning,
                 crate::locale::t("Could not open the side panel"),

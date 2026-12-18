@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "account"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "account-web"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "account",
  "getrandom 0.4.3",
@@ -106,14 +106,14 @@ dependencies = [
 
 [[package]]
 name = "agent-home"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "gpui",
  "image",
+ "pulldown-cmark",
  "sid-harness",
  "time",
  "unicode-segmentation",
- "url",
 ]
 
 [[package]]
@@ -1066,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "browser-core"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1801,6 +1801,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crc32c"
+version = "0.6.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f132a176423ee852e8f0a35d43088d1850966b50745be818a88b76f64b1c6cb"
+dependencies = [
+ "rustc_version",
+]
+
+[[package]]
 name = "crc32fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1973,7 +1982,7 @@ dependencies = [
 
 [[package]]
 name = "desktop"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "account",
  "aes",
@@ -2003,6 +2012,7 @@ dependencies = [
  "raw-window-handle",
  "ring",
  "rusqlite",
+ "rusty-leveldb",
  "security-framework",
  "semver",
  "serde",
@@ -2262,7 +2272,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine-cef"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "adblock",
  "base64 0.22.1",
@@ -2346,12 +2356,33 @@ dependencies = [
 
 [[package]]
 name = "errno"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f639046355ee4f37944e44f60642c6f3a7efa3cf6b78c78a0d989a8ce6c396a1"
+dependencies = [
+ "errno-dragonfly",
+ "libc",
+ "winapi",
+]
+
+[[package]]
+name = "errno"
 version = "0.3.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "errno-dragonfly"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa68f1b12764fab894d2755d2518754e71b4fd80ecfb822714a1206c2aab39bf"
+dependencies = [
+ "cc",
+ "libc",
 ]
 
 [[package]]
@@ -2681,6 +2712,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b5c95b673b8f6f7235229ae11c5642d81b04c2e64c1e2fb417bc0cf73ca45f29"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "fs2"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9564fc758e15025b46aa6643b1b77d047d1a56a1aea6e01002ac0c7026876213"
+dependencies = [
+ "libc",
+ "winapi",
 ]
 
 [[package]]
@@ -3775,6 +3816,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "integer-encoding"
+version = "3.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8bb03732005da905c88227371639bf1ad885cc712789c011c31c5fb3ab3ccf02"
+
+[[package]]
 name = "interpolate_name"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4226,7 +4273,7 @@ dependencies = [
 
 [[package]]
 name = "memory-vault"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "icu_normalizer",
  "ring",
@@ -4313,7 +4360,7 @@ dependencies = [
 
 [[package]]
 name = "mobile-bridge"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "account",
  "adblock",
@@ -5078,14 +5125,14 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "platform-linux"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "zbus",
 ]
 
 [[package]]
 name = "platform-windows"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "windows 0.61.3",
  "windows-core 0.61.2",
@@ -5261,7 +5308,7 @@ dependencies = [
 
 [[package]]
 name = "profile-sync"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "account",
  "browser-core",
@@ -5289,7 +5336,7 @@ dependencies = [
 
 [[package]]
 name = "proxy-relay"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "rustls",
  "serde",
@@ -5323,6 +5370,17 @@ checksum = "4dcd034599e63b970727f70d79e02d62390a4a84f7c6b827c27c46d5ac3fa622"
 dependencies = [
  "ar_archive_writer",
  "cc",
+]
+
+[[package]]
+name = "pulldown-cmark"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+dependencies = [
+ "bitflags 2.13.2",
+ "memchr",
+ "unicase",
 ]
 
 [[package]]
@@ -5854,7 +5912,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fdb5bc1ae2baa591800df16c9ca78619bf65c0488b41b96ccec5d11220d8c154"
 dependencies = [
  "bitflags 2.13.2",
- "errno",
+ "errno 0.3.15",
  "libc",
  "linux-raw-sys 0.4.15",
  "windows-sys 0.59.0",
@@ -5867,7 +5925,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
 dependencies = [
  "bitflags 2.13.2",
- "errno",
+ "errno 0.3.15",
  "libc",
  "linux-raw-sys 0.12.1",
  "windows-sys 0.61.2",
@@ -5935,6 +5993,21 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "rusty-leveldb"
+version = "4.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5cedca2c163b3a98ee5bec9025dfaa7d5b64edc1ff0b8f034bf1977fa58f4c9"
+dependencies = [
+ "bytes",
+ "crc32c",
+ "errno 0.2.8",
+ "fs2",
+ "integer-encoding",
+ "rand 0.8.5",
+ "snap",
+]
 
 [[package]]
 name = "rustybuzz"
@@ -6299,7 +6372,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sid-bench"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "libc",
  "serde",
@@ -6331,7 +6404,7 @@ version = "1.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
 dependencies = [
- "errno",
+ "errno 0.3.15",
  "libc",
 ]
 
@@ -6436,6 +6509,12 @@ name = "smol_str"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dd538fb6910ac1099850255cf94a94df6551fbdd602454387d0adb2d1ca6dead"
+
+[[package]]
+name = "snap"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "199905e6153d6405f9728fe44daace35f8f837bbf830bb6e85fbd5828709a886"
 
 [[package]]
 name = "socket2"
@@ -7227,7 +7306,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tor-host"
-version = "1.69.0"
+version = "1.98.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",

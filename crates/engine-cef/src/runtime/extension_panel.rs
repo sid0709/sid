@@ -33,12 +33,56 @@ impl Engine {
                 self.close_extension_panel();
                 return Ok(false);
             }
+            self.show_extension_panel(id, None, parent)
+        }
+    }
+
+    /// Opens the side panel of the extension `id` at `path`, the page the extension set for the
+    /// page in front (`chrome.sidePanel.setOptions`), or at its manifest's page when None. A panel
+    /// of that extension already open at that page stays as it is; one at another page gives way.
+    pub fn show_extension_panel(
+        &mut self,
+        id: &str,
+        path: Option<&str>,
+        parent: raw_window_handle::WindowHandle<'_>,
+    ) -> io::Result<bool> {
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (id, path, parent);
+            Err(io::Error::other(
+                "Side panels of extensions are not available on this system yet.",
+            ))
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let wanted = path
+                .map(|path| path.trim_start_matches('/'))
+                .and_then(|path| crate::extensions::popup_address(id, path));
+            if path.is_some() && wanted.is_none() {
+                return Err(io::Error::other(
+                    "That side panel page is not the extension's.",
+                ));
+            }
+            let open_here = |panel: &crate::extensions::ExtensionPanel| {
+                panel.extension() == id
+                    && wanted
+                        .as_deref()
+                        .is_none_or(|address| panel.address() == address)
+            };
+            if self
+                .extension_panel
+                .borrow()
+                .as_ref()
+                .is_some_and(open_here)
+            {
+                return Ok(true);
+            }
             // The page of this extension's panel, kept since it was closed: shown again as it was.
             let kept = self
                 .parked_panel
                 .borrow()
                 .as_ref()
-                .is_some_and(|(panel, _)| panel.extension() == id);
+                .is_some_and(|(panel, _)| open_here(panel));
             if kept {
                 let panel = self
                     .parked_panel
@@ -59,10 +103,13 @@ impl Engine {
                 .into_iter()
                 .find(|extension| extension.id == id && extension.enabled)
                 .ok_or_else(|| io::Error::other("That extension is not on."))?;
-            let address = extension
-                .side_panel
-                .as_deref()
-                .and_then(|page| crate::extensions::popup_address(id, page))
+            let address = wanted
+                .or_else(|| {
+                    extension
+                        .side_panel
+                        .as_deref()
+                        .and_then(|page| crate::extensions::popup_address(id, page))
+                })
                 .ok_or_else(|| io::Error::other("That extension has no side panel."))?;
             if !self.context_ready()? {
                 return Err(io::Error::other(

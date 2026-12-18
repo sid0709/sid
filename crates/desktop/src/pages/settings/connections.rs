@@ -1,3 +1,5 @@
+use browser_core::InternalUrl;
+
 use crate::{
     locale::t,
     private_data::{RecordKind, Summary},
@@ -5,95 +7,28 @@ use crate::{
 
 use super::{PageSnapshot, controls::*, esc};
 
-pub(super) fn apps(snap: &PageSnapshot) -> String {
+/// The apps signed in with the browser and those of the catalog (`connected_apps.rs`), then the
+/// servers the person added by their address.
+pub(super) fn apps(url: &InternalUrl, snap: &PageSnapshot) -> String {
     if snap.guest {
         return guest("Connected accounts");
     }
-    let existing: String = snap
-        .private_rows
-        .iter()
-        .filter(|row| row.kind == RecordKind::Google)
-        .map(google_account)
-        .collect();
-    let choices = [
-        r#"<label><input type="checkbox" name="gmail"> Gmail</label>"#,
-        r#"<label><input type="checkbox" name="calendar"> Google Calendar</label>"#,
-    ]
-    .concat();
-    let connect = if snap.google_pending {
-        row(
-            "Waiting for Google",
-            "Finish signing in in the browser window that opened.",
-            &submit(
-                "service-google-cancel",
-                "cancel",
-                "connected-apps",
-                "Cancel sign-in",
-            ),
-        )
-    } else {
-        row(
-            "Google",
-            "Choose the services Sid may read. Google asks you to approve each permission.",
-            &form(
-                "service-google",
-                "connected-apps",
-                &choices,
-                "Connect Google",
-            ),
-        )
-    };
-    group(
-        "Accounts",
-        "Manage Google access for this profile.",
-        &(connect + &existing),
-    ) + &card(&row_link(
-        "MCP servers",
-        "Connect additional tools from Plugins & MCPs.",
-        "sid://settings/plugins?tab=mcps",
-    ))
+    super::connected_apps::page(url, snap) + &servers(snap)
 }
 
-fn google_account(account: &Summary) -> String {
-    let id = hidden("id", &account.id);
-    let mut actions = String::new();
-    for (scope, key, text) in [
-        ("Gmail", "gmail", "Recent email"),
-        ("Calendar", "calendar", "Upcoming events"),
-    ] {
-        if account.detail.contains(scope) {
-            actions.push_str(&form(
-                "service-google-data",
-                "connected-apps",
-                &(id.clone() + &hidden("value", key)),
-                text,
-            ));
-        }
-    }
-    actions.push_str(&disclosure(
-        "Disconnect",
-        &form(
-            "service-google-remove",
-            "connected-apps",
-            &id,
-            "Revoke access",
-        ),
-    ));
-    row(
-        &account.title,
-        &account.detail,
-        &format!(r#"<div class="form-controls">{actions}</div>"#),
-    )
-}
-
-pub(super) fn mcp(snap: &PageSnapshot) -> String {
-    if snap.guest {
-        return guest("MCP servers");
-    }
+/// The servers the person added by their address, beside the apps of the catalog (whose servers
+/// the apps' own rows stand for), and the forms that add one.
+fn servers(snap: &PageSnapshot) -> String {
     let rows: String = snap
         .private_rows
         .iter()
         .filter(|row| row.kind == RecordKind::Mcp)
+        .filter(|row| {
+            row.endpoint
+                .as_deref()
+                .and_then(sid_harness::connect::catalog::for_address)
+                .is_none()
+        })
         .map(server)
         .collect();
     let join = |local| {
@@ -137,7 +72,7 @@ pub(super) fn mcp(snap: &PageSnapshot) -> String {
             },
             &form(
                 "service-mcp-add",
-                "plugins",
+                "connected-apps",
                 &fields,
                 if local {
                     "Launch and connect"
@@ -148,8 +83,8 @@ pub(super) fn mcp(snap: &PageSnapshot) -> String {
         )
     };
     group(
-        "MCP servers",
-        "Discover tools and run a selected tool with JSON arguments.",
+        "Your servers",
+        "MCP servers you added by their address. A server that asks for a sign-in opens it in a tab.",
         &(rows + &join(false) + &join(true)),
     )
 }
@@ -158,14 +93,19 @@ fn server(server: &Summary) -> String {
     let id = hidden("id", &server.id);
     let toggle = form(
         "service-mcp-enable",
-        "plugins",
+        "connected-apps",
         &(id.clone() + &hidden("value", on(!server.enabled))),
         if server.enabled { "Disable" } else { "Enable" },
     );
-    let refresh = form("service-mcp-refresh", "plugins", &id, "Refresh tools");
+    let refresh = form(
+        "service-mcp-refresh",
+        "connected-apps",
+        &id,
+        "Refresh tools",
+    );
     let remove = disclosure(
         "Remove",
-        &form("service-mcp-remove", "plugins", &id, "Remove server"),
+        &form("service-mcp-remove", "connected-apps", &id, "Remove server"),
     );
     let call = if server.enabled && !server.tools.is_empty() {
         let choices: Vec<_> = server
@@ -181,7 +121,7 @@ fn server(server: &Summary) -> String {
             );
         disclosure(
             "Run a tool",
-            &form("service-mcp-call", "plugins", &fields, "Continue"),
+            &form("service-mcp-call", "connected-apps", &fields, "Continue"),
         )
     } else {
         String::new()
@@ -202,7 +142,7 @@ fn guest(label: &'static str) -> String {
     ))
 }
 
-fn disclosure(title: &'static str, content: &str) -> String {
+pub(super) fn disclosure(title: &'static str, content: &str) -> String {
     format!(
         r#"<details class="confirm"><summary class="button">{}</summary><div>{content}</div></details>"#,
         esc(t(title))

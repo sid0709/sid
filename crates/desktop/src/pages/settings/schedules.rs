@@ -1,12 +1,13 @@
 //! Settings > Agent > Scheduled tasks: the tasks a profile keeps (a prompt, when it runs, the sites
-//! it may use) with Run now, Pause, Edit and Delete; what waits for the person's approval; and the
-//! runs that came of them, each with what it found. Run state is read from the profile's file
-//! as the page is drawn, as the Runs page reads its folder.
+//! it may use) with Run now, Pause, Edit and Delete; its reminders, which Sid tells the person at
+//! their time and never runs (docs/full-agent-harness.md §4.6); what waits for the person's
+//! approval; and the runs that came of them, each with what it found. Run state is read from the
+//! profile's file as the page is drawn, as the Runs page reads its folder.
 
 use std::path::Path;
 
 use browser_core::{
-    Moment, Repeat, RunRecord, RunStatus, Schedule, ScheduleState, Weekday, clip_text,
+    Moment, Repeat, RunRecord, RunStatus, Schedule, ScheduleKind, ScheduleState, Weekday, clip_text,
 };
 
 use super::{PageSnapshot, controls::*, esc};
@@ -34,8 +35,25 @@ fn page_at(snap: &PageSnapshot, state: &ScheduleState, now: Moment) -> String {
     let mut rows = row(
         "Add a scheduled task",
         "Choose what the agent should do, when, and the sites it may use.",
-        &sheet("Add", "New scheduled task", "", &edit_form(None, now), None),
+        &sheet(
+            "Add",
+            "New scheduled task",
+            "",
+            &edit_form(None, now, ScheduleKind::Task),
+            None,
+        ),
     );
+    rows.push_str(&row(
+        "Add a reminder",
+        "Sid tells you at its time, in a notification and on Full Agent's Today. A reminder runs nothing.",
+        &sheet(
+            "Add",
+            "New reminder",
+            "",
+            &edit_form(None, now, ScheduleKind::Reminder),
+            None,
+        ),
+    ));
     for task in tasks {
         rows.push_str(&task_row(task, state, now));
     }
@@ -104,13 +122,19 @@ fn task_row(task: &Schedule, state: &ScheduleState, now: Moment) -> String {
             |next| crate::locale::phrase("Next: {}", &[&next]),
         )
     };
-    let detail = [when, task.sites.join(", "), next]
+    let kind = if task.is_reminder() {
+        t("Reminder").to_owned()
+    } else {
+        String::new()
+    };
+    let detail = [kind, when, task.sites.join(", "), next]
         .into_iter()
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" · ");
     let controls = [
-        if running {
+        // A reminder is told at its time and never runs.
+        if running || task.is_reminder() {
             String::new()
         } else {
             submit("schedule-run", &task.id, BACK, "Run now")
@@ -132,9 +156,13 @@ fn task_row(task: &Schedule, state: &ScheduleState, now: Moment) -> String {
         },
         sheet(
             "Edit",
-            "Edit scheduled task",
+            if task.is_reminder() {
+                "Edit reminder"
+            } else {
+                "Edit scheduled task"
+            },
             "",
-            &edit_form(Some(task), now),
+            &edit_form(Some(task), now, task.kind),
             Some("pencil"),
         ),
         icon_submit("schedule-delete", &task.id, BACK, "Delete", "trash", false),
@@ -218,8 +246,8 @@ fn labelled(label: &str, control: &str) -> String {
     )
 }
 
-/// The form that adds a task, or edits one.
-fn edit_form(task: Option<&Schedule>, now: Moment) -> String {
+/// The form that adds a task or a reminder (`kind`), or edits one. A reminder has no sites.
+fn edit_form(task: Option<&Schedule>, now: Moment, kind_of: ScheduleKind) -> String {
     let blank = Schedule {
         id: String::new(),
         name: String::new(),
@@ -228,6 +256,16 @@ fn edit_form(task: Option<&Schedule>, now: Moment) -> String {
         paused: false,
         since: now,
         sites: Vec::new(),
+        kind: kind_of,
+    };
+    let reminder = kind_of == ScheduleKind::Reminder;
+    let (asked, example) = if reminder {
+        ("What should Sid remind you of?", "Renew the passport")
+    } else {
+        (
+            "What should the agent do?",
+            "Check the weather in Seoul and tell me if I need an umbrella.",
+        )
     };
     let task = task.unwrap_or(&blank);
     let (kind, date) = match task.repeat {
@@ -263,21 +301,9 @@ fn edit_form(task: Option<&Schedule>, now: Moment) -> String {
     } else {
         date
     };
-    let fields = [
-        hidden("id", &task.id),
-        labelled(
-            t("Name"),
-            &input("name", "Name", &task.name, "Morning weather"),
-        ),
-        labelled(
-            t("What should the agent do?"),
-            &format!(
-                r#"<textarea class="field" name="prompt" rows="4" maxlength="2000" aria-label="{}" placeholder="{}">{}</textarea>"#,
-                esc(t("What should the agent do?")),
-                esc(t("Check the weather in Seoul and tell me if I need an umbrella.")),
-                esc(&task.prompt),
-            ),
-        ),
+    let sites = if reminder {
+        String::new()
+    } else {
         labelled(
             t("Sites it may use, one a line"),
             &format!(
@@ -286,7 +312,25 @@ fn edit_form(task: Option<&Schedule>, now: Moment) -> String {
                 esc(t("weather.example")),
                 esc(&task.sites.join("\n")),
             ),
+        )
+    };
+    let fields = [
+        hidden("id", &task.id),
+        hidden("kind", if reminder { "reminder" } else { "task" }),
+        labelled(
+            t("Name"),
+            &input("name", "Name", &task.name, "Morning weather"),
         ),
+        labelled(
+            t(asked),
+            &format!(
+                r#"<textarea class="field" name="prompt" rows="4" maxlength="2000" aria-label="{}" placeholder="{}">{}</textarea>"#,
+                esc(t(asked)),
+                esc(t(example)),
+                esc(&task.prompt),
+            ),
+        ),
+        sites,
         labelled(
             t("How often"),
             &select("repeat", "How often", &kinds, kind),

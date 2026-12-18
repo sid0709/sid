@@ -22,14 +22,15 @@ use super::{super::Event, tab_browser};
 fn background_reads_start_together_on_pages_of_their_own() {
     let (send, events) = mpsc::channel();
     let worker = thread::spawn(move || {
-        let mut browser = tab_browser(send, Arc::new(AtomicBool::new(false)), None).with_tabs(true);
+        let mut browser =
+            tab_browser(send, Arc::new(AtomicBool::new(false)), None, None).with_tabs(true);
         browser.act(&[Action::new(
             "r1",
             Kind::ReadPages {
-                urls: vec![
-                    "https://first.example/".into(),
-                    "https://second.example/".into(),
-                ],
+                extract: vec![],
+                urls: (0..40)
+                    .map(|i| format!("https://source{i}.example/"))
+                    .collect(),
             },
         )])
     });
@@ -43,17 +44,24 @@ fn background_reads_start_together_on_pages_of_their_own() {
     let Event::OpenResearch(urls, opened) = wait() else {
         panic!("the browser must open the batch first")
     };
-    assert_eq!(urls.len(), 2);
+    assert_eq!(urls.len(), 40);
     opened.send(Ok(json!({}))).unwrap();
 
     let mut pending = Vec::new();
-    for _ in 0..2 {
+    for _ in 0..40 {
         let Event::ResearchPage(index, PageRequest::Frame, reply) = wait() else {
-            panic!("both reads must start before either finishes")
+            panic!("all reads must start before any finishes")
         };
         pending.push((index, reply));
     }
-    assert_ne!(pending[0].0, pending[1].0);
+    assert_eq!(
+        pending
+            .iter()
+            .map(|(i, _)| *i)
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        40
+    );
     for (_, reply) in pending {
         reply
             .send(Ok(json!({"frameTree":{"frame":{"id":"main"}}})))
@@ -66,7 +74,7 @@ fn background_reads_start_together_on_pages_of_their_own() {
                 let response = match request {
                     PageRequest::World(_) => json!({"executionContextId":1}),
                     PageRequest::Snapshot(_) => json!({"result":{"value":{
-                        "screenshot":"","url":url,"title":url,"load":{"drawn":true},
+                        "screenshot":"","url":url,"title":url,"load":{"drawn":true,"idle":true},
                         "viewport":Viewport::default(),
                         "page":{"nodes":[{"id":1,"role":"heading","name":url,"depth":0,"x":0,"y":0,"w":10,"h":10}]}
                     }}}),
@@ -81,7 +89,7 @@ fn background_reads_start_together_on_pages_of_their_own() {
     }
     let results = worker.join().unwrap().unwrap();
     assert!(
-        results[0].detail.contains("Read 2 of 2"),
+        results[0].detail.contains("Read 40 of 40"),
         "{}",
         results[0].error
     );

@@ -60,7 +60,14 @@ impl BrowserWindow {
         engine.set_web_preferences(&profile.preferences.web);
         engine.set_limits(&profile.preferences.performance.limits());
         engine.set_download_preferences(&profile.preferences.downloads);
+        // Made with the window, not while it is drawn (`agent_home::part`).
+        let rings = crate::chrome::rings::Rings::default();
+        let motion = cx.new(|_| crate::chrome::rings::Motion::new(rings.clone()));
+        let browser_part = agent_home::part::Part::new(cx, super::view::draw_browser);
         let mut browser = Self {
+            browser_part,
+            rings,
+            motion,
             home_search: cx.new(|cx| {
                 AddressBar::with_placeholder(cx, "", crate::locale::t("Search or enter an address"))
             }),
@@ -125,8 +132,9 @@ impl BrowserWindow {
             engine,
             session_file,
             closing: false,
-            google_sign_in: None,
             account_google: None,
+            connections: Default::default(),
+            mcp_sign_in: None,
             account_picture: Default::default(),
             ask_sync_after_sign_in: false,
             system_light,
@@ -149,7 +157,7 @@ impl BrowserWindow {
             full_agent: false,
             annotations: Default::default(),
             web_app: None,
-            full_mission: None,
+            full: Default::default(),
             page_focus: cx.focus_handle(),
         };
         browser
@@ -264,14 +272,24 @@ impl BrowserWindow {
         })
         .detach();
         cx.spawn_in(window, async move |view, cx| {
+            // Quick while anything happens, slower once the window is quiet (`poll_pace.rs`).
+            let mut pace = super::poll_pace::Pace::new(std::time::Instant::now());
+            let mut wait = Duration::from_millis(10);
             loop {
-                Timer::after(Duration::from_millis(10)).await;
-                if !matches!(
-                    view.update_in(cx, |browser, window, cx| browser.poll(window, cx)),
-                    Ok(true)
-                ) {
+                Timer::after(wait).await;
+                let tick = view.update_in(cx, |browser, window, cx| {
+                    let busy = browser.poll(window, cx)?;
+                    let look = super::poll_pace::Look {
+                        front: window.is_window_active(),
+                        pointer: window.mouse_position(),
+                        bounds: window.bounds(),
+                    };
+                    Some((busy, look))
+                });
+                let Ok(Some((busy, look))) = tick else {
                     break;
-                }
+                };
+                wait = pace.after_tick(busy, look, std::time::Instant::now());
             }
         })
         .detach();

@@ -136,6 +136,7 @@ impl BrowserWindow {
                     look,
                     windows,
                     extensions,
+                    extension_settings: self.extension_settings_for_sync(),
                 }
             },
             manual,
@@ -143,9 +144,10 @@ impl BrowserWindow {
             return;
         };
         cx.spawn_in(window, async move |view, cx| {
-            let Ok(Ok(output)) = (&mut pending.receiver).await else {
+            let Ok(Ok(mut output)) = (&mut pending.receiver).await else {
                 return;
             };
+            let extension_settings = std::mem::take(&mut output.extension_settings);
             let applied = view.update_in(cx, |browser, _, cx| {
                 let device = browser.signed_in_account()?.device_id().ok()?;
                 if device != output.device {
@@ -163,12 +165,16 @@ impl BrowserWindow {
                 }
                 Some(applied)
             });
+            let ours = matches!(applied, Ok(Some(_)));
             if let Ok(Some(applied)) = applied {
                 pending.applied(applied);
             }
             let _ = view.update_in(cx, |browser, window, cx| {
                 browser.bring_chrome_if_due(window, cx);
                 browser.install_synced_extensions(cx);
+                if ours {
+                    browser.write_synced_extension_settings(extension_settings);
+                }
             });
         })
         .detach();
@@ -345,7 +351,7 @@ fn prompt_recovery(account: AccountService, window: &mut Window, cx: &mut Contex
 }
 
 /// The account server a sign-in goes to: the profile's own, else the one this copy of Sid offers.
-fn sign_in_server(saved: &str, built_in: Option<&str>) -> Option<String> {
+pub(super) fn sign_in_server(saved: &str, built_in: Option<&str>) -> Option<String> {
     server_address(if saved.is_empty() {
         built_in.unwrap_or_default()
     } else {

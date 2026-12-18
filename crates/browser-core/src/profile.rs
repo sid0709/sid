@@ -21,7 +21,7 @@ use std::{
 };
 
 use crate::{
-    BrowserPreferences, ClosedRecord, DiaryEntry, NEW_TAB, SavedGroup, SitePreferences,
+    BrowserPreferences, ClosedRecord, NEW_TAB, SavedGroup, SitePreferences,
     navigation_address,
     session::{load_json, save_bytes},
     web_address,
@@ -115,7 +115,6 @@ pub struct Profile {
     pub restore_session: bool,
     pub site_preferences: SitePreferences,
     pub preferences: BrowserPreferences,
-    pub diary: Vec<DiaryEntry>,
     /// Tab groups closed with their tabs kept, to be opened again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub saved_groups: Vec<SavedGroup>,
@@ -158,7 +157,6 @@ impl Default for Profile {
             restore_session: true,
             site_preferences: SitePreferences::default(),
             preferences: BrowserPreferences::default(),
-            diary: Vec::new(),
             saved_groups: Vec::new(),
             recently_closed: Vec::new(),
             annotations: crate::Annotations::default(),
@@ -233,6 +231,7 @@ impl Profile {
             profile.history = history;
         }
         crate::preferences::update_legacy_user_agent(&mut profile.preferences.web.user_agent);
+        profile.preferences.account.follow_moved_server();
         Ok(Some(profile))
     }
 

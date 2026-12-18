@@ -92,7 +92,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
         });
         let id = agent.start(task, profile);
         let finished = event_tx.clone();
-        let mut browser = tab_browser(event_tx, Arc::new(AtomicBool::new(false)), None);
+        let mut browser = tab_browser(event_tx, Arc::new(AtomicBool::new(false)), None, None);
         let result = run(
             &agent,
             &id,

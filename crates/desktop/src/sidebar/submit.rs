@@ -26,7 +26,7 @@ impl BrowserWindow {
                 self.sidebar
                     .input
                     .update(cx, |input, cx| input.set_text("", cx));
-                self.ask_about_history(question.chars().take(300).collect(), window, cx);
+                self.ask_about_history(question.chars().take(sid_harness::TEXT_CHARS).collect(), window, cx);
             }
             cx.notify();
             return;
@@ -142,6 +142,7 @@ impl BrowserWindow {
             &self.profile,
             self.private_store(),
             kit,
+            self.shows_in_full_agent(),
         ) {
             Ok(mut run) => {
                 // The tabs the run works in show as a group of their own while it works.
@@ -221,16 +222,8 @@ impl BrowserWindow {
     }
 
     pub(crate) fn stop_agent(&mut self, message: &str, cx: &mut Context<Self>) {
-        let elapsed = self.sidebar.run.as_ref().map(Run::elapsed);
-        let full = self.shows_in_full_agent();
         self.sidebar.stop(&mut self.engine, &mut self.tabs, message);
-        if let Some(elapsed) = elapsed {
-            self.record_agent_run(full, browser_core::RunOutcome::Stopped, elapsed);
-        }
-        // The Full Agent, when this chat is its mission, says it stopped too.
-        if full {
-            self.end_full_mission(Err(message.to_owned()), cx);
-        }
+        // The Full Agent, when this chat is its mission, shows the stop from the mission's snapshot.
         cx.notify();
     }
 }

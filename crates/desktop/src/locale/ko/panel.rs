@@ -36,6 +36,13 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Logs saved to {}" => "로그를 {}에 저장했습니다",
         "The logs could not be saved: {}" => "로그를 저장할 수 없습니다: {}",
         "Continue" => "계속",
+        // The person's hand on the run's tab.
+        "Take over" => "직접 하기",
+        "Give back to Sid" => "Sid에게 돌려주기",
+        "You have the tab. Sid waits until you give it back." => {
+            "탭을 넘겨받았습니다. 돌려줄 때까지 Sid가 기다립니다."
+        }
+        "You gave the tab back to Sid." => "Sid에게 탭을 돌려주었습니다.",
         // What it asks before it does something.
         "Allow this call" => "이번 호출 허용",
         "Allow for this task" => "이번 작업에 허용",
@@ -223,6 +230,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "Sid의 요청에는 승인 버튼으로 답해 주세요."
         }
         "Sid’s connection to the task closed." => "작업과의 연결이 끊어졌습니다.",
+        "Sid is still working. Answer once the task waits for you." => {
+            "Sid가 아직 작업 중입니다. 작업이 답을 기다릴 때 답해 주세요."
+        }
+        "That mission is no longer open." => "그 미션은 더 이상 열려 있지 않습니다.",
         "Sid hit a bug and stopped this task." => "Sid에서 오류가 발생해 이 작업을 중지했습니다.",
         "Stopped." => "중지했습니다.",
         "Stopped because the active tab changed." => "활성 탭이 바뀌어서 중지했습니다.",

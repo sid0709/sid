@@ -6,15 +6,18 @@
 mod form;
 mod moment;
 mod policy;
+mod reminders;
 mod repeat;
 mod state;
+mod task;
 
 pub use form::{Form, build, parse_time, unique_id};
 pub use moment::{Moment, Weekday};
 pub use policy::{
     Ask, Refusal, Step, Verdict, address_allowed, judge, site_host, start_address, web_host,
 };
-pub use repeat::{Due, GRACE_MINUTES, MAX_SCHEDULES, Repeat, Schedule, due};
+pub use reminders::Reminded;
+pub use repeat::{Due, GRACE_MINUTES, MAX_SCHEDULES, Repeat, Schedule, ScheduleKind, due};
 pub use state::{Approval, RunRecord, RunStatus, ScheduleState, clip, lenient};
 
 #[cfg(test)]
@@ -32,6 +35,7 @@ mod tests {
             paused: false,
             since: Moment::new(2026, 12, 6, 12, 0).unwrap(),
             sites: vec!["weather.example".into()],
+            kind: ScheduleKind::Task,
         }
     }
 
@@ -80,6 +84,15 @@ mod tests {
         let mut stored = previous.clone();
         assert!(stored.apply_changes(&previous, &edited));
         assert_eq!(stored.preferences.agent.routines, [routine]);
+    }
+
+    #[test]
+    fn a_task_saved_before_reminders_reads_as_a_task() {
+        let mut saved = serde_json::to_value(task("a")).unwrap();
+        saved.as_object_mut().unwrap().remove("kind");
+        let read: Schedule = serde_json::from_value(saved).unwrap();
+        assert_eq!(read.kind, ScheduleKind::Task);
+        assert_eq!(read, task("a"));
     }
 
     #[test]

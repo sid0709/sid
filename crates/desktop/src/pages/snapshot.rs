@@ -1,6 +1,5 @@
 use browser_core::{
-    Bookmark, BookmarkBar, BrowserPreferences, DiaryEntry, Link, Profile, SearchEngine,
-    SitePreferences, Theme,
+    Bookmark, BookmarkBar, BrowserPreferences, Link, Profile, SearchEngine, SitePreferences, Theme,
 };
 
 #[derive(Clone)]
@@ -17,8 +16,12 @@ pub(crate) struct PageSnapshot {
     pub(super) site: SitePreferences,
     pub(super) preferences: BrowserPreferences,
     pub(super) status: Option<(String, bool)>,
-    pub(super) diary: Vec<DiaryEntry>,
-    pub(super) google_pending: bool,
+    /// The folder of the window's profile, whose diary and Memory Vault the pages read; none in a window that keeps
+    /// nothing.
+    pub(super) folder: Option<std::path::PathBuf>,
+    /// What the last check of the person's sign-ins found, for Settings > Connected Apps
+    /// (`sid_harness::connect`); none before the first.
+    pub(super) connect_found: Option<std::sync::Arc<sid_harness::connect::Found>>,
     /// What You and the Agent shows, read as a settings page is drawn; none in the search's
     /// index of the rows.
     pub(super) agent: Option<super::agent::AgentView>,
@@ -109,8 +112,8 @@ pub(super) fn snapshot(
         site: profile.site_preferences.clone(),
         preferences: profile.preferences.clone(),
         status: None,
-        diary: profile.diary.clone(),
-        google_pending: false,
+        folder: None,
+        connect_found: None,
         agent: None,
         default_browser: None,
         account: None,

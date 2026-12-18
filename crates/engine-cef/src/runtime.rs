@@ -11,6 +11,9 @@ mod energy;
 mod extension_actions;
 mod extension_install;
 mod extension_panel;
+mod extension_requests;
+mod extension_storage;
+mod extension_windows;
 mod extensions;
 mod identity;
 mod layout;
@@ -20,6 +23,7 @@ mod page_tools;
 mod pages;
 mod performance;
 mod preferences;
+mod pump_schedule;
 mod security;
 mod session;
 mod shutdown;
@@ -28,6 +32,8 @@ mod startup;
 mod transfer;
 mod web_app;
 
+pub use extension_requests::ExtensionRequest;
+pub(crate) use extension_requests::keep as keep_extension_request;
 pub use extensions::ExtensionsPage;
 pub use network::ProxyRoute;
 pub use page_tools::BrowserTask;
@@ -312,6 +318,9 @@ impl Engine {
     pub fn hand_to_agent(&mut self, id: TabId) {
         if let Some(page) = self.pages.get(&id) {
             page.stop_store_words();
+            if self.background.contains(&id) {
+                page.agent_frames(true);
+            }
         }
     }
 

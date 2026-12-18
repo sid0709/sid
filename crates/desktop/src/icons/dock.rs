@@ -4,7 +4,7 @@ use objc::{class, msg_send, runtime::Object, sel, sel_impl};
 const LIGHT: &[u8] = include_bytes!("../../../../assets/icon/AppIcon-1024.png");
 const DARK: &[u8] = include_bytes!("../../../../assets/icon/AppIcon-Dark-1024.png");
 
-/// Shows the light or dark S-loop tile in the Dock.
+/// Shows the light or dark Sid icon in the Dock.
 ///
 /// A packaged app already carries the light tile as its bundle icon. While the
 /// system is in dark mode, the dark tile replaces it. A launch outside the app

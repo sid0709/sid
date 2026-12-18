@@ -11,6 +11,8 @@ mod glance;
 mod key_card;
 mod logs;
 mod mission;
+mod reminders;
+mod remembered;
 mod saved;
 mod selection;
 mod sources;
@@ -18,6 +20,7 @@ mod submit;
 #[cfg(test)]
 mod tests;
 mod timer;
+mod today;
 mod tools;
 mod view;
 pub(crate) mod words;
@@ -33,6 +36,7 @@ use crate::{address_bar::AddressBar, agent_settings::AgentHub, window::BrowserWi
 
 use agent::{Chat, Event, Run, RunCommand};
 use draft::Draft;
+pub(crate) use full_view::FullMissions;
 pub(crate) use glance::Glance;
 
 /// What the empty field asks for, and while a run is on.
@@ -70,6 +74,8 @@ enum Entry {
     Offer(ask::Offer),
     /// The yes or no a run stopped on.
     Fact(ask::Fact),
+    /// What the Memory Vault's writer changed after a run.
+    Remembered(Vec<sid_harness::mission::MemoryLine>),
     /// The pages an answer drew on: a label and an address each.
     Sources(Vec<(String, String)>),
     /// How long a task took, from the moment it was sent to the moment it ended, in

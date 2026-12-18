@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 pub use account::{AccountPreferences, PendingExtension};
 pub use ask_anywhere::AskAnywhere;
-pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
+pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth};
 pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;
 pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};

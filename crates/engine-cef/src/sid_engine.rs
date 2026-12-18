@@ -19,6 +19,9 @@
 
 pub mod actions;
 pub mod install;
+pub mod panels;
+pub mod storage;
+pub mod windows;
 
 use std::sync::OnceLock;
 
@@ -35,6 +38,18 @@ pub const EXTENSION_ACTIONS: &str = "extension-actions";
 /// The engine can install an extension from the Chrome Web Store as Chrome Sync does (see
 /// [`install`]).
 pub const EXTENSION_INSTALL: &str = "extension-install";
+
+/// The engine can read and write an extension's `chrome.storage` and say which extensions changed
+/// their sync area (see [`storage`]).
+pub const EXTENSION_STORAGE: &str = "extension-storage";
+
+/// The engine hands Sid the side panels extensions ask for and runs their keyboard shortcuts (see
+/// [`panels`]).
+pub const EXTENSION_PANELS: &str = "extension-panels";
+
+/// The engine shows extensions each window of Sid's as one normal window with its tabs (see
+/// [`windows`]).
+pub const EXTENSION_WINDOWS: &str = "extension-windows";
 
 /// The longest text taken for an engine's description; a real one is a hundred bytes.
 const MAX_INFO_BYTES: usize = 16 * 1024;

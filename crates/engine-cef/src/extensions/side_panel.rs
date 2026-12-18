@@ -101,6 +101,8 @@ mod mac {
         host: id,
         /// The extension whose panel it is.
         extension: String,
+        /// The page it opened with (the extension's own, or the one it set for a tab).
+        address: String,
         /// The page in front, whose window the panel's "current window" is, and the panel page's
         /// own browser id once the engine was told of it.
         owner: Cell<Option<i32>>,
@@ -145,6 +147,7 @@ mod mac {
                 window,
                 host,
                 extension: extension.to_owned(),
+                address: address.to_owned(),
                 owner: Cell::new(owner),
                 attached: Cell::new(None),
                 placed: Cell::new(None),
@@ -158,6 +161,11 @@ mod mac {
         /// The extension whose panel this is.
         pub(crate) fn extension(&self) -> &str {
             &self.extension
+        }
+
+        /// The page it opened with.
+        pub(crate) fn address(&self) -> &str {
+            &self.address
         }
 
         /// Whether the panel has come into full view over its column.

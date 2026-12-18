@@ -58,9 +58,9 @@ pub use preferences::{AccountPreferences, PendingExtension};
 pub use preferences::AskAnywhere;
 pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
-    AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DiaryEntry,
+    AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL,
     DownloadPreferences, HistoryTextPreferences, InactiveSearch, LassoHotkey, LassoMode,
-    LassoPreferences, LassoShortcut, ManagedPolicy, PerformancePreferences, RunOutcome,
+    LassoPreferences, LassoShortcut, ManagedPolicy, PerformancePreferences,
     RuntimePreferences, RuntimeStyle, SecureDns, ShieldPreferences, SitePermission,
     SitePreferences, SiteRule, SiteSearch, StartMotion, TRANSLATION_LANGUAGES, ThemeTint,
     TintColor, ToolbarButtons, USER_AGENTS, UiLanguage, WebPreferences, automatic_download_type,
@@ -91,9 +91,9 @@ pub use schedule::build as build_schedule;
 pub use schedule::clip as clip_text;
 pub use schedule::due as schedules_due;
 pub use schedule::{
-    Approval, Ask, Due, GRACE_MINUTES, MAX_SCHEDULES, Moment, Refusal, Repeat, RunRecord,
-    RunStatus, Schedule, ScheduleState, Step, Verdict, Weekday, address_allowed, judge, site_host,
-    start_address, web_host,
+    Approval, Ask, Due, GRACE_MINUTES, MAX_SCHEDULES, Moment, Refusal, Reminded, Repeat, RunRecord,
+    RunStatus, Schedule, ScheduleKind, ScheduleState, Step, Verdict, Weekday, address_allowed,
+    judge, site_host, start_address, web_host,
 };
 pub use schedule::{
     Form as ScheduleForm, parse_time as parse_time_of_day, unique_id as unique_schedule_id,

@@ -324,7 +324,7 @@ impl Render for AskBox {
                 gpui::linear_color_stop(rgb(0x53d2f0), 1.),
             ))
             .shadow(palette.button_lift(accent, 0.35))
-            .child(icon("sid-mark", 15., 0xffffff).h(px(15. * 100. / 82.56)));
+            .child(icon("sid-mark", 15., 0xffffff));
         let header = div()
             .flex()
             .items_center()

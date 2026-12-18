@@ -30,7 +30,10 @@ impl BrowserWindow {
                 } => self.account_google(purpose, provider, server, device_name, window, cx),
                 Operation::AccountJoinApprove(id) => self.approve_join_again(&id, window, cx),
                 Operation::AccountDeletionConfirm => self.prompt_deletion(window, cx),
-                Operation::AccountSyncNow => self.sync_profile(true, window, cx),
+                Operation::AccountSyncNow => {
+                    self.bring_chrome_again(window, cx);
+                    self.sync_profile(true, window, cx)
+                }
                 Operation::AccountReceivedTab(id, open) => {
                     self.act_on_received_tab(&id, open, window, cx)
                 }
@@ -311,6 +314,9 @@ impl BrowserWindow {
                     self.reveal_settings_directory(directory, cx);
                 }
                 Operation::OpenDefaultApps => self.make_default_browser(window, cx),
+                Operation::ConnectSignIn { address, away_from } => {
+                    self.connect_sign_in(address, away_from, window, cx)
+                }
                 Operation::OpenIncognito => {
                     self.open_new_window(self.kind.incognito(), window, cx);
                 }
@@ -341,11 +347,6 @@ impl BrowserWindow {
                         .set_graphics_acceleration(enabled);
                     self.publish_internal_pages(cx);
                     cx.refresh_windows();
-                }
-                Operation::DeleteDiary(day) => {
-                    self.profile.diary.retain(|entry| entry.day != day);
-                    self.save_profile();
-                    self.publish_internal_pages(cx);
                 }
                 Operation::ResetShortcuts => {
                     self.profile.shortcuts.clear();

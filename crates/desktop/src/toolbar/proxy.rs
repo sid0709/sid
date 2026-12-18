@@ -4,13 +4,13 @@
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, Context, Div, FontWeight, SharedString, Stateful,
-    TextRun, Transformation, Window, canvas, div, percentage, prelude::*, px, rgb,
+    AnyElement, Context, Div, FontWeight, SharedString, Stateful, TextRun, Window, canvas, div,
+    prelude::*, px, rgb,
 };
 
 use crate::{
     app::{self, proxy::ProxyStore},
-    chrome::popup::Popup,
+    chrome::{popup::Popup, rings::turning},
     controls::{self, Tones},
     hint::hint,
     icons::icon,
@@ -142,12 +142,5 @@ pub(super) fn chip(
 
 /// The Mac's mini spinner, turning.
 fn spinner(tones: Tones) -> AnyElement {
-    icon("spinner", 12., tones.ink_secondary)
-        .flex_none()
-        .with_animation(
-            "proxy-checking",
-            Animation::new(Duration::from_secs(1)).repeat(),
-            |spinner, turn| spinner.with_transformation(Transformation::rotate(percentage(turn))),
-        )
-        .into_any_element()
+    turning("spinner", 12., tones.ink_secondary, Duration::from_secs(1))
 }

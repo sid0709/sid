@@ -252,7 +252,7 @@ fn the_web_view_is_asked_as_the_harness_asks_a_page() {
         page: page.clone(),
         app: app.clone(),
         mission: "m1".into(),
-        cancelled: Arc::default(),
+        pace: Pace::default(),
         teller: Teller::new(|_| {}),
     };
     let mut browser = host.browser(false, false);

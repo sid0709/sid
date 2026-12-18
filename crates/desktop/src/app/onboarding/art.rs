@@ -5,6 +5,8 @@ use gpui::{
     linear_color_stop, linear_gradient, prelude::*, px, radians, rgb, rgba, svg,
 };
 
+use agent_home::frame;
+
 use crate::{chrome::motion, icons::icon, lively::Palette, locale::t};
 
 use super::{Onboarding, Step};
@@ -68,15 +70,15 @@ fn constellation(width: f32, color: u32) -> Div {
         .inset_0()
         .size_full()
         .text_color(rgb(0xbacbff));
-    let ringing: AnyElement = if motion::reduced() {
-        ring.into_any_element()
+    // The orbit turns once a minute: a step a tenth of a second apart is a step of 0.6°.
+    let orbit_step = Duration::from_millis(100);
+    let turning = !motion::reduced();
+    let ringing: AnyElement = if turning {
+        let round = frame::turned(frame::stepped(orbit_step), Duration::from_secs(60));
+        ring.with_transformation(Transformation::rotate(radians(round * TAU)))
+            .into_any_element()
     } else {
-        ring.with_animation(
-            "onboarding-orbit",
-            Animation::new(Duration::from_secs(60)).repeat(),
-            |ring, t| ring.with_transformation(Transformation::rotate(radians(t * TAU))),
-        )
-        .into_any_element()
+        ring.into_any_element()
     };
     let mark_width = width * 0.30;
     div()
@@ -87,6 +89,7 @@ fn constellation(width: f32, color: u32) -> Div {
         .items_center()
         .justify_center()
         .child(ringing)
+        .when(turning, |sky| sky.child(frame::redraw_after(orbit_step)))
         .child(stars)
         .child(
             div()
@@ -116,8 +119,7 @@ fn constellation(width: f32, color: u32) -> Div {
                 .child(
                     svg()
                         .path("sid-mark")
-                        .w(px(mark_width))
-                        .h(px(mark_width * 100. / 82.56))
+                        .size(px(mark_width))
                         .text_color(rgb(0xecf2ff)),
                 ),
         )
@@ -164,8 +166,7 @@ fn browser_preview(horizontal: bool, palette: Palette, width: f32) -> Div {
         .child(
             svg()
                 .path("sid-mark")
-                .w(px(25.))
-                .h(px(30.))
+                .size(px(25.))
                 .text_color(rgb(palette.accent_ink())),
         )
         .child(
