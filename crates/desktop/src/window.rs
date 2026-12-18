@@ -141,6 +141,9 @@ pub(crate) struct BrowserWindow {
     pub(crate) settings_searched: String,
     /// What the page of the agent's runs read from the runs folder (`run_history.rs`).
     run_history: Option<run_history::History>,
+    /// Whether a download was under way when the page of downloads was last drawn, and when.
+    downloads_page_active: bool,
+    downloads_page_drawn: Option<std::time::Instant>,
     /// The menu of choices open in Settings drawn in GPUI, by its id.
     pub(crate) settings_menu: Option<SharedString>,
     /// The fields typed in, and the sheet open, in Settings drawn in GPUI.

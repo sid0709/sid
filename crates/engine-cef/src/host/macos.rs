@@ -55,6 +55,17 @@ pub(crate) struct PageHost {
     chrome: Option<chrome::ChromeWindow>,
 }
 
+/// Starts the drag of the file at `path` from the window whose view `parent` is, as a finished
+/// download is dragged out of the list Settings draws itself. False when the left button is not
+/// down or the application is not the active one.
+pub(crate) fn begin_file_drag(parent: WindowHandle<'_>, path: &std::path::Path) -> bool {
+    let RawWindowHandle::AppKit(parent) = parent.as_raw() else {
+        return false;
+    };
+    let view: id = parent.ns_view.as_ptr().cast();
+    download_drag::begin(view, path)
+}
+
 impl PageHost {
     pub(crate) fn begin_download_drag(&self, path: &std::path::Path) -> bool {
         if let Some(chrome) = &self.chrome {

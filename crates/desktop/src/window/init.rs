@@ -79,6 +79,8 @@ impl BrowserWindow {
             settings_scroll: gpui::ScrollHandle::new(),
             settings_searched: String::new(),
             run_history: None,
+            downloads_page_active: false,
+            downloads_page_drawn: None,
             settings_menu: None,
             settings_fields: Default::default(),
             settings_sheet: None,

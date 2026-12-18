@@ -329,7 +329,7 @@ pub(super) fn render(
                     (
                         snap.status.clone(),
                         detail::body(detail, snap, &look, cx),
-                        None,
+                        detail::sheet(detail, snap, &look, cx),
                     )
                 });
                 (title, line, status, body, sheet)

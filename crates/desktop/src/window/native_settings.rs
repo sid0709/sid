@@ -37,6 +37,12 @@ impl BrowserWindow {
         self.publish_tasks(cx);
         self.watch_run_history(window, cx);
         self.watch_probe_page(window, cx);
+        self.watch_downloads_page(cx);
+    }
+
+    /// The downloads of this session, the newest first, for the page of them.
+    pub(crate) fn session_downloads(&self) -> Vec<engine_cef::Download> {
+        self.engine.session_downloads()
     }
 
     /// What the engine told of one thing it was asked for Graphics and Media codecs.

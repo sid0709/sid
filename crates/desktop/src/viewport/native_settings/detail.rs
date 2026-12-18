@@ -1,9 +1,10 @@
 //! The pages of Settings that are not in its list, drawn in GPUI: what this build is
 //! (`system/information`), its graphics and media codecs, the open tabs, the task manager, the
-//! preferences, the policy, the agent's runs, the open-source notices, and
+//! preferences, the policy, the agent's runs, the downloads of this session, the open-source notices, and
 //! the Chromium addresses Sid has no page for. The entry of the list they belong to stays marked.
 
 mod dino;
+mod downloads;
 mod facts;
 mod probes;
 mod runs;
@@ -45,6 +46,8 @@ pub(crate) enum Detail {
     /// A Chromium address Sid has no page for: its host, as `browser_core::builtin_pages` lists it.
     Chromium(&'static str),
     Credits,
+    /// The downloads of this session, with what can be done with each.
+    Downloads,
     /// An address of Settings that is none of these.
     Unavailable,
 }
@@ -65,6 +68,7 @@ impl Detail {
         }
         Some(match path {
             "help/credits" => Self::Credits,
+            "downloads/history" => Self::Downloads,
             _ => match path.strip_prefix("system/") {
                 Some(system) => Self::of_system(system),
                 None => return None,
@@ -104,6 +108,7 @@ impl Detail {
     pub(crate) fn section(self) -> Option<Section> {
         match self {
             Self::Credits => Some(Section::About),
+            Self::Downloads => Some(Section::Downloads),
             Self::Unavailable => None,
             _ => Some(Section::System),
         }
@@ -153,6 +158,12 @@ impl Detail {
                 (title.to_owned(), String::new())
             }
             Self::Credits => said("Open-source notices", ""),
+            Self::Downloads => {
+                let (title, line) = Section::Downloads
+                    .entry()
+                    .map_or(("", ""), |entry| (t(entry.title), t(entry.detail)));
+                (title.to_owned(), line.to_owned())
+            }
             Self::Unavailable => said("Page unavailable", ""),
         }
     }
@@ -173,6 +184,7 @@ pub(super) fn body(
         Detail::Embedded(name) => facts::embedded(name, look),
         Detail::Chromium(host) => facts::chromium(host, look, cx),
         Detail::Credits => facts::credits(look, cx),
+        Detail::Downloads => downloads::render(snap, look, cx),
         Detail::Unavailable => facts::unavailable(look, cx),
         Detail::Tabs => tabs::render(snap, look, cx),
         Detail::Tasks => tasks::render(snap, look, cx),
@@ -180,6 +192,19 @@ pub(super) fn body(
         Detail::Graphics => probes::graphics(look),
         Detail::Codecs => probes::codecs(look),
         Detail::Dino => dino::render(look, cx),
+    }
+}
+
+/// The sheet over a page, when it has one open.
+pub(super) fn sheet(
+    detail: Detail,
+    snap: &PageSnapshot,
+    look: &Look,
+    cx: &Context<BrowserWindow>,
+) -> Option<AnyElement> {
+    match detail {
+        Detail::Downloads => downloads::sheet(snap, look, cx),
+        _ => None,
     }
 }
 
@@ -224,6 +249,7 @@ mod tests {
             Some(Detail::Runs)
         );
         assert_eq!(of("help/credits"), Some(Detail::Credits));
+        assert_eq!(of("downloads/history"), Some(Detail::Downloads));
     }
 
     #[test]
@@ -257,6 +283,7 @@ mod tests {
     #[test]
     fn a_page_marks_the_section_it_belongs_to_in_the_list() {
         assert_eq!(Detail::Credits.section(), Some(Section::About));
+        assert_eq!(Detail::Downloads.section(), Some(Section::Downloads));
         assert_eq!(Detail::Tasks.section(), Some(Section::System));
         assert_eq!(
             Detail::Chromium("gpu-internals").section(),
@@ -264,7 +291,7 @@ mod tests {
         );
         assert_eq!(Detail::Unavailable.section(), None);
         // The entry is in the list, so something is marked.
-        for section in [Section::About, Section::System] {
+        for section in [Section::About, Section::Downloads, Section::System] {
             assert!(section.entry().is_some());
         }
     }
@@ -287,6 +314,7 @@ mod tests {
             Detail::Runs,
             Detail::Embedded("print"),
             Detail::Credits,
+            Detail::Downloads,
             Detail::Unavailable,
         ];
         for page in pages {

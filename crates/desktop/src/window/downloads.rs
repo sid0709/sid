@@ -1,10 +1,18 @@
 //! What the window does with downloads beyond starting them: it asks before keeping a program
 //! or a plain-HTTP file, and carries out the downloads page's buttons.
 
-use engine_cef::{DownloadAction, DownloadQuestion};
+use std::time::{Duration, Instant};
+
+use engine_cef::{DownloadAction, DownloadQuestion, DownloadState};
 use gpui::{Context, PromptLevel, Window};
+#[cfg(target_os = "macos")]
+use raw_window_handle::HasWindowHandle;
 
 use super::BrowserWindow;
+use crate::viewport::native_settings::{Detail, Shown};
+
+/// How often the page of downloads is drawn again while a download is under way.
+const REDRAW: Duration = Duration::from_millis(500);
 
 /// A button of the downloads page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +59,64 @@ impl BrowserWindow {
         #[cfg(target_os = "windows")]
         if _window.is_window_active()
             && let Some(path) = self.engine.download_drag_path(_id)
+        {
+            // The native drag has a nested message loop. Do not hold the window's borrow.
+            _cx.spawn(async move |_, _| {
+                let _ = platform_windows::download_drag::begin(&path);
+            })
+            .detach();
+        }
+    }
+
+    /// Whether the window shows the page of downloads, which draws what the engine keeps.
+    fn shows_downloads(&self) -> bool {
+        matches!(
+            self.native_settings(),
+            Some(Shown::Detail(Detail::Downloads))
+        )
+    }
+
+    /// The page of downloads shows how far each one is: it is drawn again twice a second while
+    /// one is under way, and once more when the last one stops.
+    pub(super) fn watch_downloads_page(&mut self, cx: &mut Context<Self>) {
+        if !self.shows_downloads() {
+            self.downloads_page_active = false;
+            return;
+        }
+        let active = self.engine.session_downloads().iter().any(|item| {
+            matches!(
+                item.state,
+                DownloadState::Pending | DownloadState::Receiving(_)
+            )
+        });
+        let was = std::mem::replace(&mut self.downloads_page_active, active);
+        if !active && !was {
+            return;
+        }
+        if active
+            && self
+                .downloads_page_drawn
+                .is_some_and(|at| at.elapsed() < REDRAW)
+        {
+            return;
+        }
+        self.downloads_page_drawn = Some(Instant::now());
+        cx.notify();
+    }
+
+    /// Drags a finished download out of the page of downloads into another app. Only what that
+    /// page shows may be dragged, and not while the window is locked or shows the Full Agent.
+    pub(crate) fn drag_download_out(&self, _id: u32, _window: &Window, _cx: &mut Context<Self>) {
+        if !self.shows_downloads() || self.full_agent || self.private_lock.locked() {
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        if let Ok(parent) = HasWindowHandle::window_handle(_window) {
+            self.engine.begin_download_drag_from(_id, parent);
+        }
+        #[cfg(target_os = "windows")]
+        if _window.is_window_active()
+            && let Some(path) = self.engine.download_drag_file(_id)
         {
             // The native drag has a nested message loop. Do not hold the window's borrow.
             _cx.spawn(async move |_, _| {
