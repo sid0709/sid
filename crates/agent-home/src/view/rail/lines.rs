@@ -9,28 +9,14 @@ use crate::{home::TodayAction, when};
 
 /// What a button of a line does.
 #[derive(Clone)]
-pub(super) enum Act {
+pub(in crate::view) enum Act {
     Do(TodayAction),
     /// Puts a request to prepare for the event in the composer, for the person to send or change.
     Prepare(String),
 }
 
-pub(super) fn icon(kind: &Kind) -> &'static str {
-    match kind {
-        Kind::Question | Kind::Fact => "sid",
-        Kind::Approval => "bell",
-        Kind::Detail => "doc",
-        Kind::Handoff | Kind::TakenOver => "hand",
-        Kind::Working => "spark",
-        Kind::Scheduled => "clock",
-        Kind::Event { .. } => "cal",
-        Kind::Task { .. } => "repeat",
-        Kind::Reminder { .. } => "bell",
-    }
-}
-
 /// The small line under a line's detail: when it was asked, how long it has worked, when it comes.
-pub(super) fn meta(item: &Item, now_ms: u64, offset: UtcOffset) -> String {
+pub(in crate::view) fn meta(item: &Item, now_ms: u64, offset: UtcOffset) -> String {
     let at = item.at_ms.unwrap_or(now_ms);
     let scheduled = matches!(
         item.source,
@@ -89,7 +75,7 @@ pub(super) fn meta(item: &Item, now_ms: u64, offset: UtcOffset) -> String {
 }
 
 /// The buttons of a line: the first is the one the line is most for.
-pub(super) fn actions(
+pub(in crate::view) fn actions(
     item: &Item,
     now_ms: u64,
     offset: UtcOffset,

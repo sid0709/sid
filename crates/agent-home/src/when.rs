@@ -43,15 +43,15 @@ pub(crate) fn clock(at_ms: u64, offset: UtcOffset) -> String {
     format!("{twelve}:{:02} {half}", at.minute())
 }
 
-/// The date of a moment, short: "Tue, Dec 15".
-pub(crate) fn date_line(at_ms: u64, offset: UtcOffset) -> String {
+/// The weekday of a moment, in full: "Thursday".
+pub(crate) fn weekday(at_ms: u64, offset: UtcOffset) -> String {
+    local(at_ms, offset).date().weekday().to_string()
+}
+
+/// The date of a moment as the head of the rail says it: "17 December".
+pub(crate) fn date_long(at_ms: u64, offset: UtcOffset) -> String {
     let date = local(at_ms, offset).date();
-    format!(
-        "{}, {} {}",
-        short_weekday(date),
-        short_month(date),
-        date.day()
-    )
+    format!("{} {}", date.day(), date.month())
 }
 
 /// The day of a moment as the rail says it: "Today", "Tomorrow", a weekday within the week, else the date.

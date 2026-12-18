@@ -7,36 +7,31 @@
 mod act;
 mod day;
 mod motion;
-mod panel;
 mod resources;
 
 pub use act::LiveRequest;
 pub(crate) use day::Day;
 pub use day::{SettingsPage, TodayAction};
-pub(crate) use panel::Panel;
 pub use resources::ResourceInfo;
 pub(crate) use resources::{Node, Shape, combined, nodes};
 
-use std::{cell::Cell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc, time::Instant};
+use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
 use gpui::{
-    App, AppContext as _, Bounds, Context, Entity, Focusable as _, IntoElement, MouseDownEvent,
-    Pixels, Render, RenderImage, ScrollHandle, SharedString, Window,
+    App, AppContext as _, Context, Entity, Focusable as _, IntoElement, MouseDownEvent, Render,
+    RenderImage, ScrollHandle, SharedString, Window,
 };
 use sid_harness::mission::{
     Ask, AskKind, AskState, MissionSnapshot,
-    agenda::{Section, Source},
     board::{self, Card},
 };
 
-use crate::{part::Part, profile::ProfileBadge, prompt::AgentPrompt, theme::SfTheme};
+use crate::{profile::ProfileBadge, prompt::AgentPrompt, theme::SfTheme};
 
 type BrowserOpener = Box<dyn Fn(&mut Window, &mut App)>;
 type ProfileSource = Box<dyn Fn(&App) -> Option<ProfileBadge>>;
 type WindowPress = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut App)>;
 
-/// A window narrower than this has room for one side panel beside the board.
-const ROOM_FOR_BOTH: f32 = 1180.0;
 /// How long a note stays: a while, and longer for each letter of it, up to a limit.
 const NOTE_MS: f64 = 3200.0;
 const NOTE_LETTER_MS: f64 = 45.0;
@@ -78,16 +73,12 @@ impl Shown {
 }
 
 pub struct AgentHome {
-    /// The screen but what moves by itself, kept between frames while only the backdrop moves (`view::render`).
-    pub(crate) content: Entity<Part<AgentHome>>,
-    /// The ground's wash, and the board with Sid on it.
-    pub(crate) backdrop: Entity<Part<AgentHome>>,
     /// The minute of the clock the content was last drawn again for (`motion.rs`), for what says how long ago.
     drawn_minute: u64,
     started: Instant,
     pub(crate) dark: bool,
-    /// Nothing moves by itself.
-    pub(crate) calm: bool,
+    /// The colour of the window's ground, the window's space's.
+    ground: gpui::Rgba,
     /// The composer.
     pub(crate) prompt: Entity<AgentPrompt>,
     /// The field of the card of a question for a detail.
@@ -110,28 +101,14 @@ pub struct AgentHome {
     pub(crate) voice: board::Voice,
     /// The person asked for a new mission: the conversation is empty and the composer begins one.
     fresh: bool,
-    pub(crate) left: Panel,
-    pub(crate) right: Panel,
-    /// The board is folded to one line.
-    pub(crate) folded: bool,
-    /// The resource under the pointer, by its place among the board's.
-    pub(crate) hover_node: Option<usize>,
-    pub(crate) hover_card: Option<u64>,
     /// The mission whose trail is open.
     pub(crate) trail: Option<u64>,
     pub(crate) note: Option<(SharedString, f64)>,
-    /// The room the board had when it was last laid out.
-    pub(crate) stage: Rc<Cell<Option<Bounds<Pixels>>>>,
-    /// The board's strokes, built for its room and kept for the next frames.
-    pub(crate) strokes: Rc<std::cell::RefCell<crate::paint::Strokes>>,
     pub(crate) chat_scroll: ScrollHandle,
     chat_mark: (Option<u64>, usize),
     /// The frame `breathe` has on its way: its number and when it is due.
     tick: Option<(u64, Instant)>,
     ticks: u64,
-    /// The board's clock (`motion_ms`): the time it ran before, and since when it runs now.
-    motion_banked: f64,
-    motion_since: Option<Instant>,
     on_browser: Option<BrowserOpener>,
     profile: Option<ProfileSource>,
     on_profile_menu: Option<BrowserOpener>,
@@ -144,16 +121,11 @@ impl AgentHome {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let prompt = cx.new(|cx| AgentPrompt::new(cx, "Ask Sid anything, or give him a mission"));
         let detail = cx.new(|cx| AgentPrompt::new(cx, "Type it here"));
-        // Made with the view, not while it is drawn (`crate::part`).
-        let content = Part::new(cx, crate::view::draw_content);
-        let backdrop = Part::new(cx, crate::view::draw_backdrop);
         let home = Self {
-            content,
-            backdrop,
             drawn_minute: 0,
             started: Instant::now(),
             dark: false,
-            calm: false,
+            ground: design_tokens::plain_frame(false),
             prompt,
             detail,
             detail_for: None,
@@ -166,21 +138,12 @@ impl AgentHome {
             picked: None,
             voice: board::Voice::default(),
             fresh: false,
-            left: Panel::new(),
-            right: Panel::new(),
-            folded: false,
-            hover_node: None,
-            hover_card: None,
             trail: None,
             note: None,
-            stage: Rc::default(),
-            strokes: Rc::default(),
             chat_scroll: ScrollHandle::new(),
             chat_mark: (None, 0),
             tick: None,
             ticks: 0,
-            motion_banked: 0.0,
-            motion_since: None,
             on_browser: None,
             profile: None,
             on_profile_menu: None,
@@ -249,7 +212,6 @@ impl AgentHome {
         let known = |key: &u64| self.missions.iter().any(|mission| mission.key == *key);
         self.picked = self.picked.filter(known);
         self.trail = self.trail.filter(known);
-        self.hover_card = self.hover_card.filter(known);
         // With none picked, the conversation shows the mission Sid's line is about (the harness's choice: one that
         // waits on the person first), else the newest. It stays there until the person picks another.
         if self.picked.is_none() {
@@ -265,8 +227,6 @@ impl AgentHome {
         if self.missions.iter().any(|mission| mission.key == key) {
             self.picked = Some(key);
             self.fresh = false;
-            let now = self.now_ms();
-            self.right.call(now);
             cx.notify();
         }
     }
@@ -306,7 +266,19 @@ impl AgentHome {
     }
 
     pub(crate) fn theme(&self) -> SfTheme {
-        SfTheme::get(self.dark)
+        SfTheme::new(self.dark, self.ground)
+    }
+
+    /// The look of the window: the theme it is in and the colour of its ground. The screen takes it up when it
+    /// changes, and not while it stays.
+    pub fn set_look(&mut self, dark: bool, ground: gpui::Rgba, cx: &mut Context<Self>) {
+        if self.dark == dark && self.ground == ground {
+            return;
+        }
+        self.dark = dark;
+        self.ground = ground;
+        self.sync_prompt_colors(cx);
+        cx.notify();
     }
 
     pub(crate) fn profile(&self, cx: &App) -> Option<ProfileBadge> {
@@ -345,14 +317,18 @@ impl AgentHome {
         let theme = self.theme();
         for field in [&self.prompt, &self.detail] {
             field.update(cx, |field, _| {
-                field.set_colors(theme.acc.into(), theme.ink3.into())
+                field.set_colors(
+                    theme.ink.into(),
+                    theme.ink3.into(),
+                    theme.t.selection.into(),
+                )
             });
         }
     }
 
-    /// Only request live frames while the selected mission card is visible.
+    /// The mission whose tab the page shows, for which live frames are wanted.
     pub fn preview_key(&self) -> Option<u64> {
-        self.open_key().filter(|_| self.right.is_open())
+        self.open_key()
     }
 
     /// The mission whose card is open: the one the conversation shows, which stays open while the person begins a
@@ -374,10 +350,6 @@ impl AgentHome {
         self.missions.iter().find(|mission| mission.key == key)
     }
 
-    pub(crate) fn is_fresh(&self) -> bool {
-        self.fresh
-    }
-
     /// The question the composer's words are for now, when a card sent the person there.
     pub(crate) fn answering_question(&self) -> Option<&str> {
         let (mission, ask) = self.answering.as_ref()?;
@@ -388,56 +360,10 @@ impl AgentHome {
             .map(|ask| ask.question.text.as_str())
     }
 
-    /// Nothing was asked of Sid yet: the first state, with the board and the composer alone.
-    pub(crate) fn quiet(&self) -> bool {
-        self.missions.is_empty()
-    }
-
-    /// The missions whose resources the board lights: the one under the pointer, else those with a run going on
-    /// and the one the conversation shows.
-    pub(crate) fn in_view(&self) -> Vec<&Shown> {
-        if let Some(key) = self.hover_card {
-            return self
-                .missions
-                .iter()
-                .filter(|mission| mission.key == key)
-                .collect();
-        }
-        let shown = self.shown_key();
-        self.missions
-            .iter()
-            .filter(|mission| mission.card.standing.is_live() || Some(mission.key) == shown)
-            .collect()
-    }
-
-    /// What of the day waits on the person that no mission's card says already: a reminder that came, a scheduled
-    /// run's request.
-    pub(crate) fn day_needs(&self) -> usize {
-        self.day
-            .items
-            .iter()
-            .filter(|item| {
-                item.section == Section::NeedsYou && !matches!(item.source, Source::Mission { .. })
-            })
-            .count()
-    }
-
-    /// Brings what follows from the state up to date before a frame is drawn: which panels are open, which question
-    /// the detail field is for, where the conversation is scrolled, whether the note is over.
-    pub(crate) fn settle(&mut self, width: f32, cx: &mut Context<Self>) {
+    /// Brings what follows from the state up to date before a frame is drawn: which question the detail field is
+    /// for, where the conversation is scrolled, whether the note is over.
+    pub(crate) fn settle(&mut self, cx: &mut Context<Self>) {
         let now = self.now_ms();
-        let (left, right) = (
-            self.left.wants(self.day_needs() > 0),
-            self.right.wants(!self.quiet()),
-        );
-        let (left, right) = if left && right && width < ROOM_FOR_BOTH {
-            let left_last = self.left.asked_after(&self.right);
-            (left_last, !left_last)
-        } else {
-            (left, right)
-        };
-        self.left.set(left, now);
-        self.right.set(right, now);
         if self.note.as_ref().is_some_and(|(_, until)| now >= *until) {
             self.note = None;
         }

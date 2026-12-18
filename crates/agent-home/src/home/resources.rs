@@ -1,6 +1,6 @@
-//! The resources the board shows (docs/full-agent-harness.md §12.4): the profile's memories, skills, apps and tools,
-//! as the window lists them, each with what the missions in view have to do with it, as the harness says
-//! (`board::Wire`). Which resource a mission uses is the agent's choice: a node shows it and is no control.
+//! The resources the wires show (docs/full-agent-harness.md §12.4): the profile's memories, skills, apps and tools
+//! the mission shown has to do with, named as the window lists them and each with how it stands, as the harness
+//! says (`board::Wire`). Which resource a mission uses is the agent's choice: a node shows it and is no control.
 
 use gpui::Context;
 use sid_harness::{
@@ -9,7 +9,6 @@ use sid_harness::{
 };
 
 use super::AgentHome;
-use crate::geometry::SLOTS;
 
 /// Display metadata for a resource the profile makes available to Sid.
 pub struct ResourceInfo {
@@ -30,19 +29,14 @@ pub(crate) enum Shape {
     Tool,
 }
 
-/// A resource on the board.
+/// A resource of the wires.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Node {
     pub title: String,
     pub description: String,
     pub shape: Shape,
-    /// What the missions in view have to do with it; none when nothing.
-    pub state: Option<Use>,
-    /// Memory stands to Sid's left; skills, apps and tools to his right.
-    pub left: bool,
-    /// Its place among the nodes of its side, and how many they are.
-    pub index: usize,
-    pub count: usize,
+    /// What the mission shown has to do with it.
+    pub state: Use,
 }
 
 /// The strongest of two states: asking, then in use, then used.
@@ -86,16 +80,9 @@ fn kept_title(id: &str) -> &'static str {
     }
 }
 
-/// The board's nodes: the profile's resources in the window's order, then what the missions in view use beyond
-/// them, at most [`SLOTS`] a side. When a side has more, those in use keep their place and the rest give way.
+/// The wires' nodes: what the mission shown has to do with, in the order it came upon each, named as the window
+/// lists it. A tool only a question names, by an id the list does not have, has no name to show.
 pub(crate) fn nodes(catalog: &[ResourceInfo], wires: &[Wire]) -> Vec<Node> {
-    struct Entry {
-        kind: ResourceKind,
-        title: String,
-        description: String,
-        shape: Shape,
-        state: Option<Use>,
-    }
     let shape_of = |kind: ResourceKind| match kind {
         ResourceKind::Memory => Shape::Memory,
         ResourceKind::Skill => Shape::Skill,
@@ -103,80 +90,37 @@ pub(crate) fn nodes(catalog: &[ResourceInfo], wires: &[Wire]) -> Vec<Node> {
         // A key of the Key Vault is a tool of its own (docs/diary-memory-keys.md §6.3).
         ResourceKind::Mcp | ResourceKind::Plugin | ResourceKind::Key => Shape::Tool,
     };
-    let mut entries: Vec<Entry> = catalog
+    wires
         .iter()
-        .map(|info| Entry {
-            kind: info.key.kind,
-            title: info.title.clone(),
-            description: info.description.clone(),
-            shape: shape_of(info.key.kind),
-            state: wires
+        .filter_map(|wire| {
+            let listed = catalog
                 .iter()
-                .find(|wire| wire.is(info.key.kind, &info.key.id))
-                .map(|wire| wire.state),
-        })
-        .collect();
-    for wire in wires {
-        let listed = catalog
-            .iter()
-            .any(|info| wire.is(info.key.kind, &info.key.id));
-        if listed {
-            continue;
-        }
-        // A tool only a question names, by an id the list does not have, has no name to show.
-        let Some(kind) = wire.kind else {
-            continue;
-        };
-        let memory = kind == ResourceKind::Memory;
-        if !memory && wire.title.is_empty() {
-            continue;
-        }
-        entries.push(Entry {
-            kind,
-            title: if memory {
-                kept_title(&wire.id).to_owned()
-            } else {
-                wire.title.clone()
-            },
-            description: String::new(),
-            shape: if memory { Shape::Kept } else { shape_of(kind) },
-            state: Some(wire.state),
-        });
-    }
-    let mut nodes = Vec::new();
-    for left in [true, false] {
-        let side: Vec<&Entry> = entries
-            .iter()
-            .filter(|entry| (entry.kind == ResourceKind::Memory) == left)
-            .collect();
-        let in_use = side.iter().filter(|entry| entry.state.is_some()).count();
-        let mut idle_room = SLOTS.saturating_sub(in_use);
-        let mut in_use_room = SLOTS;
-        let kept: Vec<&Entry> = side
-            .into_iter()
-            .filter(|entry| {
-                let room = if entry.state.is_some() {
-                    &mut in_use_room
+                .find(|info| wire.is(info.key.kind, &info.key.id));
+            if let Some(info) = listed {
+                return Some(Node {
+                    title: info.title.clone(),
+                    description: info.description.clone(),
+                    shape: shape_of(info.key.kind),
+                    state: wire.state,
+                });
+            }
+            let kind = wire.kind?;
+            let memory = kind == ResourceKind::Memory;
+            if !memory && wire.title.is_empty() {
+                return None;
+            }
+            Some(Node {
+                title: if memory {
+                    kept_title(&wire.id).to_owned()
                 } else {
-                    &mut idle_room
-                };
-                let fits = *room > 0;
-                *room = room.saturating_sub(1);
-                fits
+                    wire.title.clone()
+                },
+                description: String::new(),
+                shape: if memory { Shape::Kept } else { shape_of(kind) },
+                state: wire.state,
             })
-            .collect();
-        let count = kept.len();
-        nodes.extend(kept.into_iter().enumerate().map(|(index, entry)| Node {
-            title: entry.title.clone(),
-            description: entry.description.clone(),
-            shape: entry.shape,
-            state: entry.state,
-            left,
-            index,
-            count,
-        }));
-    }
-    nodes
+        })
+        .collect()
 }
 
 impl AgentHome {
@@ -191,7 +135,6 @@ impl AgentHome {
         self.catalog
             .retain(|info| (info.key.kind == ResourceKind::Memory) != memory);
         self.catalog.extend(catalog);
-        self.hover_node = None;
         cx.notify();
     }
 }
@@ -199,9 +142,6 @@ impl AgentHome {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A node as a test says it: its title, its side, its place among how many, its state and its shape.
-    type Stands<'a> = (&'a str, bool, usize, usize, Option<Use>, Shape);
 
     fn info(kind: ResourceKind, id: &str, title: &str) -> ResourceInfo {
         ResourceInfo {
@@ -224,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn memory_stands_left_and_the_rest_right_each_with_its_state() {
+    fn a_mission_s_resources_are_named_as_the_list_names_them_in_the_order_it_came_upon_them() {
         let catalog = [
             info(ResourceKind::Skill, "search", "Search the web"),
             info(ResourceKind::Memory, "field:office", "work/office.md"),
@@ -234,29 +174,20 @@ mod tests {
         let wires = [
             wire(Some(ResourceKind::App), "gmail", "Gmail", Use::Active),
             wire(None, "notes", "", Use::Asking),
+            wire(Some(ResourceKind::Memory), "field:office", "", Use::Used),
         ];
         let nodes = nodes(&catalog, &wires);
-        let said: Vec<Stands<'_>> = nodes
+        let said: Vec<(&str, Use, Shape)> = nodes
             .iter()
-            .map(|node| {
-                (
-                    node.title.as_str(),
-                    node.left,
-                    node.index,
-                    node.count,
-                    node.state,
-                    node.shape,
-                )
-            })
+            .map(|node| (node.title.as_str(), node.state, node.shape))
             .collect();
         assert_eq!(
             said,
             [
-                ("work/office.md", true, 0, 1, None, Shape::Memory),
-                ("Search the web", false, 0, 3, None, Shape::Skill),
-                ("Gmail", false, 1, 3, Some(Use::Active), Shape::App),
+                ("Gmail", Use::Active, Shape::App),
                 // A question that names a tool by its id alone marks the tool the list has.
-                ("Notes", false, 2, 3, Some(Use::Asking), Shape::Tool),
+                ("Notes", Use::Asking, Shape::Tool),
+                ("work/office.md", Use::Used, Shape::Memory),
             ]
         );
     }
@@ -287,35 +218,6 @@ mod tests {
                 ("Weather", Shape::Tool),
             ]
         );
-    }
-
-    #[test]
-    fn a_crowded_side_keeps_what_is_in_use_and_the_first_of_the_rest_in_their_order() {
-        let catalog: Vec<ResourceInfo> = (0..12)
-            .map(|at| {
-                info(
-                    ResourceKind::Memory,
-                    &format!("field:{at}"),
-                    &format!("note {at}"),
-                )
-            })
-            .collect();
-        let wires = [wire(
-            Some(ResourceKind::Memory),
-            "field:10",
-            "note 10",
-            Use::Used,
-        )];
-        let nodes = nodes(&catalog, &wires);
-        let titles: Vec<&str> = nodes.iter().map(|node| node.title.as_str()).collect();
-        assert_eq!(
-            titles,
-            [
-                "note 0", "note 1", "note 2", "note 3", "note 4", "note 5", "note 10"
-            ]
-        );
-        assert!(nodes.iter().all(|node| node.count == SLOTS && node.left));
-        assert_eq!(nodes[6].index, 6);
     }
 
     #[test]

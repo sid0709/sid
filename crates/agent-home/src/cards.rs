@@ -8,6 +8,8 @@ use std::rc::Rc;
 
 use gpui::{Context, Div, FontWeight, Rgba, SharedString, Window, div, prelude::*, px};
 
+use crate::assets::sf_icon_w;
+
 /// One answer of a card.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CardChoice {
@@ -28,6 +30,8 @@ pub struct CardColors {
     pub accent_soft: Rgba,
     pub line: Rgba,
     pub hover: Rgba,
+    /// Under an answer: the card's own surface lies under the card, so an answer is lifted off it.
+    pub surface: Rgba,
 }
 
 /// What a card says.
@@ -93,16 +97,20 @@ pub fn choice_card<V: 'static>(
                     .flex()
                     .flex_col()
                     .gap(px(2.0))
-                    .px(px(11.0))
-                    .py(px(8.0))
-                    .rounded(px(10.0))
+                    .px(px(12.0))
+                    .py(px(10.0))
+                    .rounded(px(14.0))
                     .border_1()
                     .border_color(if choice.recommended || chosen {
                         colors.accent
                     } else {
                         colors.line
                     })
-                    .when(choice.recommended && open, |row| row.bg(colors.accent_soft))
+                    .bg(if choice.recommended && open {
+                        colors.accent_soft
+                    } else {
+                        colors.surface
+                    })
                     .when(!open && !chosen, |row| row.opacity(0.45))
                     .child(
                         div()
@@ -113,7 +121,8 @@ pub fn choice_card<V: 'static>(
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_size(px(13.0))
+                                    .text_size(px(14.0))
+                                    .line_height(px(20.0))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(colors.ink)
                                     .child(choice.label.clone()),
@@ -122,20 +131,22 @@ pub fn choice_card<V: 'static>(
                                 line.child(
                                     div()
                                         .flex_none()
-                                        .text_size(px(10.5))
+                                        .text_size(px(11.0))
+                                        .line_height(px(14.0))
                                         .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(colors.accent)
-                                        .child(format!("★ {}", card.recommended)),
+                                        .text_color(colors.muted)
+                                        .child(card.recommended.to_owned()),
                                 )
                             })
                             .when(chosen, |line| {
-                                line.child(div().flex_none().text_color(colors.accent).child("✓"))
+                                line.child(sf_icon_w("check", 14.0, "2.4", colors.accent))
                             }),
                     )
                     .when(!choice.detail.is_empty(), |row| {
                         row.child(
                             div()
                                 .text_size(px(12.0))
+                                .line_height(px(16.0))
                                 .text_color(colors.muted)
                                 .child(choice.detail.clone()),
                         )
@@ -155,18 +166,20 @@ pub fn choice_card<V: 'static>(
     let mut body = div()
         .flex()
         .flex_col()
-        .gap(px(8.0))
+        .gap(px(10.0))
         .child(
             div()
-                .text_size(px(13.5))
-                .font_weight(FontWeight::MEDIUM)
+                .text_size(px(16.0))
+                .line_height(px(22.0))
+                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(colors.ink)
                 .child(SharedString::from(card.question.to_owned())),
         )
         .when(!card.why.is_empty(), |body| {
             body.child(
                 div()
-                    .text_size(px(12.0))
+                    .text_size(px(13.0))
+                    .line_height(px(19.0))
                     .text_color(colors.muted)
                     .child(SharedString::from(card.why.to_owned())),
             )
@@ -181,16 +194,18 @@ pub fn choice_card<V: 'static>(
                     let name = format!("{}-other", card.key);
                     move || name
                 })
-                .px(px(11.0))
-                .py(px(8.0))
-                .rounded(px(10.0))
+                .px(px(12.0))
+                .py(px(10.0))
+                .rounded(px(14.0))
                 .border_1()
                 .border_color(if typing { colors.accent } else { colors.line })
-                .text_size(px(12.5))
+                .bg(colors.surface)
+                .text_size(px(13.0))
+                .line_height(px(18.0))
                 .text_color(if typing { colors.ink } else { colors.muted })
                 .cursor_pointer()
                 .hover(move |style| style.bg(colors.hover))
-                .child(SharedString::from(format!("✎ {}", card.other)))
+                .child(SharedString::from(card.other.to_owned()))
                 .on_click(cx.listener(move |view, _, window, cx| other(view, window, cx))),
         );
     } else if let Some(words) = own_words(&card) {
@@ -199,15 +214,17 @@ pub fn choice_card<V: 'static>(
                 .flex()
                 .items_center()
                 .gap(px(8.0))
-                .px(px(11.0))
-                .py(px(8.0))
-                .rounded(px(10.0))
+                .px(px(12.0))
+                .py(px(10.0))
+                .rounded(px(14.0))
                 .border_1()
                 .border_color(colors.accent)
-                .text_size(px(13.0))
+                .bg(colors.surface)
+                .text_size(px(14.0))
+                .line_height(px(20.0))
                 .text_color(colors.ink)
                 .child(div().flex_1().min_w_0().child(words))
-                .child(div().flex_none().text_color(colors.accent).child("✓")),
+                .child(sf_icon_w("check", 14.0, "2.4", colors.accent)),
         );
     }
     body

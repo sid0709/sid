@@ -3,7 +3,7 @@
 //! person's own words takes them to the panel's field, for this question.
 
 use agent_home::{CardChoice, CardColors, ChoiceCard, choice_card};
-use gpui::{Context, Div, rgb, rgba};
+use gpui::{Context, Div};
 use sid_harness::run::{Choice, Question};
 
 use crate::{lively::Palette, locale::t, window::BrowserWindow};
@@ -28,14 +28,15 @@ pub(super) fn card(
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let choices = card_choices(&question.options);
-    let accent = palette.accent_ink();
+    let tokens = design_tokens::Tokens::of(palette.dark);
     let colors = CardColors {
-        ink: rgb(palette.ink),
-        muted: rgb(palette.muted),
-        accent: rgb(accent),
-        accent_soft: rgba((accent << 8) | 0x1f),
-        line: rgb(palette.line),
-        hover: rgb(palette.wash),
+        ink: tokens.ink,
+        muted: tokens.ink_secondary,
+        accent: tokens.ink,
+        accent_soft: tokens.card,
+        line: tokens.hairline_card,
+        hover: tokens.hover_ghost,
+        surface: tokens.card,
     };
     let picked = question.id.clone();
     let own = question.id.clone();

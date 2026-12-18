@@ -40,6 +40,11 @@ impl Render for BrowserWindow {
         if self.full_agent
             && let Some(agent) = &self.agent
         {
+            // The screen is drawn in the window's theme, on the colour of its space.
+            let palette = self.chrome_palette();
+            agent.update(cx, |home, cx| {
+                home.set_look(palette.dark, gpui::rgb(palette.canvas), cx)
+            });
             // Files dropped on Full Agent open in tabs, as on the browser's own parts, and the browser shows them.
             let agent = div()
                 .size_full()

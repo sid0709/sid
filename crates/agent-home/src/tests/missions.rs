@@ -16,9 +16,10 @@ fn tell(mission: u64, intent: Intent) -> Vec<LiveRequest> {
 fn the_first_state_is_sid_and_the_composer_and_words_begin_a_mission() {
     let mut app = TestAppContext::single();
     let mut stage = Stage::open(&mut app);
-    // No conversation and no Missions yet: the board, the composer and a few ways to begin.
+    // No conversation and no mission yet: the desk with a few ways to begin, the composer, and the row of missions
+    // with only the card that begins one.
     assert!(stage.shows("fa-send") && stage.shows("fa-starter-0"));
-    assert!(!stage.shows("fa-new-mission") && !stage.shows("fa-new-mission-panel"));
+    assert!(stage.shows("fa-new-mission") && !stage.shows("fa-mission-head-1"));
     stage.send(FLIGHT);
     assert_eq!(
         stage.asked(),
@@ -54,8 +55,8 @@ fn a_mission_at_work_has_its_card_and_the_person_takes_its_tab_and_gives_it_back
     let mut app = TestAppContext::single();
     let mut stage = Stage::open(&mut app);
     let key = stage.begin(FLIGHT);
-    // The conversation and Missions are there now, and the card offers what a run at work allows.
-    assert!(stage.shows("fa-new-mission") && stage.shows("fa-new-mission-panel"));
+    // The mission has its card in the row and the header offers what a run at work allows.
+    assert!(stage.shows("fa-mission-head-1") && stage.shows("fa-new-mission"));
     assert!(stage.shows("fa-take-1") && stage.shows("fa-stop-1") && stage.shows("fa-tab-1"));
     assert!(!stage.shows("fa-give-1") && !stage.shows("fa-dismiss-1"));
     stage.click("fa-tab-1");
@@ -99,9 +100,9 @@ fn the_composer_speaks_to_the_mission_shown_and_new_mission_begins_another() {
         text: "Only direct flights".into(),
     };
     assert_eq!(told, [message]);
-    // New mission: the conversation is put away and the words begin another, beside the first.
+    // New mission: the conversation is put away, the desk is back, and the words begin another, beside the first.
     stage.click("fa-new-mission");
-    assert!(!stage.shows("fa-new-mission") && stage.shows("fa-take-1"));
+    assert!(stage.shows("fa-starter-0") && !stage.shows("fa-take-1"));
     stage.send("Summarize my unread mail");
     let start = LiveRequest::Start {
         goal: "Summarize my unread mail".into(),
@@ -172,7 +173,7 @@ fn a_mission_that_ended_shows_its_result_its_sources_and_goes_on_or_leaves() {
     assert_eq!(stage.asked(), [LiveRequest::Dismiss { mission: key }]);
     stage.missions.clear();
     stage.hand_in();
-    assert!(!stage.shows("fa-new-mission") && stage.shows("fa-starter-0"));
+    assert!(!stage.shows("fa-mission-head-1") && stage.shows("fa-starter-0"));
 }
 
 #[test]

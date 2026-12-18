@@ -1,26 +1,16 @@
-//! What Full Agent draws that is not text: its line icons, Sid's mark (the product's face, with no tile behind it)
-//! and the soft blobs of its ground. The host application hands paths under `agent-home/` to `load`.
+//! What Full Agent draws that is not text: its line icons. The host application hands paths under `agent-home/` to
+//! `load`.
 
-use std::{
-    borrow::Cow,
-    sync::{Arc, OnceLock},
-};
+use std::borrow::Cow;
 
-use gpui::{RenderImage, Rgba, SharedString, Styled, Svg, px, svg};
-use image::{Frame, ImageBuffer, Rgba as ImgRgba};
+use gpui::{Rgba, SharedString, Styled, Svg, px, svg};
 
 pub const ASSET_PREFIX: &str = "agent-home/";
-
-/// Sid's mark, as the product's icon draws it.
-const MARK: &[u8] = include_bytes!("../../../assets/sid-logo.svg");
 
 /// Loads any asset under `"agent-home/..."`.
 /// Host applications (such as `crates/desktop`) delegate matching paths here.
 pub fn load(path: &str) -> Option<Cow<'static, [u8]>> {
     let rel = path.strip_prefix(ASSET_PREFIX)?;
-    if rel == "mark" {
-        return Some(Cow::Borrowed(MARK));
-    }
     let rest = rel.strip_prefix("icon/")?;
     let (name, stroke) = match rest.split_once('@') {
         Some((n, w)) => (n, w),
@@ -38,12 +28,9 @@ pub fn load(path: &str) -> Option<Cow<'static, [u8]>> {
 
 /// Lists embedded paths under `"agent-home/..."`.
 pub fn list(path: &str) -> Vec<SharedString> {
-    std::iter::once(format!("{ASSET_PREFIX}mark"))
-        .chain(
-            ICON_PATHS
-                .iter()
-                .map(|(k, _)| format!("{ASSET_PREFIX}icon/{k}")),
-        )
+    ICON_PATHS
+        .iter()
+        .map(|(k, _)| format!("{ASSET_PREFIX}icon/{k}"))
         .filter(|full| full.starts_with(path))
         .map(SharedString::from)
         .collect()
@@ -63,54 +50,6 @@ pub(crate) fn sf_icon_w(name: &'static str, size: f32, stroke: &'static str, col
         .size(px(size))
         .flex_none()
         .text_color(color)
-}
-
-/// Sid's mark in one colour.
-pub(crate) fn mark(size: f32, color: Rgba) -> Svg {
-    svg()
-        .path(format!("{ASSET_PREFIX}mark"))
-        .size(px(size))
-        .flex_none()
-        .text_color(color)
-}
-
-/// The soft blobs the ground is washed with.
-pub(crate) struct Blobs {
-    pub one: Arc<RenderImage>,
-    pub two: Arc<RenderImage>,
-    pub three: Arc<RenderImage>,
-}
-
-pub(crate) fn blobs() -> &'static Blobs {
-    static BLOBS: OnceLock<Blobs> = OnceLock::new();
-    BLOBS.get_or_init(|| Blobs {
-        one: radial_blob(192, (110, 130, 255), 0.20, 0.72),
-        two: radial_blob(192, (120, 210, 255), 0.15, 0.72),
-        three: radial_blob(192, (170, 150, 255), 0.13, 0.72),
-    })
-}
-
-fn radial_blob(size: u32, rgb: (u8, u8, u8), peak_alpha: f32, stop: f32) -> Arc<RenderImage> {
-    let mut buf: ImageBuffer<ImgRgba<u8>, Vec<u8>> = ImageBuffer::new(size, size);
-    let denom = (size - 1) as f32;
-    for y in 0..size {
-        let dy = (y as f32 / denom - 0.5) * 2.0;
-        for x in 0..size {
-            let dx = (x as f32 / denom - 0.5) * 2.0;
-            let r = (dx * dx + dy * dy).sqrt();
-            let alpha = if r >= 1.0 {
-                0
-            } else {
-                let t = (r / stop).min(1.0);
-                // A smooth falloff, like a blurred radial gradient.
-                let falloff = (1.0 - t * t).powi(2) * (1.0 - r).clamp(0.0, 1.0).sqrt();
-                (peak_alpha * falloff * 255.0).round().clamp(0.0, 255.0) as u8
-            };
-            // GPUI's `RenderImage` expects BGRA byte order.
-            buf.put_pixel(x, y, ImgRgba([rgb.2, rgb.1, rgb.0, alpha]));
-        }
-    }
-    Arc::new(RenderImage::new(vec![Frame::new(buf)]))
 }
 
 /// The line icons, on a 24 by 24 grid.
@@ -179,6 +118,10 @@ const ICON_PATHS: &[(&str, &str)] = &[
         r#"<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>"#,
     ),
     (
+        "shrink",
+        r#"<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>"#,
+    ),
+    (
         "tool",
         r#"<path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/>"#,
     ),
@@ -189,15 +132,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_icon_and_the_mark_load_under_the_prefix() {
+    fn every_icon_loads_under_the_prefix() {
         for (name, _) in ICON_PATHS {
             let svg = load(&format!("{ASSET_PREFIX}icon/{name}")).expect("an icon");
             assert!(svg.starts_with(b"<svg"), "{name}");
         }
         let thick = load("agent-home/icon/check@2.4").expect("an icon with its own stroke");
         assert!(String::from_utf8_lossy(&thick).contains(r#"stroke-width="2.4""#));
-        assert!(load("agent-home/mark").is_some_and(|mark| mark.starts_with(b"<svg")));
         assert!(load("agent-home/icon/none").is_none() && load("other/mark").is_none());
-        assert_eq!(list("agent-home/").len(), ICON_PATHS.len() + 1);
+        assert_eq!(list("agent-home/").len(), ICON_PATHS.len());
     }
 }

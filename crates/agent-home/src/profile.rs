@@ -75,9 +75,9 @@ pub(crate) fn render(
             badge
                 .pl(px(4.0))
                 .pr(px(12.0))
-                .bg(theme.glass)
+                .bg(theme.card)
                 .border_1()
-                .border_color(theme.brd)
+                .border_color(theme.t.hairline_card)
                 .hover(move |style| style.bg(theme.hair))
         })
         .child(mark(profile, size, theme))
@@ -102,7 +102,7 @@ fn mark(profile: &ProfileBadge, size: f32, theme: SfTheme) -> impl IntoElement {
         .rounded_full()
         .overflow_hidden()
         .border_1()
-        .border_color(theme.brd);
+        .border_color(theme.t.hairline_card);
     match (profile.face(), &profile.picture) {
         (Face::Picture, Some(picture)) => {
             disc.child(img(picture.clone()).size(px(size)).rounded_full())

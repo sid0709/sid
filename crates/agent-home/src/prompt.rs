@@ -10,7 +10,7 @@ use gpui::{
     IntoElement, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     PaintQuad, Pixels, Point, Render, ShapedLine, SharedString, Style, Styled, TextRun,
     UTF16Selection, UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative,
-    rgba, size,
+    size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -76,6 +76,8 @@ pub(crate) struct AgentPrompt {
     masked: bool,
     pub(crate) accent: Hsla,
     pub(crate) placeholder_color: Hsla,
+    /// What the selected text lies on.
+    pub(crate) selection_color: Hsla,
 }
 
 impl AgentPrompt {
@@ -91,8 +93,9 @@ impl AgentPrompt {
             last_bounds: None,
             selecting: false,
             masked: false,
-            accent: gpui::rgb(0x4A63FF).into(),
-            placeholder_color: gpui::rgb(0x9399AA).into(),
+            accent: gpui::rgb(0x15110C).into(),
+            placeholder_color: gpui::rgb(0x6A7785).into(),
+            selection_color: gpui::rgba(0x0171E31F).into(),
         }
     }
 
@@ -146,9 +149,10 @@ impl AgentPrompt {
             .map_or(self.content.len(), |(offset, _)| offset)
     }
 
-    pub(crate) fn set_colors(&mut self, accent: Hsla, placeholder_color: Hsla) {
+    pub(crate) fn set_colors(&mut self, accent: Hsla, placeholder_color: Hsla, selection: Hsla) {
         self.accent = accent;
         self.placeholder_color = placeholder_color;
+        self.selection_color = selection;
     }
 
     fn cursor_offset(&self) -> usize {

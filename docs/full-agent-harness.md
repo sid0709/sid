@@ -831,6 +831,8 @@ One module, pure functions over snapshots, serializable as it is for the phones:
 
 ### 12.4 The view (`crates/agent-home`) and the window (`crates/desktop`)
 
+*The screen below (top bar, Today and Missions panels, the board with Sid and its traces, Calm and Dark) was replaced on 2026-12-18 by the canvas's own layout: §13. What the view is handed and what it sends back is as written here.*
+
 - The window hands the view its Full Agent missions whenever one changes: for each its key (the chat's number), its snapshot, the picture of its tab at the run's last look, and the pictures its run made. The view asks for nothing else of a mission.
 - Top bar: the Today and Missions toggles at its ends, Sid, **Agent | Browser**, Calm, Dark, the profile.
 - Today (left) and Missions (right) fold away. Today opens when something in it needs the person; Missions when there is a mission. The first state shows Sid, his line and the composer.
@@ -853,6 +855,35 @@ How it was checked (2026-12-16), with no app run (§7):
 - The view is drawn in a window with no screen and used through its own buttons and fields (`crates/agent-home/src/tests`, 12 tests): the first state, a card's Take over, Give back, Stop and Open tab, the composer speaking to the mission shown and New mission, each kind of question's card, a yes-or-no, an offer to keep, a mission that ended (its sources, Run again, the ×), the board's nodes and fold, the Today rail, a narrow window and the dark theme. The test plays the window: each intent the view sends goes to `MissionHost::intend`, and the mission is handed in again.
 - Geometry (no two traces of a side cross), the resources' states, the panels and the rail's words have unit tests of their own (25).
 - Not checked: the look on a real screen, the run's tab previews, and the window's part in `sidebar/full_view.rs` with a real run (a follow-up run in the mission's tab, Take over into the browser). The owner checks these by hand.
+
+## 13. 2026-12-18: Full Agent drawn as the Astryx canvas
+
+The owner asked for every part of Sid to be drawn as the Astryx canvas draws it (claude.ai/artifact/M1JWsTZScAgiGuWPjaUexu; Settings first, then the tabs, the agent's panel and Full Agent), all in GPUI, and the old drawings gone. Full Agent was the last. `crates/sid-harness` is untouched: the card (`board::Card`), the wires and the snapshots are what they were.
+
+### 13.1 The screen
+
+A row of three: the rail, the middle and the right side. The window's own look decides the theme and the ground (`AgentHome::set_look`, called by `BrowserWindow::render`): the colour of its space is the ground, and the screen has no switch for dark or calm.
+
+- **Rail, 268 wide** (only when the window is at least 1040 wide; narrower, the way back to the tabs is at the left of the header). Its first row has the traffic lights' room, the drag area and **Tabs**, which goes back to the browser. Under it: "Your day", the weekday, the date and the time, three counts (events left, reminders, missions) and the lines of the day in the harness's sections, each with its hour, its mark (a square for an event, a round mark for a scheduled task, a ring for a reminder, a dot for what the agent has to do with), what it offers, and a red line where now is.
+- **Header, 40 high**, over the page: Sid's mark, the title of the mission shown (or "Your desk"), its state, and what a run at work allows: Take over or Give back, Continue, Open tab, Run again, Stop.
+- **Wires, 70 high**: the resources the mission shown uses, one pill each, with a wire down to a bus above the page: blue and flowing for what is in use, amber and dashed for what asks leave, green for what was used. A node is no control (§12.1). Without a mission, no wires.
+- **The page**, from 120 under the top to 140 above the bottom: the tab of the mission as its run last saw it (a ring of the mark's colours stands round it while the run works, and an amber line while the person has taken it), or, with no mission shown, the desk: a greeting, what is next in the day, and three ways to begin.
+- **The missions**: a row of cards, 124 high at the foot, one for each mission and one that begins a new one. The picked one has an ink ring.
+- **The panel at the right, 420 wide**: the agent's panel as the browser's side has it: the conversation of the mission shown, with the run's card after the person's first words, and the composer. A button in its header goes back to the sidebar of the browser.
+- **The person** (profile) is above the panel.
+
+Nothing moves. The ring and the wires stand still, the panel does not slide, and the screen is drawn when something changes, when a note's time is over and once a minute for "how long ago" (`home/motion.rs`, `docs/ui-cpu.md`).
+
+### 13.2 What went
+
+The top bar, the Today and Missions toggles and their sliding panels, the board (Sid in the middle, its two columns of nodes, the traces, the fold, the strokes' cache), Calm, the screen's own dark switch, its cool glass theme, and the backdrop. A mission's card in the Missions panel is now its card in the row and its page; the old "ended" box is the conversation's last line.
+
+### 13.3 How it was checked (no app run, §7)
+
+- `design_tokens::full` holds the measures; a test pins them to the canvas's (`the_full_agent_has_the_canvas_measures`).
+- The view is drawn in a window with no screen: two layout tests at 1440 by 900 read where each part stands (rail, header, wires, desk, row of missions, person, panel; a mission's page in the desk's place; the narrow window without the rail) and that what is in a part stays in it. The first of them found a panel that overflowed the window by 36 points, and it was fixed.
+- The earlier tests of the view (§12.5) were rewritten for the new parts: the first state, the missions' cards, Take over and Give back in the header, the composer speaking to the mission shown, each kind of question, the rail's lines, a narrow window and the dark theme.
+- Not checked: how it looks on a real screen. The owner checks by hand.
 
 ## Appendix A: how the numbers were measured
 

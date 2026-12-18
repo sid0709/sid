@@ -1,11 +1,9 @@
 mod assets;
 mod cards;
 pub mod frame;
-mod geometry;
 mod home;
 pub mod markdown;
 mod named;
-mod paint;
 pub mod part;
 mod profile;
 mod prompt;

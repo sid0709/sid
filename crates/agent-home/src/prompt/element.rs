@@ -127,7 +127,7 @@ impl Element for PromptElement {
                             bounds.bottom(),
                         ),
                     ),
-                    rgba(0x4a63ff38),
+                    input.selection_color,
                 )),
                 None,
             )

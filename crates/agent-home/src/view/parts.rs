@@ -1,31 +1,35 @@
-//! The small pieces Full Agent's panels share: a panel's surface, its buttons, and Sid's mark beside what he says.
+//! The small pieces Full Agent's screens share, drawn from the design tokens: a card, the buttons (an ink pill, a
+//! pill with a line, a pill on the ground, a round one for an icon), a link, a pill that names a state, Sid's mark
+//! and the tip that a pointer at rest brings up.
 
 use crate::named::Named as _;
-use gpui::{ClickEvent, Div, FontWeight, SharedString, Stateful, Window, div, prelude::*, px};
+use design_tokens::{radius, shadow, text};
+use gpui::{
+    AnyView, App, ClickEvent, Div, FontWeight, IntoElement, Render, SharedString, Stateful, Window,
+    div, prelude::*, px,
+};
 
-use crate::{assets::mark, theme::SfTheme};
+use crate::{assets::sf_icon, theme::SfTheme};
 
-/// A panel's glass surface.
+/// A card on the ground: white, with the canvas's soft shadow and no line.
 pub(super) fn panel(theme: SfTheme) -> Div {
     div()
         .flex()
         .flex_col()
         .min_h_0()
-        .rounded(px(22.))
-        .bg(theme.glass)
-        .border_1()
-        .border_color(theme.brd)
-        .shadow(theme.panel_shadow())
+        .rounded(radius::CARD)
+        .bg(theme.card)
+        .shadow(shadow(theme.t.pane_edge))
         .overflow_hidden()
 }
 
-/// A small button of a card: the one the card is most for (`primary`), or a quiet one.
+/// A button of a card: the one the card is most for (`primary`) is a pill of ink, a quiet one has a line.
 pub(super) fn button(
     id: impl Into<SharedString>,
     words: impl Into<SharedString>,
     primary: bool,
     theme: SfTheme,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let id: SharedString = id.into();
     let name = id.clone();
@@ -33,36 +37,96 @@ pub(super) fn button(
         .id(id)
         .named(move || name.to_string())
         .flex_none()
-        .h(px(30.))
-        .px(px(11.))
-        .rounded(px(10.))
+        .h(px(32.))
+        .px(px(14.))
+        .rounded_full()
         .flex()
         .items_center()
-        .text_size(px(12.5))
-        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(px(13.))
+        .line_height(px(16.))
+        .font_weight(FontWeight::MEDIUM)
+        .whitespace_nowrap()
         .cursor_pointer()
         .child(words.into())
         .on_click(on_click);
     if primary {
         button
-            .bg(theme.acc)
-            .text_color(theme.on)
-            .hover(move |style| style.opacity(0.9))
+            .bg(theme.t.primary)
+            .text_color(theme.t.on_primary)
+            .hover(move |style| style.bg(theme.t.primary_hover))
     } else {
         button
             .border_1()
-            .border_color(theme.hair2)
+            .border_color(theme.t.hairline_strong)
             .text_color(theme.ink)
-            .hover(move |style| style.bg(theme.raise))
+            .hover(move |style| style.bg(theme.t.hover_ghost))
     }
 }
 
-/// Words that act: a quiet link in the accent.
+/// A pill laid on the ground, as the header's are: white at .6 over the colour of the space.
+pub(super) fn chip(
+    id: impl Into<SharedString>,
+    words: impl Into<SharedString>,
+    theme: SfTheme,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let id: SharedString = id.into();
+    let name = id.clone();
+    let wash = design_tokens::Fills::of(theme.dark).wash;
+    div()
+        .id(id)
+        .named(move || name.to_string())
+        .flex_none()
+        .h(px(32.))
+        .px(px(14.))
+        .rounded_full()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .bg(wash)
+        .text_size(px(13.))
+        .line_height(px(16.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(theme.ink)
+        .whitespace_nowrap()
+        .cursor_pointer()
+        .hover(move |style| style.bg(theme.card))
+        .child(words.into())
+        .on_click(on_click)
+}
+
+/// A round button for an icon, with what it does said when the pointer rests on it.
+pub(super) fn round(
+    id: impl Into<SharedString>,
+    glyph: &'static str,
+    help: &'static str,
+    theme: SfTheme,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let id: SharedString = id.into();
+    let name = id.clone();
+    div()
+        .id(id)
+        .named(move || name.to_string())
+        .flex_none()
+        .size(px(32.))
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .hover(move |style| style.bg(theme.t.hover_ghost))
+        .child(sf_icon(glyph, 16., theme.t.ink_icon))
+        .tooltip(hint(help, theme))
+        .on_click(on_click)
+}
+
+/// Words that act: a quiet link.
 pub(super) fn link(
     id: impl Into<SharedString>,
     words: impl Into<SharedString>,
     theme: SfTheme,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let id: SharedString = id.into();
     let name = id.clone();
@@ -71,35 +135,54 @@ pub(super) fn link(
         .named(move || name.to_string())
         .flex_none()
         .py(px(4.))
-        .text_size(px(12.5))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme.act)
+        .text_size(px(13.))
+        .line_height(px(16.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(theme.ink2)
         .cursor_pointer()
-        .hover(|style| style.opacity(0.8))
+        .hover(move |style| style.text_color(theme.ink))
         .child(words.into())
         .on_click(on_click)
 }
 
-/// A pill that names a state.
-pub(super) fn pill(words: impl Into<SharedString>, bg: gpui::Rgba, ink: gpui::Rgba) -> Div {
-    div()
-        .flex_none()
-        .px(px(9.))
-        .py(px(2.))
-        .rounded_full()
-        .bg(bg)
-        .text_size(px(12.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(ink)
-        .whitespace_nowrap()
-        .child(words.into())
-}
-
-/// Sid's mark beside what he says.
-pub(super) fn sid(size: f32, theme: SfTheme) -> Div {
+/// Sid's mark beside what he says: the agent's, as the panel has it, `turn` degrees round while a mission works.
+pub(super) fn sid(size: f32, turn: f32) -> Div {
     div()
         .flex_none()
         .size(px(size))
-        .mt(px(2.))
-        .child(mark(size, theme.ink))
+        .child(design_ui::agent_mark(px(size), turn))
+}
+
+/// A few words shown while the pointer rests on a control: a pill of ink with the card's colour as its text.
+struct Tip {
+    text: SharedString,
+    theme: SfTheme,
+}
+
+impl Render for Tip {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        div()
+            .max_w(px(300.))
+            .px(px(10.))
+            .py(px(3.))
+            .rounded(px(12.))
+            .bg(self.theme.t.primary)
+            .font_family(text::FAMILY)
+            .text_size(px(12.))
+            .line_height(px(18.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(self.theme.t.on_primary)
+            .child(self.text.clone())
+    }
+}
+
+pub(super) fn hint(
+    words: impl Into<SharedString>,
+    theme: SfTheme,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let words = words.into();
+    move |_, cx| {
+        let text = words.clone();
+        cx.new(|_| Tip { text, theme }).into()
+    }
 }

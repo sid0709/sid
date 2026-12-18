@@ -359,6 +359,8 @@ fn the_chrome_fills_follow_the_dark_rules_of_the_canvas() {
     assert_eq!(light.tab_wash.a, 0.55);
     assert_eq!(dark.tab_wash.a, 0.077);
     assert_eq!(dark.bookmark_hover.a, 0.087);
+    // A pill of the Full Agent's header on the ground: white at .6.
+    assert_eq!((light.wash.a, dark.wash.a), (0.6, 0.084));
     // The sidebar's favourites, which lie on the frame.
     assert_eq!((light.tile.a, light.tile_hover.a), (0.45, 0.8));
     assert_eq!((dark.tile.a, dark.tile_hover.a), (0.063, 0.112));
@@ -440,4 +442,25 @@ fn the_agents_panel_has_the_canvas_measures() {
     );
     assert_eq!(LIGHT.shadow_field[0].color.a, 0.06);
     assert_eq!(DARK.shadow_field[0].color.a, 0.192);
+}
+
+#[test]
+fn the_full_agent_has_the_canvas_measures() {
+    use crate::full;
+    // The page lies from the rail to the panel: the window less the rail, the panel and the margin
+    // at the right and the gap to the panel.
+    let sides =
+        f32::from(full::RAIL_WIDTH) + f32::from(full::PANEL_WIDTH) + 2. * f32::from(full::MARGIN);
+    assert_eq!(1440. - sides, 736.);
+    // The header and the wires bring the page to 120 under the top, and the missions leave it 140
+    // above the bottom, as the canvas has it.
+    let top = f32::from(full::MARGIN)
+        + f32::from(full::HEADER_HEIGHT)
+        + 2.
+        + f32::from(full::WIRES_HEIGHT);
+    assert_eq!(top, 120.);
+    let bottom = f32::from(full::MARGIN) + f32::from(full::DOCK_HEIGHT) + f32::from(full::MARGIN);
+    assert_eq!(bottom, 140.);
+    // A mission's card holds its picture with the room round it that the card keeps.
+    assert!(f32::from(full::DOCK_PICTURE_HEIGHT) + 2. * 8. <= f32::from(full::DOCK_CARD_HEIGHT));
 }

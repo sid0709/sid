@@ -28,7 +28,7 @@ mod themes;
 use gpui::{BoxShadow, Rgba, point, px};
 
 pub use chrome::{
-    Fills, Hue, Space, Tone, agent, pane, plain_frame, rail, space, strip, surface, toolbar,
+    Fills, Hue, Space, Tone, agent, full, pane, plain_frame, rail, space, strip, surface, toolbar,
 };
 pub use scale::{AGENT_MARK, AGENT_MARK_ANGLE, focus, motion, radius, switch, text};
 pub use size::{
