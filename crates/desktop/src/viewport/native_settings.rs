@@ -13,8 +13,10 @@ mod agent;
 mod appearance;
 mod autofill;
 mod choices;
+mod command_line;
 mod content;
 mod content_site;
+mod diary;
 mod display;
 mod downloads;
 mod forms;
@@ -25,6 +27,7 @@ mod limits;
 mod memory;
 mod parts;
 mod performance;
+mod plugins;
 mod privacy;
 mod profiles;
 mod search;
@@ -37,6 +40,7 @@ mod system;
 mod tests;
 mod theme;
 mod tor;
+mod web_apps;
 mod wire;
 
 use std::sync::OnceLock;
@@ -71,6 +75,10 @@ pub(crate) enum Section {
     Account,
     Agent,
     Memory,
+    WebApps,
+    CommandLine,
+    Diary,
+    Plugins,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -112,6 +120,10 @@ impl Section {
             "account" => Some(Self::Account),
             "agent" => Some(Self::Agent),
             "memory" | "vault" => Some(Self::Memory),
+            "webapps" => Some(Self::WebApps),
+            "command-line" | "terminal" => Some(Self::CommandLine),
+            "diary" => Some(Self::Diary),
+            "plugins" => Some(Self::Plugins),
             "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
@@ -141,6 +153,10 @@ impl Section {
             Self::Account => "account",
             Self::Agent => "agent",
             Self::Memory => "memory",
+            Self::WebApps => "webapps",
+            Self::CommandLine => "command-line",
+            Self::Diary => "diary",
+            Self::Plugins => "plugins",
             Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
@@ -210,6 +226,10 @@ pub(super) fn render(
             Section::Account => account::render(snap, &look, cx),
             Section::Agent => agent::render(snap, &look, cx),
             Section::Memory => memory::render(snap, &look, cx),
+            Section::WebApps => web_apps::render(snap, &look, cx),
+            Section::CommandLine => command_line::render(snap, &look, cx),
+            Section::Diary => diary::render(snap, &look, cx),
+            Section::Plugins => plugins::render(snap, &look, cx),
             Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
@@ -230,6 +250,9 @@ pub(super) fn render(
             Section::Account => account::sheet(snap, &look, cx),
             Section::Agent => agent::sheet(snap, &look, cx),
             Section::Memory => memory::sheet(snap, &look, cx),
+            Section::WebApps => web_apps::sheet(snap, &look, cx),
+            Section::Diary => diary::sheet(&look, cx),
+            Section::Plugins => plugins::sheet(snap, &look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };
