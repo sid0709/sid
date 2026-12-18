@@ -153,6 +153,9 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         crate::window::set_local_offset(offset);
     }
     let root = data_dir()?;
+    // A panic leaves its message and its stack in the data folder; nobody reads the standard error
+    // of an app started from the Finder.
+    crate::panic_log::install(&root);
     // Before the data folder is read or CEF starts: a Sid already running here takes the launch.
     let Some((_instance, launches)) = instance::claim(&root) else {
         return Ok(0);
@@ -180,6 +183,12 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     });
     let (send, receive) = mpsc::channel();
     app.run(move |cx: &mut App| {
+        // The system asking Sid to quit (the Dock's menu, a log out) is an exit that was asked for.
+        cx.on_app_quit(|_| {
+            crate::panic_log::quitting();
+            std::future::ready(())
+        })
+        .detach();
         let runtime = match Runtime::start_with_preferences(
             startup,
             &root.join("chromium"),

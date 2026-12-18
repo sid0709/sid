@@ -10,7 +10,9 @@ use gpui::{App, AsyncApp, Timer, Window};
 use super::{Profiles, command_line::Launch, directory, open_browser};
 use crate::{agent_settings::AgentHub, window::BrowserWindow};
 
+#[track_caller]
 pub(crate) fn request_quit(cx: &App) {
+    crate::panic_log::quitting();
     if let Some(profiles) = cx.try_global::<Profiles>() {
         profiles.runtime.request_quit();
     } else {

@@ -14,6 +14,7 @@ mod keymap;
 mod lively;
 mod locale;
 mod pages;
+mod panic_log;
 mod private_data;
 mod profile_picker;
 mod profile_transfer;
