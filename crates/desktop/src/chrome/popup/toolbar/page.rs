@@ -15,10 +15,7 @@ use crate::{
     window::BrowserWindow,
 };
 
-use super::{
-    Popup,
-    rows::{actionable, chevron, hint, keys, menu_row, unavailable},
-};
+use super::rows::{actionable, chevron, hint, keys, menu_row, unavailable};
 
 /// A row that holds controls: its icon and its name, `height` high, and the controls after them.
 fn control_row(height: f32, glyph: &'static str, name: &'static str, palette: Palette) -> Div {
@@ -331,7 +328,7 @@ pub(super) fn tab_rows(
                     if paired {
                         view.separate_split(id, window, cx);
                     } else {
-                        view.toggle_popup(Popup::SplitPicker(id), window, cx);
+                        view.open_split(id, NEW_TAB.into(), window, cx);
                     }
                 }),
             ))

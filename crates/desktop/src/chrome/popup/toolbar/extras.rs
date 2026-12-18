@@ -1,4 +1,4 @@
-use browser_core::{NEW_TAB, TabId};
+use browser_core::NEW_TAB;
 use gpui::{Context, Div, FontWeight, div, prelude::*, px, rgb};
 
 use crate::{icons::icon, lively::Palette, toolbar::round_button, window::BrowserWindow};
@@ -23,46 +23,6 @@ fn panel(title: &'static str, palette: Palette, cx: &Context<BrowserWindow>) -> 
             )
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title)),
     )
-}
-
-pub(in crate::chrome::popup) fn split_picker(
-    browser: &BrowserWindow,
-    current: TabId,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Div {
-    panel("Open beside this tab", palette, cx)
-        .child(
-            actionable(
-                menu_row("split-new-tab", "plus", "New Tab", palette),
-                palette,
-            )
-            .on_click(super::listen(cx, move |view, _, window, cx| {
-                view.open_split(current, NEW_TAB.into(), window, cx)
-            })),
-        )
-        .children(
-            browser
-                .tabs
-                .visible()
-                .filter(|tab| tab.id != current && !tab.pinned)
-                .map(|tab| {
-                    let id = tab.id;
-                    actionable(
-                        menu_row(
-                            ("split-existing-tab", id.value()),
-                            "split",
-                            tab.label().to_owned(),
-                            palette,
-                        ),
-                        palette,
-                    )
-                    .on_click(super::listen(cx, move |view, _, window, cx| {
-                        view.tabs.pair(current, id);
-                        view.activate(id, window, cx);
-                    }))
-                }),
-        )
 }
 
 pub(in crate::chrome::popup) fn reading_list(

@@ -1,9 +1,11 @@
 mod address;
 mod download_ring;
 mod proxy;
+mod split;
 mod trailing;
 
 pub(crate) use address::Look;
+pub(crate) use split::{Press, press as split_press};
 pub(crate) use trailing::{downloads_offset, profile_line};
 
 use browser_core::NavigationCommand;
@@ -135,7 +137,8 @@ pub(crate) fn render(
     let nav_buttons = 2
         + u8::from(browser.profile.preferences.toolbar.forward)
         + u8::from(hidden_tabs)
-        + u8::from(browser.profile.show_home_button);
+        + u8::from(browser.profile.show_home_button)
+        + u8::from(browser.profile.preferences.toolbar.split_view);
     let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + NAV_GAP) - NAV_GAP
         + if leading && browser.kind.is_private() {
             chrome::PRIVATE_BADGE_WIDTH + NAV_GAP
@@ -290,6 +293,9 @@ fn navigation(
                 nav_button("home", 17., palette, true)
                     .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
             )
+        })
+        .when(browser.profile.preferences.toolbar.split_view, |row| {
+            row.child(split::button(browser, palette, cx))
         })
 }
 

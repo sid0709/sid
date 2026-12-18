@@ -88,6 +88,12 @@ fn toolbar(snap: &PageSnapshot, look: &Look, cx: &Context<BrowserWindow>) -> Any
             buttons.forward,
         ),
         (
+            "toolbar-split-view",
+            "Split view",
+            "Before the address. A press opens a new tab beside the page.",
+            buttons.split_view,
+        ),
+        (
             "toolbar-bookmarks",
             "Bookmarks",
             "Opens the bookmarks.",

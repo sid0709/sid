@@ -133,6 +133,7 @@ fn entries(
 ) -> Option<Vec<Entry>> {
     Some(match popup {
         Popup::Tab(id) => tabs::tab(browser, id, window),
+        Popup::SplitView(id) => tabs::split_view(browser, id),
         Popup::GroupMenu(id) => tab_groups::group_menu(browser, id),
         Popup::TabBar => tabs::bar(browser, window),
         Popup::BookmarkItem(index, child) => bookmarks::item(browser, index, child, cx),

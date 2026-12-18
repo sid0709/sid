@@ -323,6 +323,15 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/>"#,
         ),
     ),
+    // The split view's button in the toolbar, as Chrome draws it: the page in front a solid half,
+    // the one beside it an outline, and a line between that stands a little over both.
+    (
+        "split-view",
+        (
+            1.8,
+            r#"<path stroke="none" fill="black" d="M4.3 5H11.2V19H4.3a1.8 1.8 0 0 1-1.8-1.8V6.8A1.8 1.8 0 0 1 4.3 5z"/><path stroke-width="1.2" d="M11.6 3.5v17"/><path d="M16.6 5.9h2.2a1.8 1.8 0 0 1 1.8 1.8v8.6a1.8 1.8 0 0 1-1.8 1.8h-2.2"/>"#,
+        ),
+    ),
     // What a site can ask a person for, as the panel of a site lists it.
     (
         "camera",

@@ -33,7 +33,9 @@ pub(crate) enum Popup {
     ReadingList,
     /// The tabs with media, to play, pause or go to.
     Media,
-    SplitPicker(TabId),
+    /// The menu of a split view, from its button in the toolbar: its two sides trade places, or
+    /// the two tabs part.
+    SplitView(TabId),
     Page,
     Share,
     Address,
@@ -104,15 +106,17 @@ impl Popup {
                 | Self::Downloads
                 | Self::ReadingList
                 | Self::Media
-                | Self::SplitPicker(_)
         )
     }
 
     /// The context menus of the tabs and of the strip they stand in, which the window draws
     /// itself on every system, 240 wide as the canvas draws them, rather than asking the system
-    /// for a menu.
+    /// for a menu. So is the menu of a split view, which hangs from its button.
     pub(crate) fn drawn_by_window(self) -> bool {
-        matches!(self, Self::Tab(_) | Self::GroupMenu(_) | Self::TabBar)
+        matches!(
+            self,
+            Self::Tab(_) | Self::GroupMenu(_) | Self::TabBar | Self::SplitView(_)
+        )
     }
 
     /// The panels the sidebar draws itself, in its flyout when it is collapsed.
@@ -159,6 +163,7 @@ impl Popup {
                 | Self::StartPage
                 | Self::Tab(_)
                 | Self::GroupMenu(_)
+                | Self::SplitView(_)
                 | Self::TabBar
                 | Self::BookmarkBar
                 | Self::BookmarkItem(..)
@@ -186,7 +191,6 @@ pub(crate) fn panel(
                 Popup::More => toolbar::browser_menu(browser, palette, cx),
                 Popup::ReadingList => toolbar::reading_list(browser, palette, cx),
                 Popup::Media => toolbar::media(browser, palette, cx),
-                Popup::SplitPicker(id) => toolbar::split_picker(browser, id, palette, cx),
                 Popup::Page
                 | Popup::Share
                 | Popup::Address
@@ -195,6 +199,7 @@ pub(crate) fn panel(
                 | Popup::BookmarkBar
                 | Popup::Tab(_)
                 | Popup::GroupMenu(_)
+                | Popup::SplitView(_)
                 | Popup::BookmarkItem(..)
                 | Popup::NavigationHistory(_)
                 | Popup::ExtensionMenu(_)
@@ -281,9 +286,10 @@ pub(crate) fn panel(
         .on_mouse_down_out(
             cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
                 // A press on the button that opened a panel is that button's click, which closes it.
-                let outside = popup.at_pointer()
-                    || (popup.closes_on_outside_press()
-                        && !view.popup_openers.on(popup, event.position));
+                // A menu that hangs from a button of the toolbar (a split view's) marks it, and the
+                // menus opened where the pointer was have no button to mark.
+                let outside = (popup.at_pointer() || popup.closes_on_outside_press())
+                    && !view.popup_openers.on(popup, event.position);
                 if outside && event.button == gpui::MouseButton::Left && view.popup == Some(popup) {
                     view.close_popup(window, cx);
                 }

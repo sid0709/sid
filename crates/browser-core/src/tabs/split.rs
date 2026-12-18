@@ -271,6 +271,19 @@ mod tests {
     }
 
     #[test]
+    fn a_split_view_started_at_once_has_a_new_blank_tab_beside_the_page_and_in_front() {
+        // What the toolbar's button, the tab's menu and the browser menu do: a blank tab is opened
+        // after the page in front, and the two are paired, with nothing chosen between.
+        let (mut tabs, ids) = window(3);
+        tabs.activate(ids[1]);
+        let blank = tabs.open_after(ids[1], NEW_TAB.into());
+        tabs.pair(ids[1], blank);
+        assert_eq!(tabs.split_pair(ids[1]), Some((ids[1], blank)));
+        assert_eq!(order(&tabs), [ids[0], ids[1], blank, ids[2]]);
+        assert_eq!(tabs.active().map(|tab| tab.id), Some(blank));
+    }
+
+    #[test]
     fn a_tab_opened_after_the_left_half_lands_after_the_pair() {
         let (mut tabs, ids) = window(3);
         tabs.pair(ids[0], ids[1]);

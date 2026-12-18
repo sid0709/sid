@@ -42,6 +42,21 @@ impl BrowserWindow {
         self.close_popup(window, cx);
     }
 
+    /// A press on the toolbar's split view button: the page in front is split with a new tab beside
+    /// it at once, with nothing to choose, or, where it is in a split view already, the menu of its
+    /// two sides opens.
+    pub(crate) fn press_split_button(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.tabs.active().map(|tab| tab.id) else {
+            return;
+        };
+        let paired = self.tabs.split_partner(id).is_some();
+        match crate::toolbar::split_press(self.tabs.active(), paired) {
+            crate::toolbar::Press::Split => self.open_split(id, NEW_TAB.to_owned(), window, cx),
+            crate::toolbar::Press::Menu => self.toggle_split_menu(id, window, cx),
+            crate::toolbar::Press::Nothing => {}
+        }
+    }
+
     /// The split view the tab is in trades its sides: each page goes to the other side with the
     /// width it had, and the strip shows the two halves the other way round.
     pub(crate) fn swap_split_sides(

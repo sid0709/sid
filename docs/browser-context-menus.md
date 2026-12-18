@@ -4,7 +4,7 @@ On macOS, right-clicking opens an AppKit menu at the pointer. AppKit supplies th
 
 | Right-click location | Menu groups |
 | --- | --- |
-| Tab, in the horizontal strip or vertical rail | New Tab to the Right, Add Tab to New Split View (Separate Split View and Swap Split View Sides when the tab is in one), Add Tab to New Group, Move Tab to New Window, Move to Workspace › / Reload `⌘R`, Duplicate, Pin or Unpin, Mute Tab, Mute Site / Add Tab to Reading List / Show Tabs Vertically or Horizontally / Close `⌘W`, Close Other Tabs, Close Tabs to the Right, Reopen Closed Tab `⇧⌘T` |
+| Tab, in the horizontal strip or vertical rail | New Tab to the Right, Add Tab to New Split View (opens a new tab beside this one at once, with nothing to pick; Separate Split View and Swap Split View Sides when the tab is in one), Add Tab to New Group, Move Tab to New Window, Move to Workspace › / Reload `⌘R`, Duplicate, Pin or Unpin, Mute Tab, Mute Site / Add Tab to Reading List / Show Tabs Vertically or Horizontally / Close `⌘W`, Close Other Tabs, Close Tabs to the Right, Reopen Closed Tab `⇧⌘T` |
 | Empty space in the tab strip or rail | New Tab `⌘T`, Reopen Closed Tab `⇧⌘T`, Search Tabs... `⇧⌘A` / Bookmark All Tabs... `⇧⌘D`, Hide or Show Bookmarks Bar `⇧⌘B`, Name Window... / Show Tabs Vertically or Horizontally / Task Manager `⇧⎋` |
 | Bookmark page, in the bar or inside a folder | Open in New Tab, Open in New Window, Open in Split View, Open in Incognito Window / Edit... / Cut, Copy, Paste / Delete / Add Page..., Add Folder... / Open bookmarks manager, Show Bookmark Bar › |
 | Bookmark folder | Open All (N), Open All (N) in New Window, Open All (N) in Incognito Window, Open All (N) in New Tab Group / Rename... / Cut, Copy, Paste / Delete / Add Page..., Add Folder... / Open bookmarks manager, Show Bookmark Bar › |
@@ -17,6 +17,8 @@ On macOS, right-clicking opens an AppKit menu at the pointer. AppKit supplies th
 Move to Workspace lists the current browser workspaces. Show Bookmark Bar offers Always, On Start Page, and Never. Links and editable or selected text prepend their applicable link and editing groups to the web page menu. Unavailable navigation and reopening commands dim based on the current tab and session. A tab in a group also has a Tab Group submenu: Color, Rename Group..., Close Group, Save and Close Group, and Ungroup.
 
 Tab moves carry the live Chromium page to the new window. Split pairs and window names are included in the session, and site muting is shared across windows in the same profile. Incognito windows use in-memory Chromium storage.
+
+The split view button stands before the address (Settings > Appearance > Split view turns it off). A press splits the page with a new tab beside it at once, as the tab menu's Add Tab to New Split View and the browser menu's Open in split view do. While the page is in a split view the button is drawn in the accent with a line under it, and a press opens a menu of Separate Split View and Swap Split View Sides.
 
 Bookmark editing accepts a name and address. Cut and Copy preserve bookmark details on the clipboard. Page bookmarks can be pasted into a folder. Bookmark folders live on the bar.
 

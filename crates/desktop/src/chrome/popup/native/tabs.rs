@@ -138,8 +138,9 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
     entries
 }
 
-/// What a tab's menu offers for split views: to start one with the tab, or, when the tab is in
-/// one, to separate its two tabs or to trade the sides they are on.
+/// What a tab's menu offers for split views: to start one with the tab, which is done at once with
+/// a new tab beside it, or, when the tab is in one, to separate its two tabs or to trade the sides
+/// they are on.
 fn split_entries(id: TabId, paired: bool, pinned: bool) -> Vec<Entry> {
     if paired {
         vec![
@@ -153,12 +154,21 @@ fn split_entries(id: TabId, paired: bool, pinned: bool) -> Vec<Entry> {
     } else {
         vec![
             Entry::item("Add Tab to New Split View", move |view, window, cx| {
-                view.dismiss_popup();
-                view.toggle_popup(Popup::SplitPicker(id), window, cx);
+                view.open_split(id, NEW_TAB.to_owned(), window, cx)
             })
             .enabled(!pinned),
         ]
     }
+}
+
+/// The menu of a split view, from the split view's button in the toolbar.
+pub(super) fn split_view(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
+    let pinned = browser
+        .tabs
+        .iter()
+        .find(|tab| tab.id == id)
+        .is_none_or(|tab| tab.pinned);
+    split_entries(id, browser.tabs.split_partner(id).is_some(), pinned)
 }
 
 /// The menu for a tab that is part of a multi-selection: its actions apply to every picked tab.
@@ -460,3 +470,6 @@ fn layout(browser: &BrowserWindow, window: &Window) -> Entry {
         view.close_popup(window, cx);
     })
 }
+
+#[cfg(test)]
+mod tests;
