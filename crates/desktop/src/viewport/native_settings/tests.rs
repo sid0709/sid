@@ -52,9 +52,24 @@ fn an_address_of_settings_names_the_section_drawn_here() {
         Section::of("sid://settings/privacy"),
         Some(Section::Privacy)
     );
-    // A section not drawn here yet stays the page's.
+    // A page not drawn here stays the page's own; Settings opens on You and the Agent, and the
+    // names Chrome gives sections are those sections.
     assert_eq!(Section::of("sid://settings/help/credits"), None);
-    assert_eq!(Section::of("sid://settings"), None);
+    assert_eq!(Section::of("sid://settings"), Some(Section::Agent));
+    assert_eq!(Section::of("sid://settings/"), Some(Section::Agent));
+    for (address, section) in [
+        ("sid://settings/passwords", Section::SignIn),
+        ("sid://settings/payments", Section::Autofill),
+        ("sid://settings/addresses", Section::Autofill),
+        ("sid://settings/searchEngines", Section::Search),
+        ("sid://settings/clearBrowserData", Section::Privacy),
+        ("sid://settings/fonts", Section::Appearance),
+        ("sid://settings/people", Section::Profiles),
+        ("sid://settings/site-settings", Section::Content),
+        ("sid://settings/content/all", Section::Content),
+    ] {
+        assert_eq!(Section::of(address), Some(section), "{address}");
+    }
     assert_eq!(Section::of("https://example.com/downloads"), None);
     assert!(Section::Downloads.entry().is_some());
 }

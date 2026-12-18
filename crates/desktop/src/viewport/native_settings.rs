@@ -114,24 +114,26 @@ impl Section {
         if url.host != "settings" {
             return None;
         }
-        // The page knows some sections by a second name too (`pages/settings.rs`).
+        // The page knows some sections by a second name too, Chrome's among them, and Settings
+        // opens on You and the Agent (`pages/settings.rs`).
         match url.path.as_str() {
+            "" => Some(Self::Agent),
             "defaultBrowser" => Some(Self::DefaultBrowser),
             "onStartup" | "startup" => Some(Self::OnStartup),
             "start-page" | "tabs" => Some(Self::StartPage),
             "performance" => Some(Self::Performance),
             "downloads" => Some(Self::Downloads),
             "languages" => Some(Self::Languages),
-            "appearance" => Some(Self::Appearance),
-            "search" => Some(Self::Search),
-            "privacy" => Some(Self::Privacy),
+            "appearance" | "fonts" => Some(Self::Appearance),
+            "search" | "searchEngines" => Some(Self::Search),
+            "privacy" | "clearBrowserData" => Some(Self::Privacy),
             // A site's own page belongs to Site Settings.
-            "content" | "content/site" => Some(Self::Content),
+            "content" | "content/site" | "content/all" | "site-settings" => Some(Self::Content),
             "tor" => Some(Self::Tor),
-            "profiles" => Some(Self::Profiles),
+            "profiles" | "people" => Some(Self::Profiles),
             "keys" => Some(Self::Keys),
-            "sign-in" | "signin" => Some(Self::SignIn),
-            "autofill" => Some(Self::Autofill),
+            "sign-in" | "signin" | "passwords" => Some(Self::SignIn),
+            "autofill" | "payments" | "addresses" => Some(Self::Autofill),
             "account" => Some(Self::Account),
             "agent" => Some(Self::Agent),
             "memory" | "vault" => Some(Self::Memory),
