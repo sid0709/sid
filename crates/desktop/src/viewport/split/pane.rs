@@ -91,16 +91,23 @@ impl ViewportState {
         let card = if let Some(reason) = tab.renderer_exit {
             card.child(renderer_exit_page(id, reason, palette, cx))
         } else if tab.address == NEW_TAB {
-            card.items_center().justify_center().flex().child(
-                div()
-                    .id(("split-address", id.value()))
-                    .cursor_pointer()
-                    .child(crate::locale::t("Enter an address"))
-                    .on_click(cx.listener(move |view, _, window, cx| {
+            // A blank pane is drawn here and no page lies over it, so a press anywhere on its card
+            // is a press on the pane: it comes to the front and asks for an address.
+            card.items_center()
+                .justify_center()
+                .flex()
+                .child(
+                    div()
+                        .cursor_pointer()
+                        .child(crate::locale::t("Enter an address")),
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |view, _, window, cx| {
                         view.activate(id, window, cx);
                         view.focus_address(window, cx);
-                    })),
-            )
+                    }),
+                )
         } else {
             #[cfg(target_os = "linux")]
             let card = self.bind_input(card, Some(id), cx);
