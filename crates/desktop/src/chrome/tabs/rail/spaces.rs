@@ -4,13 +4,22 @@
 //! goes to it, and tabs dropped on one move to it.
 
 use design_tokens::{Fills, Tokens, rail, shadow};
-use gpui::MouseButton;
+use gpui::{AnyElement, MouseButton};
 
 use super::*;
-use crate::{chrome::space_ink, hint::hint};
+use crate::{
+    chrome::{
+        name_field::{self, INSET},
+        space_ink,
+    },
+    hint::hint,
+    window::workspace_name::NamePlace,
+};
 
 /// How wide the name of the space in front is at most, before it is cut short.
 const NAME_MAX: f32 = 96.;
+/// How wide the field is while the name is typed over: a little more than the name is let have.
+const EDIT_WIDTH: f32 = NAME_MAX + 2. * INSET + 24.;
 
 /// The row of the spaces' buttons, which scrolls when there are more than the foot has room for.
 pub(super) fn group(
@@ -78,11 +87,45 @@ fn button(
                 cx.listener(move |view, _, window, cx| view.switch_workspace(index, window, cx)),
             );
     }
-    // The space in front: its icon, which offers others, and its name.
+    // The space in front: its icon, which offers others, and its name, which is typed over when
+    // pressed.
+    let name: AnyElement = match name_field::editor(
+        browser,
+        index,
+        NamePlace::Foot,
+        Some(EDIT_WIDTH),
+        palette,
+        cx,
+    ) {
+        Some(field) => text_of_the_name(field, palette).into_any_element(),
+        None => name_field::pressable(
+            div()
+                .id(("workspace-footer-name", index))
+                .min_w_0()
+                .max_w(px(NAME_MAX + 2. * INSET))
+                .px(px(INSET)),
+            index,
+            NamePlace::Foot,
+            palette,
+            cx,
+        )
+        .when(browser.popup.is_none(), |name| {
+            name.tooltip(hint(
+                t("Rename"),
+                browser.viewport.overlay_cell(),
+                palette.dark,
+            ))
+        })
+        .child(text_of_the_name(
+            div().min_w_0().truncate().child(label),
+            palette,
+        ))
+        .into_any_element(),
+    };
     button
         .pl(px(4.))
-        .pr(px(10.))
-        .gap(px(4.))
+        .pr(px(4.))
+        .gap(px(2.))
         .bg(tokens.card)
         .shadow(shadow(tokens.row_edge))
         .child(
@@ -111,14 +154,13 @@ fn button(
                     view.toggle_popup(Popup::WorkspaceIcon(index), window, cx)
                 })),
         )
-        .child(
-            div()
-                .max_w(px(NAME_MAX))
-                .truncate()
-                .text_size(px(13.))
-                .line_height(px(18.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(palette.ink))
-                .child(label),
-        )
+        .child(name)
+}
+
+/// The text of the name of the space in front: 13 on 18, semibold, in the ink.
+fn text_of_the_name<E: Styled>(name: E, palette: Palette) -> E {
+    name.text_size(px(13.))
+        .line_height(px(18.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(palette.ink))
 }

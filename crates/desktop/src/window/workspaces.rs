@@ -91,6 +91,10 @@ impl BrowserWindow {
     pub(super) fn follow_workspaces(&mut self, before: &[String]) {
         if let Some(index) = removed_workspace(before, &self.profile.workspaces) {
             self.tabs.remove_workspace(index);
+            // A name being typed follows its workspace up, or goes with it.
+            self.workspace_edit = self
+                .workspace_edit
+                .and_then(|edit| edit.after_removal(index));
         }
         self.tabs.fit_workspaces(self.profile.workspace_count());
     }

@@ -198,6 +198,11 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Escape over a name being typed lets the name go, and nothing else.
+        if self.workspace_edit.is_some() {
+            self.finish_workspace_rename(false, window, cx);
+            return;
+        }
         if self
             .sidebar
             .input

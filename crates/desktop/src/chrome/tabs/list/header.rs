@@ -3,20 +3,26 @@
 //! sorts them, and the row that opens a tab.
 
 use design_tokens::{Fills, radius, rail};
-use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb,
+};
 
 use crate::{
-    chrome::{popup::Popup, space_ink},
+    chrome::{
+        name_field::{self, INSET},
+        popup::Popup,
+        space_ink,
+    },
     hint::hint,
     icons::icon,
     lively::Palette,
     locale::t,
     toolbar::round_button,
-    window::BrowserWindow,
+    window::{BrowserWindow, workspace_name::NamePlace},
 };
 
-/// The space the tabs belong to: its glyph in its ink, its name, and the button of the menu that
-/// lists the spaces.
+/// The space the tabs belong to: its glyph in its ink, its name, which is typed over when pressed,
+/// and the button of the menu that lists the spaces.
 pub(super) fn space(
     browser: &BrowserWindow,
     palette: Palette,
@@ -34,6 +40,41 @@ pub(super) fn space(
         .workspace_mark(workspace)
         .element(16., space_ink(workspace, palette.dark));
     let fills = Fills::of(palette.dark);
+    // The name stands where the row's text does; its box stands out a little to each side of it.
+    let name: AnyElement =
+        match name_field::editor(browser, workspace, NamePlace::Header, None, palette, cx) {
+            Some(field) => field
+                .mx(px(-INSET))
+                .font_weight(FontWeight::SEMIBOLD)
+                .into_any_element(),
+            None => div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .child(
+                    name_field::pressable(
+                        div()
+                            .id("space-name")
+                            .min_w_0()
+                            .mx(px(-INSET))
+                            .px(px(INSET))
+                            .font_weight(FontWeight::SEMIBOLD),
+                        workspace,
+                        NamePlace::Header,
+                        palette,
+                        cx,
+                    )
+                    .when(browser.popup.is_none(), |name| {
+                        name.tooltip(hint(
+                            t("Rename"),
+                            browser.viewport.overlay_cell(),
+                            palette.dark,
+                        ))
+                    })
+                    .child(div().min_w_0().truncate().child(name)),
+                )
+                .into_any_element(),
+        };
     div()
         .id("space-row")
         .h(rail::SPACE_HEIGHT)
@@ -70,14 +111,7 @@ pub(super) fn space(
                     view.toggle_popup(Popup::WorkspaceIcon(workspace), window, cx)
                 })),
         )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(name),
-        )
+        .child(name)
         .child(
             round_button("space-menu", 28., palette, true)
                 .child(icon("more", 16., palette.icon))

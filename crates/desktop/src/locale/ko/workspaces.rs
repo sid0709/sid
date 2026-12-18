@@ -10,6 +10,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Choose an icon" => "아이콘 선택",
         "Use the default icon" => "기본 아이콘 사용",
         "Change Icon" => "아이콘 변경",
+        "Workspace name" => "작업 공간 이름",
         _ => return None,
     })
 }

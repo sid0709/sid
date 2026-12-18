@@ -1,16 +1,25 @@
 use browser_core::TabId;
-use design_tokens::Tokens;
-use gpui::{Context, Div, MouseButton, Stateful, div, prelude::*, px, rgb};
+use design_tokens::{Tokens, popup as measure};
+use gpui::{AnyElement, Context, Div, MouseButton, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{accent, space_ink, workspace_mark::Mark},
+    chrome::{
+        accent,
+        name_field::{self, INSET},
+        space_ink,
+        workspace_mark::Mark,
+    },
     icons::icon,
     lively::Palette,
     locale::t,
-    window::BrowserWindow,
+    window::{BrowserWindow, workspace_name::NamePlace},
 };
 
-use super::{Popup, body, look::icon_row, row, scroll};
+use super::{
+    Popup, body,
+    look::{actionable, frame},
+    row, scroll,
+};
 
 pub(super) fn close_related(
     browser: &mut BrowserWindow,
@@ -40,7 +49,8 @@ fn row_button(id: (&'static str, usize), palette: Palette) -> Stateful<Div> {
 }
 
 /// The workspaces, each a row that goes to it: its icon, which is a button that offers others, its
-/// name, the buttons that rename it and remove it, and a check on the one the tabs are in.
+/// name, the buttons that rename it and remove it, and a check on the one the tabs are in. The
+/// pencil turns the name into a field in its row, which a tick, Return or a press elsewhere keeps.
 pub(super) fn workspaces(
     browser: &BrowserWindow,
     palette: Palette,
@@ -74,35 +84,68 @@ pub(super) fn workspaces(
                             cx.stop_propagation();
                             view.toggle_popup(Popup::WorkspaceIcon(index), window, cx)
                         }));
-                    let name = label.to_owned();
-                    icon_row(("workspace", index), mark, label.to_owned(), palette)
-                        .child(div().flex_1())
+                    let typing =
+                        name_field::editor(browser, index, NamePlace::Manager, None, palette, cx);
+                    let editing = typing.is_some();
+                    let name: AnyElement = match typing {
+                        // The field's box stands out a little from where the text would be.
+                        Some(field) => field.mx(px(-INSET)).into_any_element(),
+                        None => div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(label.to_owned())
+                            .into_any_element(),
+                    };
+                    actionable(frame(("workspace", index)), palette)
                         .child(
-                            row_button(("rename-workspace", index), palette)
-                                .child(icon("pencil", 13., palette.muted))
-                                .on_click(cx.listener(move |view, _, window, cx| {
-                                    cx.stop_propagation();
-                                    view.begin_input(
-                                        Popup::RenameWorkspace(index),
-                                        &name,
-                                        window,
-                                        cx,
-                                    )
-                                })),
+                            div()
+                                .flex_none()
+                                .w(measure::ICON_COLUMN)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(mark),
                         )
-                        .when(index > 0, |row| {
-                            // Its tabs are not lost: they go to Main, which the question says.
+                        .child(name)
+                        .when(editing, |row| {
                             row.child(
-                                row_button(("remove-workspace", index), palette)
-                                    .child(icon("trash", 13., palette.muted))
-                                    .on_click(cx.listener(move |view, _, window, cx| {
+                                row_button(("keep-workspace-name", index), palette)
+                                    .child(icon("check", 14., accent(palette)))
+                                    .on_click(cx.listener(|view, _, window, cx| {
                                         cx.stop_propagation();
-                                        view.ask_remove_workspace(index, window, cx)
+                                        view.finish_workspace_rename(true, window, cx)
                                     })),
                             )
                         })
-                        .when(index == front, |row| {
-                            row.child(icon("check", 14., accent(palette)))
+                        .when(!editing, |row| {
+                            row.child(
+                                row_button(("rename-workspace", index), palette)
+                                    .child(icon("pencil", 13., palette.muted))
+                                    .on_click(cx.listener(move |view, _, window, cx| {
+                                        cx.stop_propagation();
+                                        view.begin_workspace_rename(
+                                            index,
+                                            NamePlace::Manager,
+                                            window,
+                                            cx,
+                                        )
+                                    })),
+                            )
+                            .when(index > 0, |row| {
+                                // Its tabs are not lost: they go to Main, which the question says.
+                                row.child(
+                                    row_button(("remove-workspace", index), palette)
+                                        .child(icon("trash", 13., palette.muted))
+                                        .on_click(cx.listener(move |view, _, window, cx| {
+                                            cx.stop_propagation();
+                                            view.ask_remove_workspace(index, window, cx)
+                                        })),
+                                )
+                            })
+                            .when(index == front, |row| {
+                                row.child(icon("check", 14., accent(palette)))
+                            })
                         })
                         .on_click(cx.listener(move |view, _, window, cx| {
                             view.switch_workspace(index, window, cx)

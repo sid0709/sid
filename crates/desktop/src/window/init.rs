@@ -109,6 +109,7 @@ impl BrowserWindow {
             kind,
             profile,
             popup: None,
+            workspace_edit: None,
             site_page: SitePage::default(),
             context_submenu: None,
             popup_anchor: None,
@@ -255,6 +256,16 @@ impl BrowserWindow {
                 cx.notify();
             }
         })
+        .detach();
+        // A name typed over a workspace's is kept when the keys go anywhere else, as they do when
+        // the window is left or the page is pressed.
+        cx.on_blur(
+            &browser.popup_input.read(cx).focus_handle(cx),
+            window,
+            |view, _, cx| {
+                view.settle_workspace_name(true, cx);
+            },
+        )
         .detach();
         #[cfg(target_os = "macos")]
         crate::icons::sync_dock_icon(window.appearance());

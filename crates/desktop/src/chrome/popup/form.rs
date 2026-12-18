@@ -198,7 +198,6 @@ const WORDS: &[&str] = &[
     "Rename Bookmark",
     "New Bookmark Folder",
     "New Workspace",
-    "Rename Workspace",
     "Tab Group",
     "Pin a Favorite",
     "Add a Shortcut",

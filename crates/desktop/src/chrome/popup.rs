@@ -71,8 +71,6 @@ pub(crate) enum Popup {
     AddFolder(Option<usize>),
     AddFavorite,
     AddWorkspace,
-    /// Renames the workspace at this place in the list.
-    RenameWorkspace(usize),
     /// The choice of an icon for the workspace at this place in the list.
     WorkspaceIcon(usize),
     GroupTab(TabId),
@@ -126,7 +124,6 @@ impl Popup {
                 | Self::History
                 | Self::AddFavorite
                 | Self::AddWorkspace
-                | Self::RenameWorkspace(_)
                 | Self::WorkspaceIcon(_)
                 | Self::GroupTab(_)
                 | Self::RenameGroup(_)
@@ -140,7 +137,6 @@ impl Popup {
             self,
             Self::Workspaces
                 | Self::AddWorkspace
-                | Self::RenameWorkspace(_)
                 | Self::WorkspaceIcon(_)
                 | Self::TabSearch
                 | Self::CommandBar
@@ -249,7 +245,6 @@ pub(crate) fn panel(
                     ask(Form::new("New Bookmark Folder", "Create"), "Folder name")
                 }
                 Popup::AddWorkspace => ask(Form::new("New Workspace", "Create"), "Name"),
-                Popup::RenameWorkspace(_) => ask(Form::new("Rename Workspace", "Save"), "Name"),
                 Popup::GroupTab(_) => ask(Form::new("Tab Group", "Create"), "Name"),
                 Popup::RenameGroup(_) => ask(Form::new("Tab Group", "Save"), "Name"),
                 Popup::AddFavorite => ask(Form::new("Pin a Favorite", "Pin"), "Address"),

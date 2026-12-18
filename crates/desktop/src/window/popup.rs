@@ -174,6 +174,8 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The field is the one a name over a workspace's is typed in: that name is kept first.
+        self.settle_workspace_name(true, cx);
         self.popup = Some(popup);
         if popup == Popup::TabSearch {
             // The search of tabs hangs from the button that opens it: 6 under it, as the canvas
@@ -215,6 +217,10 @@ impl BrowserWindow {
     }
 
     pub(crate) fn submit_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.workspace_edit.is_some() {
+            self.finish_workspace_rename(true, window, cx);
+            return;
+        }
         let input = self.popup_input.read(cx).text().trim().to_owned();
         if self.popup == Some(Popup::TabSearch) {
             let query = input.to_lowercase();
@@ -267,9 +273,6 @@ impl BrowserWindow {
                 let workspace = self.workspace_names().count();
                 self.profile.workspaces.push(input);
                 self.switch_workspace(workspace, window, cx);
-            }
-            Some(Popup::RenameWorkspace(index)) => {
-                self.profile.rename_workspace(index, &input);
             }
             Some(Popup::GroupTab(id)) => self.group_targets(id, &input),
             Some(Popup::RenameGroup(id)) => self.rename_group_of(id, &input),

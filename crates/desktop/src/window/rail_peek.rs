@@ -199,6 +199,8 @@ impl BrowserWindow {
         } else {
             places(pointer, window.viewport_size().height, self.peek.open)
         };
+        // A name typed in the flyout keeps it open, wherever the pointer goes.
+        let on_flyout = on_flyout || (self.workspace_edit.is_some() && self.peek.open);
         if self.peek.point(Some(on_rail), Some(on_flyout)) {
             self.sync_peek(window, cx);
         }

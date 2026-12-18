@@ -156,6 +156,13 @@ impl BrowserWindow {
         if self.popup == Some(Popup::CommandBar) {
             self.forget_suggestions();
         }
+        // A name typed in the list of workspaces goes with the list.
+        if self
+            .workspace_edit
+            .is_some_and(|edit| edit.place == workspace_name::NamePlace::Manager)
+        {
+            self.workspace_edit = None;
+        }
         self.popup = None;
         self.site_page = SitePage::default();
         self.lasso_selection = None;

@@ -84,6 +84,7 @@ mod tab_context;
 pub(crate) mod tor;
 mod translation;
 mod view;
+pub(crate) mod workspace_name;
 pub(crate) mod workspace_swipe;
 mod workspaces;
 
@@ -174,6 +175,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) tabs: Tabs,
     pub(crate) profile: Profile,
     pub(crate) popup: Option<Popup>,
+    /// The name of a workspace that is being typed over where it is drawn, and where.
+    pub(crate) workspace_edit: Option<workspace_name::NameEdit>,
     /// The page of the site's panel that is shown, while that popup is open.
     pub(crate) site_page: SitePage,
     pub(crate) context_submenu: Option<&'static str>,

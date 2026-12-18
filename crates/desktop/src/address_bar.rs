@@ -2,12 +2,13 @@
 mod clipboard_tests;
 mod editing;
 mod element;
+mod follow;
 mod ime;
 mod multiline;
 mod rows;
 
 use gpui::{
-    App, Bounds, Context, FocusHandle, Focusable, Pixels, ShapedLine, SharedString, actions,
+    App, Bounds, Context, FocusHandle, Focusable, Pixels, ShapedLine, SharedString, actions, px,
 };
 use std::ops::Range;
 
@@ -61,6 +62,11 @@ pub struct AddressBar {
     completion: Option<usize>,
     /// Set by typing text, until the window has looked at it once.
     typed_now: bool,
+    /// Whether the text slides left to keep the caret in view, as a narrow field's must. The other
+    /// fields show their text from its start.
+    follows_caret: bool,
+    /// How far the text has slid left, which only a field that follows its caret does.
+    slid: Pixels,
 }
 
 impl AddressBar {
@@ -90,6 +96,8 @@ impl AddressBar {
             masked: false,
             completion: None,
             typed_now: false,
+            follows_caret: false,
+            slid: px(0.),
         }
     }
 
@@ -149,7 +157,16 @@ impl AddressBar {
         self.selected_range = end..end;
         self.selection_reversed = false;
         self.marked_range = None;
+        self.slid = px(0.);
         self.moved();
+        cx.notify();
+    }
+
+    /// Makes the field slide its text to keep the caret in view, or show it from its start as a
+    /// field does. Either way the text is shown from its start now.
+    pub(crate) fn follow_caret(&mut self, follow: bool, cx: &mut Context<Self>) {
+        self.follows_caret = follow;
+        self.slid = px(0.);
         cx.notify();
     }
 

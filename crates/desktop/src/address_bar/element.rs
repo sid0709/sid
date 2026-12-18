@@ -1,4 +1,4 @@
-use super::AddressBar;
+use super::{AddressBar, follow::follow};
 use gpui::{
     App, Bounds, Context, CursorStyle, ElementId, ElementInputHandler, Entity, GlobalElementId,
     MouseButton, PaintQuad, Pixels, ShapedLine, Style, Styled, TextRun, UnderlineStyle, Window,
@@ -13,6 +13,8 @@ struct AddressPaint {
     line: ShapedLine,
     cursor: Option<PaintQuad>,
     selection: Option<PaintQuad>,
+    /// How far the text is drawn to the left of the field's edge.
+    slid: Pixels,
 }
 
 impl gpui::IntoElement for AddressElement {
@@ -112,7 +114,18 @@ impl gpui::Element for AddressElement {
         let line = window
             .text_system()
             .shape_line(display, font_size, &runs, None);
-        let cursor_x = line.x_for_index(input.drawn_offset(input.cursor_offset()));
+        let caret = line.x_for_index(input.drawn_offset(input.cursor_offset()));
+        let slid = if input.follows_caret {
+            px(follow(
+                f32::from(input.slid),
+                f32::from(caret),
+                f32::from(line.width),
+                f32::from(bounds.size.width),
+            ))
+        } else {
+            px(0.)
+        };
+        let cursor_x = caret - slid;
         let (selection, cursor) = if input.selected_range.is_empty() {
             (
                 None,
@@ -129,12 +142,12 @@ impl gpui::Element for AddressElement {
                 Some(fill(
                     Bounds::from_corners(
                         point(
-                            bounds.left()
+                            bounds.left() - slid
                                 + line.x_for_index(input.drawn_offset(input.selected_range.start)),
                             bounds.top(),
                         ),
                         point(
-                            bounds.left()
+                            bounds.left() - slid
                                 + line.x_for_index(input.drawn_offset(input.selected_range.end)),
                             bounds.bottom(),
                         ),
@@ -148,6 +161,7 @@ impl gpui::Element for AddressElement {
             line,
             cursor,
             selection,
+            slid,
         }
     }
 
@@ -174,7 +188,12 @@ impl gpui::Element for AddressElement {
         }
         prepaint
             .line
-            .paint(bounds.origin, window.line_height(), window, cx)
+            .paint(
+                point(bounds.origin.x - prepaint.slid, bounds.origin.y),
+                window.line_height(),
+                window,
+                cx,
+            )
             .ok();
         if focus_handle.is_focused(window)
             && let Some(cursor) = prepaint.cursor.take()
@@ -184,6 +203,7 @@ impl gpui::Element for AddressElement {
         self.input.update(cx, |input, _| {
             input.last_layout = Some(prepaint.line.clone());
             input.last_bounds = Some(bounds);
+            input.slid = prepaint.slid;
         });
     }
 }
