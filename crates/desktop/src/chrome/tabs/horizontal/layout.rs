@@ -21,8 +21,9 @@ pub(super) const MIN_TAB_WIDTH: f32 = 36.;
 pub(super) const MIN_ACTIVE_WIDTH: f32 = 120.;
 pub(super) const MAX_TAB_WIDTH: f32 = 216.;
 pub(super) const NEW_TAB_BUTTON: f32 = 32.;
-/// The strip's end, which moves the window, is never narrower than this.
-pub(super) const DRAG_WIDTH: f32 = 24.;
+/// The strip's end, which moves the window, is never narrower than this: the canvas keeps 8 px
+/// after the button for a new tab.
+pub(super) const DRAG_WIDTH: f32 = 8.;
 pub(super) const TRAILING_INSET: f32 = 8.;
 /// Before the first part where the window has no buttons of its own.
 pub(super) const LEADING_INSET: f32 = 10.;
@@ -129,8 +130,9 @@ mod tests {
         assert!(near(some.pinned, 244.6));
         assert!(near(some.scrolls_from, 332. + 244.6 + 21.));
         // The scroll area takes what is left before the button for a new tab, the strip's end
-        // and the gaps: its limit ends 6 + 32 + 6 + 24 + 8 px before the window's edge.
-        assert!(near(some.limit, 1440. - some.scrolls_from - 76.));
+        // and the gaps: its limit ends 6 + 32 + 6 + 8 + 8 px before the window's edge, so that at
+        // 1,440 it ends at 1,380 as the canvas's does.
+        assert!(near(some.limit, 1440. - some.scrolls_from - 60.));
     }
 
     /// A zone of pinned tabs that wants more than half of the room is cut, so that the other
@@ -138,10 +140,10 @@ mod tests {
     #[test]
     fn the_pinned_zone_never_takes_more_than_half_the_room() {
         let wide = row(1000., 78., 191., 5000.);
-        let room = 1000. - (78. + 6. + 30. + 6. + 191. + 21.) - 76.;
+        let room = 1000. - (78. + 6. + 30. + 6. + 191. + 21.) - 60.;
         assert_eq!(wide.pinned, (room - 21.) / 2.);
         assert!(wide.limit > 0.);
-        assert!(wide.scrolls_from + wide.limit + 76. <= 1000.001);
+        assert!(wide.scrolls_from + wide.limit + 60. <= 1000.001);
         // Nowhere to put anything: nothing takes room that is not there.
         let none = row(100., 78., 191., 100.);
         assert_eq!(none.pinned, 0.);

@@ -16,7 +16,7 @@ use gpui::{
 };
 
 use crate::{
-    chrome::{drag_region, plain, popup::Popup, window_inset},
+    chrome::{drag_handle, drag_region, plain, popup::Popup, window_inset},
     hint::hint,
     icons::icon,
     lively::Palette,
@@ -173,6 +173,15 @@ pub(crate) fn horizontal(
                 .left(px(scrolls_from))
                 .w(px(viewport))
                 .h_full(),
+        )
+        // The frame above the row moves the window too, as the top of a title bar does.
+        .child(
+            drag_handle()
+                .absolute()
+                .top(px(0.))
+                .left(px(0.))
+                .w_full()
+                .h(strip::PAD_TOP),
         )
         .on_mouse_down(
             MouseButton::Right,
