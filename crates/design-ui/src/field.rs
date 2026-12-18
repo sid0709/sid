@@ -15,7 +15,7 @@ pub struct Field {
     id: ElementId,
     held: SharedString,
     placeholder: SharedString,
-    width: Pixels,
+    width: Option<Pixels>,
     typing: Option<(AnyElement, bool)>,
     press: Option<Press>,
 }
@@ -27,9 +27,17 @@ impl Field {
             id: id.into(),
             held: SharedString::default(),
             placeholder: SharedString::default(),
-            width,
+            width: Some(width),
             typing: None,
             press: None,
+        }
+    }
+
+    /// A field as wide as the room it stands in, for a card whose width is not the field's to say.
+    pub fn fluid(ui: Ui, id: impl Into<ElementId>) -> Self {
+        Self {
+            width: None,
+            ..Self::new(ui, id, Pixels::ZERO)
         }
     }
 
@@ -67,7 +75,8 @@ impl RenderOnce for Field {
             .id(self.id)
             .flex_none()
             .relative()
-            .w(self.width)
+            .when_some(self.width, |field, width| field.w(width))
+            .when(self.width.is_none(), |field| field.w_full())
             .h(control::FIELD_HEIGHT)
             .px(control::FIELD_PAD_X)
             .flex()

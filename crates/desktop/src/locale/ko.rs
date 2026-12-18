@@ -13,6 +13,7 @@ mod devtools;
 mod downloads;
 mod extension_menu;
 mod fingerprint;
+mod forms;
 mod gestures;
 mod history_text;
 mod ip_protection;
@@ -368,6 +369,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| passkeys::word(english))
                 .or_else(|| chrome_along::word(english))
                 .or_else(|| strip::word(english))
+                .or_else(|| forms::word(english))
                 .or_else(|| agent::word(english));
         }
     })

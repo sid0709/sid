@@ -206,25 +206,6 @@ pub(crate) fn icon_row(
         .child(div().flex_1().min_w_0().truncate().child(label.into()))
 }
 
-/// The field a popup asks a line of text in: the canvas's, on its second ground with a ring that
-/// stays inside it.
-pub(crate) fn field(palette: Palette) -> Div {
-    let tokens = Tokens::of(palette.dark);
-    div()
-        .flex()
-        .items_center()
-        .mx(px(4.))
-        .my(px(4.))
-        .px(px(12.))
-        .h(px(40.))
-        .rounded(px(12.))
-        .bg(tokens.panel)
-        .border_1()
-        .border_color(field_ring(palette.dark))
-        .text_size(px(14.))
-        .line_height(px(20.))
-}
-
 /// The button that closes a dialog, at its top right: 28 square with 8 round corners, its cross
 /// in the ink of icons, and the wash of a ghost control under the pointer.
 pub(crate) fn close_button(palette: Palette) -> Stateful<Div> {

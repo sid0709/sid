@@ -129,6 +129,25 @@ pub mod menu {
     pub const WINDOW_MARGIN: Pixels = px(8.);
 }
 
+/// The small form a popup asks a line or two of text in (a name, an address): a title, a field
+/// with its name over it, and the buttons that settle it.
+pub mod form {
+    use gpui::{Pixels, px};
+
+    /// What the card keeps free at its sides and its foot.
+    pub const PAD: Pixels = px(14.);
+    /// The title's row stands as high as the button that closes the card, which is 28 across and
+    /// 8 in from the card's top, so that the two are level.
+    pub const HEAD_TOP: Pixels = px(8.);
+    pub const HEAD_HEIGHT: Pixels = px(28.);
+    /// How far from the card's end the title stops, for that button: 8 and 28.
+    pub const HEAD_END: Pixels = px(36.);
+    /// Between the title, the fields and the buttons, and between two fields.
+    pub const GAP: Pixels = px(12.);
+    /// Between the buttons.
+    pub const ACTIONS_GAP: Pixels = px(8.);
+}
+
 /// A sheet over a page.
 pub mod sheet {
     use gpui::{Pixels, px};
