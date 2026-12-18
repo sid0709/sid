@@ -39,7 +39,7 @@ impl PageHost {
             let _: () = msg_send![container, setAutoresizingMask: 0usize];
             let _: () = msg_send![container, setWantsLayer: YES];
             let layer: id = msg_send![container, layer];
-            let _: () = msg_send![layer, setCornerRadius: 14.0f64];
+            let _: () = msg_send![layer, setCornerRadius: 16.0f64];
             let _: () = msg_send![layer, setMasksToBounds: YES];
             let _: () = msg_send![parent, addSubview: container];
             if self.overlay.is_some() {

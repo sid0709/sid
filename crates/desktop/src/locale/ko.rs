@@ -25,6 +25,7 @@ mod send_tab_fill;
 mod settings;
 mod small_gaps;
 mod start;
+mod strip;
 mod tabs;
 mod voice;
 mod web_risk;
@@ -364,7 +365,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| run_history::word(english))
                 .or_else(|| ask_anywhere::word(english))
                 .or_else(|| passkeys::word(english))
-                .or_else(|| chrome_along::word(english));
+                .or_else(|| chrome_along::word(english))
+                .or_else(|| strip::word(english));
         }
     })
 }

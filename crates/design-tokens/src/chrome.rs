@@ -1,0 +1,266 @@
+//! The browser's window as the canvas draws it: the frame a space gives it, the surface that
+//! carries the toolbar and the page, and the sizes of the strip of tabs, the toolbar and the page.
+
+use gpui::Rgba;
+
+use crate::themes::{hex, rgba};
+
+/// A space: the colour the window's frame takes while it is in front, and its ink, which marks
+/// the space where it is named.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Space {
+    pub frame: Rgba,
+    pub ink: Rgba,
+}
+
+const fn space_of(frame: u32, ink: u32) -> Space {
+    Space {
+        frame: hex(frame),
+        ink: hex(ink),
+    }
+}
+
+/// The spaces of the canvas, in their order: warm, blue, green, rose, violet. A window with more
+/// goes round again.
+const LIGHT_SPACES: [Space; 5] = [
+    space_of(0xF3E8D2, 0x9A6A00),
+    space_of(0xE1E5F3, 0x4A5BA8),
+    space_of(0xE4E8D6, 0x56682A),
+    space_of(0xF3E3E9, 0xA3134B),
+    space_of(0xE9E4F4, 0x5B3FC4),
+];
+
+/// The same spaces in the dark theme: a frame that is almost black with a trace of the colour,
+/// and an ink that is lit.
+const DARK_SPACES: [Space; 5] = [
+    space_of(0x1E1A16, 0xE6BC5A),
+    space_of(0x181B23, 0xA3B0F5),
+    space_of(0x1A1D17, 0xB6C985),
+    space_of(0x221A1E, 0xF07CA9),
+    space_of(0x1D1A25, 0xB9A6FF),
+];
+
+/// The space at `index` in the theme a view is drawn in.
+pub fn space(dark: bool, index: usize) -> Space {
+    let spaces = if dark { DARK_SPACES } else { LIGHT_SPACES };
+    spaces[index % spaces.len()]
+}
+
+/// The frame a window has when nothing tints it: plain, not the colour of a space.
+pub fn plain_frame(dark: bool) -> Rgba {
+    crate::Tokens::of(dark).frame_plain
+}
+
+/// The surface under the toolbar, the bars and the page: the frame mixed toward white, by .62 in
+/// the light theme and .075 in the dark one, each channel on its own and rounded to a whole value,
+/// as the canvas mixes it.
+pub fn surface(frame: Rgba, dark: bool) -> Rgba {
+    let k = if dark { 0.075 } else { 0.62 };
+    let mix = |channel: f32| {
+        let value = (channel * 255.).round();
+        (value + (255. - value) * k).round() / 255.
+    };
+    Rgba {
+        r: mix(frame.r),
+        g: mix(frame.g),
+        b: mix(frame.b),
+        a: 1.,
+    }
+}
+
+/// The strip of tabs across the top, and what is in it.
+pub mod strip {
+    use gpui::{Pixels, px};
+
+    /// From the top of the window to the toolbar: the window's buttons, the tabs, and the
+    /// controls beside them sit on this row.
+    pub const HEIGHT: Pixels = px(46.);
+    /// A tab stands on the strip's bottom edge and is this tall.
+    pub const TAB_HEIGHT: Pixels = px(38.);
+    /// The active tab's top corners.
+    pub const TAB_RADIUS: Pixels = px(10.);
+    /// The curve that joins the active tab to the surface under the strip, on each side.
+    pub const FLARE: Pixels = px(10.);
+    pub const TAB_MIN_WIDTH: Pixels = px(120.);
+    pub const TAB_MAX_WIDTH: Pixels = px(216.);
+    /// A favourite, which shows only its icon.
+    pub const FAVORITE_WIDTH: Pixels = px(42.);
+    /// Between two tabs.
+    pub const TAB_GAP: Pixels = px(2.);
+    /// The icon of a tab, and how far it is in from the tab's edge.
+    pub const TAB_ICON: Pixels = px(16.);
+    pub const TAB_PAD_LEFT: Pixels = px(12.);
+    /// The wash behind a tab the pointer is over, in from the tab's edges.
+    pub const WASH_INSET_X: Pixels = px(3.);
+    pub const WASH_INSET_TOP: Pixels = px(4.);
+    pub const WASH_INSET_BOTTOM: Pixels = px(6.);
+    pub const WASH_RADIUS: Pixels = px(8.);
+    /// The close button of a tab.
+    pub const CLOSE: Pixels = px(20.);
+    pub const CLOSE_RADIUS: Pixels = px(6.);
+    /// A group's label over its tabs, and the line under them.
+    pub const LABEL_HEIGHT: Pixels = px(26.);
+    pub const LABEL_RADIUS: Pixels = px(8.);
+    pub const GROUP_LINE: Pixels = px(2.);
+    /// The button that opens the tab actions, and the one that opens a new tab.
+    pub const ACTIONS_BUTTON: Pixels = px(30.);
+    pub const ACTIONS_RADIUS: Pixels = px(9.);
+}
+
+/// The row of buttons and the address under the strip, or beside the sidebar.
+pub mod toolbar {
+    use gpui::{Pixels, px};
+
+    pub const HEIGHT: Pixels = px(44.);
+    /// A button, and its corners.
+    pub const BUTTON: Pixels = px(32.);
+    pub const BUTTON_RADIUS: Pixels = px(10.);
+    /// The address is a pill this tall.
+    pub const ADDRESS_HEIGHT: Pixels = px(36.);
+    /// Between buttons.
+    pub const GAP: Pixels = px(4.);
+    /// A thin line between two groups of buttons.
+    pub const DIVIDER_HEIGHT: Pixels = px(18.);
+}
+
+/// The page, a card on the surface.
+pub mod pane {
+    use gpui::{Pixels, px};
+
+    pub const RADIUS: Pixels = px(16.);
+    /// The surface left round the page where nothing sits beside it.
+    pub const INSET: Pixels = px(8.);
+}
+
+/// What the chrome lays over the frame and the surface: the hover of a button, the field of the
+/// address, the wash under the pointer's tab. Light lays the ink (`#15110C`) at the alpha the
+/// canvas names, or white; dark lays the pale cream at 1.3 times the alpha and .01 more, and white
+/// at .14 times.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fills {
+    /// Under the pointer on a ghost button: back, reload, the icons of the toolbar.
+    pub ghost: Rgba,
+    /// The field of the address, and the agent's button at rest.
+    pub field: Rgba,
+    /// The field of the address under the pointer.
+    pub field_hover: Rgba,
+    /// Behind the spaces' chips.
+    pub group: Rgba,
+    /// The button of the tab actions at rest, under the pointer, and while its menu is open.
+    pub actions: Rgba,
+    pub actions_hover: Rgba,
+    pub actions_open: Rgba,
+    /// The wash inside a tab under the pointer.
+    pub tab_wash: Rgba,
+    /// The tick between two tabs.
+    pub tab_tick: Rgba,
+    /// The line between two groups of the strip or of the toolbar.
+    pub divider: Rgba,
+    pub divider_toolbar: Rgba,
+    /// A bookmark of the bar under the pointer.
+    pub bookmark_hover: Rgba,
+    /// The line that shows where a dragged tab lands.
+    pub drop_line: Rgba,
+    /// The count on a group's label while the group is folded.
+    pub group_count: Rgba,
+}
+
+const fn ink_fill(dark: bool, alpha: f32) -> Rgba {
+    if dark {
+        rgba(
+            0xF2EDE6,
+            ((alpha * 1.3 + 0.01) * 1000. + 0.01).round() / 1000.,
+        )
+    } else {
+        rgba(0x15110C, alpha)
+    }
+}
+
+const fn white_fill(dark: bool, alpha: f32) -> Rgba {
+    if dark {
+        rgba(0xFFFFFF, ((alpha * 0.14) * 1000. + 0.01).round() / 1000.)
+    } else {
+        rgba(0xFFFFFF, alpha)
+    }
+}
+
+impl Fills {
+    pub const fn of(dark: bool) -> Self {
+        Self {
+            ghost: ink_fill(dark, 0.07),
+            field: ink_fill(dark, 0.055),
+            field_hover: if dark {
+                rgba(0x272420, 0.88)
+            } else {
+                rgba(0xFFFFFF, 0.88)
+            },
+            group: ink_fill(dark, 0.07),
+            actions: ink_fill(dark, 0.06),
+            actions_hover: ink_fill(dark, 0.1),
+            actions_open: ink_fill(dark, 0.12),
+            tab_wash: white_fill(dark, 0.55),
+            tab_tick: ink_fill(dark, 0.17),
+            divider: ink_fill(dark, 0.13),
+            divider_toolbar: ink_fill(dark, 0.14),
+            bookmark_hover: white_fill(dark, 0.62),
+            drop_line: if dark {
+                rgba(0xF2EDE6, 1.)
+            } else {
+                rgba(0x15110C, 1.)
+            },
+            group_count: white_fill(dark, 0.7),
+        }
+    }
+}
+
+/// The colour a group of tabs, or a container, is drawn in: its tray (the chip's ground), its ink
+/// (the name on the chip), and its icon (the dot of a container, and the line under the tabs).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tone {
+    pub tray: Rgba,
+    pub ink: Rgba,
+    pub icon: Rgba,
+}
+
+/// The hues a group can have: the canvas draws green, blue, yellow and orange; the rest follow
+/// them, a tray of the hue at about .13, its dark shade as ink, and the hue itself as icon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hue {
+    Blue,
+    Red,
+    Yellow,
+    Green,
+    Pink,
+    Purple,
+    Cyan,
+    Grey,
+}
+
+impl Hue {
+    pub const fn tone(self, dark: bool) -> Tone {
+        // (tray colour and alpha, light ink, light icon, dark ink, dark icon)
+        let (tray, alpha, ink, icon, dark_ink, dark_icon) = match self {
+            Hue::Blue => (0x0171E3, 0.12, 0x042F97, 0x0064E0, 0xA9C6FF, 0x7FB2FF),
+            Hue::Red => (0xE5484D, 0.13, 0x6B1A15, 0xB42318, 0xFFA39B, 0xFF7478),
+            Hue::Yellow => (0xE2A400, 0.2, 0x753F07, 0x9A6A00, 0xF3CA7C, 0xEEB63F),
+            Hue::Green => (0x24BB5E, 0.15, 0x09441F, 0x0D8626, 0x8FDBA6, 0x45D07B),
+            Hue::Pink => (0xC2185B, 0.12, 0x6E0C37, 0xC2185B, 0xF59CC1, 0xF07CA9),
+            Hue::Purple => (0x7952FF, 0.12, 0x3B1FA8, 0x7952FF, 0xC3B1FF, 0xAA91FF),
+            Hue::Cyan => (0x08857F, 0.14, 0x054B47, 0x08857F, 0x6FD6CF, 0x4CC2BB),
+            Hue::Grey => (0x445564, 0.12, 0x2B3640, 0x5C6B79, 0xB6BFC8, 0x8E99A5),
+        };
+        if dark {
+            Tone {
+                tray: rgba(dark_icon, 0.2),
+                ink: hex(dark_ink),
+                icon: hex(dark_icon),
+            }
+        } else {
+            Tone {
+                tray: rgba(tray, alpha),
+                ink: hex(ink),
+                icon: hex(icon),
+            }
+        }
+    }
+}

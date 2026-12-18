@@ -19,7 +19,7 @@ use crate::{
 };
 
 use super::{
-    super::{VisualTab, audio_button, group_tone, tab_control, tab_icon, workspace_badge},
+    super::{Skin, VisualTab, audio_button, group_tone, tab_control, tab_icon, workspace_badge},
     Along, STRIP_ROW, TAB_ROW, TILE, controls, divider, expand_button, half, list_over_footer,
     list_then_button,
 };
@@ -146,7 +146,7 @@ fn pin_tile(
         Some(tab.id) == active,
         false,
         browser.tab_look(tab.id, Axis::Down),
-        12.,
+        Skin::card(12., palette),
         palette,
         cx,
     )
@@ -201,7 +201,7 @@ fn tile(
         selected,
         slot.closing,
         browser.tab_look(tab.id, Axis::Down),
-        10.,
+        Skin::card(10., palette),
         palette,
         cx,
     )

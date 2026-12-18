@@ -119,11 +119,12 @@ impl ViewportState {
             .flex_1()
             .min_h_0()
             .min_w_0()
-            .rounded(px(14.))
+            .rounded(design_tokens::pane::RADIUS)
             .overflow_hidden()
-            .border_1()
-            .border_color(rgb(palette.line))
-            .bg(rgb(palette.plate))
+            .shadow(design_tokens::shadow(
+                design_tokens::Tokens::of(palette.dark).pane_edge,
+            ))
+            .bg(rgb(palette.surface))
             .key_context("Page")
             .track_focus(&browser.page_focus)
             .child(area);

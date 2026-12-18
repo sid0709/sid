@@ -1,18 +1,28 @@
-use gpui::{Context, Div, FontWeight, div, prelude::*, px, rgb};
+use design_tokens::{Fills, Tokens, shadow};
+use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
     chrome::popup::{Popup, toolbar},
-    chrome::{PRIVATE_BADGE_WIDTH, private_badge},
+    chrome::{PRIVATE_BADGE_WIDTH, private_badge, text_width},
     controls::Tones,
     hint::hint,
     icons::icon,
     lively::{ACCENT, Palette},
+    locale::t,
+    sidebar::Pulse,
     window::BrowserWindow,
 };
 
 use super::{MENU_BUTTON_GAP, MENU_BUTTON_SIZE, chrome_button, round_button};
 
-const AGENT_WIDTH: f32 = 80.;
+/// The line between the agent's button and the buttons after it, with 4 px each side.
+const DIVIDER_ROOM: f32 = 9.;
+/// The agent's mark in the button, and what the button has round it: 5 px before the mark, 8 px
+/// between the mark and the word, 12 px after.
+const MARK: f32 = 22.;
+const MARK_INSET: f32 = 5.;
+const MARK_GAP: f32 = 8.;
+const WORD_INSET: f32 = 12.;
 
 /// A round button the person chose for the toolbar.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -81,6 +91,27 @@ fn shows_agent(browser: &BrowserWindow) -> bool {
     browser.uses_ai() && browser.profile.preferences.toolbar.agent
 }
 
+/// The word on the agent's button: its name while it is idle, what it is doing when it is not.
+fn agent_word(browser: &BrowserWindow) -> String {
+    t(match browser.sidebar.pulse() {
+        Pulse::Idle => "Agent",
+        Pulse::Working => "Working",
+        Pulse::NeedsYou => "Needs you",
+    })
+    .to_owned()
+}
+
+/// How wide the agent's button is: the mark alone when the toolbar is short of room, else the
+/// mark and the word.
+fn agent_width(browser: &BrowserWindow, compact: bool) -> f32 {
+    if compact {
+        MENU_BUTTON_SIZE
+    } else {
+        // A little more than the word's estimate, in the weight the button gives it.
+        MARK_INSET + MARK + MARK_GAP + text_width(&agent_word(browser), 14.) * 1.08 + WORD_INSET
+    }
+}
+
 pub(super) fn width(browser: &BrowserWindow, compact: bool, horizontal: bool) -> f32 {
     let stride = MENU_BUTTON_SIZE + MENU_BUTTON_GAP;
     // The chosen buttons and the menu.
@@ -90,12 +121,7 @@ pub(super) fn width(browser: &BrowserWindow, compact: bool, horizontal: bool) ->
         width += PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP;
     }
     if shows_agent(browser) {
-        width += MENU_BUTTON_GAP
-            + if compact {
-                MENU_BUTTON_SIZE
-            } else {
-                AGENT_WIDTH
-            };
+        width += 2. * MENU_BUTTON_GAP + DIVIDER_ROOM + agent_width(browser, compact);
     }
     width
 }
@@ -108,6 +134,7 @@ pub(super) fn render(
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let tones = Tones::of(palette);
+    let fills = Fills::of(palette.dark);
     let blocking = browser.blocks_on_page(cx);
     let (shield, shield_ink) = if blocking {
         ("checkmark-shield", palette.ink)
@@ -124,31 +151,16 @@ pub(super) fn render(
         .items_center()
         .gap(px(MENU_BUTTON_GAP))
         .when(shows_agent(browser), |row| {
-            row.child(
-                div()
-                    .id("agent-mode")
-                    .h(px(34.))
-                    .w(px(if compact {
-                        MENU_BUTTON_SIZE
-                    } else {
-                        AGENT_WIDTH
-                    }))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(5.))
-                    .rounded_full()
-                    .bg(rgb(ACCENT))
-                    .text_color(rgb(0xffffff))
-                    .text_size(px(12.5))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .cursor_pointer()
-                    .hover(|style| style.opacity(0.88))
-                    .child(icon("bolt", 14., 0xffffff))
-                    .when(!compact, |button| button.child("Agent"))
-                    .on_click(cx.listener(|view, _, window, cx| view.show_full_agent(window, cx))),
-            )
+            row.child(agent_button(browser, compact, palette, cx))
+                .child(
+                    div()
+                        .flex_none()
+                        .w(px(DIVIDER_ROOM))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(div().w(px(1.)).h(px(18.)).bg(fills.divider_toolbar)),
+                )
         })
         .children(buttons(browser).into_iter().map(|button| {
             let page = match button {
@@ -165,18 +177,19 @@ pub(super) fn render(
                         Popup::Shields => ("shields-menu", shield, 17.),
                         Popup::ReadingList => ("reading-list-menu", "reading-list", 17.),
                         Popup::Media => ("media-menu", "media", 17.),
-                        _ => ("profile", "", 22.),
+                        _ => ("profile", "", 26.),
                     };
                     return round_button(id, MENU_BUTTON_SIZE, palette, true)
+                        .when(popup == Popup::Profile, |button| button.rounded_full())
                         .when(browser.popup == Some(popup), |button| {
-                            button.bg(rgb(palette.wash))
+                            button.bg(fills.ghost)
                         })
                         .child(if popup == Popup::Profile {
                             toolbar::profile_mark(size, browser.profile_id, cx).into_any_element()
                         } else if popup == Popup::Shields {
                             icon(glyph, size, shield_ink).into_any_element()
                         } else {
-                            icon(glyph, size, palette.ink).into_any_element()
+                            icon(glyph, size, palette.icon).into_any_element()
                         })
                         .when(
                             popup == Popup::Profile && browser.received_tab_count() > 0,
@@ -225,11 +238,54 @@ pub(super) fn render(
         .child(
             round_button("menu", MENU_BUTTON_SIZE, palette, true)
                 .when(browser.popup == Some(Popup::More), |button| {
-                    button.bg(rgb(palette.wash))
+                    button.bg(fills.ghost)
                 })
-                .child(icon("menu", 20., palette.ink))
+                .child(icon("menu", 18., palette.icon))
                 .on_click(
                     cx.listener(|view, _, window, cx| view.toggle_popup(Popup::More, window, cx)),
                 ),
         )
+}
+
+/// The agent's button, as the canvas draws it: a pill with the agent's mark and a word. A press
+/// opens the agent's panel, or sends what is typed in the address to the agent.
+fn agent_button(
+    browser: &BrowserWindow,
+    compact: bool,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    let (fills, tokens) = (Fills::of(palette.dark), Tokens::of(palette.dark));
+    let open = browser.sidebar.open;
+    div()
+        .id("agent-mode")
+        .h(px(MENU_BUTTON_SIZE))
+        .w(px(agent_width(browser, compact)))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(MARK_GAP))
+        .pl(px(MARK_INSET))
+        .rounded_full()
+        .when(open, |button| {
+            button.bg(tokens.card).shadow(shadow(tokens.chosen_edge))
+        })
+        .when(!open, |button| button.bg(fills.field))
+        .text_color(rgb(palette.ink))
+        .text_size(px(14.))
+        .line_height(px(20.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .cursor_pointer()
+        .child(design_ui::agent_mark(px(MARK), 0.))
+        .when(!compact, |button| button.child(agent_word(browser)))
+        .tooltip(hint(
+            t(if open {
+                "Hide the agent"
+            } else {
+                "Open the agent"
+            }),
+            browser.viewport.overlay_cell(),
+            palette.dark,
+        ))
+        .on_click(cx.listener(|view, _, window, cx| view.ask_from_toolbar(window, cx)))
 }

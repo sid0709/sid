@@ -20,12 +20,14 @@
 //!     .shadow(shadow(t.shadow_soft));
 //! ```
 
+mod chrome;
 mod scale;
 mod size;
 mod themes;
 
 use gpui::{BoxShadow, Rgba, point, px};
 
+pub use chrome::{Fills, Hue, Space, Tone, pane, plain_frame, space, strip, surface, toolbar};
 pub use scale::{AGENT_MARK, AGENT_MARK_ANGLE, focus, motion, radius, switch, text};
 pub use size::{
     chart, control, dragged, group, highlight, identity, keycap, menu, nav, notice, page, progress,
@@ -120,6 +122,8 @@ pub struct Tokens {
     pub shadow_pop: &'static [Layer],
     /// Under a sheet over the window.
     pub shadow_sheet: &'static [Layer],
+    /// Round the page, a card on the surface under the toolbar: a hairline ring and two soft shadows.
+    pub pane_edge: &'static [Layer],
     /// Over the window, under a sheet.
     pub scrim: Rgba,
 }

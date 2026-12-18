@@ -1,28 +1,38 @@
-mod tab;
+//! The strip across the top, as the canvas draws it: the window's buttons, the button of the tab
+//! actions, the spaces, then the tabs, which stand on the strip's bottom edge, and the button for a
+//! new tab. The part of the strip that is not a tab moves the window.
 
 mod groups;
+mod spaces;
+mod tab;
 
 use browser_core::TabId;
-use gpui::{Context, Div, MouseButton, ScrollHandle, Window, div, point, prelude::*, px};
+use design_tokens::{Fills, Tokens, strip};
+use gpui::{
+    AnyElement, Context, Div, MouseButton, ScrollHandle, Window, div, point, prelude::*, px,
+};
 
 use crate::{
-    chrome::{drag_region, popup::Popup, window_inset},
+    chrome::{drag_region, plain, popup::Popup, window_inset},
+    hint::hint,
+    icons::icon,
     lively::Palette,
-    toolbar::chrome_button,
+    locale::t,
     window::BrowserWindow,
 };
 
-use super::{VisualTab, workspace_badge};
+use super::VisualTab;
 use groups::Item;
+use tab::{Place, Run};
 
 /// How tall the strip is where the window's buttons do not decide it.
-const DEFAULT_HEIGHT: f32 = 44.;
+const DEFAULT_HEIGHT: f32 = 46.;
 
 /// How tall the strip across the top is. On a Mac the window's buttons sit where the system puts
-/// them, as low in the title bar as they go, and that is a little lower than the middle of a 44 px
-/// strip: the buttons, the workspace's badge and the tabs did not share one line. The strip is
-/// made as tall as it takes for its middle to be the buttons' middle, with its parts centered in
-/// it, so that all of them line up. Elsewhere it has the height it always had.
+/// them, as low in the title bar as they go, and that is a little lower than the middle of a
+/// 44 px strip: the buttons, the spaces and the tabs did not share one line. The strip is made as
+/// tall as it takes for its middle to be the buttons' middle, with its parts centered in it, so
+/// that all of them line up. Elsewhere it has the height of the canvas's.
 pub(crate) fn horizontal_height() -> f32 {
     height_for(crate::app::window_buttons::center())
 }
@@ -33,18 +43,44 @@ fn height_for(buttons_center: Option<f32>) -> f32 {
     })
 }
 
-const GAP: f32 = 4.;
-const STRIP_PADDING: f32 = 2.;
-const WORKSPACE_BADGE: f32 = 20.;
-const NEW_TAB_BUTTON: f32 = 30.;
-const DRAG_WIDTH: f32 = 24.;
-const TRAILING_INSET: f32 = 14.;
-const PIN_WIDTH: f32 = 34.;
+/// Between the parts of the strip's row.
+const GAP: f32 = 6.;
+/// Between two tabs.
+const TAB_GAP: f32 = 2.;
+/// What the tabs' scroll area keeps free at each end: room for the flares of the first tab and of
+/// the last.
+const STRIP_PADDING: f32 = 12.;
+const PIN_WIDTH: f32 = 44.;
 const MIN_TAB_WIDTH: f32 = 36.;
 /// The narrowest the active tab gets, however many tabs share the strip. It is wide enough for
 /// the title beside the ×, so the tab you are on can always be told by its name.
-const MIN_ACTIVE_WIDTH: f32 = 112.;
+const MIN_ACTIVE_WIDTH: f32 = 120.;
 const MAX_TAB_WIDTH: f32 = 216.;
+const NEW_TAB_BUTTON: f32 = 32.;
+/// The strip's end, which moves the window, is never narrower than this.
+const DRAG_WIDTH: f32 = 24.;
+const TRAILING_INSET: f32 = 8.;
+/// Before the first part where the window has no buttons of its own.
+const LEADING_INSET: f32 = 10.;
+
+/// Where the strip's parts stand: how far in the tabs' scroll area starts, and the most it can
+/// take. Before it there are the window's buttons, the tab actions, the spaces and a divider; after
+/// it the button for a new tab and the strip's end.
+struct Row {
+    scrolls_from: f32,
+    limit: f32,
+}
+
+fn row(width: f32, leading: f32, spaces_width: f32) -> Row {
+    let actions: f32 = strip::ACTIONS_BUTTON.into();
+    let scrolls_from =
+        leading + GAP + actions + GAP + spaces_width + GAP + groups::DIVIDER_ROOM + GAP;
+    let after = GAP + NEW_TAB_BUTTON + GAP + DRAG_WIDTH + TRAILING_INSET;
+    Row {
+        scrolls_from,
+        limit: (width - scrolls_from - after).max(0.),
+    }
+}
 
 pub(crate) fn horizontal(
     browser: &mut BrowserWindow,
@@ -54,26 +90,31 @@ pub(crate) fn horizontal(
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let inset = window_inset(window);
+    let leading = if inset > 0. { inset } else { LEADING_INSET };
+    let names = spaces::shows_names(width);
+    let spaces_width = spaces::width(browser, names);
+    let Row {
+        scrolls_from,
+        limit,
+    } = row(width, leading, spaces_width);
     let (pinned, pages): (Vec<_>, Vec<_>) = browser
         .tab_transitions
         .iter()
         .partition(|slot| slot.tab.pinned);
-    let controls = inset + WORKSPACE_BADGE + NEW_TAB_BUTTON + DRAG_WIDTH;
-    let limit = (width - controls - GAP * 4. - TRAILING_INSET).max(0.);
     // A group is one run of tabs behind a label of its own color; a collapsed one shows its label
     // (and the tab in front, when it is one of its tabs).
-    let strip = groups::layout(&pinned, &pages, &browser.tabs);
-    let labels: f32 = strip.iter().map(Item::label_width).sum();
-    let slots: Vec<&VisualTab> = strip.iter().filter_map(Item::tab).collect();
-    let (_, tabs_content, widths) = measure(slots.iter().copied(), (limit - labels).max(0.));
-    let content = tabs_content + labels;
+    let items = groups::layout(&pinned, &pages, &browser.tabs);
+    let rooms: f32 = items.iter().map(Item::room).sum();
+    let slots: Vec<&VisualTab> = items.iter().filter_map(Item::tab).collect();
+    let (_, tabs_content, widths) = measure(slots.iter().copied(), (limit - rooms).max(0.));
+    let content = tabs_content + rooms;
     let viewport = content.min(limit);
     let mut start = 0.;
     let mut sizes = widths.iter().copied();
     let mut selected = None;
-    for item in &strip {
+    for item in &items {
         match item {
-            Item::Group(label) => start += label.width + GAP,
+            Item::Group(_) | Item::Divider => start += item.room(),
             Item::Tab(slot) => {
                 let (width, gap) = sizes.next().unwrap_or_default();
                 if !slot.closing && slot.selected {
@@ -88,26 +129,33 @@ pub(crate) fn horizontal(
         .reveal(selected, viewport, content);
 
     let show_ring = browser.profile.preferences.performance.show_inactive_ring;
-    let items: Vec<gpui::AnyElement> = {
+    let tabs: Vec<AnyElement> = {
         let shown: &BrowserWindow = browser;
         let mut sizes = widths.into_iter();
-        strip
+        items
             .iter()
-            .map(|item| match item {
-                Item::Group(label) => groups::render(label, cx).into_any_element(),
+            .enumerate()
+            .map(|(index, item)| match item {
+                Item::Group(label) => groups::render(label, palette.dark, cx).into_any_element(),
+                Item::Divider => divider(palette).into_any_element(),
                 Item::Tab(slot) => {
                     let (width, gap) = sizes.next().unwrap_or_default();
-                    tab::render(slot, shown, show_ring, width, palette, cx)
-                        .mr(px(gap))
-                        .into_any_element()
+                    tab::render(
+                        slot,
+                        shown,
+                        show_ring,
+                        width,
+                        place(&items, index),
+                        palette,
+                        cx,
+                    )
+                    .mr(px(gap))
+                    .into_any_element()
                 }
             })
             .collect()
     };
-    // Where the tabs scroll, for a tab held at its ends to scroll them: after the window's buttons
-    // and the workspace's badge, each with its gap. The strip has no button for the sidebar: it
-    // has no sidebar to narrow, and the sidebar's own button lives in the sidebar.
-    let scrolls_from = inset + WORKSPACE_BADGE + 2. * GAP;
+    let (fills, tokens) = (Fills::of(palette.dark), Tokens::of(palette.dark));
     div()
         .relative()
         .h(px(horizontal_height()))
@@ -134,17 +182,10 @@ pub(crate) fn horizontal(
                 view.show_context(Popup::TabBar, event.position, window, cx);
             }),
         )
-        .child(drag_region(inset))
-        .child(
-            div()
-                .id("tab-workspaces")
-                .cursor_pointer()
-                .child(workspace_badge(browser.tabs.workspace(), WORKSPACE_BADGE))
-                .child(browser.popup_openers.mark(Popup::Workspaces))
-                .on_click(cx.listener(|view, _, window, cx| {
-                    view.toggle_popup(Popup::Workspaces, window, cx)
-                })),
-        )
+        .child(drag_region(leading))
+        .child(spaces::tab_actions(browser, palette, cx))
+        .child(spaces::group(browser, names, palette, cx))
+        .child(divider(palette))
         .child(
             div()
                 .id("horizontal-tabs")
@@ -152,17 +193,70 @@ pub(crate) fn horizontal(
                 .w(px(viewport))
                 .flex_none()
                 .flex()
-                .items_center()
+                // The tabs stand on the strip's bottom edge.
+                .items_end()
                 .px(px(STRIP_PADDING))
                 .overflow_x_scroll()
                 .track_scroll(&browser.horizontal_tab_scroll.handle)
-                .children(items),
+                .children(tabs),
         )
         .child(
-            chrome_button("plus", NEW_TAB_BUTTON, palette, true)
+            div()
+                .id("plus")
+                .flex_none()
+                .size(px(NEW_TAB_BUTTON))
+                .mt(px(4.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(10.))
+                .cursor_pointer()
+                .hover(move |style| style.bg(fills.ghost))
+                .child(icon("plus", 17., plain(tokens.ink_icon)))
+                .tooltip(hint(
+                    t("New Tab"),
+                    browser.viewport.overlay_cell(),
+                    palette.dark,
+                ))
                 .on_click(cx.listener(|view, _, window, cx| view.request_new_tab(window, cx))),
         )
         .child(drag_region(DRAG_WIDTH).flex_grow())
+}
+
+/// Where the tab at `index` of the strip stands among its neighbours.
+fn place(items: &[Item<'_>], index: usize) -> Place {
+    let Item::Tab(slot) = &items[index] else {
+        return Place::default();
+    };
+    let before = index.checked_sub(1).map(|before| &items[before]);
+    let after = items.get(index + 1);
+    Place {
+        tick: matches!(before, Some(Item::Tab(previous)) if !previous.selected),
+        run: slot.tab.group.as_deref().map(|name| Run {
+            color: slot.tab.group_color,
+            last: !matches!(
+                after,
+                Some(Item::Tab(next)) if next.tab.group.as_deref() == Some(name)
+            ),
+        }),
+    }
+}
+
+/// The short line between two parts of the strip, with 4 px each side.
+fn divider(palette: Palette) -> Div {
+    div()
+        .flex_none()
+        .h_full()
+        .w(px(groups::DIVIDER_ROOM))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .w(px(1.))
+                .h(px(18.))
+                .bg(Fills::of(palette.dark).divider),
+        )
 }
 
 fn measure<'a>(
@@ -183,7 +277,7 @@ fn measure<'a>(
                     )
                 }
             });
-    let all_gaps = (pinned + pages - 1.).max(0.) * GAP;
+    let all_gaps = (pinned + pages - 1.).max(0.) * TAB_GAP;
     let available = limit - 2. * STRIP_PADDING - all_gaps - pinned * PIN_WIDTH;
     let page_width = if available < pages * MIN_ACTIVE_WIDTH {
         ((available - selected * MIN_ACTIVE_WIDTH) / (pages - selected).max(1.)).max(MIN_TAB_WIDTH)
@@ -201,7 +295,7 @@ fn measure<'a>(
             } else {
                 page_width
             };
-            let gap = (GAP * slot.extent).min(gaps_left);
+            let gap = (TAB_GAP * slot.extent).min(gaps_left);
             gaps_left -= gap;
             (base * slot.extent, gap)
         })
@@ -315,7 +409,8 @@ mod tests {
             };
             assert_eq!(Fit::of(width, false, false), fit, "{width} px");
         }
-        assert!(content <= 1200., "the strip fits without scrolling");
+        // (The sum of the widths is the room to the last digit of a float.)
+        assert!(content <= 1200.001, "the strip fits without scrolling");
     }
 
     #[test]

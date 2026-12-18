@@ -1,17 +1,17 @@
-//! Tab groups in the strip across the top, as Chrome draws them: each group is one run of tabs
-//! behind a label in the group's color, with its name. Pressing the label collapses the group to the
-//! label (with how many tabs it holds) or opens it again; its menu (right click) names a new tab in
-//! the group, collapsing, the color, renaming, closing and ungrouping. The tabs of a group keep the
-//! line of its color under them.
+//! Tab groups in the strip across the top, as the canvas draws them: each group is one run of tabs
+//! behind a label, a chip in the group's tray with its name in the group's ink. Pressing the label
+//! collapses the group to the label (with how many tabs it holds) or opens it again; its menu (right
+//! click) names a new tab in the group, collapsing, the color, renaming, closing and ungrouping.
+//! The tabs of a group keep a line of its color under them, which starts at the label.
 
 use browser_core::{GroupColor, TabId, Tabs};
+use design_tokens::{Fills, strip};
 use gpui::{
-    Context, FontWeight, MouseButton, MouseDownEvent, SharedString, Stateful, div, prelude::*, px,
-    rgb, rgba,
+    Context, Div, FontWeight, MouseButton, MouseDownEvent, SharedString, div, prelude::*, px,
 };
 
-use super::{GAP, VisualTab};
-use crate::{chrome::popup::Popup, chrome::tabs::group_tone, window::BrowserWindow};
+use super::VisualTab;
+use crate::{chrome::popup::Popup, chrome::tabs::hue, window::BrowserWindow};
 
 /// The label of a group in the strip.
 pub(super) struct Label {
@@ -29,20 +29,28 @@ pub(super) struct Label {
 pub(super) enum Item<'a> {
     Group(Label),
     Tab(&'a VisualTab),
+    /// A line between the pinned tabs and the others.
+    Divider,
 }
+
+/// A label's margins: 6 px before it and 4 px after.
+const LABEL_MARGIN: f32 = 10.;
+/// What a divider takes: its line and 4 px each side.
+pub(super) const DIVIDER_ROOM: f32 = 9.;
 
 impl<'a> Item<'a> {
     pub(super) fn tab(&self) -> Option<&'a VisualTab> {
         match self {
             Item::Tab(slot) => Some(slot),
-            Item::Group(_) => None,
+            Item::Group(_) | Item::Divider => None,
         }
     }
 
-    /// How much of the strip a label takes, with its gap; none for a tab.
-    pub(super) fn label_width(&self) -> f32 {
+    /// How much of the strip what is not a tab takes; none for a tab.
+    pub(super) fn room(&self) -> f32 {
         match self {
-            Item::Group(label) => label.width + GAP,
+            Item::Group(label) => label.width + LABEL_MARGIN,
+            Item::Divider => DIVIDER_ROOM,
             Item::Tab(_) => 0.,
         }
     }
@@ -56,6 +64,7 @@ pub(super) fn layout<'a>(
     tabs: &Tabs,
 ) -> Vec<Item<'a>> {
     let mut items: Vec<Item<'a>> = pinned.iter().map(|slot| Item::Tab(slot)).collect();
+    items.extend((!pinned.is_empty() && !pages.is_empty()).then_some(Item::Divider));
     let mut index = 0;
     while index < pages.len() {
         let slot = pages[index];
@@ -88,37 +97,40 @@ pub(super) fn layout<'a>(
     items
 }
 
-/// How wide a label is drawn: its name (wider letters for Korean and other wide scripts), its
-/// padding, and the count of a collapsed group.
-fn label_width(name: &str, collapsed: bool) -> f32 {
-    let letters: f32 = name
-        .chars()
-        .take(16)
-        .map(|letter| if letter.is_ascii() { 7.2 } else { 12.5 })
-        .sum();
-    (22. + letters + if collapsed { 24. } else { 0. }).clamp(30., 170.)
+/// About how wide `text` is drawn at the strip's size: its first `take` letters.
+pub(super) fn estimate(text: &str, take: usize) -> f32 {
+    crate::chrome::text_width(&text.chars().take(take).collect::<String>(), 13.)
 }
 
-pub(super) fn render(label: &Label, cx: &Context<BrowserWindow>) -> Stateful<gpui::Div> {
+/// How wide a label is drawn: its name, its padding, and the count of a collapsed group.
+fn label_width(name: &str, collapsed: bool) -> f32 {
+    (18. + estimate(name, 16) + if collapsed { 28. } else { 0. }).clamp(30., 170.)
+}
+
+/// The label of a group: a chip in the group's tray, and the start of the line under its tabs. The
+/// line is the strip's, so it is drawn by a part that is as tall as the strip.
+pub(super) fn render(label: &Label, dark: bool, cx: &Context<BrowserWindow>) -> Div {
     let (name, first) = (label.name.clone(), label.first);
-    div()
+    let tone = hue(label.color).tone(dark);
+    let fills = Fills::of(dark);
+    let chip = div()
         .id(SharedString::from(format!("tab-group-{}", first.value())))
         .flex_none()
-        .h(px(26.))
+        .h(strip::LABEL_HEIGHT)
         .w(px(label.width))
-        .mr(px(GAP))
-        .px(px(10.))
+        .px(px(9.))
         .flex()
         .items_center()
         .justify_center()
         .gap(px(6.))
-        .rounded(px(8.))
-        .bg(rgb(group_tone(label.color)))
-        .text_color(rgb(0xffffff))
+        .rounded(strip::LABEL_RADIUS)
+        .bg(tone.tray)
+        .text_color(tone.ink)
         .text_size(px(12.))
+        .line_height(px(16.))
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
-        .hover(|style| style.opacity(0.9))
+        .hover(|style| style.opacity(0.85))
         .child(
             div()
                 .min_w_0()
@@ -129,9 +141,14 @@ pub(super) fn render(label: &Label, cx: &Context<BrowserWindow>) -> Stateful<gpu
             chip.child(
                 div()
                     .flex_none()
-                    .px(px(6.))
+                    .h(px(16.))
+                    .min_w(px(16.))
+                    .px(px(4.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .rounded_full()
-                    .bg(rgba(0xffffff38))
+                    .bg(fills.group_count)
                     .text_size(px(11.))
                     .child(SharedString::from(label.count.to_string())),
             )
@@ -147,7 +164,28 @@ pub(super) fn render(label: &Label, cx: &Context<BrowserWindow>) -> Stateful<gpu
                 cx.stop_propagation();
                 view.show_context(Popup::GroupMenu(first), event.position, window, cx);
             }),
+        );
+    div()
+        .relative()
+        .flex_none()
+        .h_full()
+        .w(px(label.width + LABEL_MARGIN))
+        .pl(px(6.))
+        .flex()
+        .items_center()
+        .child(
+            div()
+                .absolute()
+                .left(px(4.))
+                .right(px(0.))
+                .bottom(px(0.))
+                .h(strip::GROUP_LINE)
+                .rounded_tl(px(2.))
+                .rounded_tr(px(2.))
+                .bg(tone.icon)
+                .opacity(0.55),
         )
+        .child(chip)
 }
 
 #[cfg(test)]
@@ -174,6 +212,7 @@ mod tests {
                 .map(|item| match item {
                     Item::Group(label) => format!("[{} {}]", label.name, label.count),
                     Item::Tab(slot) => slot.tab.id.value().to_string(),
+                    Item::Divider => "|".to_owned(),
                 })
                 .collect()
         };
@@ -194,7 +233,7 @@ mod tests {
         expected.push("[Trip 2]".into());
         expected.extend(ids(&[front]));
         assert_eq!(shape(&items), expected);
-        assert!(items.iter().map(Item::label_width).sum::<f32>() > 0.);
+        assert!(items.iter().map(Item::room).sum::<f32>() > 0.);
     }
 
     #[test]

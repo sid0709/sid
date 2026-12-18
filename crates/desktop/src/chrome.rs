@@ -24,29 +24,62 @@ pub(crate) const PRIVATE_BADGE_WIDTH: f32 = 26.;
 /// The workspace that is always there, before the ones a person makes.
 pub(crate) const MAIN_WORKSPACE: &str = "Main";
 /// The glyph and the color each workspace is drawn in, in their order, going round again after
-/// the last.
+/// the last. The colors are the inks of the canvas's spaces (`design_tokens::space`).
 const WORKSPACE_STYLES: [(&str, u32); 3] = [
-    ("home", 0x7a5af8),
-    ("code", 0x3d6cf5),
-    ("research", 0x0b7a6f),
+    ("home", 0x9a6a00),
+    ("code", 0x4a5ba8),
+    ("research", 0x56682a),
 ];
 
-pub(crate) fn palette(light: bool) -> Palette {
-    if light {
-        Palette {
-            wash: 0xebebeb,
-            ..LIGHT
-        }
-    } else {
-        Palette {
-            plate: 0x222226,
-            wash: 0x26262b,
-            line: 0x2e2e33,
-            outline: 0x36363c,
-            subtle: 0x8e8e96,
-            ..DARK
-        }
+/// About how wide `text` is drawn at `size`: Latin letters, digits and punctuation take about .55
+/// of it, Korean and other wide scripts nearly all of it. It is for parts of the chrome whose room
+/// is decided before they are drawn, and it is a little generous.
+pub(crate) fn text_width(text: &str, size: f32) -> f32 {
+    text.chars()
+        .map(|letter| size * if letter.is_ascii() { 0.554 } else { 0.96 })
+        .sum()
+}
+
+/// The glyph the canvas draws a space with: a sun, shapes, a plane, and a dot for the rest, which
+/// is `None` here because it is drawn as a circle of the space's ink.
+pub(crate) fn space_glyph(index: usize) -> Option<&'static str> {
+    match index % 5 {
+        0 => Some("space-sun"),
+        1 => Some("space-shapes"),
+        2 => Some("space-plane"),
+        _ => None,
     }
+}
+
+/// The ink of a space in the theme a window is drawn in, which marks the space where it is named.
+pub(crate) fn space_ink(index: usize, dark: bool) -> u32 {
+    plain(design_tokens::space(dark, index).ink)
+}
+
+pub(crate) fn palette(light: bool) -> Palette {
+    if light { LIGHT } else { DARK }
+}
+
+/// A color of the tokens as the plain number the palette holds.
+pub(crate) fn plain(color: gpui::Rgba) -> u32 {
+    let channel = |value: f32| (value * 255.).round() as u32;
+    (channel(color.r) << 16) | (channel(color.g) << 8) | channel(color.b)
+}
+
+/// The colors of a window in the workspace `workspace`: its frame is the space's, and the plane
+/// under the toolbar and the page is the frame mixed toward white.
+pub(crate) fn in_space(mut palette: Palette, workspace: usize) -> Palette {
+    palette.canvas = plain(design_tokens::space(palette.dark, workspace).frame);
+    with_surf(palette)
+}
+
+/// The palette with the plane under its toolbar and page made from its frame. A frame that is dark
+/// (a private window's, in whatever theme) has the plane of the dark theme, a pale one the light's.
+pub(crate) fn with_surf(mut palette: Palette) -> Palette {
+    let frame = gpui::rgb(palette.canvas);
+    let dark_frame = (frame.r + frame.g + frame.b) / 3. < 0.35;
+    palette.surf = plain(design_tokens::surface(frame, dark_frame));
+    palette
 }
 
 pub(crate) fn private_badge(kind: WindowProfile, palette: Palette) -> Stateful<Div> {
@@ -77,18 +110,6 @@ pub(crate) fn private_badge(kind: WindowProfile, palette: Palette) -> Stateful<D
 
 pub(crate) fn workspace_style(index: usize) -> (&'static str, u32) {
     WORKSPACE_STYLES[index % WORKSPACE_STYLES.len()]
-}
-
-pub(crate) fn canvas(palette: Palette, workspace: usize) -> gpui::Rgba {
-    let tone = gpui::rgb(workspace_style(workspace).1);
-    let base = gpui::rgb(palette.canvas);
-    let alpha = if palette.dark { 0.07 } else { 0.04 };
-    gpui::Rgba {
-        r: base.r + (tone.r - base.r) * alpha,
-        g: base.g + (tone.g - base.g) * alpha,
-        b: base.b + (tone.b - base.b) * alpha,
-        a: 1.,
-    }
 }
 
 pub(crate) fn accent(palette: Palette) -> u32 {

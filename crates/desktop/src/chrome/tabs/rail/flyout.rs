@@ -8,7 +8,7 @@
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{self, GUTTER, TABS_WIDTH, popup::Popup},
+    chrome::{GUTTER, TABS_WIDTH, popup::Popup},
     icons::icon,
     lively::Palette,
     toolbar,
@@ -42,7 +42,7 @@ pub(crate) fn flyout(
         .rounded(px(RADIUS))
         .border_1()
         .border_color(rgb(palette.outline))
-        .bg(chrome::canvas(palette, browser.tabs.workspace()))
+        .bg(rgb(palette.canvas))
         .shadow(palette.panel_lift())
         .occlude()
         .on_hover(cx.listener(|view, hovered, window, cx| view.hover_flyout(*hovered, window, cx)))

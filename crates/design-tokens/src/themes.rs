@@ -114,6 +114,11 @@ pub const LIGHT: Tokens = Tokens {
         layer(2., 2., rgba(BLACK, 0.06)),
         layer(16., 40., rgba(INK, 0.2)),
     ],
+    pane_edge: &[
+        ring(rgba(INK, 0.05)),
+        layer(1., 2., rgba(BLACK, 0.05)),
+        layer(4., 16., rgba(BLACK, 0.05)),
+    ],
     scrim: rgba(INK, 0.22),
 };
 
@@ -188,6 +193,11 @@ pub const DARK: Tokens = Tokens {
     shadow_sheet: &[
         layer(2., 2., rgba(BLACK, 0.192)),
         layer(16., 40., rgba(BLACK, 0.46)),
+    ],
+    pane_edge: &[
+        ring(rgba(DARK_INK, 0.075)),
+        layer(1., 2., rgba(BLACK, 0.17)),
+        layer(4., 16., rgba(BLACK, 0.17)),
     ],
     scrim: rgba(BLACK, 0.5),
 };

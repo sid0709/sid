@@ -183,6 +183,10 @@ impl Sidebar {
                     )),
                 )
             })
+            // The panel as big as the window: the Full Agent, where the runs go on as they are.
+            .child(glyph_button("sid-full-agent", "expand", palette).on_click(
+                cx.listener(|browser, _, window, cx| browser.show_full_agent(window, cx)),
+            ))
             .child(
                 glyph_button("sid-hide", "close", palette).on_click(
                     cx.listener(|browser, _, window, cx| browser.toggle_agent(window, cx)),

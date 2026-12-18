@@ -327,3 +327,63 @@ fn the_sizes_are_the_canvas_layout() {
     );
     assert_eq!(control::CHIPS_MAX_WIDTH, px(360.));
 }
+
+#[test]
+fn the_surface_is_the_frame_mixed_toward_white() {
+    // The canvas's Personal space: warm frame, and the surface under its toolbar and page.
+    assert_eq!(opaque(surface(space(false, 0).frame, false)), 0xFAF6EE);
+    assert_eq!(opaque(surface(plain_frame(false), false)), 0xF8F7F5);
+    // In the dark theme only a trace of white goes in.
+    assert_eq!(opaque(surface(space(true, 0).frame, true)), 0x2F2B27);
+}
+
+#[test]
+fn a_window_with_more_spaces_than_the_canvas_goes_round_again() {
+    for dark in [false, true] {
+        assert_eq!(space(dark, 0), space(dark, 5));
+        assert_eq!(space(dark, 4), space(dark, 9));
+        assert_ne!(space(dark, 0).frame, space(dark, 1).frame);
+    }
+}
+
+#[test]
+fn the_chrome_fills_follow_the_dark_rules_of_the_canvas() {
+    // The canvas's own dark values for the ink fills and the white washes.
+    let (light, dark) = (Fills::of(false), Fills::of(true));
+    assert_eq!(parts(light.ghost), (0x15110C, 0.07));
+    assert_eq!(parts(dark.ghost), (0xF2EDE6, 0.101));
+    assert_eq!(dark.field.a, 0.082);
+    assert_eq!(dark.actions_open.a, 0.166);
+    assert_eq!(dark.divider.a, 0.179);
+    assert_eq!(dark.tab_tick.a, 0.231);
+    assert_eq!(light.tab_wash.a, 0.55);
+    assert_eq!(dark.tab_wash.a, 0.077);
+    assert_eq!(dark.bookmark_hover.a, 0.087);
+}
+
+#[test]
+fn a_group_ink_reads_on_its_tray_in_both_themes() {
+    for hue in [
+        Hue::Blue,
+        Hue::Red,
+        Hue::Yellow,
+        Hue::Green,
+        Hue::Pink,
+        Hue::Purple,
+        Hue::Cyan,
+        Hue::Grey,
+    ] {
+        for dark in [false, true] {
+            let tone = hue.tone(dark);
+            let ground = Tokens::of(dark).frame_plain;
+            // The tray is laid over the frame: mix it in, then compare the ink with the result.
+            let mixed = Rgba {
+                r: ground.r + (tone.tray.r - ground.r) * tone.tray.a,
+                g: ground.g + (tone.tray.g - ground.g) * tone.tray.a,
+                b: ground.b + (tone.tray.b - ground.b) * tone.tray.a,
+                a: 1.,
+            };
+            assert!(contrast(tone.ink, mixed) >= 4.5, "{hue:?} dark {dark}");
+        }
+    }
+}

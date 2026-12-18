@@ -257,7 +257,7 @@ impl Render for MenuPanel {
         div()
             .size_full()
             // As the browser window's root sets them for the menus it draws itself.
-            .font_family(".SystemUIFont")
+            .font_family(design_tokens::text::FAMILY)
             .text_size(px(13.))
             .line_height(px(17.))
             .text_color(rgb(palette.ink))

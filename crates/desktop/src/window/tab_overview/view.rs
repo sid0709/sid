@@ -57,7 +57,7 @@ impl BrowserWindow {
             .flex_col()
             .bg(rgb(backdrop(palette)))
             .text_color(rgb(palette.ink))
-            .font_family(".SystemUIFont");
+            .font_family(design_tokens::text::FAMILY);
         if let Some(focus) = &self.tab_overview.focus {
             root = root.track_focus(focus);
         }

@@ -79,7 +79,7 @@ impl BrowserWindow {
     /// The colors of the window's chrome: the theme's, with the profile's accent and tint, and a
     /// private window's own canvas.
     pub(crate) fn chrome_palette(&self) -> crate::lively::Palette {
-        let mut palette = chrome::palette(self.is_light());
+        let mut palette = chrome::in_space(chrome::palette(self.is_light()), self.tabs.workspace());
         let private = self.kind.is_private();
         palette.accent = self.profile.accent.filter(|_| !private);
         if matches!(self.kind, crate::app::WindowProfile::Tor) {
@@ -91,7 +91,7 @@ impl BrowserWindow {
         } else if let Some(tint) = &self.profile.preferences.theme_tint {
             palette.canvas = tint.canvas_color(palette.canvas, self.is_light());
         }
-        palette
+        chrome::with_surf(palette)
     }
 
     pub(crate) fn uses_horizontal_tabs(&self, width: f32) -> bool {
@@ -105,7 +105,6 @@ impl BrowserWindow {
         let sidebar_expanded = self.sidebar.expanded_width(width);
         let sidebar_width = sidebar_expanded * sidebar_progress;
         let palette = self.chrome_palette();
-        let private = self.kind.is_private();
         let horizontal = self.uses_horizontal_tabs(width);
         let mode = RailMode::of(&self.profile, horizontal);
         let (rail_width, moving) = if horizontal {
@@ -174,15 +173,11 @@ impl BrowserWindow {
             }))
             .relative()
             .flex()
-            .bg(if private && self.profile.workspaces.is_empty() {
-                rgb(palette.canvas)
-            } else {
-                chrome::canvas(palette, self.tabs.workspace())
-            })
+            .bg(rgb(palette.canvas))
             .text_color(rgb(palette.ink))
             .text_size(px(13.))
             .line_height(px(17.))
-            .font_family(".SystemUIFont");
+            .font_family(design_tokens::text::FAMILY);
         let root = if toolbar_on_top {
             root.flex_col()
                 .child(toolbar::render(
@@ -337,15 +332,15 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        div()
+        // Under the strip of tabs, the toolbar, the bars and the page are on the surface the active
+        // tab flares into: the window's frame, mixed toward white.
+        let surface = div()
             .flex_1()
-            .min_w_0()
-            .h_full()
+            .min_h_0()
+            .w_full()
             .flex()
             .flex_col()
-            .when(horizontal, |column| {
-                column.child(tabs::horizontal(self, page_width, palette, window, cx))
-            })
+            .when(horizontal, |plane| plane.bg(rgb(palette.surf)))
             .when(toolbar_here, |column| {
                 column.child(toolbar::render(
                     self, page_width, horizontal, rail_width, palette, window, cx,
@@ -367,13 +362,25 @@ impl BrowserWindow {
                     .ml(px(if rail_width > 0. { 4. } else { GUTTER }))
                     .mr(px(GUTTER))
                     .mb(px(GUTTER))
+                    // The canvas leaves 2 px between the toolbar and the page.
+                    .mt(px(if horizontal { 2. } else { 0. }))
                     .flex_1()
                     .min_h_0()
                     .flex()
                     .flex_col()
                     .child(self.viewport.render(self, page_width, palette, window, cx))
                     .children(self.link_preview_modal(palette, cx)),
-            )
+            );
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .when(horizontal, |column| {
+                column.child(tabs::horizontal(self, page_width, palette, window, cx))
+            })
+            .child(surface)
     }
 }
 

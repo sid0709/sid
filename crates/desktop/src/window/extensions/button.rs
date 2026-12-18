@@ -1,9 +1,7 @@
 //! A pinned extension's button on the toolbar, and what pressing it does.
 
 use engine_cef::RunOutcome;
-use gpui::{
-    AnyElement, Context, FontWeight, MouseButton, Window, div, img, prelude::*, px, rgb, rgba,
-};
+use gpui::{AnyElement, Context, FontWeight, MouseButton, Window, div, img, prelude::*, px, rgba};
 use raw_window_handle::HasWindowHandle;
 
 use super::actions::{badge_colors, badge_text};
@@ -44,7 +42,7 @@ pub(crate) fn button(
             .flex_none()
             .rounded(px(3.))
             .into_any_element(),
-        None => icon("extension", 17., palette.ink).into_any_element(),
+        None => icon("extension", 17., palette.icon).into_any_element(),
     };
     // The hint the extension set for this page, else its name.
     let title = action
@@ -70,12 +68,14 @@ pub(crate) fn button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(px(10.))
         .cursor_pointer()
         .when(!usable, |button| button.opacity(0.4))
-        .when(open, |button| button.bg(rgb(palette.wash)))
-        .hover(move |style| style.bg(rgb(palette.wash)))
-        .active(move |style| style.bg(rgb(palette.line)))
+        .when(open, |button| {
+            button.bg(design_tokens::Fills::of(palette.dark).ghost)
+        })
+        .hover(move |style| style.bg(design_tokens::Fills::of(palette.dark).ghost))
+        .active(move |style| style.bg(design_tokens::Fills::of(palette.dark).actions_hover))
         .tooltip(hint(
             title,
             browser.viewport.overlay_cell(),

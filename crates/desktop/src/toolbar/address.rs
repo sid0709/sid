@@ -1,17 +1,20 @@
 use browser_core::NEW_TAB;
+use design_tokens::{Fills, Layer, Tokens, shadow, toolbar as bar};
 use gpui::{
-    Context, Div, Focusable as _, FontWeight, SharedString, Stateful, Window, div, prelude::*, px,
-    rgb,
+    BoxShadow, Context, Div, Focusable as _, FontWeight, SharedString, Stateful, Window, div,
+    point, prelude::*, px, rgb, rgba,
 };
 
 use super::{chrome_button, round_button};
 use crate::{
-    chrome::{self, popup::Popup},
-    icons::icon,
-    lively::{ACCENT, Palette},
+    chrome::{self, plain, popup::Popup},
+    icons::{icon, site_icon},
+    lively::Palette,
     window::BrowserWindow,
 };
 
+/// The address, as the canvas draws it: a pill 36 px tall on the toolbar, with the site's icon at
+/// its start, the domain and the path, and the star and the link at its end.
 pub(super) fn render(
     browser: &BrowserWindow,
     width: f32,
@@ -19,14 +22,10 @@ pub(super) fn render(
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
+    let (tokens, fills) = (Tokens::of(palette.dark), Fills::of(palette.dark));
     let editing = browser.address.read(cx).focus_handle(cx).is_focused(window);
     let start = browser.shows_start_page();
     let accent = chrome::accent(palette);
-    let ask_reveal = if !browser.uses_ai() {
-        0.
-    } else {
-        1. - browser.sidebar.motion().0
-    };
     let mut pill = div()
         .id("omnibox")
         .on_mouse_down(
@@ -36,53 +35,53 @@ pub(super) fn render(
             }),
         )
         .w(px(width))
-        .h(px(44.))
+        .h(bar::ADDRESS_HEIGHT)
         .flex_none()
         .flex()
         .items_center()
         .gap(px(8.))
         .pl(px(6.))
-        .pr(px(if width < 250. {
-            9.
-        } else {
-            9. - 4. * ask_reveal
-        }))
+        .pr(px(6.))
         .rounded_full()
-        .border_1()
-        .border_color(rgb(if editing { accent } else { palette.outline }))
-        .bg(rgb(if editing {
-            palette.surface
-        } else {
-            palette.plate
-        }))
         .text_size(px(14.))
-        .line_height(px(17.))
-        .shadow(if editing {
-            vec![chrome::shadow(0., 0., 0x8faaff38)]
-        } else {
-            palette.address_lift()
+        .line_height(px(20.))
+        .when(editing, |pill| {
+            pill.bg(tokens.card).shadow(vec![
+                BoxShadow {
+                    color: rgba((accent << 8) | 0xd0).into(),
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(0.),
+                    spread_radius: px(1.5),
+                },
+                BoxShadow {
+                    color: rgba((accent << 8) | 0x2e).into(),
+                    offset: point(px(0.), px(2.)),
+                    blur_radius: px(8.),
+                    spread_radius: px(0.),
+                },
+            ])
+        })
+        .when(!editing, |pill| {
+            pill.bg(fills.field).hover(move |style| {
+                style.bg(fills.field_hover).shadow(shadow(&[Layer {
+                    y: 0.,
+                    blur: 0.,
+                    spread: 1.,
+                    color: tokens.hairline_control,
+                }]))
+            })
         })
         .child(if editing {
-            round_button("address-search-icon", 32., palette, false).child(icon(
-                "search",
-                14.,
-                palette.ink,
-            ))
+            div()
+                .flex_none()
+                .size(px(28.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("search", 16., palette.ink))
+                .into_any_element()
         } else {
-            let glyph = if start {
-                "home"
-            } else if browser
-                .tabs
-                .active()
-                .is_some_and(|tab| tab.address.starts_with("sid://settings"))
-            {
-                "gear"
-            } else {
-                "controls"
-            };
-            chrome_button(glyph, 32., palette, true).on_click(
-                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)),
-            )
+            site_button(browser, start, palette, cx).into_any_element()
         });
     if editing {
         pill = pill.child(browser.address.clone());
@@ -95,7 +94,6 @@ pub(super) fn render(
                 .cursor(gpui::CursorStyle::IBeam)
                 .flex()
                 .items_center()
-                .gap(px(6.))
                 .overflow_hidden()
                 .on_click(cx.listener(|view, _, window, cx| view.focus_address(window, cx)))
                 .children(address_label(browser, palette)),
@@ -106,37 +104,63 @@ pub(super) fn render(
                 .active()
                 .is_some_and(|tab| browser.profile.is_bookmarked(&tab.address));
             pill = pill
-                .child(
-                    chrome_button("link", 30., palette, true)
-                        .on_click(cx.listener(|view, _, _, cx| view.copy_address(cx))),
-                )
                 .when(!browser.kind.is_private(), |pill| {
                     pill.child(
-                        round_button("bookmark-page", 30., palette, true)
+                        round_button("bookmark-page", 28., palette, true)
+                            .rounded_full()
                             .child(icon(
                                 if bookmarked { "star-fill" } else { "star" },
-                                14.,
-                                if bookmarked { accent } else { palette.ink },
+                                16.,
+                                if bookmarked {
+                                    plain(tokens.waiting_dot)
+                                } else {
+                                    palette.icon
+                                },
                             ))
                             .on_click(cx.listener(|view, _, _, cx| view.toggle_bookmark(cx))),
                     )
-                });
+                })
+                .child(
+                    chrome_button("link", 28., palette, true)
+                        .rounded_full()
+                        .on_click(cx.listener(|view, _, _, cx| view.copy_address(cx))),
+                );
         }
     }
-    if ask_reveal > 0. && width >= 250. {
-        let button_width = if cfg!(target_os = "macos") { 98. } else { 112. };
-        pill = pill.child(
-            div()
-                .h(px(34.))
-                .w(px(button_width * ask_reveal))
-                .flex_none()
-                .when(ask_reveal < 1., |clip| {
-                    clip.overflow_hidden().opacity(ask_reveal)
-                })
-                .child(ask(button_width, palette, cx)),
-        );
-    }
     pill
+}
+
+/// The start of the address: the site's icon, which opens what the site is allowed and what the
+/// connection is.
+fn site_button(
+    browser: &BrowserWindow,
+    start: bool,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    let tab = browser.tabs.active();
+    let glyph = if start {
+        icon("home", 16., palette.icon).into_any_element()
+    } else if tab.is_some_and(|tab| tab.address.starts_with("sid://settings")) {
+        icon("gear", 16., palette.icon).into_any_element()
+    } else {
+        match tab.and_then(|tab| browser.favicon(tab)) {
+            Some(image) => gpui::img(image)
+                .size(px(16.))
+                .rounded(px(4.))
+                .into_any_element(),
+            None => site_icon(
+                tab.map_or(NEW_TAB, |tab| tab.address.as_str()),
+                16.,
+                palette.icon,
+                palette.dark,
+            ),
+        }
+    };
+    round_button("site-info", 28., palette, true)
+        .rounded_full()
+        .child(glyph)
+        .on_click(cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)))
 }
 
 fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
@@ -158,7 +182,7 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
         return vec![
             div()
                 .truncate()
-                .font_weight(FontWeight::SEMIBOLD)
+                .font_weight(FontWeight::MEDIUM)
                 .child(label),
         ];
     }
@@ -169,7 +193,7 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
     let host = url.as_ref().and_then(url::Url::host_str);
     let mut labels = vec![
         div()
-            .font_weight(FontWeight::SEMIBOLD)
+            .font_weight(FontWeight::MEDIUM)
             .truncate()
             .child(SharedString::from(
                 host.unwrap_or("Start Page")
@@ -188,37 +212,4 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
         );
     }
     labels
-}
-
-fn ask(width: f32, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
-    div()
-        .id("ask-sid")
-        .w(px(width))
-        .h(px(34.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(7.))
-        .pl(px(10.))
-        .pr(px(13.))
-        .rounded_full()
-        .bg(rgb(ACCENT))
-        .text_color(rgb(0xffffff))
-        .text_size(px(13.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .cursor_pointer()
-        .hover(move |s| s.bg(rgb(if palette.dark { 0x385fdf } else { 0x365fdf })))
-        .child(icon("sid-mark", 18., 0xffffff))
-        .child("Ask")
-        .child(
-            div()
-                .text_size(px(11.5))
-                .opacity(0.9)
-                .child(if cfg!(target_os = "macos") {
-                    "⌘K"
-                } else {
-                    "Ctrl K"
-                }),
-        )
-        .on_click(cx.listener(|browser, _, window, cx| browser.ask_from_toolbar(window, cx)))
 }
