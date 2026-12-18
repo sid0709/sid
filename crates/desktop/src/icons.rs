@@ -1,5 +1,6 @@
 mod chrome;
 mod privacy;
+mod site;
 mod strip;
 
 #[cfg(target_os = "macos")]
@@ -11,7 +12,8 @@ use std::borrow::Cow;
 
 use gpui::{AssetSource, Result, SharedString, Styled, Svg, px, rgb, svg};
 
-pub(crate) use chrome::{embedded, site_icon};
+pub(crate) use chrome::embedded;
+pub(crate) use site::site_icon;
 
 pub(crate) struct Icons;
 

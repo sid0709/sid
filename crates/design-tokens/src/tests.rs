@@ -359,6 +359,34 @@ fn the_chrome_fills_follow_the_dark_rules_of_the_canvas() {
     assert_eq!(light.tab_wash.a, 0.55);
     assert_eq!(dark.tab_wash.a, 0.077);
     assert_eq!(dark.bookmark_hover.a, 0.087);
+    // The sidebar's favourites, which lie on the frame.
+    assert_eq!((light.tile.a, light.tile_hover.a), (0.45, 0.8));
+    assert_eq!((dark.tile.a, dark.tile_hover.a), (0.063, 0.112));
+    assert_eq!((light.ghost_cool.a, dark.ghost_cool.a), (0.06, 0.069));
+}
+
+#[test]
+fn what_is_chosen_on_the_frame_has_the_canvas_shadow_in_both_themes() {
+    // `0 1px 1px black .06, 0 2px 6px black .08`, and the dark theme's own alphas.
+    let alphas = |edge: &[Layer]| edge.iter().map(|layer| layer.color.a).collect::<Vec<_>>();
+    assert_eq!(alphas(LIGHT.row_edge), [0.06, 0.08]);
+    assert_eq!(alphas(DARK.row_edge), [0.192, 0.236]);
+    assert_eq!(LIGHT.row_edge[0].blur, 1.);
+    assert_eq!(LIGHT.row_edge[1].blur, 6.);
+}
+
+#[test]
+fn the_sidebar_has_the_canvas_measures() {
+    use crate::rail;
+    assert_eq!(f32::from(rail::WIDTH), 260.);
+    // 12 at the left and 6 at the right leave 242 for what is in it.
+    assert_eq!(
+        f32::from(rail::WIDTH - rail::PAD_LEFT - rail::PAD_RIGHT),
+        242.
+    );
+    // Four favourites and the three gaps between them fill the line.
+    let tile = (242. - 3. * f32::from(rail::FAVORITE_GAP)) / 4.;
+    assert_eq!(tile, 54.5);
 }
 
 #[test]

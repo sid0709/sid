@@ -5,7 +5,7 @@ use gpui::{
 };
 
 use crate::{
-    chrome::{self, GUTTER, RailMode, bookmarks, popup, rings, tabs, tabs::DraggedTab},
+    chrome::{self, BarLayout, GUTTER, RailMode, bookmarks, popup, rings, tabs, tabs::DraggedTab},
     toolbar,
 };
 
@@ -107,6 +107,7 @@ impl BrowserWindow {
         let palette = self.chrome_palette();
         let horizontal = self.uses_horizontal_tabs(width);
         let mode = RailMode::of(&self.profile, horizontal);
+        let layout = BarLayout::of(horizontal, mode);
         let (rail_width, moving) = if horizontal {
             (0., false)
         } else {
@@ -153,7 +154,7 @@ impl BrowserWindow {
         #[cfg(target_os = "macos")]
         {
             let menu = page_popup.filter(|_| in_panel).map(|popup| {
-                let placement = popup::toolbar::placement(self, popup, toolbar_right, horizontal);
+                let placement = popup::toolbar::placement(self, popup, toolbar_right, layout);
                 (popup, placement)
             });
             self.menu_panel.sync(menu, window, cx);
@@ -181,7 +182,7 @@ impl BrowserWindow {
         let root = if toolbar_on_top {
             root.flex_col()
                 .child(toolbar::render(
-                    self, width, horizontal, rail_width, palette, window, cx,
+                    self, width, layout, rail_width, palette, window, cx,
                 ))
                 .child(
                     div()
@@ -203,7 +204,7 @@ impl BrowserWindow {
                             },
                         )
                         .child(self.page_column(
-                            page_width, horizontal, false, rail_width, palette, window, cx,
+                            page_width, layout, false, rail_width, palette, window, cx,
                         ))
                         .when(
                             sidebar_width > 0. && !self.profile.agent_panel_left,
@@ -236,9 +237,7 @@ impl BrowserWindow {
                     ))
                 },
             )
-            .child(self.page_column(
-                page_width, horizontal, true, rail_width, palette, window, cx,
-            ))
+            .child(self.page_column(page_width, layout, true, rail_width, palette, window, cx))
             .when(
                 sidebar_width > 0. && !self.profile.agent_panel_left,
                 |root| {
@@ -279,7 +278,7 @@ impl BrowserWindow {
                     )
                     .into_any_element()
                 } else if popup.toolbar_menu() && in_panel {
-                    popup::toolbar::press_outside(self, popup, toolbar_right, horizontal, cx)
+                    popup::toolbar::press_outside(self, popup, toolbar_right, layout, cx)
                         .into_any_element()
                 } else if popup.toolbar_menu() {
                     popup::toolbar::overlay(
@@ -287,7 +286,7 @@ impl BrowserWindow {
                         popup,
                         toolbar_right,
                         size.height.to_f64() as f32,
-                        horizontal,
+                        layout,
                         palette,
                         cx,
                     )
@@ -325,13 +324,14 @@ impl BrowserWindow {
     fn page_column(
         &mut self,
         page_width: f32,
-        horizontal: bool,
+        layout: BarLayout,
         toolbar_here: bool,
         rail_width: f32,
         palette: crate::lively::Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
+        let strip = layout == BarLayout::Strip;
         // Under the strip of tabs, the toolbar, the bars and the page are on the surface the active
         // tab flares into: the window's frame, mixed toward white.
         let surface = div()
@@ -340,13 +340,18 @@ impl BrowserWindow {
             .w_full()
             .flex()
             .flex_col()
-            .when(horizontal, |plane| plane.bg(rgb(palette.surf)))
+            .when(strip, |plane| plane.bg(rgb(palette.surf)))
             .when(toolbar_here, |column| {
                 column.child(toolbar::render(
-                    self, page_width, horizontal, rail_width, palette, window, cx,
+                    self, page_width, layout, rail_width, palette, window, cx,
                 ))
             })
-            .children(bookmarks::bar(self, rail_width > 0., palette, cx))
+            // Beside the sidebar the bookmarks are in the toolbar's row, with the buttons.
+            .children(
+                (layout != BarLayout::Side)
+                    .then(|| bookmarks::bar(self, rail_width > 0., palette, cx))
+                    .flatten(),
+            )
             .children(debugging_banner())
             .children(self.tor_bar(palette, cx))
             .children(self.find_bar(palette, cx))
@@ -359,11 +364,22 @@ impl BrowserWindow {
             .child(
                 div()
                     .relative()
-                    .ml(px(if rail_width > 0. { 4. } else { GUTTER }))
+                    // The page stands on the sidebar's edge when the sidebar is expanded, a hair
+                    // from a collapsed one, and a gutter from the window's edge when it has none.
+                    .ml(px(match layout {
+                        BarLayout::Side => 0.,
+                        _ if rail_width > 0. => 4.,
+                        _ => GUTTER,
+                    }))
                     .mr(px(GUTTER))
                     .mb(px(GUTTER))
-                    // The canvas leaves 2 px between the toolbar and the page.
-                    .mt(px(if horizontal { 2. } else { 0. }))
+                    // The canvas leaves 2 px between the toolbar and the page, and 4 under the
+                    // small row beside the sidebar.
+                    .mt(px(match layout {
+                        BarLayout::Strip => 2.,
+                        BarLayout::Side => 4.,
+                        BarLayout::Row => 0.,
+                    }))
                     .flex_1()
                     .min_h_0()
                     .flex()
@@ -377,7 +393,7 @@ impl BrowserWindow {
             .h_full()
             .flex()
             .flex_col()
-            .when(horizontal, |column| {
+            .when(strip, |column| {
                 column.child(tabs::horizontal(self, page_width, palette, window, cx))
             })
             .child(surface)

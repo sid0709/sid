@@ -3,7 +3,7 @@ use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
     chrome::popup::{Popup, toolbar},
-    chrome::{PRIVATE_BADGE_WIDTH, private_badge, text_width},
+    chrome::{BarLayout, PRIVATE_BADGE_WIDTH, private_badge, text_width},
     controls::Tones,
     hint::hint,
     icons::icon,
@@ -36,11 +36,17 @@ enum Button {
     Menu(Popup),
 }
 
-/// The round buttons shown before the menu, in order.
-fn shown(browser: &BrowserWindow) -> Vec<Button> {
+/// The round buttons shown before the menu, in order. Beside the sidebar, which has a card for
+/// what plays, the list of what plays is for when more than one page has media.
+fn shown(browser: &BrowserWindow, layout: BarLayout) -> Vec<Button> {
     let chosen = browser.profile.preferences.toolbar;
+    let media = if layout == BarLayout::Side {
+        browser.media_tabs.len() > 1
+    } else {
+        !browser.media_tabs.is_empty()
+    };
     [
-        (!browser.media_tabs.is_empty(), Button::Menu(Popup::Media)),
+        (media, Button::Menu(Popup::Media)),
         (browser.shows_download_button(), Button::Downloads),
         (chosen.bookmarks, Button::Bookmarks),
         (chosen.history, Button::History),
@@ -57,8 +63,8 @@ fn shown(browser: &BrowserWindow) -> Vec<Button> {
 
 /// The round buttons before the menu with the extensions the person pinned among them, which
 /// stand before the menu of extensions, as in Chrome.
-fn buttons(browser: &BrowserWindow) -> Vec<Button> {
-    let mut buttons = shown(browser);
+fn buttons(browser: &BrowserWindow, layout: BarLayout) -> Vec<Button> {
+    let mut buttons = shown(browser, layout);
     let pinned = browser.extension_bar.pinned().len();
     let at = [Popup::Extensions, Popup::Shields, Popup::Profile]
         .into_iter()
@@ -74,12 +80,12 @@ fn buttons(browser: &BrowserWindow) -> Vec<Button> {
 
 /// How far the download button's middle is from the menu button's, in points, for the list of
 /// downloads to hang from it: the buttons after it, and the private badge, stand between.
-pub(crate) fn downloads_offset(browser: &BrowserWindow, horizontal: bool) -> Option<f32> {
-    let buttons = buttons(browser);
+pub(crate) fn downloads_offset(browser: &BrowserWindow, layout: BarLayout) -> Option<f32> {
+    let buttons = buttons(browser, layout);
     let at = buttons
         .iter()
         .position(|button| *button == Button::Downloads)?;
-    let badge = if browser.kind.is_private() && horizontal {
+    let badge = if browser.kind.is_private() && layout.badge_after() {
         PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP
     } else {
         0.
@@ -87,8 +93,9 @@ pub(crate) fn downloads_offset(browser: &BrowserWindow, horizontal: bool) -> Opt
     Some((buttons.len() - at) as f32 * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP) + badge)
 }
 
-fn shows_agent(browser: &BrowserWindow) -> bool {
-    browser.uses_ai() && browser.profile.preferences.toolbar.agent
+/// Whether the row has the agent's button: the sidebar, where there is one, has the agent's own.
+fn shows_agent(browser: &BrowserWindow, layout: BarLayout) -> bool {
+    layout != BarLayout::Side && browser.uses_ai() && browser.profile.preferences.toolbar.agent
 }
 
 /// The word on the agent's button: its name while it is idle, what it is doing when it is not.
@@ -112,15 +119,15 @@ fn agent_width(browser: &BrowserWindow, compact: bool) -> f32 {
     }
 }
 
-pub(super) fn width(browser: &BrowserWindow, compact: bool, horizontal: bool) -> f32 {
+pub(super) fn width(browser: &BrowserWindow, compact: bool, layout: BarLayout) -> f32 {
     let stride = MENU_BUTTON_SIZE + MENU_BUTTON_GAP;
     // The chosen buttons and the menu.
-    let buttons = buttons(browser).len() as f32 + 1.;
+    let buttons = buttons(browser, layout).len() as f32 + 1.;
     let mut width = buttons * stride - MENU_BUTTON_GAP;
-    if browser.kind.is_private() && horizontal {
+    if browser.kind.is_private() && layout.badge_after() {
         width += PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP;
     }
-    if shows_agent(browser) {
+    if shows_agent(browser, layout) {
         width += 2. * MENU_BUTTON_GAP + DIVIDER_ROOM + agent_width(browser, compact);
     }
     width
@@ -129,7 +136,7 @@ pub(super) fn width(browser: &BrowserWindow, compact: bool, horizontal: bool) ->
 pub(super) fn render(
     browser: &BrowserWindow,
     compact: bool,
-    horizontal: bool,
+    layout: BarLayout,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
@@ -150,7 +157,7 @@ pub(super) fn render(
         .flex()
         .items_center()
         .gap(px(MENU_BUTTON_GAP))
-        .when(shows_agent(browser), |row| {
+        .when(shows_agent(browser, layout), |row| {
             row.child(agent_button(browser, compact, palette, cx))
                 .child(
                     div()
@@ -162,7 +169,7 @@ pub(super) fn render(
                         .child(div().w(px(1.)).h(px(18.)).bg(fills.divider_toolbar)),
                 )
         })
-        .children(buttons(browser).into_iter().map(|button| {
+        .children(buttons(browser, layout).into_iter().map(|button| {
             let page = match button {
                 Button::Extension(index) => {
                     return crate::window::extensions::button(browser, index, palette, cx);
@@ -232,7 +239,7 @@ pub(super) fn render(
                 }))
                 .into_any_element()
         }))
-        .when(browser.kind.is_private() && horizontal, |row| {
+        .when(browser.kind.is_private() && layout.badge_after(), |row| {
             row.child(private_badge(browser.kind, palette))
         })
         .child(

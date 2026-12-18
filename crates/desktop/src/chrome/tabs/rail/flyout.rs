@@ -2,13 +2,14 @@
 //!
 //! It is the collapsed sidebar widened in place. The controls at its top are the tiles of the
 //! collapsed sidebar with their names beside them, in the same places, and what is under them is
-//! the expanded sidebar's body. It floats over the page, which keeps its place, so the page is cut
-//! open where it is drawn.
+//! the expanded sidebar's body and its foot. It floats over the page, which keeps its place, so the
+//! page is cut open where it is drawn.
 
+use design_tokens::{Fills, rail};
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{GUTTER, TABS_WIDTH, popup::Popup},
+    chrome::{GUTTER, RAIL_PAD, TABS_WIDTH, popup::Popup},
     icons::icon,
     lively::Palette,
     toolbar,
@@ -16,7 +17,7 @@ use crate::{
 };
 
 use super::{
-    Along, CONTROLS_HEIGHT, ICON_INSET, STRIP_ROW, body, controls, divider, expand_button, half,
+    CONTROLS_HEIGHT, Hang, ICON_INSET, STRIP_ROW, body, bottom, controls, divider, expand_button,
     popup_in_rail,
 };
 
@@ -73,41 +74,47 @@ pub(crate) fn flyout(
                 .flex_col()
                 .child(controls_of(palette, cx))
                 .child(divider(palette))
-                .child(body(browser, palette, cx))
-                .children(popup_in_rail(browser, CONTROLS_HEIGHT, palette, cx)),
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .flex()
+                        .flex_col()
+                        .gap(rail::GAP)
+                        .px(px(RAIL_PAD))
+                        .pt(px(RAIL_PAD))
+                        .pb(px(RAIL_PAD))
+                        .child(body(browser, palette, cx))
+                        .child(bottom::foot(browser, palette, cx)),
+                )
+                .children(popup_in_rail(
+                    browser,
+                    Hang::of(browser, CONTROLS_HEIGHT, CONTROLS_HEIGHT + 1. + RAIL_PAD),
+                    (RAIL_PAD, RAIL_PAD),
+                    palette,
+                    cx,
+                )),
         )
 }
 
-/// The three controls at the top: the one that docks the sidebar, Tab groups, and Tab search,
-/// each as wide as the sidebar and named.
+/// The two controls at the top: the one that docks the sidebar, and Tab search, each as wide as
+/// the sidebar and named.
 fn controls_of(palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     controls(
         expand_button(palette, cx),
-        half(
-            named("flyout-groups", "tab-groups", "Tab groups", palette),
-            Along::Column,
-            false,
-        )
-        .on_click(
-            cx.listener(|view, _, window, cx| view.toggle_popup(Popup::TabGroups, window, cx)),
-        ),
-        half(
-            named("flyout-search", "tab-search", "Tab search", palette),
-            Along::Column,
-            true,
-        )
-        .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx))),
+        named("flyout-search", "tab-search", "Search tabs", palette)
+            .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx))),
     )
 }
 
-/// A control as a row, still to be rounded as the half of a pair. Its icon is where the tile's
-/// is in the collapsed sidebar.
+/// A control as a row. Its icon is where the tile's is in the collapsed sidebar.
 pub(super) fn named(
     id: &'static str,
     glyph: &'static str,
     label: &'static str,
     palette: Palette,
 ) -> Stateful<Div> {
+    let fills = Fills::of(palette.dark);
     div()
         .id(id)
         .h(px(STRIP_ROW))
@@ -117,11 +124,12 @@ pub(super) fn named(
         .gap(px(10.))
         .pl(px(ICON_INSET))
         .pr(px(10.))
-        .bg(rgb(palette.surface))
+        .rounded(rail::ROW_RADIUS)
         .cursor_pointer()
-        .hover(move |style| style.bg(rgb(palette.wash)))
-        .text_size(px(13.))
+        .hover(move |style| style.bg(fills.ghost))
+        .text_size(px(14.))
+        .line_height(px(20.))
         .font_weight(FontWeight::MEDIUM)
-        .child(icon(glyph, 16., palette.ink))
-        .child(label)
+        .child(icon(glyph, 16., palette.icon))
+        .child(crate::locale::t(label))
 }

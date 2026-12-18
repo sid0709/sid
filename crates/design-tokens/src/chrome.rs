@@ -121,6 +121,55 @@ pub mod toolbar {
     pub const GAP: Pixels = px(4.);
     /// A thin line between two groups of buttons.
     pub const DIVIDER_HEIGHT: Pixels = px(18.);
+    /// Beside the sidebar the row holds the bookmarks and the buttons only: it is this tall, and
+    /// this far under the top of the window.
+    pub const SIDE_HEIGHT: Pixels = px(36.);
+    pub const SIDE_TOP: Pixels = px(6.);
+}
+
+/// The sidebar of vertical tabs, on the window's frame: the navigation and the address, the
+/// favourites as tiles, the space and its tabs, the agent, and the spaces at the foot.
+pub mod rail {
+    use gpui::{Pixels, px};
+
+    pub const WIDTH: Pixels = px(260.);
+    /// What it keeps free round what it holds: more at the left, where the page is not, and less at
+    /// the right, where the list's scrollbar is.
+    pub const PAD_LEFT: Pixels = px(12.);
+    pub const PAD_RIGHT: Pixels = px(6.);
+    pub const PAD_Y: Pixels = px(8.);
+    /// Between the parts of it, from the address to the foot.
+    pub const GAP: Pixels = px(10.);
+    /// Back, forward and reload at the end of its first row.
+    pub const NAV_WIDTH: Pixels = px(26.);
+    pub const NAV_HEIGHT: Pixels = px(28.);
+    pub const NAV_RADIUS: Pixels = px(8.);
+    /// The address under them, which is round at the corners rather than a pill.
+    pub const ADDRESS_RADIUS: Pixels = px(12.);
+    /// A favourite, four to a line.
+    pub const FAVORITE_HEIGHT: Pixels = px(44.);
+    pub const FAVORITE_RADIUS: Pixels = px(12.);
+    pub const FAVORITE_GAP: Pixels = px(8.);
+    /// A tab, a folder and the row that opens a tab; the room between two rows; how far in a row's
+    /// icon is, and how much farther the tabs of a folder are.
+    pub const ROW_HEIGHT: Pixels = px(36.);
+    pub const ROW_RADIUS: Pixels = px(10.);
+    pub const ROW_GAP: Pixels = px(2.);
+    pub const ROW_INSET: Pixels = px(10.);
+    pub const KID_INDENT: Pixels = px(24.);
+    /// The room a row keeps at its end for the close button, and the button.
+    pub const CLOSE_ROOM: Pixels = px(34.);
+    pub const CLOSE: Pixels = px(24.);
+    pub const CLOSE_RADIUS: Pixels = px(7.);
+    /// The row with the space's name.
+    pub const SPACE_HEIGHT: Pixels = px(32.);
+    /// The agent's button, and the card of what plays.
+    pub const CARD_HEIGHT: Pixels = px(44.);
+    pub const CARD_RADIUS: Pixels = px(12.);
+    /// The row at the foot, and its buttons.
+    pub const FOOT_HEIGHT: Pixels = px(36.);
+    pub const FOOT_BUTTON: Pixels = px(32.);
+    pub const FOOT_RADIUS: Pixels = px(9.);
 }
 
 /// The page, a card on the surface.
@@ -163,6 +212,11 @@ pub struct Fills {
     pub drop_line: Rgba,
     /// The count on a group's label while the group is folded.
     pub group_count: Rgba,
+    /// A favourite of the sidebar at rest and under the pointer.
+    pub tile: Rgba,
+    pub tile_hover: Rgba,
+    /// Under the pointer on a button that is a little bluer than the ink: the × of a tab's row.
+    pub ghost_cool: Rgba,
 }
 
 const fn ink_fill(dark: bool, alpha: f32) -> Rgba {
@@ -209,6 +263,13 @@ impl Fills {
                 rgba(0x15110C, 1.)
             },
             group_count: white_fill(dark, 0.7),
+            tile: white_fill(dark, 0.45),
+            tile_hover: white_fill(dark, 0.8),
+            ghost_cool: if dark {
+                rgba(0xE1EBF5, 0.069)
+            } else {
+                rgba(0x053659, 0.06)
+            },
         }
     }
 }

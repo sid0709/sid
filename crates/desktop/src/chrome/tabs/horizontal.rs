@@ -183,7 +183,7 @@ pub(crate) fn horizontal(
             }),
         )
         .child(drag_region(leading))
-        .child(spaces::tab_actions(browser, palette, cx))
+        .child(super::actions::tab_actions(browser, palette, cx))
         .child(spaces::group(browser, names, palette, cx))
         .child(divider(palette))
         .child(

@@ -40,6 +40,11 @@ impl Sidebar {
         }
     }
 
+    /// What a run that is on says of itself in a line: what holds it up, or how long it has gone on.
+    pub(crate) fn pulse_detail(&self) -> Option<String> {
+        self.status.clone().or_else(|| self.count())
+    }
+
     /// Where the chat on screen is now, for `glance` to read on from.
     pub(crate) fn mark(&self) -> usize {
         self.transcript.len()

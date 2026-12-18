@@ -1,3 +1,4 @@
+mod actions;
 mod drag;
 mod horizontal;
 mod list;
@@ -7,6 +8,7 @@ mod transitions;
 use std::{rc::Rc, time::Duration};
 
 use browser_core::{GroupColor, Tab, TabId, container_color};
+use design_tokens::{Fills, Tokens, rail as sizes, shadow};
 use gpui::{
     AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton,
     MouseDownEvent, SharedString, Stateful, div, prelude::*, px, rgb, rgba,
@@ -15,19 +17,18 @@ use gpui::{
 use crate::{
     icons::{icon, site_icon},
     lively::Palette,
-    toolbar::close_button,
     window::{
         BrowserWindow,
         tab_drag::{Axis, Edge, Look},
     },
 };
 
-use super::{popup::Popup, rings::turning, workspace_style};
+use super::{popup::Popup, rings::turning};
 
 use drag::TabPreview;
 pub(crate) use drag::{DraggedTab, DraggingTab};
 pub(crate) use horizontal::{HorizontalTabScroll, horizontal, horizontal_height};
-pub(crate) use rail::{collapsed, flyout, vertical};
+pub(crate) use rail::{address_end, collapsed, flyout, vertical};
 pub(crate) use transitions::TabTransitions;
 use transitions::VisualTab;
 
@@ -35,9 +36,6 @@ use transitions::VisualTab;
 /// middle of the collapsed sidebar, where that sidebar has the tab's tile: a tab's icon does not
 /// move as the sidebar widens.
 const ICON_INSET: f32 = 10.;
-
-/// How tall the tile of a pinned tab is, in the sidebar that has the pinned tabs as big tiles.
-const FAVORITE_ROW: f32 = 44.;
 
 /// The hue of the tokens a tab group or container is drawn in.
 pub(crate) fn hue(color: GroupColor) -> design_tokens::Hue {
@@ -63,19 +61,6 @@ fn container_tone(name: &str) -> u32 {
     group_tone(container_color(name))
 }
 
-fn workspace_badge(index: usize, size: f32) -> Div {
-    let (glyph, tone) = workspace_style(index);
-    div()
-        .size(px(size))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(size * 0.28))
-        .bg(rgb(tone))
-        .child(icon(glyph, size * 0.57, 0xffffff))
-}
-
 fn favorite(
     tab: &Tab,
     active: Option<TabId>,
@@ -83,51 +68,54 @@ fn favorite(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
+    let tokens = Tokens::of(palette.dark);
+    let selected = Some(tab.id) == active;
     tab_control(
         tab,
-        Some(tab.id) == active,
+        selected,
         false,
         browser.tab_look(tab.id, Axis::Across),
-        Skin::card(14., palette),
+        Skin::tile(sizes::FAVORITE_RADIUS.into(), palette),
         palette,
         cx,
     )
-    .h(px(FAVORITE_ROW))
+    .h(sizes::FAVORITE_HEIGHT)
     .flex_1()
     .min_w_0()
     .justify_center()
-    .rounded(px(14.))
-    .bg(rgb(palette.surface))
-    .shadow(palette.tab_lift())
+    .when(selected, |tile| tile.shadow(shadow(tokens.row_edge)))
     .child(tab_icon(tab, browser, 22., palette.ink, palette, false))
 }
 
+/// A tab as a row of the sidebar. A tab of a group is a row further in (`kid`).
 fn row(
     slot: &VisualTab,
     browser: &BrowserWindow,
     show_ring: bool,
+    kid: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let tab = &slot.tab;
     let selected = slot.selected;
     let group = tab_hover(tab.id);
+    let tokens = Tokens::of(palette.dark);
     let row = tab_control(
         tab,
         selected,
         slot.closing,
         browser.tab_look(tab.id, Axis::Down),
-        Skin::card(10., palette),
+        Skin::card(sizes::ROW_RADIUS.into(), palette),
         palette,
         cx,
     )
     .group(group.clone())
-    .h(px(34.))
+    .h(sizes::ROW_HEIGHT)
     .flex_none()
-    .when(selected, |row| row.shadow(palette.tab_lift()))
-    .pl(px(ICON_INSET))
-    .pr(px(4.))
-    .gap(px(8.))
+    .when(selected, |row| row.shadow(shadow(tokens.row_edge)))
+    .pl(sizes::ROW_INSET + if kid { sizes::KID_INDENT } else { px(0.) })
+    .pr(sizes::CLOSE_ROOM)
+    .gap(px(10.))
     .child(tab_icon(
         tab,
         browser,
@@ -141,10 +129,10 @@ fn row(
     })
     .child(tab_title(tab, selected, palette).flex_1().min_w_0())
     .when(!slot.closing, |row| {
-        row.child(tab_close(tab.id, selected, group, palette, cx))
+        row.child(row_close(tab.id, group, palette, cx))
     });
     div()
-        .h(px(34. * slot.extent))
+        .h(sizes::ROW_HEIGHT * slot.extent)
         .flex_none()
         .when(slot.extent < 1., |clip| {
             clip.overflow_hidden().opacity(slot.extent)
@@ -168,7 +156,10 @@ fn tab_icon(
     let favicon = browser.favicon(tab);
     let round_icon = loading && favicon.is_some();
     let glyph = match favicon {
-        Some(image) => gpui::img(image).size(px(size)).into_any_element(),
+        Some(image) => gpui::img(image)
+            .size(px(size))
+            .rounded(px((size * 0.25).round()))
+            .into_any_element(),
         None if loading => turning("spinner", size, accent, Duration::from_millis(900)),
         None => site_icon(&tab.address, size, color, palette.dark),
     };
@@ -242,8 +233,8 @@ fn tab_hover(id: TabId) -> SharedString {
 fn tab_title(tab: &Tab, selected: bool, palette: Palette) -> Div {
     div()
         .truncate()
-        .text_size(px(13.))
-        .line_height(px(18.))
+        .text_size(px(14.))
+        .line_height(px(20.))
         .text_color(rgb(palette.ink))
         .font_weight(if selected {
             FontWeight::SEMIBOLD
@@ -253,19 +244,29 @@ fn tab_title(tab: &Tab, selected: bool, palette: Palette) -> Div {
         .child(SharedString::from(tab.label().to_owned()))
 }
 
-fn tab_close(
+/// The × at the end of a row, which is there while the pointer is over the row.
+fn row_close(
     id: TabId,
-    selected: bool,
     group: SharedString,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    close_button(palette)
-        .when(!selected, |button| {
-            button
-                .opacity(0.)
-                .group_hover(group, |style| style.opacity(1.))
-        })
+    let fills = Fills::of(palette.dark);
+    div()
+        .id(("row-close", id.value()))
+        .absolute()
+        .right(px(6.))
+        .top(px(6.))
+        .size(sizes::CLOSE)
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(sizes::CLOSE_RADIUS)
+        .cursor_pointer()
+        .opacity(0.)
+        .group_hover(group, |style| style.opacity(1.))
+        .hover(move |style| style.bg(fills.ghost_cool))
+        .child(icon("tab-close", 13., palette.icon))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |view, _, window, cx| {
             cx.stop_propagation();
@@ -274,22 +275,37 @@ fn tab_close(
 }
 
 /// How a tab is drawn as a control: the radii of its corners (top left, top right, bottom right,
-/// bottom left), what fills it while it is in front, and the wash under the pointer, if it has one.
+/// bottom left), what fills it while it is in front, what fills it otherwise, and the wash under the
+/// pointer, if it has one.
 #[derive(Clone, Copy)]
 pub(super) struct Skin {
     pub radii: [f32; 4],
     pub front: u32,
-    pub hover: Option<u32>,
+    pub rest: Option<gpui::Rgba>,
+    pub hover: Option<gpui::Rgba>,
 }
 
 impl Skin {
-    /// A row or a tile of the sidebar: round on every side, the surface when it is in front, a wash
-    /// under the pointer.
+    /// A row of the sidebar, on the window's frame: round on every side, the surface when it is in
+    /// front, a wash of white under the pointer.
     pub(super) fn card(radius: f32, palette: Palette) -> Self {
         Self {
             radii: [radius; 4],
             front: palette.surface,
-            hover: Some(palette.wash),
+            rest: None,
+            hover: Some(design_tokens::Fills::of(palette.dark).tab_wash),
+        }
+    }
+
+    /// A favourite of the sidebar: a tile that is a little white at rest and whiter under the
+    /// pointer, the surface when it is in front.
+    pub(super) fn tile(radius: f32, palette: Palette) -> Self {
+        let fills = design_tokens::Fills::of(palette.dark);
+        Self {
+            radii: [radius; 4],
+            front: palette.surface,
+            rest: Some(fills.tile),
+            hover: Some(fills.tile_hover),
         }
     }
 
@@ -301,6 +317,7 @@ impl Skin {
         Self {
             radii: [corner, corner, 0., 0.],
             front: palette.surf,
+            rest: None,
             hover: None,
         }
     }
@@ -330,6 +347,7 @@ fn tab_control(
         .rounded_br(bottom_right)
         .rounded_bl(bottom_left)
         .when(selected, |row| row.bg(rgb(skin.front)))
+        .when_some(skin.rest.filter(|_| !selected), |row, fill| row.bg(fill))
         // Tabs picked together are tinted and outlined, the one in front among them.
         .when(look.picked, |row| {
             row.child(picked_mark(selected, skin.radii, accent))
@@ -348,7 +366,7 @@ fn tab_control(
     control
         .cursor_pointer()
         .when_some(skin.hover.filter(|_| !selected), |row, wash| {
-            row.hover(move |style| style.bg(rgb(wash)))
+            row.hover(move |style| style.bg(wash))
         })
         .on_hover(
             cx.listener(move |view, hovered, window, cx| view.hover_tab(id, *hovered, window, cx)),

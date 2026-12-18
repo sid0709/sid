@@ -31,7 +31,7 @@ use gpui::{
 };
 
 use crate::{
-    chrome::{PRIVATE_BADGE_WIDTH, tabs::horizontal_height},
+    chrome::{BarLayout, PRIVATE_BADGE_WIDTH},
     icons::icon,
     lively::Palette,
     toolbar,
@@ -109,7 +109,7 @@ pub(crate) fn placement(
     browser: &BrowserWindow,
     popup: Popup,
     page_right: f32,
-    horizontal: bool,
+    layout: BarLayout,
 ) -> Placement {
     // The proxy's card opens under its chip beside the address, the others under their
     // buttons at the row's end.
@@ -118,10 +118,10 @@ pub(crate) fn placement(
         .flatten();
     let button_size = toolbar::MENU_BUTTON_SIZE;
     let stride = button_size + toolbar::MENU_BUTTON_GAP;
-    let buttons_right = page_right - toolbar::trailing_inset(horizontal);
+    let buttons_right = page_right - layout.inset();
     let profile_slot = if !browser.kind.is_private() {
         stride
-    } else if horizontal {
+    } else if layout.badge_after() {
         PRIVATE_BADGE_WIDTH + toolbar::MENU_BUTTON_GAP
     } else {
         0.
@@ -132,10 +132,10 @@ pub(crate) fn placement(
         Popup::Shields => stride + profile_slot,
         Popup::Profile => stride,
         // Under its own button, wherever the person's choice of buttons put it.
-        Popup::Downloads => toolbar::downloads_offset(browser, horizontal).unwrap_or(0.),
+        Popup::Downloads => toolbar::downloads_offset(browser, layout).unwrap_or(0.),
         _ => 0.,
     };
-    let center_y = toolbar::HEIGHT / 2. + if horizontal { horizontal_height() } else { 0. };
+    let center_y = layout.center();
     let buttons_bottom = center_y + button_size / 2.;
     let center_x = chip.map_or(buttons_right - button_size / 2. - offset, |chip| {
         chip.center().x.to_f64() as f32
@@ -203,11 +203,11 @@ pub(crate) fn overlay(
     popup: Popup,
     page_right: f32,
     height: f32,
-    horizontal: bool,
+    layout: BarLayout,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
-    let placement = placement(browser, popup, page_right, horizontal);
+    let placement = placement(browser, popup, page_right, layout);
     let menu_height = (height - placement.top - 8.).max(20.);
     div()
         .id("toolbar-popup-overlay")
@@ -236,10 +236,10 @@ pub(crate) fn press_outside(
     browser: &BrowserWindow,
     popup: Popup,
     page_right: f32,
-    horizontal: bool,
+    layout: BarLayout,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
-    let placement = placement(browser, popup, page_right, horizontal);
+    let placement = placement(browser, popup, page_right, layout);
     div()
         .id("toolbar-popup-outside")
         .absolute()

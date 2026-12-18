@@ -1,5 +1,5 @@
 use browser_core::NEW_TAB;
-use design_tokens::{Fills, Layer, Tokens, shadow, toolbar as bar};
+use design_tokens::{Fills, Layer, Tokens, rail, shadow, toolbar as bar};
 use gpui::{
     BoxShadow, Context, Div, Focusable as _, FontWeight, SharedString, Stateful, Window, div,
     point, prelude::*, px, rgb, rgba,
@@ -13,11 +13,24 @@ use crate::{
     window::BrowserWindow,
 };
 
+/// Where the address is, which decides how it is drawn.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Look {
+    /// On the plane under the strip of tabs: a field a little darker than the plane, a pill.
+    Strip,
+    /// On the frame, as the window's top row: a wash of white, a pill.
+    Row,
+    /// On the frame, in the sidebar: a wash of white, round at the corners rather than a pill,
+    /// and the site's name only, as the room is small.
+    Rail,
+}
+
 /// The address, as the canvas draws it: a pill 36 px tall on the toolbar, with the site's icon at
 /// its start, the domain and the path, and the star and the link at its end.
 pub(super) fn render(
     browser: &BrowserWindow,
     width: f32,
+    look: Look,
     palette: Palette,
     window: &Window,
     cx: &Context<BrowserWindow>,
@@ -34,7 +47,7 @@ pub(super) fn render(
                 view.show_context(Popup::Address, event.position, window, cx);
             }),
         )
-        .w(px(width))
+        .when(look != Look::Strip, |pill| pill.w(px(width)))
         .h(bar::ADDRESS_HEIGHT)
         .flex_none()
         .flex()
@@ -42,7 +55,10 @@ pub(super) fn render(
         .gap(px(8.))
         .pl(px(6.))
         .pr(px(6.))
-        .rounded_full()
+        .when(look == Look::Rail, |pill| {
+            pill.rounded(rail::ADDRESS_RADIUS)
+        })
+        .when(look != Look::Rail, |pill| pill.rounded_full())
         .text_size(px(14.))
         .line_height(px(20.))
         .when(editing, |pill| {
@@ -61,7 +77,7 @@ pub(super) fn render(
                 },
             ])
         })
-        .when(!editing, |pill| {
+        .when(!editing && look == Look::Strip, |pill| {
             pill.bg(fills.field).hover(move |style| {
                 style.bg(fills.field_hover).shadow(shadow(&[Layer {
                     y: 0.,
@@ -70,6 +86,11 @@ pub(super) fn render(
                     color: tokens.hairline_control,
                 }]))
             })
+        })
+        // On the frame the address is a wash of white, which only gets whiter under the pointer.
+        .when(!editing && look != Look::Strip, |pill| {
+            pill.bg(fills.tab_wash)
+                .hover(move |style| style.bg(fills.field_hover))
         })
         .child(if editing {
             div()
@@ -81,7 +102,7 @@ pub(super) fn render(
                 .child(icon("search", 16., palette.ink))
                 .into_any_element()
         } else {
-            site_button(browser, start, palette, cx).into_any_element()
+            site_button(browser, start, look, palette, cx).into_any_element()
         });
     if editing {
         pill = pill.child(browser.address.clone());
@@ -96,7 +117,7 @@ pub(super) fn render(
                 .items_center()
                 .overflow_hidden()
                 .on_click(cx.listener(|view, _, window, cx| view.focus_address(window, cx)))
-                .children(address_label(browser, palette)),
+                .children(address_label(browser, palette, look != Look::Rail)),
         );
         if !start && width >= 215. {
             let bookmarked = browser
@@ -107,7 +128,7 @@ pub(super) fn render(
                 .when(!browser.kind.is_private(), |pill| {
                     pill.child(
                         round_button("bookmark-page", 28., palette, true)
-                            .rounded_full()
+                            .when(look != Look::Rail, |button| button.rounded_full())
                             .child(icon(
                                 if bookmarked { "star-fill" } else { "star" },
                                 16.,
@@ -122,7 +143,7 @@ pub(super) fn render(
                 })
                 .child(
                     chrome_button("link", 28., palette, true)
-                        .rounded_full()
+                        .when(look != Look::Rail, |button| button.rounded_full())
                         .on_click(cx.listener(|view, _, _, cx| view.copy_address(cx))),
                 );
         }
@@ -135,6 +156,7 @@ pub(super) fn render(
 fn site_button(
     browser: &BrowserWindow,
     start: bool,
+    look: Look,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
@@ -158,12 +180,12 @@ fn site_button(
         }
     };
     round_button("site-info", 28., palette, true)
-        .rounded_full()
+        .when(look != Look::Rail, |button| button.rounded_full())
         .child(glyph)
         .on_click(cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)))
 }
 
-fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
+fn address_label(browser: &BrowserWindow, palette: Palette, with_path: bool) -> Vec<Div> {
     let address = browser
         .tabs
         .active()
@@ -201,7 +223,7 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
                     .to_owned(),
             )),
     ];
-    if let Some(url) = url.filter(|url| url.path() != "/" && url.scheme() != "about") {
+    if let Some(url) = url.filter(|url| with_path && url.path() != "/" && url.scheme() != "about") {
         labels.push(
             div()
                 .flex_1()

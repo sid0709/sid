@@ -119,6 +119,10 @@ pub const LIGHT: Tokens = Tokens {
         layer(1., 2., rgba(BLACK, 0.05)),
         layer(4., 16., rgba(BLACK, 0.05)),
     ],
+    row_edge: &[
+        layer(1., 1., rgba(BLACK, 0.06)),
+        layer(2., 6., rgba(BLACK, 0.08)),
+    ],
     scrim: rgba(INK, 0.22),
 };
 
@@ -198,6 +202,10 @@ pub const DARK: Tokens = Tokens {
         ring(rgba(DARK_INK, 0.075)),
         layer(1., 2., rgba(BLACK, 0.17)),
         layer(4., 16., rgba(BLACK, 0.17)),
+    ],
+    row_edge: &[
+        layer(1., 1., rgba(BLACK, 0.192)),
+        layer(2., 6., rgba(BLACK, 0.236)),
     ],
     scrim: rgba(BLACK, 0.5),
 };

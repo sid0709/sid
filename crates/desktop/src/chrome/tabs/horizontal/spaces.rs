@@ -1,15 +1,13 @@
-//! The start of the strip: the button of the tab actions, and the group of spaces, each a chip with
-//! its glyph in its ink, the space in front showing its name.
+//! The group of spaces in the strip, each a chip with its glyph in its ink, the space in front
+//! showing its name.
 
-use design_tokens::{Fills, Tokens, shadow, strip};
+use design_tokens::{Fills, Tokens, shadow};
 use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
     chrome::{plain, popup::Popup, space_glyph, space_ink, tabs::DraggedTab},
-    hint::hint,
     icons::icon,
     lively::Palette,
-    locale::t,
     window::BrowserWindow,
 };
 
@@ -57,40 +55,6 @@ pub(super) fn width(browser: &BrowserWindow, names: bool) -> f32 {
         .sum();
     let items = browser.workspace_names().count() as f32 + 1.;
     2. * GROUP_PAD + chips + ADD_WIDTH + (items - 1.) * GROUP_GAP
-}
-
-/// The button that opens the search of tabs, as the canvas's "Tab actions".
-pub(super) fn tab_actions(
-    browser: &BrowserWindow,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Stateful<Div> {
-    let fills = Fills::of(palette.dark);
-    let open = browser.popup == Some(Popup::TabSearch);
-    div()
-        .id("tab-actions")
-        .flex_none()
-        .size(strip::ACTIONS_BUTTON)
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(strip::ACTIONS_RADIUS)
-        .cursor_pointer()
-        .bg(if open {
-            fills.actions_open
-        } else {
-            fills.actions
-        })
-        .hover(move |style| style.bg(fills.actions_hover))
-        .child(icon("tab-actions", 16., palette.ink))
-        .when(!open && browser.popup.is_none(), |button| {
-            button.tooltip(hint(
-                t("Search tabs"),
-                browser.viewport.overlay_cell(),
-                palette.dark,
-            ))
-        })
-        .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx)))
 }
 
 /// The spaces as a group of chips: a click on one goes to it, tabs dropped on one move to it, a

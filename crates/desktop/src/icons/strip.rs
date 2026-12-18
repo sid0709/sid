@@ -21,6 +21,33 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<path d="M4 14h6v6M20 10h-6V4M14 10l6.5-6.5M10 14l-6.5 6.5"/>"#,
         ),
     ),
+    // A group of the sidebar, open and shut.
+    (
+        "folder-open",
+        (
+            2.,
+            r#"<path d="M3.5 17.5V7.5a2 2 0 0 1 2-2h3.6l2 2.2h6.4a2 2 0 0 1 2 2v1.3"/><path d="M3.5 17.5l2.4-5.6a2 2 0 0 1 1.8-1.2h12.8l-2.6 6.4a2 2 0 0 1-1.9 1.4z"/>"#,
+        ),
+    ),
+    (
+        "folder-closed",
+        (
+            2.,
+            r#"<path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>"#,
+        ),
+    ),
+    // What plays in the sidebar's card: the two bars and the triangle, filled.
+    (
+        "media-pause",
+        (
+            0.,
+            r#"<g fill="black"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></g>"#,
+        ),
+    ),
+    (
+        "media-play",
+        (0., r#"<path fill="black" d="M8 5.5v13l10.5-6.5z"/>"#),
+    ),
     (
         "space-sun",
         (

@@ -1,4 +1,5 @@
 use super::*;
+use crate::chrome::{BarLayout, RailMode};
 
 impl BrowserWindow {
     pub(in crate::window) fn request_suggestions(
@@ -117,14 +118,19 @@ impl BrowserWindow {
         }
         self.popup = Some(Popup::SearchSuggestions);
         let width = window.viewport_size().width.to_f64() as f32;
-        let top = crate::toolbar::HEIGHT
-            + if self.uses_horizontal_tabs(width) {
-                crate::chrome::tabs::horizontal_height()
-            } else {
-                0.
-            };
-        let body_width = width - self.sidebar.width(width);
-        let left = (body_width - 320.) / 2.;
+        let horizontal = self.uses_horizontal_tabs(width);
+        let layout = BarLayout::of(horizontal, RailMode::of(&self.profile, horizontal));
+        // Under the address: in the sidebar when the address is there, else under the toolbar,
+        // in the middle of the page.
+        let (left, top) = if layout == BarLayout::Side {
+            (
+                f32::from(design_tokens::rail::PAD_LEFT),
+                crate::chrome::tabs::address_end() + 6.,
+            )
+        } else {
+            let body_width = width - self.sidebar.width(width);
+            ((body_width - 320.) / 2., layout.top() + layout.height())
+        };
         self.popup_anchor = Some(point(px(left), px(top - 24.)));
         cx.notify();
     }

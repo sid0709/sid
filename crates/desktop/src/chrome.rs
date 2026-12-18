@@ -15,7 +15,7 @@ use crate::{
 };
 
 pub(crate) const GUTTER: f32 = 8.;
-pub(crate) const TABS_WIDTH: f32 = 248.;
+pub(crate) const TABS_WIDTH: f32 = 260.;
 /// The sidebar with only its icons: a column of tiles, each `COLLAPSED_WIDTH - 2 * RAIL_PAD` wide.
 pub(crate) const COLLAPSED_WIDTH: f32 = 52.;
 /// The room between the sidebar's edge and what is in it, in every state it has.
@@ -197,6 +197,72 @@ impl RailMode {
     }
 }
 
+/// How the toolbar is laid out, which depends on where the tabs are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BarLayout {
+    /// Under the strip of tabs across the top, which has the window's buttons.
+    Strip,
+    /// The window's top row, over a sidebar that is collapsed or over a page with its tabs hidden:
+    /// the window's buttons, the navigation, the address and the buttons, in one row.
+    Row,
+    /// Beside the expanded sidebar, which has the window's buttons, the navigation and the address:
+    /// only the bookmarks and the buttons are left for this row, a little above the page.
+    Side,
+}
+
+impl BarLayout {
+    pub(crate) fn of(horizontal: bool, mode: RailMode) -> Self {
+        if horizontal {
+            Self::Strip
+        } else if mode == RailMode::Expanded {
+            Self::Side
+        } else {
+            Self::Row
+        }
+    }
+
+    /// How far under the top of the window the row starts.
+    pub(crate) fn top(self) -> f32 {
+        match self {
+            Self::Strip => tabs::horizontal_height(),
+            Self::Row => 0.,
+            Self::Side => design_tokens::toolbar::SIDE_TOP.into(),
+        }
+    }
+
+    /// How tall the row is.
+    pub(crate) fn height(self) -> f32 {
+        match self {
+            Self::Strip | Self::Row => design_tokens::toolbar::HEIGHT.into(),
+            Self::Side => design_tokens::toolbar::SIDE_HEIGHT.into(),
+        }
+    }
+
+    /// What the row keeps free after its last button.
+    pub(crate) fn inset(self) -> f32 {
+        match self {
+            Self::Strip => 10.,
+            Self::Row | Self::Side => 8.,
+        }
+    }
+
+    /// Whether the row carries the window's own buttons, where the tabs have none of them to give.
+    pub(crate) fn has_window_buttons(self) -> bool {
+        self == Self::Row
+    }
+
+    /// Whether the badge of a private window stands among the buttons at the row's end, as the
+    /// strip, which has the window's buttons at its start, leaves no room for it there.
+    pub(crate) fn badge_after(self) -> bool {
+        self == Self::Strip
+    }
+
+    /// Where the middle of the row's buttons is, from the top of the window.
+    pub(crate) fn center(self) -> f32 {
+        self.top() + self.height() / 2.
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct RailMotion {
     change: Option<(Instant, f32)>,
@@ -280,6 +346,23 @@ mod tests {
         // A change that does not slide ends one that is under way.
         motion.change(Expanded, Collapsed);
         assert_eq!(motion.width(Collapsed), (COLLAPSED_WIDTH, false));
+    }
+
+    #[test]
+    fn the_toolbar_is_laid_out_by_where_the_tabs_are() {
+        use RailMode::*;
+        assert_eq!(BarLayout::of(true, Hidden), BarLayout::Strip);
+        assert_eq!(BarLayout::of(false, Expanded), BarLayout::Side);
+        assert_eq!(BarLayout::of(false, Collapsed), BarLayout::Row);
+        assert_eq!(BarLayout::of(false, Hidden), BarLayout::Row);
+        // Only the row that is the window's top has the window's buttons in it.
+        assert!(BarLayout::Row.has_window_buttons());
+        assert!(!BarLayout::Side.has_window_buttons() && !BarLayout::Strip.has_window_buttons());
+        // Beside the sidebar the row is small and a little under the top: its buttons are 32 px,
+        // and the page's own top is under it.
+        assert_eq!((BarLayout::Side.top(), BarLayout::Side.height()), (6., 36.));
+        assert_eq!(BarLayout::Side.center(), 24.);
+        assert_eq!(BarLayout::Row.center(), 22.);
     }
 
     #[test]
