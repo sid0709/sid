@@ -7,6 +7,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
     Some(match english {
         // Accessibility.
         "{} (default {})" => "{} (기본값: {})",
+        // History and Bookmarks, a part of a long list at a time.
+        "Show more" => "더 보기",
         // You and the Agent.
         "Beside the page in this window (Ctrl+K)." => "이 창에서 페이지 옆에 표시됩니다(Ctrl+K).",
         "Off: the agent panel, the Full Agent, Lasso, Group Tabs with AI and Ask in the address bar are hidden, and no model is called." => {

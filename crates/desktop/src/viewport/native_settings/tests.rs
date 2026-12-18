@@ -221,6 +221,8 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::About,
         Section::Highlights,
         Section::Collections,
+        Section::History,
+        Section::Bookmarks,
         Section::Gestures,
         Section::Accessibility,
         Section::System,

@@ -69,6 +69,7 @@ use icons::icon;
 pub(crate) mod shared {
     pub(crate) use super::account::device_time;
     pub(crate) use super::downloads::folder_label;
+    pub(crate) use super::history_days::heading as day_heading;
     pub(crate) use super::icons::icon;
     pub(crate) use super::limits::{
         heap_label, megabytes_key, rate_key, rate_label, sleep_key, sleep_label,

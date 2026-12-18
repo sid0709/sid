@@ -29,6 +29,7 @@ mod gestures;
 mod keys;
 mod languages;
 mod lasso;
+mod library;
 mod limits;
 mod memory;
 mod parts;
@@ -91,6 +92,8 @@ pub(crate) enum Section {
     About,
     Highlights,
     Collections,
+    History,
+    Bookmarks,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -143,6 +146,9 @@ impl Section {
             "help" => Some(Self::About),
             "annotations" => Some(Self::Highlights),
             "collections" => Some(Self::Collections),
+            // Clearing it has an address of its own, which clears it straight away.
+            "history" | "history/clear" => Some(Self::History),
+            "bookmarks" => Some(Self::Bookmarks),
             "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
@@ -182,6 +188,8 @@ impl Section {
             Self::About => "help",
             Self::Highlights => "annotations",
             Self::Collections => "collections",
+            Self::History => "history",
+            Self::Bookmarks => "bookmarks",
             Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
@@ -264,6 +272,8 @@ pub(super) fn render(
             Section::About => about::render(snap, &look, cx),
             Section::Highlights => annotations::render(snap, &look, cx),
             Section::Collections => collections::render(snap, &look, cx),
+            Section::History => library::history(snap, &look, cx),
+            Section::Bookmarks => library::bookmarks(snap, &look, cx),
             Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
@@ -291,6 +301,8 @@ pub(super) fn render(
             Section::Lasso => lasso::sheet(snap, &look, cx),
             Section::Highlights => annotations::sheet(snap, &look, cx),
             Section::Collections => collections::sheet(snap, &look, cx),
+            Section::History => library::history_sheet(&look, cx),
+            Section::Bookmarks => library::bookmarks_sheet(snap, &look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };

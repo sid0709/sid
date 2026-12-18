@@ -75,7 +75,7 @@ fn by_day(visits: &[Visit], now: OffsetDateTime) -> Vec<(String, Vec<&Visit>)> {
     days
 }
 
-fn heading(at: Option<u64>, now: OffsetDateTime) -> String {
+pub(crate) fn heading(at: Option<u64>, now: OffsetDateTime) -> String {
     let Some(then) = at
         .and_then(|seconds| i64::try_from(seconds).ok())
         .and_then(|seconds| OffsetDateTime::from_unix_timestamp(seconds).ok())

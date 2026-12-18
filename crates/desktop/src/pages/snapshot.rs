@@ -101,6 +101,14 @@ impl PageSnapshot {
     pub(crate) fn visited_addresses(&self) -> impl Iterator<Item = &str> {
         self.history.iter().map(|visit| visit.address.as_str())
     }
+
+    /// The pages the profile remembers, the latest first: each one's title, address, and when it
+    /// was last visited (seconds since 1970; none for an imported page).
+    pub(crate) fn visits(&self) -> impl Iterator<Item = (&str, &str, Option<u64>)> {
+        self.history
+            .iter()
+            .map(|visit| (visit.title.as_str(), visit.address.as_str(), visit.at))
+    }
 }
 
 pub(super) fn snapshot(
