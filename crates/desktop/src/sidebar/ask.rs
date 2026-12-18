@@ -4,7 +4,7 @@
 
 mod cards;
 
-pub(super) use cards::remembered;
+pub(super) use cards::{card, kind, pill, question, remembered};
 
 use gpui::{AppContext as _, Context, Entity};
 use sid_harness::{

@@ -28,7 +28,7 @@ mod themes;
 use gpui::{BoxShadow, Rgba, point, px};
 
 pub use chrome::{
-    Fills, Hue, Space, Tone, pane, plain_frame, rail, space, strip, surface, toolbar,
+    Fills, Hue, Space, Tone, agent, pane, plain_frame, rail, space, strip, surface, toolbar,
 };
 pub use scale::{AGENT_MARK, AGENT_MARK_ANGLE, focus, motion, radius, switch, text};
 pub use size::{
@@ -129,6 +129,8 @@ pub struct Tokens {
     /// Under what is chosen on the frame: the tab in front among the sidebar's rows, a favourite,
     /// the agent's button when it is open.
     pub row_edge: &'static [Layer],
+    /// Under the agent's field and what stands like it: a soft shadow below a hairline round it.
+    pub shadow_field: &'static [Layer],
     /// Over the window, under a sheet.
     pub scrim: Rgba,
 }

@@ -67,9 +67,8 @@ impl Offer {
                 }
             });
         card(palette, open)
-            .gap(px(8.))
             .child(prose(offer_words(self.answers.len()), palette.ink))
-            .child(div().flex().flex_col().gap(px(10.)).children(rows))
+            .child(div().flex().flex_col().gap(px(12.)).children(rows))
     }
 }
 
@@ -84,9 +83,8 @@ impl Fact {
         cx: &Context<BrowserWindow>,
     ) -> Div {
         let id = self.card;
-        let mut card = card(palette, !self.pressed)
-            .gap(px(8.))
-            .child(prose(self.question.clone(), palette.ink));
+        let mut card =
+            card(palette, !self.pressed).child(question(self.question.clone(), palette.ink));
         if self.pressed {
             return card.when(!self.saved.is_empty(), |card| {
                 card.child(words(saved_words(&self.saved), 12., 15., palette.muted))

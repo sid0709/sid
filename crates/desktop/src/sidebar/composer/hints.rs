@@ -34,20 +34,19 @@ struct Tip {
 
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-        let palette = self.palette;
+        // A pill of ink with the panel's own colour as its text, as the canvas draws its tips.
+        let tokens = design_tokens::Tokens::of(self.palette.dark);
         div()
             .max_w(px(300.))
-            .px(px(8.))
-            .py(px(4.))
-            .rounded(px(6.))
-            .border_1()
-            .border_color(rgb(palette.outline))
-            .bg(rgb(palette.surface))
-            .shadow(palette.tab_lift())
-            .font_family(".SystemUIFont")
-            .text_size(px(11.))
-            .line_height(px(14.))
-            .text_color(rgb(palette.ink))
+            .px(px(10.))
+            .py(px(3.))
+            .rounded(px(12.))
+            .bg(tokens.primary)
+            .font_family(design_tokens::text::FAMILY)
+            .text_size(px(12.))
+            .line_height(px(18.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(tokens.on_primary)
             .child(self.text.clone())
     }
 }

@@ -36,6 +36,21 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>"#,
         ),
     ),
+    // The tools of the agent's panel, beside the clock of the history.
+    (
+        "tab-chat",
+        (
+            2.2,
+            r#"<path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12z"/>"#,
+        ),
+    ),
+    (
+        "tab-runs",
+        (
+            2.2,
+            r#"<path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3h3M4 13a8 8 0 0 0 14.6 4.5M20 20v-3h-3"/>"#,
+        ),
+    ),
     // What plays in the sidebar's card: the two bars and the triangle, filled.
     (
         "media-pause",

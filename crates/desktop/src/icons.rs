@@ -13,7 +13,7 @@ use std::borrow::Cow;
 use gpui::{AssetSource, Result, SharedString, Styled, Svg, px, rgb, svg};
 
 pub(crate) use chrome::embedded;
-pub(crate) use site::site_icon;
+pub(crate) use site::{site_icon, site_tone};
 
 pub(crate) struct Icons;
 

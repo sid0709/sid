@@ -3,6 +3,7 @@
 mod account;
 mod account_google;
 mod account_microsoft;
+mod agent;
 mod aliases;
 mod ask_anywhere;
 mod chrome_along;
@@ -366,7 +367,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| ask_anywhere::word(english))
                 .or_else(|| passkeys::word(english))
                 .or_else(|| chrome_along::word(english))
-                .or_else(|| strip::word(english));
+                .or_else(|| strip::word(english))
+                .or_else(|| agent::word(english));
         }
     })
 }

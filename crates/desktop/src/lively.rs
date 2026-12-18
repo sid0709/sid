@@ -1,4 +1,4 @@
-use gpui::{BoxShadow, Div, FontWeight, Styled, div, point, px, rgb, rgba};
+use gpui::{BoxShadow, FontWeight, point, px, rgba};
 
 /// The colors of the browser's chrome in one theme, as plain `0xRRGGBB` numbers. They are the
 /// values of `design_tokens` (Astryx: cream and ink), blended where the tokens are translucent,
@@ -112,18 +112,6 @@ impl Palette {
         self.outline
     }
 
-    pub fn hover(self) -> u32 {
-        self.wash
-    }
-
-    pub fn pressed(self) -> u32 {
-        if self.dark { 0x3f3c38 } else { 0xe8e7e7 }
-    }
-
-    pub fn hairline(self) -> u32 {
-        self.line
-    }
-
     /// Sid's blue as a wash over a plane.
     pub fn tint(self, strength: f32) -> gpui::Rgba {
         tinted(
@@ -134,18 +122,6 @@ impl Palette {
 
     pub fn faded(self, color: u32, strength: f32) -> gpui::Rgba {
         tinted(color, strength)
-    }
-
-    /// The composer's lift while the pointer or the keys are on it.
-    pub fn raised_lift(self) -> Vec<BoxShadow> {
-        vec![
-            shadow(2., 4., if self.dark { 128 } else { 20 }),
-            shadow(
-                8.,
-                if self.dark { 24. } else { 22. },
-                if self.dark { 115 } else { 26 },
-            ),
-        ]
     }
 
     /// A filled button's own shadow, in its color.
@@ -181,13 +157,5 @@ impl Palette {
             shadow(1., 2., if self.dark { 128 } else { 15 }),
             shadow(2., 8., if self.dark { 89 } else { 18 }),
         ]
-    }
-
-    pub fn card(self) -> Div {
-        div()
-            .bg(rgb(self.surface))
-            .border_1()
-            .border_color(rgb(self.line))
-            .rounded(design_tokens::radius::CARD)
     }
 }

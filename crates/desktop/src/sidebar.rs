@@ -43,6 +43,15 @@ pub(crate) use glance::{Glance, Pulse};
 const IDLE: &str = "Ask Sid to do something on this page";
 const BUSY: &str = "Tell Sid something while it works";
 
+/// The room the panel takes when it is open: the canvas's card, 400 px wide while the window has
+/// room for it, and the room its box keeps round it on both sides.
+fn box_width(window_width: f32) -> f32 {
+    (window_width - 320.)
+        .clamp(296., f32::from(design_tokens::agent::WIDTH))
+        .min(window_width * 0.65)
+        + 2. * f32::from(design_tokens::agent::ROOM)
+}
+
 /// A task as a place for one line shows it: its first, with a mark that there is more.
 fn first_line(task: &str) -> String {
     match task.split_once('\n') {
@@ -237,10 +246,9 @@ impl Sidebar {
         self.expanded_width(window_width) * self.motion().0
     }
 
+    /// The room the panel takes when it is open, in a window `window_width` wide.
     pub(crate) fn expanded_width(&self, window_width: f32) -> f32 {
-        (window_width - 320.)
-            .clamp(296., 388.)
-            .min(window_width * 0.65)
+        box_width(window_width)
     }
 
     pub(crate) fn motion(&self) -> (f32, bool) {

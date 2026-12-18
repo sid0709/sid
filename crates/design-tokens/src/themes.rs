@@ -123,6 +123,7 @@ pub const LIGHT: Tokens = Tokens {
         layer(1., 1., rgba(BLACK, 0.06)),
         layer(2., 6., rgba(BLACK, 0.08)),
     ],
+    shadow_field: &[layer(2., 8., rgba(BLACK, 0.06))],
     scrim: rgba(INK, 0.22),
 };
 
@@ -207,5 +208,6 @@ pub const DARK: Tokens = Tokens {
         layer(1., 1., rgba(BLACK, 0.192)),
         layer(2., 6., rgba(BLACK, 0.236)),
     ],
+    shadow_field: &[layer(2., 8., rgba(BLACK, 0.192))],
     scrim: rgba(BLACK, 0.5),
 };

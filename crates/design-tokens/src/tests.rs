@@ -415,3 +415,29 @@ fn a_group_ink_reads_on_its_tray_in_both_themes() {
         }
     }
 }
+
+#[test]
+fn the_agents_panel_has_the_canvas_measures() {
+    use crate::agent;
+    // A 400 px card, 52 under its mark and 40 for the row of its tools.
+    assert_eq!(f32::from(agent::WIDTH), 400.);
+    assert_eq!(f32::from(agent::HEADER_HEIGHT), 52.);
+    assert_eq!(f32::from(agent::TABS_HEIGHT), 40.);
+    // The header holds the mark, the two lines of words and up to five buttons of 32.
+    let header = f32::from(agent::HEADER_PAD_LEFT)
+        + f32::from(agent::MARK)
+        + f32::from(agent::HEADER_GAP)
+        + 5. * f32::from(agent::BUTTON)
+        + f32::from(agent::HEADER_PAD_RIGHT);
+    assert!(f32::from(agent::WIDTH) - header >= 150., "{header}");
+    // The room round the card is the window's margin, which the page's own is the same as.
+    assert_eq!(f32::from(agent::ROOM), 8.);
+    // The field's shadow is the canvas's `0 2px 8px black .06`, and the dark theme's own.
+    assert_eq!(LIGHT.shadow_field.len(), 1);
+    assert_eq!(
+        (LIGHT.shadow_field[0].y, LIGHT.shadow_field[0].blur),
+        (2., 8.)
+    );
+    assert_eq!(LIGHT.shadow_field[0].color.a, 0.06);
+    assert_eq!(DARK.shadow_field[0].color.a, 0.192);
+}

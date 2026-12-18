@@ -122,14 +122,13 @@ impl BrowserWindow {
             window.request_animation_frame();
         }
         let page_width = width - sidebar_width - rail_width;
+        // The strip of tabs and the toolbar run over the agent's panel as well as the page, as the
+        // canvas draws them: the panel stands under them, beside the page.
+        let column_width = width - rail_width;
         // With the sidebar collapsed the toolbar is the window's top row, over the sidebar and
         // the page alike, so it is the window's width.
         let toolbar_on_top = mode.toolbar_on_top();
-        let toolbar_right = if toolbar_on_top || self.profile.agent_panel_left {
-            width
-        } else {
-            width - sidebar_width
-        };
+        let toolbar_right = width;
         self.settle_peek(mode, window, cx);
         let flyout = flyout_shown(mode, self.peek.is_open(), self.popup);
         let page_popup = self.popup.filter(|popup| {
@@ -179,6 +178,16 @@ impl BrowserWindow {
             .text_size(px(13.))
             .line_height(px(17.))
             .font_family(design_tokens::text::FAMILY);
+        let panels = (
+            (sidebar_width > 0. && self.profile.agent_panel_left).then(|| {
+                self.sidebar
+                    .render(self, sidebar_width, sidebar_expanded, true, window, cx)
+            }),
+            (sidebar_width > 0. && !self.profile.agent_panel_left).then(|| {
+                self.sidebar
+                    .render(self, sidebar_width, sidebar_expanded, false, window, cx)
+            }),
+        );
         let root = if toolbar_on_top {
             root.flex_col()
                 .child(toolbar::render(
@@ -190,67 +199,31 @@ impl BrowserWindow {
                         .min_h_0()
                         .flex()
                         .child(tabs::collapsed(self, palette, cx))
-                        .when(
-                            sidebar_width > 0. && self.profile.agent_panel_left,
-                            |body| {
-                                body.child(self.sidebar.render(
-                                    self,
-                                    sidebar_width,
-                                    sidebar_expanded,
-                                    true,
-                                    window,
-                                    cx,
-                                ))
-                            },
-                        )
                         .child(self.page_column(
-                            page_width, layout, false, rail_width, palette, window, cx,
-                        ))
-                        .when(
-                            sidebar_width > 0. && !self.profile.agent_panel_left,
-                            |body| {
-                                body.child(self.sidebar.render(
-                                    self,
-                                    sidebar_width,
-                                    sidebar_expanded,
-                                    false,
-                                    window,
-                                    cx,
-                                ))
-                            },
-                        ),
+                            (column_width, page_width),
+                            layout,
+                            false,
+                            rail_width,
+                            panels,
+                            palette,
+                            window,
+                            cx,
+                        )),
                 )
         } else {
             root.when(rail_width > 0., |root| {
                 root.child(tabs::vertical(self, rail_width, palette, window, cx))
             })
-            .when(
-                sidebar_width > 0. && self.profile.agent_panel_left,
-                |root| {
-                    root.child(self.sidebar.render(
-                        self,
-                        sidebar_width,
-                        sidebar_expanded,
-                        true,
-                        window,
-                        cx,
-                    ))
-                },
-            )
-            .child(self.page_column(page_width, layout, true, rail_width, palette, window, cx))
-            .when(
-                sidebar_width > 0. && !self.profile.agent_panel_left,
-                |root| {
-                    root.child(self.sidebar.render(
-                        self,
-                        sidebar_width,
-                        sidebar_expanded,
-                        false,
-                        window,
-                        cx,
-                    ))
-                },
-            )
+            .child(self.page_column(
+                (column_width, page_width),
+                layout,
+                true,
+                rail_width,
+                panels,
+                palette,
+                window,
+                cx,
+            ))
         };
         root.when_some(preview, |root, preview| {
             root.child(gpui::deferred(preview).with_priority(2))
@@ -318,20 +291,47 @@ impl BrowserWindow {
         })
     }
 
-    /// What is beside the sidebar: the strip of tabs across the top when the tabs are there, the
-    /// toolbar unless it runs over the sidebar, the bars, and the page.
+    /// What is beside the sidebar of tabs: the strip of tabs across the top when the tabs are
+    /// there, the toolbar unless it runs over the sidebar, the bars, and under them the page with
+    /// the agent's panel at its side. `widths` are the column's, which the strip and the toolbar
+    /// run across, and the page's.
     #[allow(clippy::too_many_arguments)]
     fn page_column(
         &mut self,
-        page_width: f32,
+        (column_width, page_width): (f32, f32),
         layout: BarLayout,
         toolbar_here: bool,
         rail_width: f32,
+        (panel_left, panel_right): (Option<Div>, Option<Div>),
         palette: crate::lively::Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
         let strip = layout == BarLayout::Strip;
+        // The canvas leaves 2 px between the toolbar and the page, and 4 under the small row
+        // beside the sidebar. The agent's panel stands as high as the page does.
+        let top = match layout {
+            BarLayout::Strip => 2.,
+            BarLayout::Side => 4.,
+            BarLayout::Row => 0.,
+        };
+        // The box of the agent's panel reaches past its card by the room round it, as high as the
+        // page begins less that room, and as low as the page ends.
+        let has_right = panel_right.is_some();
+        let box_top = px(top) - design_tokens::agent::ROOM;
+        let box_bottom = px(GUTTER) - design_tokens::agent::ROOM;
+        // The page stands on the sidebar's edge when the sidebar is expanded, a hair from a
+        // collapsed one, and a gutter from the window's edge when it has none. The room round the
+        // panel's card is the gap between the card and the page.
+        let left = if panel_left.is_some() {
+            0.
+        } else {
+            match layout {
+                BarLayout::Side => 0.,
+                _ if rail_width > 0. => 4.,
+                _ => GUTTER,
+            }
+        };
         // Under the strip of tabs, the toolbar, the bars and the page are on the surface the active
         // tab flares into: the window's frame, mixed toward white.
         let surface = div()
@@ -343,7 +343,13 @@ impl BrowserWindow {
             .when(strip, |plane| plane.bg(rgb(palette.surf)))
             .when(toolbar_here, |column| {
                 column.child(toolbar::render(
-                    self, page_width, layout, rail_width, palette, window, cx,
+                    self,
+                    column_width,
+                    layout,
+                    rail_width,
+                    palette,
+                    window,
+                    cx,
                 ))
             })
             // Beside the sidebar the bookmarks are in the toolbar's row, with the buttons.
@@ -363,29 +369,26 @@ impl BrowserWindow {
             .children(self.received_tab_bar(palette, cx))
             .child(
                 div()
-                    .relative()
-                    // The page stands on the sidebar's edge when the sidebar is expanded, a hair
-                    // from a collapsed one, and a gutter from the window's edge when it has none.
-                    .ml(px(match layout {
-                        BarLayout::Side => 0.,
-                        _ if rail_width > 0. => 4.,
-                        _ => GUTTER,
-                    }))
-                    .mr(px(GUTTER))
-                    .mb(px(GUTTER))
-                    // The canvas leaves 2 px between the toolbar and the page, and 4 under the
-                    // small row beside the sidebar.
-                    .mt(px(match layout {
-                        BarLayout::Strip => 2.,
-                        BarLayout::Side => 4.,
-                        BarLayout::Row => 0.,
-                    }))
                     .flex_1()
                     .min_h_0()
                     .flex()
-                    .flex_col()
-                    .child(self.viewport.render(self, page_width, palette, window, cx))
-                    .children(self.link_preview_modal(palette, cx)),
+                    .children(panel_left.map(|panel| panel.mt(box_top).mb(box_bottom)))
+                    .child(
+                        div()
+                            .relative()
+                            .ml(px(left))
+                            .mr(px(if has_right { 0. } else { GUTTER }))
+                            .mb(px(GUTTER))
+                            .mt(px(top))
+                            .flex_1()
+                            .min_w_0()
+                            .min_h_0()
+                            .flex()
+                            .flex_col()
+                            .child(self.viewport.render(self, page_width, palette, window, cx))
+                            .children(self.link_preview_modal(palette, cx)),
+                    )
+                    .children(panel_right.map(|panel| panel.mt(box_top).mb(box_bottom))),
             );
         div()
             .flex_1()
@@ -394,7 +397,7 @@ impl BrowserWindow {
             .flex()
             .flex_col()
             .when(strip, |column| {
-                column.child(tabs::horizontal(self, page_width, palette, window, cx))
+                column.child(tabs::horizontal(self, column_width, palette, window, cx))
             })
             .child(surface)
     }

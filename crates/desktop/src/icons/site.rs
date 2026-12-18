@@ -52,19 +52,33 @@ pub(crate) fn site_icon(address: &str, size: f32, ink: u32, dark: bool) -> AnyEl
     }
 }
 
-/// The first letter of a site's name on a tile whose color the name decides, for a site whose own
-/// icon is not here (yet): the same site is always the same color.
-fn host_tile(host: &str, size: f32, dark: bool) -> AnyElement {
+/// The first letter of a site's name and the tone its name decides, for a tile: the same site is
+/// always the same color.
+pub(crate) fn site_tone(address: &str, dark: bool) -> (char, design_tokens::Tone) {
+    let host = Url::parse(address)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .unwrap_or_else(|| address.to_owned());
+    tone_of(host.trim_start_matches("www."), dark)
+}
+
+fn tone_of(host: &str, dark: bool) -> (char, design_tokens::Tone) {
     use design_tokens::Hue::{Blue, Cyan, Green, Pink, Purple, Red, Yellow};
     const HUES: [design_tokens::Hue; 7] = [Blue, Red, Yellow, Green, Pink, Purple, Cyan];
     let hash = host.bytes().fold(7_u32, |hash, byte| {
         hash.wrapping_mul(31).wrapping_add(u32::from(byte))
     });
-    let tone = HUES[hash as usize % HUES.len()].tone(dark);
     let letter = host
         .chars()
         .next()
         .map_or('?', |first| first.to_ascii_uppercase());
+    (letter, HUES[hash as usize % HUES.len()].tone(dark))
+}
+
+/// The first letter of a site's name on a tile whose color the name decides, for a site whose own
+/// icon is not here (yet).
+fn host_tile(host: &str, size: f32, dark: bool) -> AnyElement {
+    let (letter, tone) = tone_of(host, dark);
     div()
         .size(px(size))
         .flex_none()

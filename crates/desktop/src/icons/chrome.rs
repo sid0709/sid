@@ -60,20 +60,6 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
         ),
     ),
     (
-        "popover-tip-down",
-        (
-            0.,
-            r#"<path fill="black" d="M0 12.5C5 12.5 7.5 23 12 23S19 12.5 24 12.5V9H0Z"/>"#,
-        ),
-    ),
-    (
-        "popover-tip-down-outline",
-        (
-            1.,
-            r#"<path d="M.5 12.5C5 12.5 7.5 23 12 23S19 12.5 23.5 12.5"/>"#,
-        ),
-    ),
-    (
         "pencil",
         (
             1.8,

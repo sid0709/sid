@@ -6,7 +6,8 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{App, ClipboardItem, Context, Div, Stateful, div, prelude::*, px, rgb};
+use design_tokens::Tokens;
+use gpui::{App, ClipboardItem, Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
     icons::icon,
@@ -119,20 +120,23 @@ pub(super) fn copy_button(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    let color = if copied { ACCENT } else { palette.muted };
+    let tokens = Tokens::of(palette.dark);
+    let color = if copied { ACCENT } else { palette.subtle };
     div()
         .id(("sid-copy", index))
         .flex()
         .flex_none()
         .items_center()
         .gap(px(4.))
-        .px(px(6.))
-        .py(px(2.))
-        .rounded(px(6.))
-        .text_size(px(11.5))
+        .h(px(24.))
+        .px(px(8.))
+        .rounded(px(8.))
+        .text_size(px(12.))
+        .line_height(px(16.))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(color))
         .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.wash)))
+        .hover(move |style| style.bg(tokens.hover_ghost))
         .child(icon(if copied { "check" } else { "copy" }, 12., color))
         .child(if copied { t("Copied") } else { t("Copy") })
         .on_click(cx.listener(move |browser, _, _, cx| {
@@ -158,9 +162,9 @@ pub(super) fn copy_chat_button(
         .items_center()
         .justify_center()
         .size(px(24.))
-        .rounded(px(6.))
+        .rounded(px(8.))
         .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.canvas)))
+        .hover(move |style| style.bg(Tokens::of(palette.dark).hover_ghost))
         .child(icon(if copied { "check" } else { "copy" }, 13., color))
         .on_click(cx.listener(move |browser, _, _, cx| {
             // The row under the mark opens the chat: this press is not for it.
