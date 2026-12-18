@@ -15,8 +15,9 @@ use super::groups::estimate;
 
 /// A chip that is not in front: its glyph with 6 px each side, never narrower than this.
 const CHIP_MIN: f32 = 30.;
-/// The chip in front without its name: the glyph with 8 px each side.
-const FRONT_BARE: f32 = 8. + 16. + 8.;
+/// The chip in front without its name: the glyph with 6 px each side, which is not as wide as
+/// the least a chip is.
+const FRONT_BARE: f32 = CHIP_MIN;
 /// A chip's height, and the width of the button that adds a space.
 const CHIP_HEIGHT: f32 = 28.;
 const ADD_WIDTH: f32 = 26.;
@@ -30,8 +31,9 @@ const FRONT_PAD: f32 = 8. + 16. + 6. + 10.;
 const NAME_CUSHION: f32 = 4.;
 /// A name shown on the chip in front is cut at this width.
 const NAME_MAX: f32 = 120.;
-/// The window must be this wide for the front chip to show its name.
-const NAMES_FROM: f32 = 760.;
+/// The window must be wider than the canvas's 1,320 px for the front chip to show its name: at
+/// 1,320 and under the canvas draws every chip as its glyph alone.
+const NAMES_FROM: f32 = 1321.;
 
 pub(super) fn shows_names(width: f32) -> bool {
     width >= NAMES_FROM
@@ -128,10 +130,12 @@ fn chip(
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .when(front, |chip| {
-            chip.bg(tokens.card)
-                .shadow(shadow(tokens.chosen_edge))
-                .pl(px(8.))
-                .pr(px(if names { 10. } else { 8. }))
+            let chip = chip.bg(tokens.card).shadow(shadow(tokens.chosen_edge));
+            if names {
+                chip.pl(px(8.)).pr(px(10.))
+            } else {
+                chip.px(px(6.))
+            }
         })
         .when(!front, |chip| {
             chip.px(px(6.))
@@ -144,7 +148,8 @@ fn chip(
                 div()
                     .max_w(px(NAME_MAX))
                     .truncate()
-                    .text_color(rgb(ink))
+                    // The glyph has the space's ink, the name the plain one, as the canvas has it.
+                    .text_color(tokens.ink)
                     .child(SharedString::from(name.to_owned())),
             )
         })

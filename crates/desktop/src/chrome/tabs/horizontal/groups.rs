@@ -25,16 +25,21 @@ pub(super) struct Label {
     pub width: f32,
 }
 
-/// What the strip shows, in order.
+/// What the tabs' scroll area shows, in order.
 pub(super) enum Item<'a> {
     Group(Label),
     Tab(&'a VisualTab),
-    /// A line between the pinned tabs and the others.
-    Divider,
+    /// The group's end: the canvas pads a group by 2 px on each side.
+    Tail,
 }
 
-/// A label's margins: 6 px before it and 4 px after.
-const LABEL_MARGIN: f32 = 10.;
+/// What a label takes besides itself, as the canvas has it: before it the group's 2 px, then 6 px
+/// of margin, and after it 4 px of margin and the 2 px between the parts of the group.
+const LABEL_MARGIN: f32 = 2. + 6. + 4. + 2.;
+/// What lies before a label, which the line under the group starts 2 px short of.
+const LABEL_LEAD: f32 = 2. + 6.;
+/// What the end of a group takes.
+pub(super) const TAIL_ROOM: f32 = 2.;
 /// What a divider takes: its line and 4 px each side.
 pub(super) const DIVIDER_ROOM: f32 = 9.;
 
@@ -42,7 +47,7 @@ impl<'a> Item<'a> {
     pub(super) fn tab(&self) -> Option<&'a VisualTab> {
         match self {
             Item::Tab(slot) => Some(slot),
-            Item::Group(_) | Item::Divider => None,
+            Item::Group(_) | Item::Tail => None,
         }
     }
 
@@ -50,21 +55,16 @@ impl<'a> Item<'a> {
     pub(super) fn room(&self) -> f32 {
         match self {
             Item::Group(label) => label.width + LABEL_MARGIN,
-            Item::Divider => DIVIDER_ROOM,
+            Item::Tail => TAIL_ROOM,
             Item::Tab(_) => 0.,
         }
     }
 }
 
-/// The pinned tabs, then the others, each run of a group behind its label. A collapsed group shows
-/// only its label, and the tab in front when that is one of its tabs.
-pub(super) fn layout<'a>(
-    pinned: &[&'a VisualTab],
-    pages: &[&'a VisualTab],
-    tabs: &Tabs,
-) -> Vec<Item<'a>> {
-    let mut items: Vec<Item<'a>> = pinned.iter().map(|slot| Item::Tab(slot)).collect();
-    items.extend((!pinned.is_empty() && !pages.is_empty()).then_some(Item::Divider));
+/// The tabs that are not pinned, each run of a group behind its label and before its end. A
+/// collapsed group shows only its label, and the tab in front when that is one of its tabs.
+pub(super) fn layout<'a>(pages: &[&'a VisualTab], tabs: &Tabs) -> Vec<Item<'a>> {
+    let mut items: Vec<Item<'a>> = Vec::new();
     let mut index = 0;
     while index < pages.len() {
         let slot = pages[index];
@@ -92,6 +92,7 @@ pub(super) fn layout<'a>(
                 .filter(|member| !collapsed || member.selected)
                 .map(|member| Item::Tab(member)),
         );
+        items.push(Item::Tail);
         index += run.len();
     }
     items
@@ -170,13 +171,13 @@ pub(super) fn render(label: &Label, dark: bool, cx: &Context<BrowserWindow>) -> 
         .flex_none()
         .h_full()
         .w(px(label.width + LABEL_MARGIN))
-        .pl(px(6.))
+        .pl(px(LABEL_LEAD))
         .flex()
         .items_center()
         .child(
             div()
                 .absolute()
-                .left(px(4.))
+                .left(px(LABEL_LEAD - 2.))
                 .right(px(0.))
                 .bottom(px(0.))
                 .h(strip::GROUP_LINE)
@@ -212,11 +213,11 @@ mod tests {
                 .map(|item| match item {
                     Item::Group(label) => format!("[{} {}]", label.name, label.count),
                     Item::Tab(slot) => slot.tab.id.value().to_string(),
-                    Item::Divider => "|".to_owned(),
+                    Item::Tail => "]".to_owned(),
                 })
                 .collect()
         };
-        let items = layout(&[], &pages, &tabs);
+        let items = layout(&pages, &tabs);
         let ids = |ids: &[TabId]| {
             ids.iter()
                 .map(|id| id.value().to_string())
@@ -224,16 +225,37 @@ mod tests {
         };
         let mut expected = ids(&[alone]);
         expected.push("[Trip 2]".into());
-        expected.extend(ids(&[first, second, front]));
+        expected.extend(ids(&[first, second]));
+        expected.push("]".into());
+        expected.extend(ids(&[front]));
         assert_eq!(shape(&items), expected);
         // Collapsed, the group is its label alone (the tab in front, `front`, is not in it).
         tabs.toggle_group("Trip");
-        let items = layout(&[], &pages, &tabs);
+        let items = layout(&pages, &tabs);
         let mut expected = ids(&[alone]);
         expected.push("[Trip 2]".into());
+        expected.push("]".into());
         expected.extend(ids(&[front]));
         assert_eq!(shape(&items), expected);
         assert!(items.iter().map(Item::room).sum::<f32>() > 0.);
+    }
+
+    /// A group is padded as the canvas pads it: 2 px each side of the group, a label with 6 px
+    /// before it and 4 after, and 2 px between the label and the tabs.
+    #[test]
+    fn a_group_takes_the_room_the_canvas_gives_it() {
+        let first = Tabs::default().open("https://a.example/".into());
+        let label = Label {
+            name: "Optics".into(),
+            color: GroupColor::Green,
+            collapsed: false,
+            count: 2,
+            first,
+            width: 76.6,
+        };
+        assert_eq!(Item::Group(label).room(), 76.6 + 14.);
+        assert_eq!(Item::Tail.room(), 2.);
+        assert_eq!(LABEL_LEAD, 8.);
     }
 
     #[test]

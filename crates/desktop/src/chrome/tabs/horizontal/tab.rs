@@ -3,11 +3,11 @@
 //! at each foot; under the pointer a wash lies inside it and its × shows; between two tabs there is
 //! a short tick.
 
-use browser_core::GroupColor;
+use browser_core::{GroupColor, Tab, TabId};
 use design_tokens::{Fills, Tokens, strip};
 use gpui::{
-    Context, Div, MouseButton, PathBuilder, Rgba, SharedString, Stateful, canvas, div, point,
-    prelude::*, px, rgb,
+    Context, Div, FontWeight, MouseButton, PathBuilder, Rgba, SharedString, Stateful, canvas, div,
+    point, prelude::*, px, rgb,
 };
 
 use crate::{
@@ -17,9 +17,7 @@ use crate::{
     window::{BrowserWindow, tab_drag::Axis},
 };
 
-use super::super::{
-    Skin, VisualTab, audio_button, hue, tab_control, tab_hover, tab_icon, tab_title,
-};
+use super::super::{Skin, VisualTab, audio_button, hue, tab_control, tab_hover, tab_icon};
 
 /// What a tab leaves for its icon at the start, and for the title at the end, with the × beside it
 /// or not.
@@ -93,6 +91,8 @@ pub(super) struct Place {
     /// A tick on its left edge: it follows a tab that is not in front, and is not the first of
     /// its run.
     pub tick: bool,
+    /// The tab before it, whose being under the pointer takes the tick away too.
+    pub previous: Option<TabId>,
     pub run: Option<Run>,
 }
 
@@ -128,7 +128,7 @@ pub(super) fn render(
     })
     .when(!selected, |row| row.child(wash(hover.clone(), fills)))
     .when(place.tick && !selected, |row| {
-        row.child(tick(hover.clone(), fills))
+        row.child(tick(hover.clone(), place.previous.map(tab_hover), fills))
     })
     .when(selected, |row| {
         let color = rgb(palette.surf);
@@ -140,7 +140,7 @@ pub(super) fn render(
     let parts = Parts {
         glyph: tab_icon(tab, browser, 16., palette.muted, palette, show_ring),
         audio: (tab.audible || tab.muted).then(|| audio_button(tab, palette, cx)),
-        title: fit.title.then(|| tab_title(tab, selected, palette)),
+        title: fit.title.then(|| title(tab, selected, palette)),
     };
     // The × takes room from the title while it shows: always on the tab in front, and under the
     // pointer on the others.
@@ -239,16 +239,38 @@ fn wash(group: SharedString, fills: Fills) -> Div {
 }
 
 /// The short line between two tabs, on the left of the second. It goes while the pointer is over
-/// that tab.
-fn tick(group: SharedString, fills: Fills) -> Div {
+/// either of the two.
+fn tick(group: SharedString, previous: Option<SharedString>, fills: Fills) -> Div {
+    let line = div()
+        .size_full()
+        .bg(fills.tab_tick)
+        .group_hover(group, |style| style.opacity(0.));
     div()
         .absolute()
         .left(px(-2.))
         .top(px(14.))
         .bottom(px(15.))
         .w(px(1.))
-        .bg(fills.tab_tick)
-        .group_hover(group, |style| style.opacity(0.))
+        .when_some(previous, |tick, previous| {
+            tick.group_hover(previous, |style| style.opacity(0.))
+        })
+        .child(line)
+}
+
+/// A tab's name as the canvas sets it: 13 px on 18, 600 on the tab in front and 500 on the others
+/// (the rows of the sidebar are 14 on 20).
+fn title(tab: &Tab, selected: bool, palette: Palette) -> Div {
+    div()
+        .truncate()
+        .text_size(px(13.))
+        .line_height(px(18.))
+        .text_color(rgb(palette.ink))
+        .font_weight(if selected {
+            FontWeight::SEMIBOLD
+        } else {
+            crate::lively::MEDIUM
+        })
+        .child(SharedString::from(tab.label().to_owned()))
 }
 
 /// The bar under a tab that belongs to a group, in the group's color: it joins the next tab's, so
