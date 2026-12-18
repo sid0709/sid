@@ -15,8 +15,11 @@ use crate::{
 pub(crate) enum Look {
     /// On the plane under the strip of tabs: a field a little darker than the plane, a pill.
     Strip,
-    /// On the frame, as the window's top row: a wash of white, a pill.
+    /// On the frame, as the window's top row: a wash of white, a pill, of the width it is given.
     Row,
+    /// On the frame beside the expanded sidebar: the wash of the row's, but filling the room the
+    /// buttons leave, as the strip's does.
+    Side,
 }
 
 /// The address, as the canvas draws it: a pill 36 px tall on the toolbar, with the site's icon at
@@ -40,7 +43,7 @@ pub(super) fn render(
                 view.show_context(Popup::Address, event.position, window, cx);
             }),
         )
-        .when(look != Look::Strip, |pill| pill.w(px(width)))
+        .when(look == Look::Row, |pill| pill.w(px(width)))
         .h(bar::ADDRESS_HEIGHT)
         .flex_none()
         .flex()

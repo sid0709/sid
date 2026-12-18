@@ -130,6 +130,7 @@ pub(crate) fn render(
     };
     let strip = layout == BarLayout::Strip;
     let padding = if strip { 12. } else { 4. };
+    let fills = layout.address_fills();
     let trailing_inset = layout.inset();
     let nav_buttons = 2
         + u8::from(browser.profile.preferences.toolbar.forward)
@@ -149,9 +150,11 @@ pub(crate) fn render(
     let inner = page_width - padding - trailing_inset - 16.;
     let nav = navigation(browser, hidden_tabs, leading, inset, palette, cx);
     let trailing = trailing::render(browser, compact_agent, layout, palette, cx);
-    if strip {
-        // Under the strip the address fills what the buttons leave, as the canvas draws it. The
-        // row is laid out by flex; the width is what the address needs for knowing what fits in it.
+    if fills {
+        // Under the strip the address fills what the buttons leave, as the canvas draws it, and so
+        // it does beside the expanded sidebar: the same gap from the navigation and from the
+        // buttons at the end, whatever the window's width. The row is laid out by flex; the width
+        // is what the address needs for knowing what fits in it.
         let address_width = (page_width
             - padding
             - trailing_inset
@@ -160,7 +163,8 @@ pub(crate) fn render(
             - beside
             - 2. * (NAV_GAP + ADDRESS_MARGIN))
             .max(50.);
-        let address = address::render(browser, address_width, Look::Strip, palette, window, cx);
+        let look = if strip { Look::Strip } else { Look::Side };
+        let address = address::render(browser, address_width, look, palette, window, cx);
         let address = match chip {
             Some(chip) => div()
                 .w_full()

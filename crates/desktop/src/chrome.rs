@@ -227,6 +227,15 @@ impl BarLayout {
         design_tokens::toolbar::HEIGHT.into()
     }
 
+    /// Whether the address takes the room the buttons leave, a few pixels from each of them, or
+    /// stands in the middle of the row with the window's handles to either side. The row that is
+    /// the window's top row is its title bar and keeps the handles; under the strip of tabs and
+    /// beside the expanded sidebar, which have handles of their own, the address fills the row,
+    /// so that no gap beside it grows with the window.
+    pub(crate) fn address_fills(self) -> bool {
+        self != Self::Row
+    }
+
     /// What the row keeps free after its last button.
     pub(crate) fn inset(self) -> f32 {
         match self {
@@ -359,6 +368,15 @@ mod tests {
             (50., 48.)
         );
         assert_eq!(BarLayout::Strip.center(), 74.);
+    }
+
+    #[test]
+    fn the_address_fills_the_row_wherever_the_window_has_handles_elsewhere() {
+        // Under the strip and beside the sidebar it follows the buttons by their own gap; only the
+        // window's top row, which is its title bar, keeps it in the middle.
+        assert!(BarLayout::Strip.address_fills());
+        assert!(BarLayout::Side.address_fills());
+        assert!(!BarLayout::Row.address_fills());
     }
 
     #[test]
