@@ -1,0 +1,216 @@
+//! The tokens are the canvas's: its colours, the rules that make dark from light, text that reads
+//! on what it sits on, and the curve, the face and the shadows as GPUI takes them.
+
+use gpui::{Rgba, px};
+
+use super::*;
+
+/// The colour as `0xRRGGBB`, and its alpha.
+fn parts(color: Rgba) -> (u32, f32) {
+    let channel = |value: f32| (value * 255.).round() as u32;
+    let rgb = (channel(color.r) << 16) | (channel(color.g) << 8) | channel(color.b);
+    (rgb, color.a)
+}
+
+fn opaque(color: Rgba) -> u32 {
+    let (rgb, alpha) = parts(color);
+    assert_eq!(alpha, 1., "{rgb:06X} is not opaque");
+    rgb
+}
+
+/// WCAG's contrast between two opaque colours.
+fn contrast(a: Rgba, b: Rgba) -> f32 {
+    let luminance = |color: Rgba| {
+        let linear = |c: f32| {
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+    };
+    let (x, y) = (luminance(a), luminance(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+#[test]
+fn the_surfaces_text_and_accents_are_the_canvas_colours() {
+    let solid = |t: Tokens| {
+        [
+            t.card,
+            t.panel,
+            t.tile,
+            t.frame,
+            t.frame_plain,
+            t.ink,
+            t.ink_secondary,
+            t.ink_icon,
+            t.ink_tertiary,
+            t.ink_disabled,
+            t.switch_off,
+            t.primary_hover,
+            t.link,
+            t.success,
+            t.success_dot,
+            t.waiting,
+            t.waiting_dot,
+            t.error,
+            t.error_dot,
+            t.memory,
+        ]
+        .map(opaque)
+    };
+    #[rustfmt::skip]
+    let light = [
+        0xFFFFFF, 0xFBF9F5, 0xF3EFE7, 0xF3E8D2, 0xECEAE5,
+        0x15110C, 0x445564, 0x4E606F, 0x6A7785, 0xA4B0BC,
+        0xC3CAD2, 0x2E2820,
+        0x0064E0, 0x0D8626, 0x24BB5E, 0x753F07, 0xE2A400, 0xB42318, 0xE5484D, 0x7952FF,
+    ];
+    #[rustfmt::skip]
+    let dark = [
+        0x272420, 0x2D2A25, 0x36322C, 0x1E1A16, 0x1C1B19,
+        0xF2EDE6, 0xB6BFC8, 0xA6B1BC, 0x8E99A5, 0x6A7480,
+        0x4D525A, 0xFFFFFF,
+        0x7FB2FF, 0x63D182, 0x45D07B, 0xF3CA7C, 0xEEB63F, 0xFF938A, 0xFF7478, 0xAA91FF,
+    ];
+    assert_eq!(solid(LIGHT), light);
+    assert_eq!(solid(DARK), dark);
+    assert_eq!(Tokens::of(false), LIGHT);
+    assert_eq!(Tokens::of(true), DARK);
+    const { assert!(DARK.dark && !LIGHT.dark) };
+}
+
+#[test]
+fn dark_hairlines_and_fills_follow_from_the_light_ones() {
+    let hairlines = |t: Tokens| {
+        [
+            t.hairline_faint,
+            t.hairline,
+            t.hairline_card,
+            t.hairline_control,
+            t.hairline_strong,
+        ]
+    };
+    let alphas = hairlines(LIGHT).map(|line| (line.a * 100.).round() as u32);
+    assert_eq!(alphas, [6, 8, 10, 14, 16]);
+    for (light, dark) in hairlines(LIGHT).into_iter().zip(hairlines(DARK)) {
+        assert_eq!(parts(light).0, 0x053659);
+        assert_eq!(parts(dark).0, 0xE1EBF5);
+        assert!(
+            (dark.a - light.a * 1.15).abs() < 5e-4,
+            "{light:?} → {dark:?}"
+        );
+    }
+    let fills = |t: Tokens| [t.fill_chip, t.fill_hover, t.fill_track];
+    for (light, dark) in fills(LIGHT).into_iter().zip(fills(DARK)) {
+        assert_eq!(parts(light).0, 0x15110C);
+        assert_eq!(parts(dark).0, 0xF2EDE6);
+        assert!(
+            (dark.a - (light.a * 1.3 + 0.01)).abs() < 5e-4,
+            "{light:?} → {dark:?}"
+        );
+    }
+}
+
+#[test]
+fn dark_shadows_are_the_light_ones_made_stronger() {
+    let shadows = |t: Tokens| {
+        [
+            t.shadow_card,
+            t.shadow_soft,
+            t.shadow_chosen,
+            t.shadow_knob,
+            t.shadow_pop,
+            t.shadow_sheet,
+        ]
+    };
+    for (light, dark) in shadows(LIGHT).into_iter().zip(shadows(DARK)) {
+        assert_eq!(light.len(), dark.len());
+        for (l, d) in light.iter().zip(dark) {
+            assert_eq!((l.y, l.blur), (d.y, d.blur));
+            // Black grows 2.2 times and .06, ink 2 times and .06; both are black in dark.
+            let factor = if parts(l.color).0 == 0 { 2.2 } else { 2. };
+            let expected = (l.color.a * factor + 0.06).min(0.72);
+            assert_eq!(parts(d.color).0, 0);
+            assert!((d.color.a - expected).abs() < 5e-4, "{l:?} → {d:?}");
+        }
+    }
+    assert!((DARK.scrim.a - (LIGHT.scrim.a * 2. + 0.06)).abs() < 5e-4);
+}
+
+#[test]
+fn the_primary_is_ink_and_turns_over_in_dark() {
+    for t in [LIGHT, DARK] {
+        assert_eq!(t.primary, t.ink);
+        assert_eq!(t.switch_on, t.ink);
+        assert_eq!(t.on_primary, t.card);
+        assert_eq!(t.switch_knob, t.card);
+    }
+    assert_eq!(opaque(LIGHT.on_primary), 0xFFFFFF);
+    assert_eq!(opaque(DARK.primary), 0xF2EDE6);
+}
+
+#[test]
+fn text_reads_on_the_surfaces_it_sits_on() {
+    for t in [LIGHT, DARK] {
+        for ground in [t.card, t.panel] {
+            for text in [t.ink, t.ink_secondary, t.link] {
+                let ratio = contrast(text, ground);
+                assert!(ratio >= 4.5, "{text:?} on {ground:?}: {ratio:.2}");
+            }
+        }
+        assert!(contrast(t.on_primary, t.primary) >= 4.5);
+        assert!(contrast(t.on_primary, t.primary_hover) >= 4.5);
+    }
+}
+
+#[test]
+fn the_curve_starts_quick_and_settles() {
+    assert!(motion::ease(0.).abs() < 1e-4);
+    assert!((motion::ease(1.) - 1.).abs() < 1e-4);
+    let mut last = 0.;
+    for step in 1..=100 {
+        let value = motion::ease(step as f32 / 100.);
+        assert!(
+            value + 1e-6 >= last && value <= 1. + 1e-6,
+            "{step}: {value}"
+        );
+        last = value;
+    }
+    // Most of the way there in a third of the time.
+    assert!(motion::ease(1. / 3.) > 0.8);
+    assert!(motion::QUICK < motion::CALM && motion::CALM < motion::SLOW);
+}
+
+#[test]
+fn figtree_is_named_only_where_it_is_installed() {
+    let installed = |names: &[&str]| {
+        names
+            .iter()
+            .map(|name| name.to_string())
+            .collect::<Vec<_>>()
+    };
+    let without = installed(&["Helvetica", ".SystemUIFont"]);
+    let with = installed(&["Figtree", "Helvetica"]);
+    assert_eq!(text::family(&without), text::SYSTEM_FAMILY);
+    assert_eq!(text::family(&with), text::FAMILY);
+    assert_eq!(text::medium(text::FAMILY).0, 500.);
+    assert!(text::BODY.size < text::TITLE.size && text::TITLE.size < text::DISPLAY.size);
+}
+
+#[test]
+fn a_shadow_is_drawn_as_its_layers_and_the_switch_fits_its_knob() {
+    let drawn = shadow(LIGHT.shadow_card);
+    assert_eq!(drawn.len(), 2);
+    assert_eq!(drawn[1].offset.y, px(2.));
+    assert_eq!(drawn[1].blur_radius, px(6.));
+    assert_eq!(drawn[0].spread_radius, px(0.));
+    assert_eq!(switch::KNOB + switch::INSET * 2., switch::HEIGHT);
+    assert_eq!(
+        switch::KNOB + switch::INSET * 2. + switch::TRAVEL,
+        switch::WIDTH
+    );
+    assert_eq!(AGENT_MARK[0], AGENT_MARK[4]);
+}

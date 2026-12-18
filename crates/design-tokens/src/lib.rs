@@ -1,0 +1,142 @@
+//! Sid's design tokens: the look of the design canvas (Astryx: cream and ink, Figtree, rounded
+//! rectangles, calm colours), for GPUI views.
+//!
+//! [`LIGHT`] and [`DARK`] hold each theme's colours and shadows; a view takes the one it is drawn
+//! in with [`Tokens::of`]. The corners, motion, focus ring, switch and type are the same in both
+//! themes and live in [`radius`], [`motion`], [`focus`], [`switch`] and [`text`]. Neutral is the
+//! default: the accents are for links, states and the agent.
+//!
+//! ```no_run
+//! use design_tokens::{Tokens, radius, shadow};
+//! use gpui::{div, prelude::*};
+//!
+//! let dark = false;
+//! let t = Tokens::of(dark);
+//! let card = div()
+//!     .bg(t.card)
+//!     .border_1()
+//!     .border_color(t.hairline_card)
+//!     .rounded(radius::CARD)
+//!     .shadow(shadow(t.shadow_soft));
+//! ```
+
+mod scale;
+mod themes;
+
+use gpui::{BoxShadow, Rgba, point, px};
+
+pub use scale::{AGENT_MARK, AGENT_MARK_ANGLE, focus, motion, radius, switch, text};
+pub use themes::{DARK, LIGHT};
+
+/// The colours and shadows of one theme.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tokens {
+    /// Whether these are the dark theme's.
+    pub dark: bool,
+
+    /// A card: a group of rows, a sheet, the chosen item of a list.
+    pub card: Rgba,
+    /// The ground of a page such as Settings, a little warmer than a card.
+    pub panel: Rgba,
+    /// A tile, or a quiet block of colour.
+    pub tile: Rgba,
+    /// The window's frame, tinted warm as the canvas tints a space.
+    pub frame: Rgba,
+    /// The window's frame without a tint.
+    pub frame_plain: Rgba,
+
+    /// Text, and the neutral colour of what is chosen.
+    pub ink: Rgba,
+    pub ink_secondary: Rgba,
+    pub ink_icon: Rgba,
+    /// Tertiary text, and placeholders.
+    pub ink_tertiary: Rgba,
+    pub ink_disabled: Rgba,
+
+    /// Between the rows of a card.
+    pub hairline_faint: Rgba,
+    /// Between two areas, and round a card on a panel.
+    pub hairline: Rgba,
+    pub hairline_card: Rgba,
+    /// Round a field, a menu or a chip.
+    pub hairline_control: Rgba,
+    pub hairline_strong: Rgba,
+
+    /// Ink laid over a surface: a chip, a hover, the track of a segmented control.
+    pub fill_chip: Rgba,
+    pub fill_hover: Rgba,
+    pub fill_track: Rgba,
+
+    /// The primary button: ink, which turns light in dark.
+    pub primary: Rgba,
+    pub primary_hover: Rgba,
+    /// Text and icons on the primary button and on a chosen chip.
+    pub on_primary: Rgba,
+    pub switch_off: Rgba,
+    pub switch_on: Rgba,
+    pub switch_knob: Rgba,
+    /// Selected text.
+    pub selection: Rgba,
+
+    pub link: Rgba,
+    pub link_wash: Rgba,
+    pub success: Rgba,
+    pub success_dot: Rgba,
+    pub success_wash: Rgba,
+    /// What waits on the person.
+    pub waiting: Rgba,
+    pub waiting_dot: Rgba,
+    pub waiting_wash: Rgba,
+    pub error: Rgba,
+    pub error_dot: Rgba,
+    pub error_wash: Rgba,
+    /// The agent's memory.
+    pub memory: Rgba,
+    pub memory_wash: Rgba,
+
+    /// Under a card that stands off the page.
+    pub shadow_card: &'static [Layer],
+    /// Under a card on a panel, as Settings' are.
+    pub shadow_soft: &'static [Layer],
+    /// Under the chosen item of a list.
+    pub shadow_chosen: &'static [Layer],
+    /// Under a switch's knob.
+    pub shadow_knob: &'static [Layer],
+    /// Under a menu or a popover.
+    pub shadow_pop: &'static [Layer],
+    /// Under a sheet over the window.
+    pub shadow_sheet: &'static [Layer],
+    /// Over the window, under a sheet.
+    pub scrim: Rgba,
+}
+
+impl Tokens {
+    /// The tokens of the theme a view is drawn in.
+    pub const fn of(dark: bool) -> Self {
+        if dark { DARK } else { LIGHT }
+    }
+}
+
+/// One layer of a shadow: down by `y`, blurred by `blur`, in `color`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layer {
+    pub y: f32,
+    pub blur: f32,
+    pub color: Rgba,
+}
+
+/// A shadow's layers as GPUI draws them: `div().shadow(shadow(t.shadow_card))`.
+pub fn shadow(layers: &[Layer]) -> Vec<BoxShadow> {
+    layers
+        .iter()
+        .map(|layer| BoxShadow {
+            color: layer.color.into(),
+            offset: point(px(0.), px(layer.y)),
+            blur_radius: px(layer.blur),
+            spread_radius: px(0.),
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;
