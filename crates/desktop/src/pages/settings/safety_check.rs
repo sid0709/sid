@@ -12,7 +12,7 @@ use crate::private_data::RecordKind;
 fn item(title: &'static str, detail: &'static str, good: bool, fix: &str) -> String {
     let control = if good {
         format!(
-            r#"<span style="display:inline-flex;color:#1a7f4b">{}</span>"#,
+            r#"<span style="display:inline-flex;color:var(--sid-success)">{}</span>"#,
             icon("check-circle-fill", 20)
         )
     } else {
