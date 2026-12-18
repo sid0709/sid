@@ -140,3 +140,57 @@ impl RenderOnce for SearchField {
             )
     }
 }
+
+/// A field with its name over it and a hint under it, as a sheet's form lays them out.
+#[derive(IntoElement)]
+pub struct Labeled {
+    ui: Ui,
+    label: SharedString,
+    field: AnyElement,
+    hint: Option<SharedString>,
+}
+
+impl Labeled {
+    pub fn new(ui: Ui, label: impl Into<SharedString>, field: impl IntoElement) -> Self {
+        Self {
+            ui,
+            label: label.into(),
+            field: field.into_any_element(),
+            hint: None,
+        }
+    }
+
+    pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
+        self.hint = Some(hint.into());
+        self
+    }
+}
+
+impl RenderOnce for Labeled {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let Ui { tk, medium } = self.ui;
+        div()
+            .flex()
+            .flex_col()
+            .gap(control::LABEL_GAP)
+            .child(
+                div()
+                    .text_size(text::DETAIL.size)
+                    .line_height(text::DETAIL.line_height)
+                    .font_weight(medium)
+                    .child(self.label),
+            )
+            .child(div().flex().child(self.field))
+            .when_some(self.hint, |labeled, hint| {
+                labeled.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .text_size(text::CAPTION.size)
+                        .line_height(text::CAPTION.line_height)
+                        .text_color(tk.ink_tertiary)
+                        .child(hint),
+                )
+            })
+    }
+}

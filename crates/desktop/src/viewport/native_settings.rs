@@ -18,6 +18,7 @@ mod languages;
 mod limits;
 mod parts;
 mod performance;
+mod search;
 mod shortcuts;
 mod side;
 mod start_page;
@@ -48,6 +49,7 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Section {
     Appearance,
+    Search,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -77,6 +79,7 @@ impl Section {
             "downloads" => Some(Self::Downloads),
             "languages" => Some(Self::Languages),
             "appearance" => Some(Self::Appearance),
+            "search" => Some(Self::Search),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
             "system" => Some(Self::System),
@@ -94,6 +97,7 @@ impl Section {
             Self::Downloads => "downloads",
             Self::Languages => "languages",
             Self::Appearance => "appearance",
+            Self::Search => "search",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
             Self::System => "system",
@@ -151,6 +155,7 @@ pub(super) fn render(
             Section::Downloads => downloads::render(snap, &look, cx),
             Section::Languages => languages::render(snap, &look, cx),
             Section::Appearance => appearance::render(snap, &look, cx),
+            Section::Search => search::render(snap, &look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
             Section::System => system::system(snap, &look, cx),
@@ -160,6 +165,7 @@ pub(super) fn render(
             Section::Languages => languages::sheet(snap, &look, cx),
             Section::StartPage => start_page::sheet(&look, cx),
             Section::Accessibility => accessibility::sheet(&look, cx),
+            Section::Search => search::sheet(snap, &look, cx),
             _ => None,
         };
         (snap.status.clone(), body, sheet)

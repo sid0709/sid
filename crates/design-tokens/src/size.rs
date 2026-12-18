@@ -64,6 +64,8 @@ pub mod control {
     pub const FIELD_PAD_X: Pixels = px(12.);
     pub const ICON_BUTTON: Pixels = px(32.);
     pub const ICON: Pixels = px(15.);
+    /// Between a field's name, the field, and the hint under it.
+    pub const LABEL_GAP: Pixels = px(4.);
     /// What cannot be pressed now, or is turned off, is drawn this faint.
     pub const DISABLED_OPACITY: f32 = 0.45;
 }

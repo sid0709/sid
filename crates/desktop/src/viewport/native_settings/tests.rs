@@ -194,6 +194,7 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::Downloads,
         Section::Languages,
         Section::Appearance,
+        Section::Search,
         Section::Gestures,
         Section::Accessibility,
         Section::System,
