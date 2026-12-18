@@ -1,7 +1,6 @@
-//! Settings > Tor Window in GPUI: opening a Tor window, how Tor is (its connection, its check,
-//! the program on this computer and installing it), what a Tor window does, how to tell that Tor
-//! works, and where Tor comes from; and Settings > Reset Settings. Their rows, words and changes are
-//! the page's (`pages/settings/tor.rs`, `pages/settings/system.rs`).
+//! Settings > Tor Window in GPUI: opening a Tor window, how Tor is (its connection, its check, the
+//! program on this computer and installing it), what a Tor window does, how to tell that Tor works,
+//! and where Tor comes from; and Settings > Reset Settings.
 
 use design_ui::Progress;
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, rgb};

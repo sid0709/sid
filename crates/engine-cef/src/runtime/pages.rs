@@ -152,10 +152,7 @@ impl Engine {
         if self.context.is_none() {
             let context = self.group.acquire()?;
             if let Some(provider) = &self.page_provider {
-                self.internal_pages = Some(InternalPages::new(
-                    provider.clone(),
-                    self.downloads.clone(),
-                )?);
+                self.internal_pages = Some(InternalPages::new(provider.clone())?);
             }
             self.context = Some(context);
         }

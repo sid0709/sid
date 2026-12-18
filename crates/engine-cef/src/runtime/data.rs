@@ -115,19 +115,8 @@ impl Engine {
         self.downloads.finished_path(id)
     }
 
-    /// Returns a regular finished file recorded by this context and requested by the Downloads page.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
-    pub fn download_drag_path(&self, id: u32) -> Option<PathBuf> {
-        let page = self.pages.get(&self.active?)?;
-        if crate::scheme::internal_address(&page.address()) != "sid://settings/downloads/history" {
-            return None;
-        }
-        finished_drag_path(self.download_path(id)?)
-    }
-
     /// A finished download's file, when it is a regular file that may be dragged out of Sid: for
-    /// the list of downloads that Settings draws itself, which has no page of its own to be
-    /// asked from (`download_drag_path`).
+    /// the list of downloads that Settings draws.
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub fn download_drag_file(&self, id: u32) -> Option<PathBuf> {
         finished_drag_path(self.download_path(id)?)
@@ -142,15 +131,6 @@ impl Engine {
     ) -> bool {
         self.download_drag_file(id)
             .is_some_and(|path| crate::host::macos::begin_file_drag(parent, &path))
-    }
-
-    #[cfg(target_os = "macos")]
-    pub fn begin_download_drag(&self, id: u32) -> bool {
-        self.download_drag_path(id).is_some_and(|path| {
-            self.active
-                .and_then(|id| self.pages.get(&id))
-                .is_some_and(|page| page.begin_download_drag(&path))
-        })
     }
 
     /// Deletes the cookies created since `since`, in seconds since 1970, from this profile and

@@ -1,7 +1,6 @@
 //! Settings > Accessibility > Keyboard shortcuts in GPUI: each command's keys as keycaps with a
 //! Change button, Reset all behind a question, and the recorder's sheet
-//! (`window/shortcut_recorder.rs`). Its rows, words and changes are the page's
-//! (`pages/settings/shortcuts.rs`).
+//! (`window/shortcut_recorder.rs`).
 
 use design_tokens::{Tokens, radius, text};
 use design_ui::Keycaps;

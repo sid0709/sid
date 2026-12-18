@@ -1,5 +1,4 @@
-//! Open tabs: the tabs of this window, narrowed by what is typed, each leading to its page. Its
-//! rows and words are the page's (`pages/settings/library.rs`, `tabs`).
+//! Open tabs: the tabs of this window, narrowed by what is typed, each leading to its page.
 
 use gpui::{AnyElement, Context, prelude::*};
 

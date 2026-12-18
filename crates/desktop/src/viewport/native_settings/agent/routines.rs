@@ -1,6 +1,5 @@
-//! You and the Agent's recorded routines: importing one pasted as text, and each routine to
-//! replay, turn into a prompt, export (its text, copied in one press), rename or delete. As the
-//! page draws them (`pages/settings/routines.rs`).
+//! You and the Agent's recorded routines: importing one pasted as text, and each routine to replay,
+//! turn into a prompt, export (its text, copied in one press), rename or delete.
 
 use browser_core::Routine;
 use design_ui::{Labeled, Notice};

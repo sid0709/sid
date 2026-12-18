@@ -1,5 +1,5 @@
-//! The scripts of the Settings pages in Korean. They are written in English, so for Korean their
-//! source is changed before the page is made: each string literal whose text is one the table of
+//! The scripts Sid runs in pages, in Korean. They are written in English, so for Korean their
+//! source is changed before the script is run: each string literal whose text is one the table of
 //! `ko::script` knows gets the Korean in its place, between the same quotes. Nothing else of a
 //! script changes, so what a script compares or sends is never touched.
 
@@ -213,24 +213,7 @@ mod tests {
 
     #[test]
     fn every_text_of_the_table_is_found_in_a_script_and_changes_it() {
-        let vault = format!(
-            "(() => {{\n{}{}{}{}{}}})();\n",
-            include_str!("../pages/settings/vault/setup.js"),
-            include_str!("../pages/settings/vault/rows.js"),
-            include_str!("../pages/settings/vault/menus.js"),
-            include_str!("../pages/settings/vault/dialogs.js"),
-            include_str!("../pages/settings/vault.js"),
-        );
-        let scripts = [
-            include_str!("../pages/settings.js"),
-            include_str!("../pages/settings/agent.js"),
-            include_str!("../pages/settings/find.js"),
-            include_str!("../pages/settings/inplace.js"),
-            include_str!("../pages/settings/theme.js"),
-            include_str!("../pages/settings/diagnostics/dino.js"),
-            include_str!("../window/context_page/read_aloud.js"),
-            vault.as_str(),
-        ];
+        let scripts = [include_str!("../window/context_page/read_aloud.js")];
         for (english, korean) in crate::locale::ko::script_words() {
             let found = scripts
                 .iter()

@@ -1,6 +1,5 @@
-//! Settings > Start Page and Tabs in GPUI: what the start page shows, its shortcuts (reset behind
-//! a question), its colours and motion, and what a new tab opens. Its rows, words and changes are
-//! the page's (`pages/settings/start_page.rs`).
+//! Settings > Start Page and Tabs in GPUI: what the start page shows, its shortcuts (reset behind a
+//! question), its colours and motion, and what a new tab opens.
 
 use browser_core::StartMotion;
 use gpui::{AnyElement, Context, prelude::*, px};

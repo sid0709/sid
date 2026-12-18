@@ -12,7 +12,7 @@ use super::{
         parts::{button, link_row, plain, row},
         wire::{close_sheet, form_field, open_sheet},
     },
-    COPY, FILE, IMPORT, MEMO, NOTE, REMOVE, REMOVE_FOLDER, ask_and_close, request_id, state_of,
+    COPY, FILE, IMPORT, MEMO, NOTE, REMOVE, REMOVE_FOLDER, ask_and_close, state_of,
     text,
 };
 use crate::{
@@ -334,14 +334,12 @@ fn note_sheet(
         let typed = view.settings_fields.field(&sent.id, "text").is_some();
         let request = if id.is_empty() {
             Request::AddNote {
-                request: request_id(),
                 name: value("name"),
                 text: value("text"),
                 private,
             }
         } else {
             Request::UpdateNote {
-                request: request_id(),
                 id: id.clone(),
                 name: value("name"),
                 // A private note's value is sent only when it was typed again.

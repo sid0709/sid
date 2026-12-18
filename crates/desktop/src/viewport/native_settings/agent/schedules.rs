@@ -1,7 +1,6 @@
 //! You and the Agent's scheduled tasks and reminders: the actions waiting for approval, each task
 //! with Run now, Pause or Resume, Edit (a sheet: its name, prompt, sites, how often, the time, the
-//! days and the date) and Delete, and the recent runs. As the page draws them
-//! (`pages/settings/schedules.rs`).
+//! days and the date) and Delete, and the recent runs.
 
 use std::path::Path;
 

@@ -1,8 +1,7 @@
 //! Settings > Connected Apps in GPUI: how many apps Sid's agent can use, the apps narrowed by what
 //! is typed and by their kind, each section's sign-in and its apps (connected, to sign in to or
 //! connect, the agent let use them or not, disconnected on a second press), and the MCP servers
-//! added by their address (`servers.rs`). Its rows, words and changes are the page's
-//! (`pages/settings/connected_apps.rs`, `connections.rs`).
+//! added by their address (`servers.rs`).
 
 mod servers;
 

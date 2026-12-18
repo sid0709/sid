@@ -1,8 +1,7 @@
 //! Settings > Sid Account in GPUI, in each of its states: for a guest, or turned off by the
 //! organization; contacting the server or failed; signed in (the account, its devices, the tabs
 //! sent to this one, and what syncs, with the tabs of other devices); finishing a sign-in or making
-//! the account (`account/flows.rs`); or signed out, with the offer to sign in. Its rows, words and
-//! changes are the page's (`pages/settings/account.rs`, `account_google.rs`, `account_sign_in.rs`).
+//! the account (`account/flows.rs`); or signed out, with the offer to sign in.
 
 mod flows;
 mod sheets;

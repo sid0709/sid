@@ -22,9 +22,6 @@ pub(crate) struct PageSnapshot {
     /// What the last check of the person's sign-ins found, for Settings > Connected Apps
     /// (`sid_harness::connect`); none before the first.
     pub(crate) connect_found: Option<std::sync::Arc<sid_harness::connect::Found>>,
-    /// What You and the Agent shows, read as a settings page is drawn; none in the search's
-    /// index of the rows.
-    pub(super) agent: Option<super::agent::AgentView>,
     pub(crate) default_browser: Option<bool>,
     pub(crate) account: Option<crate::app::account::View>,
     pub(crate) web_risk: Option<engine_cef::threats::WebRisk>,
@@ -134,7 +131,6 @@ pub(super) fn snapshot(
         status: None,
         folder: None,
         connect_found: None,
-        agent: None,
         default_browser: None,
         account: None,
         web_risk: None,

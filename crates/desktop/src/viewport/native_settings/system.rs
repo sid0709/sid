@@ -1,7 +1,6 @@
 //! Settings > System and Default Browser in GPUI. System: Sid in the background, graphics, the
-//! computer's proxy, Sid's folder and log, and the pages that describe this build. Default
-//! Browser: whether Sid opens other apps' links, and the bar that offers it. Their rows, words and
-//! changes are the page's (`pages/settings/system.rs`, `browsing.rs`).
+//! computer's proxy, Sid's folder and log, and the pages that describe this build. Default Browser:
+//! whether Sid opens other apps' links, and the bar that offers it.
 
 use gpui::{AnyElement, Context, prelude::*};
 

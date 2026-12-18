@@ -1,8 +1,7 @@
 //! Settings > Sign-in, and Settings > Payment Methods and Addresses, in GPUI: filling and saving,
 //! each saved sign-in, card or address with its buttons (a sign-in's password copied or shown, its
-//! code copied), adding and editing one in a sheet, removing one behind a question, and the
-//! breach check, import, export, passkeys and refreshing the list. Their rows, words and changes
-//! are the page's (`pages/settings/autofill.rs`).
+//! code copied), adding and editing one in a sheet, removing one behind a question, and the breach
+//! check, import, export, passkeys and refreshing the list.
 
 use design_tokens::row as spacing;
 use gpui::{AnyElement, Context, SharedString, div, prelude::*};

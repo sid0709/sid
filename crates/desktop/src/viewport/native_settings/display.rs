@@ -1,6 +1,5 @@
 //! Settings > Appearance, its sizes and fonts in GPUI: the font size, the smallest text, the zoom
-//! of pages, and the four fonts a page uses where it names none, each with a line in it. Its words
-//! and changes are the page's (`pages/settings/display.rs`).
+//! of pages, and the four fonts a page uses where it names none, each with a line in it.
 
 use design_tokens::row as spacing;
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};

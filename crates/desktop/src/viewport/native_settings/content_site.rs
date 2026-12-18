@@ -1,7 +1,6 @@
-//! Site Settings, one site's page in GPUI (`sid://settings/content/site?origin=…`): what it may
-//! do, its zoom, and clearing its data or its choices; and the forms Site Settings shares with it,
-//! a site's choice of a permission and a site's zoom. Its words and changes are the page's
-//! (`pages/settings/content/inventory.rs`).
+//! Site Settings, one site's page in GPUI (`sid://settings/content/site?origin=…`): what it may do,
+//! its zoom, and clearing its data or its choices; and the forms Site Settings shares with it, a
+//! site's choice of a permission and a site's zoom.
 
 use browser_core::{SitePermission, SiteRule, route, site_origin};
 use gpui::{AnyElement, Context, SharedString, prelude::*, px};

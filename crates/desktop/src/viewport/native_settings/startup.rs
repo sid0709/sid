@@ -1,5 +1,5 @@
 //! Settings > On Startup in GPUI: what Sid opens when it starts, the pages it opens, and asking
-//! before it quits. Its rows, words and changes are the page's (`pages/settings/browsing.rs`).
+//! before it quits.
 
 use gpui::{AnyElement, Context, SharedString, prelude::*, px};
 

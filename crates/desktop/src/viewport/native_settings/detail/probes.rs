@@ -1,7 +1,6 @@
 //! Graphics and Media codecs: what the engine says it renders with and plays. Only a page can ask
 //! it, so a page behind these shows nothing and tells each answer to Settings (`pages/probe.rs`);
-//! until an answer comes the row says it is checking. Its rows and words are the pages'
-//! (`pages/settings/diagnostics.rs`).
+//! until an answer comes the row says it is checking.
 
 use design_ui::Value;
 use gpui::{AnyElement, prelude::*};

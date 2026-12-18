@@ -120,8 +120,8 @@ impl Section {
 
     /// The same, for an address of Settings read already.
     fn of_url(url: &InternalUrl) -> Option<Self> {
-        // The page knows some sections by a second name too, Chrome's among them, and Settings
-        // opens on You and the Agent (`pages/settings.rs`).
+        // Some sections have a second name too, Chrome's among them, and Settings opens on You
+        // and the Agent.
         match url.path.as_str() {
             "" => Some(Self::Agent),
             "defaultBrowser" => Some(Self::DefaultBrowser),
@@ -235,10 +235,17 @@ fn settings_url(address: &str) -> Option<InternalUrl> {
 impl Shown {
     /// What an address shows, when Settings draws it.
     pub(crate) fn of(address: &str) -> Option<Self> {
-        let url = settings_url(address)?;
-        Section::of_url(&url)
+        Self::of_url(&settings_url(address)?)
+    }
+
+    /// The same, for an address read already.
+    pub(crate) fn of_url(url: &InternalUrl) -> Option<Self> {
+        if url.host != "settings" {
+            return None;
+        }
+        Section::of_url(url)
             .map(Self::Section)
-            .or_else(|| Detail::of_url(&url).map(Self::Detail))
+            .or_else(|| Detail::of_url(url).map(Self::Detail))
     }
 
     /// The section marked in the list while this is shown.

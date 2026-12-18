@@ -1,7 +1,6 @@
-//! Settings > Command Line in GPUI: the sid command and installing it, what it does, and the
-//! other programs that may use Sid (letting them, those using it now, those allowed for good, and
-//! the MCP entry to copy). Its rows, words and changes are the page's
-//! (`pages/settings/command_line.rs`).
+//! Settings > Command Line in GPUI: the sid command and installing it, what it does, and the other
+//! programs that may use Sid (letting them, those using it now, those allowed for good, and the MCP
+//! entry to copy).
 
 use design_ui::Value;
 use gpui::{AnyElement, Context, prelude::*};

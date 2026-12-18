@@ -47,27 +47,6 @@ impl DownloadCommand {
 }
 
 impl BrowserWindow {
-    pub(super) fn poll_download_drag(&self, _window: &Window, _cx: &mut Context<Self>) {
-        let Some(_id) = self.internal_pages.take_download_drag() else {
-            return;
-        };
-        if self.full_agent || self.private_lock.locked() {
-            return;
-        }
-        #[cfg(target_os = "macos")]
-        self.engine.begin_download_drag(_id);
-        #[cfg(target_os = "windows")]
-        if _window.is_window_active()
-            && let Some(path) = self.engine.download_drag_path(_id)
-        {
-            // The native drag has a nested message loop. Do not hold the window's borrow.
-            _cx.spawn(async move |_, _| {
-                let _ = platform_windows::download_drag::begin(&path);
-            })
-            .detach();
-        }
-    }
-
     /// Whether the window shows the page of downloads, which draws what the engine keeps.
     fn shows_downloads(&self) -> bool {
         matches!(

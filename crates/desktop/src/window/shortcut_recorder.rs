@@ -1,8 +1,8 @@
 //! The keyboard shortcut recorder of Settings drawn in GPUI. While its sheet is open, every key
 //! pressed in the window is taken before Sid's shortcuts (`App::intercept_keystrokes`), written as
-//! the keymap writes a chord, and judged as the page's dialog judges it (`pages/settings.js`):
-//! Escape closes, Return saves what may be saved, and a chord is one Sid cannot use, one that needs
-//! a modifier, the one set now, another command's, the default, or ready to be saved.
+//! the keymap writes a chord, and judged: Escape closes, Return saves what may be saved, and a
+//! chord is one Sid cannot use, one that needs a modifier, the one set now, another command's, the
+//! default, or ready to be saved.
 
 use browser_core::KeyChord;
 use gpui::{Context, Keystroke, Subscription, Window};

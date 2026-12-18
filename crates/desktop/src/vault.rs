@@ -27,7 +27,7 @@ use memory_vault::Store;
 use crate::agent_settings::AgentHub;
 
 pub(crate) use page::{Other, view};
-pub(crate) use request::{Asked, Request};
+pub(crate) use request::Request;
 pub(crate) use keys::KeyCredentials;
 pub(crate) use run::Kit;
 

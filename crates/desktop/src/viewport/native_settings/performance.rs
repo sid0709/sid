@@ -1,6 +1,5 @@
 //! Settings > Performance in GPUI: inactive tabs and sites kept active, Memory Saver, what happens
-//! to tabs nobody looks at, the resource limits (`limits.rs`), Energy Saver and preloading. Its
-//! rows, words and changes are the page's (`pages/settings/performance.rs`).
+//! to tabs nobody looks at, the resource limits (`limits.rs`), Energy Saver and preloading.
 
 use browser_core::PerformancePreferences;
 use engine_cef::EnergySaver;

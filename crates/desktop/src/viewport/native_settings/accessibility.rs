@@ -1,6 +1,5 @@
 //! Settings > Accessibility in GPUI: caret browsing, the focus ring, less motion, asking Sid from
-//! any app, the keyboard shortcuts (`shortcuts.rs`), and the computer's own settings. Its rows,
-//! words and changes are the page's (`pages/settings/accessibility.rs`).
+//! any app, the keyboard shortcuts (`shortcuts.rs`), and the computer's own settings.
 
 use browser_core::AskAnywhere;
 use gpui::{AnyElement, Context, prelude::*};

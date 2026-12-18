@@ -1,8 +1,8 @@
 //! Memory Vault's vault in GPUI, drawn from the state the window hands its pages
 //! (`vault::view`): its notice, its head with Import, Add note and Analyze, what it is doing, its
 //! report and the question that waits for a yes, and the list of folders, files and notes (searched
-//! as typed, files dropped on it imported), each with its buttons; and the sheets they open. Its
-//! requests are the page's (`vault::Request`), answered by the window as a page's are.
+//! as typed, files dropped on it imported), each with its buttons; and the sheets they open. What
+//! it asks of the vault is a `vault::Request`, answered by the window.
 
 use design_ui::{IconButton, Progress};
 use gpui::{AnyElement, ClickEvent, Context, ExternalPaths, SharedString, div, prelude::*, px};
@@ -53,16 +53,6 @@ pub(super) fn ask_and_close(
         view.vault_request(request(), window, cx);
         view.close_settings_sheet(window, cx);
     }))
-}
-
-/// A request's own name, as the page makes one.
-pub(super) fn request_id() -> String {
-    format!(
-        "{:x}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_nanos())
-    )
 }
 
 pub(super) fn state_of(snap: &PageSnapshot) -> Option<Value> {

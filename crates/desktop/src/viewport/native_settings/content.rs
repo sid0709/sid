@@ -1,8 +1,7 @@
 //! Settings > Site Settings in GPUI: the profile whose choices these are, the camera and the
 //! microphone, autoplay, what pages may do on every site, what a site that asks is answered, the
 //! sites with their own choices or zoom, and every site of the profile, searched as typed. A site's
-//! own page is `content_site.rs`. Its rows, words and changes are the page's
-//! (`pages/settings/content.rs` and `content/inventory.rs`).
+//! own page is `content_site.rs`.
 
 use std::collections::BTreeSet;
 

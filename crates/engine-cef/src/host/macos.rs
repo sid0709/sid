@@ -67,15 +67,6 @@ pub(crate) fn begin_file_drag(parent: WindowHandle<'_>, path: &std::path::Path) 
 }
 
 impl PageHost {
-    pub(crate) fn begin_download_drag(&self, path: &std::path::Path) -> bool {
-        if let Some(chrome) = &self.chrome {
-            // SAFETY: The page's native window is live on the AppKit thread.
-            let view: id = unsafe { msg_send![chrome.native(), contentView] };
-            return !view.is_null() && download_drag::begin(view, path);
-        }
-        download_drag::begin(self.container, path)
-    }
-
     pub(crate) fn new(parent: WindowHandle<'_>, viewport: Viewport) -> io::Result<Self> {
         let RawWindowHandle::AppKit(parent) = parent.as_raw() else {
             return Err(io::Error::other("CEF requires an AppKit view"));

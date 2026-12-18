@@ -1,7 +1,7 @@
-//! Settings > Key Vault in GPUI: the person's keys, which the agent uses without ever reading
-//! them. A key is added in a sheet (its name, kind, sites, when it is asked about, and its values,
-//! typed masked and never shown again), and each key is edited (its sites and asking) or deleted
-//! behind a question. Its rows, words and changes are the page's (`pages/settings/keys.rs`).
+//! Settings > Key Vault in GPUI: the person's keys, which the agent uses without ever reading them.
+//! A key is added in a sheet (its name, kind, sites, when it is asked about, and its values, typed
+//! masked and never shown again), and each key is edited (its sites and asking) or deleted behind a
+//! question.
 
 use design_ui::Labeled;
 use gpui::{AnyElement, Context, SharedString, prelude::*, px};

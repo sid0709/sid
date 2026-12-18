@@ -1,6 +1,6 @@
 //! Privacy and Security's clearing of browsing data: what to clear, ticked in boxes, over which
-//! time, and the question before it is cleared, as the page's form is (`pages/settings/privacy/
-//! clear.rs`). What is ticked and chosen stays with the window until it is sent.
+//! time, and the question before it is cleared. What is ticked and chosen stays with the window
+//! until it is sent.
 
 use design_tokens::row as spacing;
 use design_ui::{Checkbox, Choice};

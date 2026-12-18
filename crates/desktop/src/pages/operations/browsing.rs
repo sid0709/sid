@@ -65,7 +65,7 @@ impl PageSnapshot {
             }
             "startup-remove" if !self.guest => prefs.startup_pages.retain(|url| url != value),
             "theme-preset" => {
-                let Some((_, _, colors)) = crate::pages::settings::theme::PRESETS
+                let Some((_, _, colors)) = crate::pages::PRESETS
                     .iter()
                     .find(|(key, _, _)| *key == value)
                 else {

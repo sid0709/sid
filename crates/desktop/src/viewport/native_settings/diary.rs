@@ -1,6 +1,6 @@
 //! Settings > Diary in GPUI: the way to each run's steps, and each day of the person's own orders
-//! with its summary, the orders as they were given (shown on asking), and deleting the day behind
-//! a question. Its rows, words and changes are the page's (`pages/settings/diary.rs`).
+//! with its summary, the orders as they were given (shown on asking), and deleting the day behind a
+//! question.
 
 use gpui::{AnyElement, ClickEvent, Context, SharedString, prelude::*};
 use sid_harness::diary::{self, Day, View};

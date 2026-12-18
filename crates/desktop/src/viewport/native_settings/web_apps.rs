@@ -1,6 +1,5 @@
-//! Settings > Web Apps in GPUI: adding a site as an app, each app to open, rename (a sheet),
-//! give a shortcut or remove behind a question, and where its links to other sites go. Its rows,
-//! words and changes are the page's (`pages/settings/web_apps.rs`).
+//! Settings > Web Apps in GPUI: adding a site as an app, each app to open, rename (a sheet), give a
+//! shortcut or remove behind a question, and where its links to other sites go.
 
 use design_ui::Labeled;
 use gpui::{AnyElement, Context, SharedString, prelude::*, px};

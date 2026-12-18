@@ -1,8 +1,7 @@
 //! The downloads of this session: each with its name, where it is or why it waits, how far it got,
-//! and what can be done with it (keep or discard one held for an answer, pause or resume and
-//! cancel one under way, retry one that failed, open or show a finished one, and always open its
-//! type). A finished file can be dragged out to another app by the file at its start. Its rows
-//! and words are the page's (`pages/settings/library.rs`).
+//! and what can be done with it (keep or discard one held for an answer, pause or resume and cancel
+//! one under way, retry one that failed, open or show a finished one, and always open its type). A
+//! finished file can be dragged out to another app by the file at its start.
 
 use std::path::Path;
 

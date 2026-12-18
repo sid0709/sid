@@ -1,7 +1,6 @@
 //! Settings > Highlights in GPUI: every highlight written to a file or copied, and each page's
 //! highlights in its colour, with its note and day, to go to, edit (its note and colour, in a
-//! sheet) or delete, and all of a page's deleted behind a question. Its rows, words and changes are
-//! the page's (`pages/settings/annotations.rs`).
+//! sheet) or delete, and all of a page's deleted behind a question.
 
 use browser_core::{HighlightColor, collections};
 use design_ui::{Dot, Labeled};

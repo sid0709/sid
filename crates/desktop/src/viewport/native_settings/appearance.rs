@@ -1,7 +1,6 @@
-//! Settings > Appearance in GPUI: the theme (`theme.rs`), pages drawn dark, the toolbar's
-//! buttons, where the tabs and panels go, the home page, the tab's preview card, and the sizes and
-//! fonts of pages (`display.rs`). Its rows, words and changes are the page's
-//! (`pages/settings/appearance.rs`).
+//! Settings > Appearance in GPUI: the theme (`theme.rs`), pages drawn dark, the toolbar's buttons,
+//! where the tabs and panels go, the home page, the tab's preview card, and the sizes and fonts of
+//! pages (`display.rs`).
 
 use browser_core::BookmarkBar;
 use gpui::{AnyElement, Context, SharedString, prelude::*, px};

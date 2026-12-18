@@ -1,7 +1,6 @@
 //! The agent's run history: each run kept in the runs folder with its task, and on its own page
 //! every step the model took (what it saw, what it said, what it did) beside the screen it looked
-//! at. The folder is read away from the window's thread (`window/run_history.rs`); its rows and
-//! words are the page's (`pages/settings/runs.rs`).
+//! at. The folder is read away from the window's thread (`window/run_history.rs`).
 
 use design_ui::{Detail, LinkLine, Row, Shot};
 use gpui::{AnyElement, Context, prelude::*};

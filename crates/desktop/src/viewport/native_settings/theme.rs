@@ -1,9 +1,7 @@
 //! Settings > Appearance > Theme in GPUI: the presets as swatches, the pad where the tint's colours
-//! are placed, and the system's, light or dark. Its words and changes are the page's
-//! (`pages/settings/theme.rs`): a preset is `theme-preset`, the pad's colours `theme-tint`, the
-//! mode `theme`.
+//! are placed, and the system's, light or dark. A preset is changed by `theme-preset`, the pad's
+//! colours by `theme-tint`, the mode by `theme`.
 
-use browser_core::TintColor;
 use design_tokens::tint;
 use design_ui::{Choice, Hue, Swatch, TintPad, hue_color};
 use gpui::{AnyElement, Context, div, prelude::*};
@@ -14,19 +12,11 @@ use super::{
     parts::{button, card, plain, row},
     wire::set,
 };
-use crate::{locale::t, pages::PageSnapshot, window::BrowserWindow};
-
-const PRESETS: &[(&str, &str, &[TintColor])] = &[
-    ("sid", "Sid", &[(620, 300)]),
-    ("sunset", "Sunset", &[(39, 850), (911, 700), (700, 650)]),
-    ("chestnut", "Chestnut", &[(78, 550)]),
-    ("mist", "Mist", &[(569, 600)]),
-    ("sage", "Sage", &[(306, 300)]),
-    ("lilac", "Lilac", &[(750, 500)]),
-    ("rose", "Rose", &[(958, 600)]),
-    ("graphite", "Graphite", &[(611, 80)]),
-    ("midnight", "Midnight", &[(639, 600), (728, 500)]),
-];
+use crate::{
+    locale::t,
+    pages::{PRESETS, PageSnapshot},
+    window::BrowserWindow,
+};
 
 /// The preset's colours as its swatch draws them: dark presets darker and less saturated.
 fn fill(id: &str, colors: &[Hue]) -> Vec<gpui::Hsla> {

@@ -1,7 +1,6 @@
 //! The MCP servers added by their address, under Connected Apps: each to turn on or off, refresh,
-//! remove on a second press, and run a tool of (in a sheet), and adding one by its address or as
-//! a program on this computer (in a sheet). Its rows, words and changes are the page's
-//! (`pages/settings/connections.rs`).
+//! remove on a second press, and run a tool of (in a sheet), and adding one by its address or as a
+//! program on this computer (in a sheet).
 
 use design_ui::Labeled;
 use gpui::{AnyElement, Context, SharedString, prelude::*, px};

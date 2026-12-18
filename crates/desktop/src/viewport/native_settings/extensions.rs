@@ -1,7 +1,6 @@
-//! Settings > Extensions in GPUI: the Chrome runtime that runs them, the store, the manager and
-//! the extensions' shortcuts, and each installed extension with what it may do, to pin to the
-//! toolbar and to see in detail. Its rows, words and changes are the page's
-//! (`pages/settings/extensions.rs`).
+//! Settings > Extensions in GPUI: the Chrome runtime that runs them, the store, the manager and the
+//! extensions' shortcuts, and each installed extension with what it may do, to pin to the toolbar
+//! and to see in detail.
 
 use browser_core::RuntimeStyle;
 use engine_cef::Extension;

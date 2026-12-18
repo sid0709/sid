@@ -1,7 +1,6 @@
 //! Settings > Profiles in GPUI: syncing and moving a profile's data in an encrypted archive (a
 //! sheet of three forms: WebDAV, export, import), the profiles with the one in this window, adding
-//! one, and the Profiles window and importing from other browsers. Its rows, words and changes are
-//! the page's (`pages/settings/profiles.rs`, `pages/settings/transfer.rs`).
+//! one, and the Profiles window and importing from other browsers.
 
 use browser_core::ProfileIdentity;
 use design_ui::{Block, Labeled};

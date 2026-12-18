@@ -4,6 +4,7 @@ pub(crate) use data_range::OPTIONS as DATA_RANGES;
 mod mutations;
 mod opened;
 mod operations;
+mod presets;
 
 pub(crate) use agent::{AgentRequest, AgentView, plan_detail};
 pub(crate) use operations::{
@@ -18,6 +19,7 @@ mod settings;
 mod snapshot;
 mod warning;
 
+pub(crate) use presets::PRESETS;
 pub(crate) use probe::{
     Answer as ProbeAnswer, FORMATS as PROBED_FORMATS, RENDERING as PROBED_RENDERING,
 };
@@ -93,12 +95,10 @@ struct State {
     /// Whether this window has a run on.
     agent_running: bool,
     agent_requests: Vec<AgentRequest>,
-    vault_requests: Vec<crate::vault::Asked>,
     /// The Diary page was asked for since the window last looked: today's summary is due.
     diary_opened: bool,
     /// Connected Apps was asked for since the window last looked: the sign-ins are checked.
     connect_opened: bool,
-    download_drag: Option<(u32, std::time::Instant)>,
     /// When the snapshot was last taken, and whether a render of the window put one off since.
     published_at: Option<std::time::Instant>,
     publish_put_off: bool,
@@ -172,10 +172,8 @@ impl Pages {
             incognito,
             agent_running: false,
             agent_requests: Vec::new(),
-            vault_requests: Vec::new(),
             diary_opened: false,
             connect_opened: false,
-            download_drag: None,
             published_at: None,
             publish_put_off: false,
         };
@@ -394,16 +392,6 @@ impl Pages {
     /// What the last check of the person's sign-ins found.
     pub(crate) fn set_connect_found(&self, found: sid_harness::connect::Found) {
         self.lock().snapshot.connect_found = Some(Arc::new(found));
-    }
-
-    /// What the Memory Vault pages have asked since this was last called.
-    pub(crate) fn take_vault_requests(&self) -> Vec<crate::vault::Asked> {
-        std::mem::take(&mut self.lock().vault_requests)
-    }
-
-    pub(crate) fn take_download_drag(&self) -> Option<u32> {
-        let (id, when) = self.lock().download_drag.take()?;
-        (when.elapsed() < std::time::Duration::from_millis(400)).then_some(id)
     }
 
     pub(crate) fn status(&self, message: impl Into<String>, error: bool) {

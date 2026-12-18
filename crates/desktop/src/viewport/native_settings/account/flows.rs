@@ -1,8 +1,7 @@
 //! Sid Account's flows with Google or Microsoft (`sid-server/docs/federated-sign-in.md`): making
 //! the account, finishing a sign-in on this computer, other devices asking this one for the key, a
 //! deletion asked for on the website, the providers of a signed-in account, and the offer to sign
-//! in; and the sheets they open. As the page draws them (`pages/settings/account_google.rs`,
-//! `account_sign_in.rs`).
+//! in; and the sheets they open.
 
 use design_tokens::row as spacing;
 use design_ui::Value;

@@ -1,5 +1,4 @@
-//! Settings > Downloads in GPUI: where files go and what is done when they come. Its rows, words
-//! and changes are the page's (`pages/settings/downloads.rs`).
+//! Settings > Downloads in GPUI: where files go and what is done when they come.
 
 use browser_core::DownloadPreferences;
 use gpui::{AnyElement, Context, SharedString, prelude::*};

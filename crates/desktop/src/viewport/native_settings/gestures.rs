@@ -1,6 +1,5 @@
 //! Settings > Mouse Gestures in GPUI: the switch, how far a drag must go, what each gesture does,
-//! and links held to preview them. Its rows, words and changes are the page's
-//! (`pages/settings/gestures.rs`).
+//! and links held to preview them.
 
 use browser_core::{GestureAction, GestureDirection, gesture_patterns};
 use gpui::{AnyElement, Context, SharedString, prelude::*};

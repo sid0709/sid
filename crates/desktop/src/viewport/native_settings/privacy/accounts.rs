@@ -1,6 +1,5 @@
 //! Privacy and Security's parts that go through a server: crash reports, email aliases and IP
-//! protection, as the page draws them (`pages/settings/privacy/{crash_reports,aliases,
-//! ip_protection}.rs`).
+//! protection.
 
 use browser_core::IpProtectionMode;
 use design_ui::Value;

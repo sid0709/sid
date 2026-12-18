@@ -1,8 +1,7 @@
 //! Settings > History in GPUI, and the parts it shares with Bookmarks (`bookmarks.rs`): clearing
-//! the history (straight away on its own address, `history/clear`), the index of page text and
-//! the sites kept out of it, asking Sid about the history, and the pages day by day, narrowed by
-//! what is typed and shown a part at a time. Its rows, words and changes are the page's
-//! (`pages/settings/library.rs`, `history_days.rs`).
+//! the history (straight away on its own address, `history/clear`), the index of page text and the
+//! sites kept out of it, asking Sid about the history, and the pages day by day, narrowed by what
+//! is typed and shown a part at a time.
 
 mod bookmarks;
 

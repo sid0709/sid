@@ -1,6 +1,5 @@
 //! Privacy and Security's safety check, and the blocker of ads and trackers with its lists, the
-//! sites it spares and its report by day, as the page draws them (`pages/settings/safety_check.rs`,
-//! `pages/settings/shields.rs`).
+//! sites it spares and its report by day.
 
 use std::{collections::HashMap, time::SystemTime};
 

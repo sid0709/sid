@@ -1,6 +1,6 @@
 //! Settings > Performance > Resource limits in GPUI: a slower network and processor for the
-//! profile's pages, how soon a hidden tab sleeps, and a cap on the memory of page scripts, behind
-//! a sheet that warns. Its rows, words and changes are the page's (`pages/settings/limits.rs`).
+//! profile's pages, how soon a hidden tab sleeps, and a cap on the memory of page scripts, behind a
+//! sheet that warns.
 
 use browser_core::{CPU_SLOWDOWNS, JS_HEAP_CHOICES_MB, NetworkPreset, SLEEP_MINUTES};
 use design_tokens::text;

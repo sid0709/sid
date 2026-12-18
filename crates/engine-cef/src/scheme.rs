@@ -11,8 +11,6 @@ use std::{
 
 use cef::*;
 
-use crate::downloads::{Download, Downloads};
-
 pub(crate) use https::{HttpsPolicy, fallback as https_fallback};
 pub(crate) use shields::{PageCounts, PageRules, worker_handler};
 
@@ -27,8 +25,6 @@ pub struct InternalRequest {
     pub url: String,
     pub form: Option<String>,
     pub form_token: String,
-    pub downloads: Vec<Download>,
-    pub extensions: Vec<Extension>,
 }
 
 /// An installed extension, as the profile's preferences describe it.
@@ -81,8 +77,6 @@ pub(crate) fn register_schemes(registrar: &mut SchemeRegistrar) {
 
 pub(crate) struct InternalPages {
     provider: PageProvider,
-    downloads: Downloads,
-    extensions: Mutex<Vec<Extension>>,
     form_token: String,
 }
 
@@ -138,13 +132,11 @@ impl SchemeRoutes {
 }
 
 impl InternalPages {
-    pub(crate) fn new(provider: PageProvider, downloads: Downloads) -> io::Result<Arc<Self>> {
+    pub(crate) fn new(provider: PageProvider) -> io::Result<Arc<Self>> {
         let mut token = [0_u8; 16];
         getrandom::fill(&mut token).map_err(io::Error::other)?;
         Ok(Arc::new(Self {
             provider,
-            downloads,
-            extensions: Mutex::new(Vec::new()),
             form_token: token.iter().map(|byte| format!("{byte:02x}")).collect(),
         }))
     }
@@ -175,26 +167,11 @@ impl InternalPages {
         if let Some(page) = crate::threats::proceed(visited, &url, form.as_deref()) {
             return Some(SidResource::new(Arc::new(page), false, Cell::new(0)));
         }
-        let downloads = if internal_address(&url) == "sid://settings/downloads/history" {
-            self.downloads.snapshot()
-        } else {
-            Vec::new()
-        };
-        let extensions = if is_extensions(&url) {
-            self.extensions
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .clone()
-        } else {
-            Vec::new()
-        };
         let connects = is_settings(&url);
         let page = (self.provider)(InternalRequest {
             url,
             form,
             form_token: self.form_token.clone(),
-            downloads,
-            extensions,
         });
         Some(SidResource::new(Arc::new(page), connects, Cell::new(0)))
     }
@@ -316,15 +293,6 @@ wrap_request_handler! {
             }) {
                 return 1;
             }
-            if main
-                && address.as_deref().is_some_and(is_extensions)
-                && let Some(browser) = browser
-                && let Some(context) = browser.host().and_then(|host| host.request_context())
-                && let Some(pages) = self.routes.routes().get(&browser.identifier()).cloned()
-            {
-                let records = extension_records(&context);
-                *pages.extensions.lock().unwrap_or_else(|error| error.into_inner()) = records;
-            }
             0
         }
     }
@@ -340,10 +308,6 @@ pub(crate) fn internal_address(url: &str) -> &str {
 fn is_settings(url: &str) -> bool {
     let address = internal_address(url);
     address == "sid://settings" || address.starts_with("sid://settings/")
-}
-
-fn is_extensions(url: &str) -> bool {
-    internal_address(url) == "sid://settings/extensions"
 }
 
 pub(crate) fn extension_records(context: &RequestContext) -> Vec<Extension> {

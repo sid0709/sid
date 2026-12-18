@@ -1,7 +1,6 @@
 //! Settings > Lasso in GPUI: asking about a selection of text or a circled area, the hotkey that
 //! draws one, the shortcuts of each (added or edited in a sheet), putting back the default ones
-//! behind a question, and the prompts of Ask Sid (shown on asking). Its rows, words and changes are
-//! the page's (`pages/settings/lasso.rs`).
+//! behind a question, and the prompts of Ask Sid (shown on asking).
 
 use browser_core::{LassoHotkey, LassoMode, LassoPreferences};
 use design_ui::{Checkbox, Labeled, icon};

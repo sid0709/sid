@@ -1,8 +1,7 @@
 //! The pages that say what is so, with nothing to change: this build and its profile, the
 //! preferences, the policy, the notices of the software Sid is made of, a site an organization
 //! blocked, a frame Chromium makes, a Chromium address Sid has no page for, and an address of
-//! Settings that is none of these. Their rows and words are those of the pages they replace
-//! (`pages/settings/diagnostics.rs`).
+//! Settings that is none of these.
 
 use std::env::consts::{ARCH, OS};
 

@@ -15,8 +15,6 @@ pub(crate) struct AgentView {
     /// The provider whose key the agent runs on.
     pub in_use: Option<KeyProvider>,
     pub key_result: Option<KeyResult>,
-    /// The folder the runs are kept in.
-    pub runs: Option<std::path::PathBuf>,
     /// The plan the person chose to run the agent on, in place of a key.
     pub subscription: Option<Subscription>,
     /// What the program of each plan said when it was last asked.
@@ -49,7 +47,6 @@ impl AgentView {
         let catalog = hub.catalog();
         let settings = hub.settings();
         Self {
-            runs: (!incognito).then(|| hub.runs_folder()),
             subscription: Subscription::from_key(&settings.subscription),
             plans: hub.plans(),
             server: !settings.local_server.trim().is_empty(),

@@ -2,7 +2,7 @@
 //! copied, and each collection with its items (pages, quoted text and pictures, each with its note
 //! and where it came from) to rename, export, move up or down or by dragging, and delete behind a
 //! question; each item to edit (its title, note and collection, in a sheet), share, move, or
-//! remove. Its rows, words and changes are the page's (`pages/settings/collections.rs`).
+//! remove.
 
 mod sheets;
 

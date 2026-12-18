@@ -1,7 +1,7 @@
 //! Settings > Bookmarks in GPUI: exporting them, their folders (made at the top or inside one,
 //! renamed, or deleted behind a question, in sheets), a bookmark given a new name and address or
 //! moved to another folder (in sheets), and every bookmark, narrowed by what is typed and shown a
-//! part at a time. Its rows, words and changes are the page's (`pages/settings/library.rs`).
+//! part at a time.
 
 use browser_core::{Bookmark, bookmark_tree};
 use design_ui::Labeled;

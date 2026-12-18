@@ -1,7 +1,6 @@
 //! Settings > Search Engine in GPUI: the engine the address bar searches with and the one private
 //! windows do, suggestions, the site searches (each to make the default, edit in a sheet or
-//! delete), and the shortcuts found on sites visited. Its rows, words and changes are the page's
-//! (`pages/settings/search.rs`).
+//! delete), and the shortcuts found on sites visited.
 
 use browser_core::{SearchEngine, SiteSearch};
 use design_ui::Labeled;

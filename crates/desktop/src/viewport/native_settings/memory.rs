@@ -1,7 +1,6 @@
 //! Settings > Memory Vault in GPUI: the memories the agent keeps for the person (the switch that
-//! lets it keep them by itself, adding one, and each by kind with where it came from, to edit,
-//! pin or delete) and the vault of notes and files (`memory/vault.rs`). Its rows, words and
-//! changes are the page's (`pages/settings/memories.rs`, `vault.rs` and its script).
+//! lets it keep them by itself, adding one, and each by kind with where it came from, to edit, pin
+//! or delete) and the vault of notes and files (`memory/vault.rs`).
 
 mod vault;
 

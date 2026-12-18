@@ -1,9 +1,8 @@
 //! Settings > You and the Agent in GPUI: the switch of every AI feature and what each is set to,
 //! the model key (checked and kept, or removed behind a question), a Claude or ChatGPT plan, the
 //! models each job uses with their picker (`agent/models.rs`), the scheduled tasks and reminders
-//! (`agent/schedules.rs`) and the recorded routines (`agent/routines.rs`). Its rows, words and
-//! changes are the page's (`pages/settings/{ai_features,agent,schedules,routines}.rs`); the
-//! agent's own go where its page posts them (`Pages::change_agent`).
+//! (`agent/schedules.rs`) and the recorded routines (`agent/routines.rs`). The agent's own
+//! changes go through `Pages::change_agent`.
 
 mod models;
 mod routines;

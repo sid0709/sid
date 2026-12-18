@@ -1,7 +1,6 @@
 //! Settings > Plugins & MCPs in GPUI: the skills (built in and imported, each to read in a sheet,
-//! turn on or off, and an imported one to remove behind a question, and importing one), and the
-//! way to the MCP servers in Connected Apps. Its rows, words and changes are the page's
-//! (`pages/settings/plugins.rs`).
+//! turn on or off, and an imported one to remove behind a question, and importing one), and the way
+//! to the MCP servers in Connected Apps.
 
 use design_ui::{Choice, Notice};
 use gpui::{AnyElement, ClickEvent, Context, SharedString, prelude::*};

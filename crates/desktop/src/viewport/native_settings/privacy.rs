@@ -3,8 +3,7 @@
 //! browsing data (`privacy/clear.rs`), third-party cookies, and the rest of privacy in one card:
 //! secure DNS, HTTPS, dangerous sites, the private windows' lock, the browser's identity,
 //! fingerprints, data deleted on quitting, Do Not Track and the ways to certificates, site
-//! settings, an incognito window and the history. Its rows, words and changes are the page's
-//! (`pages/settings/privacy.rs` and its parts).
+//! settings, an incognito window and the history.
 
 mod accounts;
 mod checks;

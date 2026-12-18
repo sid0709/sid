@@ -1,6 +1,5 @@
-//! Settings > Languages in GPUI: Sid's own language, the languages you read (added in a sheet),
-//! the language of the agent's answers, Google Translate, and spell check. Its rows, words and
-//! changes are the page's (`pages/settings/languages.rs`).
+//! Settings > Languages in GPUI: Sid's own language, the languages you read (added in a sheet), the
+//! language of the agent's answers, Google Translate, and spell check.
 
 use browser_core::{TRANSLATION_LANGUAGES, UiLanguage, translation_language};
 use design_tokens::{radius, text};

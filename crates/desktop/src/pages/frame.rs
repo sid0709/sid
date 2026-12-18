@@ -1,6 +1,6 @@
 pub(super) fn document(light: bool, title: &str, main: &str) -> String {
     let theme = if light { "light" } else { "dark" };
-    let css = include_str!("settings.css");
+    let css = include_str!("frame.css");
     format!(
         r#"<!doctype html><html lang="{}" data-theme="{theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

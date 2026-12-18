@@ -1,7 +1,6 @@
 //! Settings > About Sid in GPUI: Sid's mark, name and version, checking for updates (by hand and
 //! once a day), how updates are signed, going back to the version kept before, the versions of
-//! Chromium and CEF, and the ways to the media codecs and the open source licenses. Its rows,
-//! words and changes are the page's (`pages/settings/about.rs`).
+//! Chromium and CEF, and the ways to the media codecs and the open source licenses.
 
 use std::{
     sync::{Arc, OnceLock},
