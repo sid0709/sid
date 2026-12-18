@@ -89,9 +89,20 @@ pub(crate) fn profile_avatar(size: f32, text: f32, id: Option<u64>, name: &str, 
         .child(initials(name))
 }
 
-/// The ring the canvas puts round the mark of the profile's button: the profile's colour, 2 wide,
-/// and a pale one out to 3.5. The pale one is painted first, as a list of shadows has its first
-/// on top.
+/// How wide the ring is that the profile's button puts round its mark, in the profile's colour, and
+/// how wide the pale one beyond it is.
+const RING: f32 = 2.;
+const HALO: f32 = 2.;
+
+/// How across the mark of the profile's button is with its ring and the pale one round it, given
+/// the mark's own size: what the button has to leave room for.
+pub(crate) const fn ringed_size(mark: f32) -> f32 {
+    mark + 2. * (RING + HALO)
+}
+
+/// The ring the canvas puts round the mark of the profile's button: the profile's colour, `RING`
+/// wide, and a pale one `HALO` wider still. The pale one is painted first, as a list of shadows
+/// has its first on top.
 pub(crate) fn ringed(mark: Div, id: Option<u64>, cx: &App) -> Div {
     let ring = |color: Rgba, spread: f32| BoxShadow {
         color: color.into(),
@@ -100,14 +111,20 @@ pub(crate) fn ringed(mark: Div, id: Option<u64>, cx: &App) -> Div {
         spread_radius: px(spread),
     };
     mark.shadow(vec![
-        ring(rgba(0xFFFFFFE6), 3.5),
-        ring(rgba((tint(id, cx).ring << 8) | 0xFF), 2.),
+        ring(rgba(0xFFFFFFE6), RING + HALO),
+        ring(rgba((tint(id, cx).ring << 8) | 0xFF), RING),
     ])
 }
 
 #[cfg(test)]
 mod tests {
-    use super::initials;
+    use super::{HALO, RING, initials, ringed_size};
+
+    #[test]
+    fn the_ring_and_the_pale_one_beyond_it_add_their_width_to_both_sides_of_the_mark() {
+        assert_eq!(ringed_size(24.), 24. + 2. * (RING + HALO));
+        assert_eq!(ringed_size(0.), 2. * (RING + HALO));
+    }
 
     #[test]
     fn a_mark_shows_the_first_and_the_last_letter_of_a_name() {
