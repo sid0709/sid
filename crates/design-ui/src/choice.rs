@@ -97,7 +97,7 @@ impl RenderOnce for Chip {
             .px(control::CHIP_PAD_X)
             .flex()
             .items_center()
-            .rounded(radius::PILL)
+            .rounded(radius::BUTTON)
             .bg(mix(ground, tk.primary, choice))
             .text_color(if chosen { tk.on_primary } else { tk.ink })
             .text_size(text::DETAIL.size)

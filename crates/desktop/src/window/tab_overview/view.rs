@@ -1,10 +1,11 @@
 //! How the tab overview is drawn, after Safari's: a quiet bar that keeps the window's own buttons
-//! clear, with the count of tabs in its middle, a round New Tab button and a Close pill; below it a
+//! clear, with the count of tabs in its middle, a New Tab button and a Close button; below it a
 //! centred grid of page pictures that fills the width. The card the keys or the tab in front pick
 //! wears a ring in the accent; hovering a card lifts it and shows its × at the picture's corner;
 //! each card's icon and title sit under its picture.
 
 use browser_core::Tab;
+use design_tokens::radius;
 use gpui::{
     AnyElement, Context, FontWeight, KeyDownEvent, ObjectFit, SharedString, Window, div, img,
     prelude::*, px, rgb, rgba,
@@ -107,7 +108,7 @@ impl BrowserWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full()
+            .rounded(radius::button(30.))
             .hover(|button| button.bg(rgb(veil(palette))))
             .cursor_pointer()
             .child(icon("plus", 15., palette.ink))
@@ -123,7 +124,7 @@ impl BrowserWindow {
             .flex_none()
             .flex()
             .items_center()
-            .rounded_full()
+            .rounded(radius::button(28.))
             .bg(rgb(accent))
             .shadow(palette.button_lift(accent, 0.28))
             .hover(|button| button.opacity(0.9))
@@ -211,7 +212,7 @@ impl BrowserWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full()
+            .rounded(radius::button(24.))
             .bg(rgba(0x1c1c1ee0))
             .border_1()
             .border_color(rgba(0xffffff2e))
@@ -314,7 +315,7 @@ fn backdrop(palette: Palette) -> u32 {
     if palette.dark { 0x0f0f11 } else { 0xe9e9ed }
 }
 
-/// A round button's hover: a soft wash over the backdrop.
+/// A button's hover: a soft wash over the backdrop.
 fn veil(palette: Palette) -> u32 {
     if palette.dark { 0x26262b } else { 0xdcdce1 }
 }

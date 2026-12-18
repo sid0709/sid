@@ -1,6 +1,7 @@
-//! Buttons, as the canvas draws them (`.b` and `.gw`): a pill with a hairline ring that takes no
-//! room and a wash that fades in under the pointer, or ink for the one thing a sheet is for; a
-//! round button with an icon; and the link at the end of a row, what it leads to and a chevron.
+//! Buttons, as the canvas draws them (`.b` and `.gw`): a rounded rectangle with a hairline ring
+//! that takes no room and a wash that fades in under the pointer, or ink for the one thing a sheet
+//! is for; a button with an icon; and the link at the end of a row, what it leads to and a
+//! chevron. Every one has the corners of a dropdown (`radius::BUTTON`), never a pill's.
 
 use design_tokens::{control, radius, text};
 use gpui::{App, ClickEvent, Div, ElementId, Rgba, SharedString, Window, div, prelude::*};
@@ -11,18 +12,18 @@ use crate::{
 };
 
 /// A hairline round a part, inside its edge, that takes no room: the canvas's
-/// `box-shadow: inset 0 0 0 1px`.
+/// `box-shadow: inset 0 0 0 1px`. It has a button's corners; a part with others rounds it itself.
 pub(crate) fn ring(color: Rgba) -> Div {
     div()
         .absolute()
         .inset_0()
-        .rounded(radius::PILL)
+        .rounded(radius::BUTTON)
         .border_1()
         .border_color(color)
 }
 
-/// A pill button: a hairline round it and a wash under the pointer; or, [`Button::primary`], ink
-/// with the card's colour on it, grey while it cannot be pressed.
+/// A button: a hairline round it and a wash under the pointer; or, [`Button::primary`], ink with
+/// the card's colour on it, grey while it cannot be pressed.
 #[derive(IntoElement)]
 pub struct Button {
     ui: Ui,
@@ -86,7 +87,7 @@ impl RenderOnce for Button {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(radius::PILL)
+            .rounded(radius::BUTTON)
             .text_size(text::BODY.size)
             .line_height(text::BODY.line_height)
             .font_weight(medium)
@@ -119,8 +120,7 @@ impl RenderOnce for Button {
     }
 }
 
-/// A round button with only an icon, such as the pencil that edits a row and the bin that
-/// removes it.
+/// A button with only an icon, such as the pencil that edits a row and the bin that removes it.
 #[derive(IntoElement)]
 pub struct IconButton {
     ui: Ui,
@@ -168,7 +168,7 @@ impl RenderOnce for IconButton {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(radius::PILL)
+            .rounded(radius::BUTTON)
             .bg(faded(tk.fill_hover, hover))
             .when(self.disabled, |button| {
                 button.opacity(control::DISABLED_OPACITY)
@@ -183,8 +183,8 @@ impl RenderOnce for IconButton {
     }
 }
 
-/// What a row leads to, at its end: a pill with what is there now, when something is said of it,
-/// and a chevron; a wash fades in under the pointer.
+/// What a row leads to, at its end: a button with what is there now, when something is said of
+/// it, and a chevron; a wash fades in under the pointer.
 #[derive(IntoElement)]
 pub struct LinkPill {
     ui: Ui,
@@ -235,7 +235,7 @@ impl RenderOnce for LinkPill {
             .items_center()
             .justify_center()
             .gap(control::LINK_GAP)
-            .rounded(radius::PILL)
+            .rounded(radius::button(f32::from(control::LINK_HEIGHT)))
             .bg(faded(tk.hover_ghost, hover))
             .text_size(text::DETAIL.size)
             .line_height(text::DETAIL.line_height)

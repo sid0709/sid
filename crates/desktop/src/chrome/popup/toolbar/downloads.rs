@@ -4,6 +4,7 @@
 //! try again), and the way to the full history. It opens by itself when a page of the window starts
 //! a download (`window/engine.rs`), as Chrome's bubble does.
 
+use design_tokens::radius;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use engine_cef::{Download, DownloadState};
@@ -78,7 +79,7 @@ fn heading(palette: Palette, cx: &Context<BrowserWindow>) -> Div {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_full()
+                    .rounded(radius::button(28.))
                     .child(icon("close", 13., palette.muted)),
                 palette,
             )
@@ -210,7 +211,7 @@ fn bar(percent: Option<f32>, paused: bool, palette: Palette) -> Div {
         )
 }
 
-/// The round buttons at a download's end.
+/// The buttons at a download's end.
 fn buttons(
     browser: &BrowserWindow,
     item: &Download,
@@ -230,7 +231,7 @@ fn buttons(
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_full()
+                    .rounded(radius::button(30.))
                     .child(icon(glyph, 15., palette.ink))
                     .tooltip(crate::hint::hint(
                         t(label),

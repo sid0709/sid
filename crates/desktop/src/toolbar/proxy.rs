@@ -1,6 +1,7 @@
 //! Beside the address, in a window of a profile with a proxy: the flag and the address
 //! sites see, amber when the proxy does not answer. Nothing for a profile without one.
 
+use design_tokens::radius;
 use std::time::Duration;
 
 use gpui::{
@@ -102,7 +103,7 @@ pub(super) fn chip(
         .items_center()
         .justify_center()
         .gap(px(4.))
-        .rounded_full()
+        .rounded(radius::button(32.))
         .text_size(px(13.))
         .line_height(px(16.))
         .text_color(rgb(tones.ink_secondary))

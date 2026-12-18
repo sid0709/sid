@@ -1,6 +1,6 @@
-//! The small pieces Full Agent's screens share, drawn from the design tokens: a card, the buttons (an ink pill, a
-//! pill with a line, a pill on the ground, a round one for an icon), a link, a pill that names a state, Sid's mark
-//! and the tip that a pointer at rest brings up.
+//! The small pieces Full Agent's screens share, drawn from the design tokens: a card, the buttons (an ink one, one
+//! with a line, one on the ground, one for an icon), a link, a pill that names a state, Sid's mark and the tip
+//! that a pointer at rest brings up.
 
 use crate::named::Named as _;
 use design_tokens::{radius, shadow, text};
@@ -23,7 +23,7 @@ pub(super) fn panel(theme: SfTheme) -> Div {
         .overflow_hidden()
 }
 
-/// A button of a card: the one the card is most for (`primary`) is a pill of ink, a quiet one has a line.
+/// A button of a card: the one the card is most for (`primary`) is ink, a quiet one has a line.
 pub(super) fn button(
     id: impl Into<SharedString>,
     words: impl Into<SharedString>,
@@ -39,7 +39,7 @@ pub(super) fn button(
         .flex_none()
         .h(px(32.))
         .px(px(14.))
-        .rounded_full()
+        .rounded(radius::button(32.))
         .flex()
         .items_center()
         .text_size(px(13.))
@@ -63,7 +63,7 @@ pub(super) fn button(
     }
 }
 
-/// A pill laid on the ground, as the header's are: white at .6 over the colour of the space.
+/// A button laid on the ground, as the header's are: white at .6 over the colour of the space.
 pub(super) fn chip(
     id: impl Into<SharedString>,
     words: impl Into<SharedString>,
@@ -79,7 +79,7 @@ pub(super) fn chip(
         .flex_none()
         .h(px(32.))
         .px(px(14.))
-        .rounded_full()
+        .rounded(radius::button(32.))
         .flex()
         .items_center()
         .gap(px(6.))
@@ -95,7 +95,7 @@ pub(super) fn chip(
         .on_click(on_click)
 }
 
-/// A round button for an icon, with what it does said when the pointer rests on it.
+/// A button for an icon, with what it does said when the pointer rests on it.
 pub(super) fn round(
     id: impl Into<SharedString>,
     glyph: &'static str,
@@ -110,7 +110,7 @@ pub(super) fn round(
         .named(move || name.to_string())
         .flex_none()
         .size(px(32.))
-        .rounded_full()
+        .rounded(radius::button(32.))
         .flex()
         .items_center()
         .justify_center()

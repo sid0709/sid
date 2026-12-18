@@ -98,7 +98,7 @@ fn words(text: impl Into<SharedString>, size: f32, line: f32, color: u32) -> Div
         .child(text.into())
 }
 
-/// The pill: ink for the one button to press (`primary`), else the card's own with a control
+/// The button: ink for the one button to press (`primary`), else the card's own with a control
 /// line. An ink one that cannot be pressed yet is pale.
 pub(in crate::sidebar) fn pill(
     id: impl Into<ElementId>,
@@ -129,7 +129,7 @@ pub(in crate::sidebar) fn pill(
         .items_center()
         .justify_center()
         .px(px(14.))
-        .rounded_full()
+        .rounded(radius::button(height))
         .text_size(px(13.))
         .line_height(px(16.))
         .font_weight(MEDIUM)
@@ -349,7 +349,7 @@ impl Ask {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full()
+            .rounded(radius::button(32.))
             .bg(if ready {
                 tokens.primary
             } else {

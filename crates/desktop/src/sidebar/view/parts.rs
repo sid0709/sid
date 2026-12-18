@@ -96,7 +96,7 @@ pub(super) fn activity(palette: Palette, words: Div) -> Div {
         .child(div().min_w_0().line_height(px(20.)).child(words))
 }
 
-/// A pill with words, on the panel's flow: the control's own line, and a wash under the pointer.
+/// A button with words, on the panel's flow: the control's own line, and a wash under the pointer.
 pub(in crate::sidebar) fn text_button(
     id: String,
     text: String,
@@ -109,7 +109,7 @@ pub(in crate::sidebar) fn text_button(
         .px(px(12.))
         .flex()
         .items_center()
-        .rounded_full()
+        .rounded(radius::button(30.))
         .border_1()
         .border_color(tokens.hairline_strong)
         .text_size(px(13.))

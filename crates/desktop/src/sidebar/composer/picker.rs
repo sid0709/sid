@@ -10,7 +10,7 @@ use rows::{model_row, typed_list};
 use std::{rc::Rc, time::Duration};
 
 use agent_home::frame::turning;
-use design_tokens::Tokens;
+use design_tokens::{Tokens, radius};
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Div, Entity, IntoElement, SharedString,
     Stateful, UniformListScrollHandle, WeakEntity, Window, div, prelude::*, px, rgb, uniform_list,
@@ -345,7 +345,7 @@ fn effort_row(
                 .px(px(8.))
                 .flex()
                 .items_center()
-                .rounded_full()
+                .rounded(radius::button(20.))
                 .cursor_pointer()
                 .when(effort == current, |chip| {
                     chip.bg(Tokens::of(palette.dark).fill_chip)
@@ -403,7 +403,7 @@ fn refresh(palette: Palette) -> Stateful<Div> {
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(radius::button(24.))
         .cursor_pointer()
         .hover(move |style| style.bg(Tokens::of(palette.dark).hover_ghost))
         .child(icon("refresh-list", 18., palette.muted))

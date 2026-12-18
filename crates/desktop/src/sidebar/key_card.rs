@@ -145,7 +145,7 @@ fn pill(
         .flex()
         .items_center()
         .px(px(16.))
-        .rounded_full()
+        .rounded(radius::button(36.))
         .text_size(px(14.))
         .font_weight(FontWeight::MEDIUM)
         .text_color(tokens.on_primary)

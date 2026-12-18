@@ -2,7 +2,7 @@
 //! conversation shows, where the harness decides what it means, or begins a new mission when none is shown.
 
 use crate::named::Named as _;
-use design_tokens::shadow;
+use design_tokens::{radius, shadow};
 use gpui::{Context, Div, Focusable as _, FontWeight, SharedString, Window, div, prelude::*, px};
 
 use crate::{AgentHome, assets::sf_icon_w, theme::SfTheme};
@@ -65,7 +65,7 @@ pub(super) fn render(
                         .named(|| "fa-send".into())
                         .flex_none()
                         .size(px(38.))
-                        .rounded_full()
+                        .rounded(radius::button(38.))
                         .flex()
                         .items_center()
                         .justify_center()

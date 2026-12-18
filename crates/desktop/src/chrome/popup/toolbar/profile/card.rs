@@ -2,7 +2,7 @@
 //! and ringed, its name, the account it is signed in as, whether its sync is on, and the way to
 //! manage the account. A profile with no account says what it is instead.
 
-use design_tokens::Tokens;
+use design_tokens::{Tokens, radius};
 use gpui::{
     Background, BoxShadow, Context, Div, FontWeight, Stateful, div, linear_color_stop,
     linear_gradient, point, prelude::*, px, rgb, rgba, solid_background,
@@ -169,7 +169,7 @@ fn sync_pill(syncs: bool, palette: Palette) -> Stateful<Div> {
         .flex()
         .items_center()
         .gap(px(5.))
-        .rounded_full()
+        .rounded(radius::button(24.))
         .cursor_pointer()
         .bg(ground)
         .text_color(rgb(ink))
@@ -195,7 +195,7 @@ fn manage(palette: Palette) -> Stateful<Div> {
         .px(px(14.))
         .flex()
         .items_center()
-        .rounded_full()
+        .rounded(radius::button(32.))
         .cursor_pointer()
         .bg(tokens.card)
         .border_1()
@@ -216,7 +216,7 @@ fn sign_in(palette: Palette) -> Stateful<Div> {
         .px(px(16.))
         .flex()
         .items_center()
-        .rounded_full()
+        .rounded(radius::button(32.))
         .cursor_pointer()
         .bg(rgb(accent(palette)))
         .text_color(rgb(0xFFFFFF))

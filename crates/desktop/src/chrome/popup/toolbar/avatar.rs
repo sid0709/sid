@@ -94,10 +94,10 @@ pub(crate) fn profile_avatar(size: f32, text: f32, id: Option<u64>, name: &str, 
 const RING: f32 = 2.;
 const HALO: f32 = 2.;
 
-/// How across the mark of the profile's button is with its ring and the pale one round it, given
-/// the mark's own size: what the button has to leave room for.
-pub(crate) const fn ringed_size(mark: f32) -> f32 {
-    mark + 2. * (RING + HALO)
+/// How across the mark of a profile's button can be when the button is `button` across: what is
+/// left once the ring and the pale one round it have their room.
+pub(crate) const fn mark_in(button: f32) -> f32 {
+    button - 2. * (RING + HALO)
 }
 
 /// The ring the canvas puts round the mark of the profile's button: the profile's colour, `RING`
@@ -118,12 +118,12 @@ pub(crate) fn ringed(mark: Div, id: Option<u64>, cx: &App) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::{HALO, RING, initials, ringed_size};
+    use super::{HALO, RING, initials, mark_in};
 
     #[test]
-    fn the_ring_and_the_pale_one_beyond_it_add_their_width_to_both_sides_of_the_mark() {
-        assert_eq!(ringed_size(24.), 24. + 2. * (RING + HALO));
-        assert_eq!(ringed_size(0.), 2. * (RING + HALO));
+    fn the_ring_and_the_pale_one_beyond_it_take_their_width_from_both_sides_of_the_button() {
+        assert_eq!(mark_in(32.) + 2. * (RING + HALO), 32.);
+        assert_eq!(mark_in(32.), 24.);
     }
 
     #[test]

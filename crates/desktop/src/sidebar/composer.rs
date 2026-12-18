@@ -17,7 +17,7 @@ use hints::{model_help, model_warning};
 use std::{cell::Cell, rc::Rc};
 
 use browser_core::AgentViewMode;
-use design_tokens::{Tokens, agent, shadow};
+use design_tokens::{Tokens, agent, radius, shadow};
 use gpui::{
     AnyView, App, AppContext as _, Bounds, Context, Div, Focusable as _, FontWeight, IntoElement,
     Pixels, Render, SharedString, Stateful, TextRun, Window, canvas, div, prelude::*, px, rgb,
@@ -272,7 +272,7 @@ impl Sidebar {
             .gap(px(5.))
             .pl(px(8.))
             .pr(px(9.))
-            .rounded_full()
+            .rounded(radius::button(28.))
             .bg(Tokens::of(palette.dark).fill_chip)
             .text_color(rgb(color))
             .when(row.locked, |chip| chip.opacity(HELD))
@@ -334,7 +334,7 @@ impl Sidebar {
             .gap(px(5.))
             .pl(px(7.))
             .pr(px(8.))
-            .rounded_full()
+            .rounded(radius::button(28.))
             .border_1()
             .border_color(rgb(line))
             .bg(Tokens::of(palette.dark).card)

@@ -1,4 +1,4 @@
-use design_tokens::{Tokens, agent, shadow};
+use design_tokens::{Tokens, agent, radius, shadow};
 use gpui::{
     Context, Div, Focusable as _, FontWeight, MouseButton, Window, div, prelude::*, px, relative,
     rgb,
@@ -290,7 +290,7 @@ impl Sidebar {
                     Entry::Took { millis, how } => {
                         took_row(palette, std::time::Duration::from_millis(*millis), *how)
                     }
-                    // The pages an answer drew on, as small pills with the first letter of each site.
+                    // The pages an answer drew on, as small buttons with the first letter of each site.
                     Entry::Sources(sources) => div().flex().flex_wrap().gap(px(6.)).children(
                         sources.iter().enumerate().map(|(index, (label, address))| {
                             let (letter, tile) = site_letter(address, palette.dark);
@@ -304,7 +304,7 @@ impl Sidebar {
                                 .flex()
                                 .items_center()
                                 .gap(px(6.))
-                                .rounded_full()
+                                .rounded(radius::button(26.))
                                 .border_1()
                                 .border_color(tokens.hairline_control)
                                 .text_size(px(12.))

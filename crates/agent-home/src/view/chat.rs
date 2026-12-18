@@ -266,7 +266,7 @@ fn drafted(
     ))
 }
 
-/// The pages an answer drew on, as pills; each opens in the browser.
+/// The pages an answer drew on, as small buttons; each opens in the browser.
 fn drew_on(at: (u64, usize), sources: &[Source], theme: SfTheme, cx: &Context<AgentHome>) -> Div {
     let t = theme.t;
     div()
@@ -292,7 +292,7 @@ fn drew_on(at: (u64, usize), sources: &[Source], theme: SfTheme, cx: &Context<Ag
                 .px(px(10.))
                 .flex()
                 .items_center()
-                .rounded_full()
+                .rounded(radius::button(26.))
                 .border_1()
                 .border_color(t.hairline_control)
                 .text_size(px(12.))

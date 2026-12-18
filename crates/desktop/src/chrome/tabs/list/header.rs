@@ -2,7 +2,7 @@
 //! button of its menu, the line that parts the tabs of the day from what is above them with what
 //! sorts them, and the row that opens a tab.
 
-use design_tokens::{Fills, rail};
+use design_tokens::{Fills, radius, rail};
 use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
@@ -118,7 +118,7 @@ pub(super) fn divider(
                     .flex()
                     .items_center()
                     .gap(px(5.))
-                    .rounded_full()
+                    .rounded(radius::button(24.))
                     .text_size(px(12.))
                     .line_height(px(16.))
                     .font_weight(FontWeight::MEDIUM)

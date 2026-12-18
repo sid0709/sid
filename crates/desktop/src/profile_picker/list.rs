@@ -1,3 +1,4 @@
+use design_tokens::radius;
 use gpui::{Context, Div, FontWeight, Window, div, prelude::*, px, rgb};
 
 use crate::{
@@ -100,7 +101,7 @@ impl ProfilePicker {
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .rounded_full()
+                            .rounded(radius::button(36.))
                             .border_1()
                             .border_color(palette.faded(crate::chrome::accent(palette), 0.55))
                             .text_color(rgb(crate::chrome::accent(palette)))

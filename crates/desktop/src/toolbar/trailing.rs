@@ -18,8 +18,8 @@ use super::{MENU_BUTTON_GAP, MENU_BUTTON_SIZE, chrome_button, round_button};
 /// button, with 4 px each side.
 const DIVIDER_ROOM: f32 = 9.;
 /// The profile's mark in its button, and the letters on it. With the ring the canvas puts round
-/// it, the mark is as tall as the buttons beside it, not taller.
-const PROFILE_MARK: f32 = 24.;
+/// it, the mark and its ring fill the button, which is as tall as the buttons beside it.
+const PROFILE_MARK: f32 = toolbar::mark_in(MENU_BUTTON_SIZE);
 const PROFILE_TEXT: f32 = 10.;
 /// The agent's mark in the button, and what the button has round it: 5 px before the mark, 8 px
 /// between the mark and the word, 12 px after.
@@ -378,8 +378,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_profiles_mark_with_its_ring_is_as_tall_as_the_buttons_beside_it() {
-        assert_eq!(toolbar::ringed_size(PROFILE_MARK), MENU_BUTTON_SIZE);
+    fn the_profiles_mark_leaves_its_button_room_for_the_ring() {
+        assert_eq!(PROFILE_MARK, 24.);
     }
 
     #[test]

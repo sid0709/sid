@@ -311,7 +311,7 @@ fn card(title: String, status: &'static str, seconds: u64, palette: Palette) -> 
         )
 }
 
-/// A pill with a control line, for what a run can be told to do.
+/// A button with a control line, for what a run can be told to do.
 fn action(id: impl Into<SharedString>, label: &'static str, palette: Palette) -> Stateful<Div> {
     let tokens = Tokens::of(palette.dark);
     div()
@@ -320,7 +320,7 @@ fn action(id: impl Into<SharedString>, label: &'static str, palette: Palette) ->
         .px(px(12.))
         .flex()
         .items_center()
-        .rounded_full()
+        .rounded(radius::button(28.))
         .border_1()
         .border_color(tokens.hairline_strong)
         .text_size(px(12.))
@@ -331,7 +331,7 @@ fn action(id: impl Into<SharedString>, label: &'static str, palette: Palette) ->
         .child(label)
 }
 
-/// The pill of the one thing to press: ink.
+/// The button of the one thing to press: ink.
 fn primary(id: impl Into<SharedString>, label: &'static str, palette: Palette) -> Stateful<Div> {
     let tokens = Tokens::of(palette.dark);
     div()
@@ -340,7 +340,7 @@ fn primary(id: impl Into<SharedString>, label: &'static str, palette: Palette) -
         .px(px(14.))
         .flex()
         .items_center()
-        .rounded_full()
+        .rounded(radius::button(28.))
         .bg(tokens.primary)
         .text_size(px(12.))
         .font_weight(FontWeight::MEDIUM)

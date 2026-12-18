@@ -1,7 +1,7 @@
 //! The foot of the expanded sidebar, as the canvas draws it: the agent's button, the card of what
 //! plays, and the row with the history, the bookmarks and the spaces.
 
-use design_tokens::{Fills, Tokens, rail, shadow};
+use design_tokens::{Fills, Tokens, radius, rail, shadow};
 
 use super::*;
 use crate::{
@@ -188,7 +188,7 @@ pub(super) fn playing(
             )
             .child(
                 round_button("media-toggle", 32., palette, true)
-                    .rounded_full()
+                    .rounded(radius::button(32.))
                     .child(icon(
                         if sounding {
                             "media-pause"

@@ -3,6 +3,7 @@ mod masthead;
 mod shortcuts;
 mod tor;
 
+use design_tokens::radius;
 use gpui::{Context, Focusable as _, ObjectFit, Window, div, prelude::*, px, rgb, rgba};
 
 use crate::{
@@ -86,7 +87,7 @@ pub(super) fn render(
                 .right(px(16.))
                 .bottom(px(16.))
                 .size(px(38.))
-                .rounded_full()
+                .rounded(radius::button(38.))
                 .border_1()
                 .border_color(rgba(palette.line))
                 .bg(rgba(palette.glass))
@@ -169,7 +170,7 @@ fn ask(palette: StartPalette, color: u32, cx: &Context<BrowserWindow>) -> impl I
         .flex()
         .items_center()
         .gap(px(8.))
-        .rounded_full()
+        .rounded(radius::button(40.))
         .border_1()
         .border_color(rgba((color << 8) | 0x55))
         .bg(rgba(palette.glass))

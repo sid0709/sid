@@ -13,7 +13,7 @@ mod panel;
 mod profile;
 mod rows;
 
-pub(crate) use avatar::{profile_avatar, ringed, ringed_size};
+pub(crate) use avatar::{mark_in, profile_avatar, ringed};
 pub(super) use downloads::downloads;
 pub(crate) use extensions::can_pin;
 pub(super) use extensions::extensions;

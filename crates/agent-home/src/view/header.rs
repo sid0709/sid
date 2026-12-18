@@ -4,6 +4,7 @@
 //! a title bar does (`AgentHome::moves_window`).
 
 use crate::named::Named as _;
+use design_tokens::radius;
 use gpui::{
     Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, SharedString,
     Transformation, Window, WindowControlArea, div, prelude::*, px, radians,
@@ -54,7 +55,7 @@ pub(super) fn tabs(theme: SfTheme, cx: &Context<AgentHome>) -> impl IntoElement 
         .flex()
         .items_center()
         .gap(px(6.))
-        .rounded_full()
+        .rounded(radius::button(30.))
         .bg(design_tokens::Fills::of(theme.dark).wash)
         .text_size(px(13.))
         .line_height(px(16.))

@@ -1,5 +1,5 @@
 use browser_core::Tab;
-use design_tokens::Tokens;
+use design_tokens::{Tokens, radius};
 use gpui::{Context, Div, FontWeight, Stateful, div, img, prelude::*, px, rgb};
 
 use crate::{
@@ -20,7 +20,7 @@ pub(super) fn stop_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stat
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(radius::button(32.))
         .bg(rgb(palette.ink))
         .cursor_pointer()
         .child(
@@ -53,7 +53,7 @@ pub(super) fn send_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(radius::button(32.))
         .child(icon("send", 15., palette.surface))
         .map(|button| {
             if ready {
@@ -125,7 +125,7 @@ pub(super) fn tab_chip(
                 .gap(px(6.))
                 .pl(px(6.))
                 .pr(px(9.))
-                .rounded_full()
+                .rounded(radius::button(24.))
                 .bg(if working {
                     Tokens::of(palette.dark).link_wash
                 } else {
