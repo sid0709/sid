@@ -30,6 +30,7 @@ mod shutdown;
 mod split;
 mod startup;
 mod task_info;
+mod task_notes;
 mod task_watch;
 mod transfer;
 mod web_app;

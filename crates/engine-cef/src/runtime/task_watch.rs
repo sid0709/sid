@@ -16,6 +16,8 @@ use std::{
 
 use cef::{TaskManager, task_manager_get};
 
+use super::task_notes;
+
 /// How long the handle is kept after the last read: long enough for the cards of tabs that are
 /// hovered one after the other to find a number ready, and for the task manager's page to be
 /// read once a second.
@@ -34,10 +36,14 @@ thread_local! {
 /// stays observed for `KEEP` after this. None when Chromium gives no task manager: off the
 /// browser's thread, or while it is not running.
 pub(super) fn read<T>(with: impl FnOnce(&TaskManager) -> T) -> Option<T> {
+    task_notes::asked();
     KEPT.with_borrow_mut(|kept| {
         let now = Instant::now();
         if kept.is_none() {
             *kept = task_manager_get().map(|manager| Kept { manager, read: now });
+            if kept.is_none() {
+                task_notes::no_manager();
+            }
         }
         let kept = kept.as_mut()?;
         kept.read = now;

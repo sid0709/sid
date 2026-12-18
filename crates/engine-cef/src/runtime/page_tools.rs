@@ -6,7 +6,7 @@ use cef::{CefString, ImplBrowserHost as _, ImplTaskManager as _};
 use super::{
     Engine,
     task_info::{self, TaskKind},
-    task_watch,
+    task_notes, task_watch,
 };
 use crate::{Viewport, devtools::DevToolsPanel};
 
@@ -182,7 +182,9 @@ impl Engine {
         let browser = self.pages.get(&id)?.browser_id();
         task_watch::read(|manager| {
             let task = manager.task_id_for_browser_id(browser);
-            task_info::details(manager, task).map(|task| task.memory)
+            let memory = task_info::details(manager, task).map(|task| task.memory);
+            task_notes::tab(task, memory);
+            memory
         })
         .flatten()
         .and_then(task_watch::measured)
@@ -196,13 +198,14 @@ impl Engine {
     }
 
     pub fn browser_tasks() -> Vec<BrowserTask> {
-        task_watch::read(|manager| {
+        let (listed, tasks) = task_watch::read(|manager| {
             let mut ids = vec![0; manager.tasks_count()];
             if manager.task_ids_list(Some(&mut ids)) == 0 {
-                return Vec::new();
+                return (0, Vec::new());
             }
-            ids.into_iter()
-                .filter_map(|id| {
+            let tasks: Vec<BrowserTask> = ids
+                .iter()
+                .filter_map(|&id| {
                     task_info::details(manager, id).map(|task| BrowserTask {
                         id,
                         title: task.title,
@@ -214,9 +217,12 @@ impl Engine {
                         can_end: task.can_end,
                     })
                 })
-                .collect()
+                .collect();
+            (ids.len(), tasks)
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+        task_notes::listing(listed, &tasks);
+        tasks
     }
 
     pub fn end_browser_task(id: i64) {
