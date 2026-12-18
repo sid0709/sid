@@ -347,12 +347,11 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) -> Div {
         let strip = layout == BarLayout::Strip;
-        // The canvas leaves 2 px between the toolbar and the page, and 4 under the small row
-        // beside the sidebar. The agent's panel stands as high as the page does.
+        // The canvas leaves 2 px between the toolbar and the page when the strip of tabs is above
+        // it. The agent's panel stands as high as the page does.
         let top = match layout {
             BarLayout::Strip => 2.,
-            BarLayout::Side => 4.,
-            BarLayout::Row => 0.,
+            BarLayout::Side | BarLayout::Row => 0.,
         };
         // The box of the agent's panel on the left reaches past its card by the room round it, as
         // high as the page begins less that room, and as low as the page ends. The one on the
@@ -392,12 +391,8 @@ impl BrowserWindow {
                     cx,
                 ))
             })
-            // Beside the sidebar the bookmarks are in the toolbar's row, with the buttons.
-            .children(
-                (layout != BarLayout::Side)
-                    .then(|| bookmarks::bar(self, rail_width > 0., palette, cx))
-                    .flatten(),
-            )
+            // The bookmarks are the second row, under the toolbar's, whatever is beside them.
+            .children(bookmarks::bar(self, rail_width > 0., palette, cx))
             .children(debugging_banner())
             .children(self.tor_bar(palette, cx))
             .children(self.find_bar(palette, cx))

@@ -1,10 +1,11 @@
 //! The sidebar of vertical tabs, in the three shapes it takes.
 //!
 //! *Expanded* is the sidebar as the canvas draws it, on the window's frame from the top of the
-//! window: the window's buttons with the tab actions and back, forward and reload in its first row,
-//! the address, the favorites as tiles, the space with its tabs, the agent, and the foot with the
-//! spaces. The toolbar beside it holds the bookmarks and the buttons. *Collapsed* is a narrow
-//! column of icons under a toolbar that runs the width of the window. Resting the pointer on it
+//! window: the window's buttons with the tab actions and the button that narrows it in its first
+//! row, the favorites as tiles, the space with its tabs, the agent, and the foot with the spaces.
+//! The toolbar beside it holds the navigation, the address and the buttons, with the bookmarks
+//! under it. *Collapsed* is a narrow column of icons under a toolbar that runs the width of the
+//! window. Resting the pointer on it
 //! opens the *flyout*: the expanded sidebar's body over the page, which does not move. All three
 //! are the same sidebar, so what they have in common is drawn once, and the sizes that keep every
 //! icon where it is as the sidebar widens are shared.
@@ -34,7 +35,7 @@ use crate::{
     lively::Palette,
     locale::t,
     sidebar::composer::tip,
-    toolbar::{self, chrome_button, round_button},
+    toolbar::{chrome_button, round_button},
     window::{BrowserWindow, workspace_swipe},
 };
 
@@ -42,7 +43,6 @@ use super::{DraggedTab, ICON_INSET, favorite, list, tab_icon};
 
 pub(crate) use collapsed::collapsed;
 pub(crate) use flyout::flyout;
-pub(crate) use top::address_end;
 
 use body::body;
 #[cfg(test)]
@@ -75,7 +75,7 @@ pub(crate) fn vertical(
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let pads = (f32::from(rail::PAD_LEFT), f32::from(rail::PAD_RIGHT));
-    let hang = Hang::of(browser, address_end() + f32::from(rail::GAP));
+    let hang = Hang::of(browser, top::body_start());
     div()
         .w(px(width))
         .h_full()
@@ -102,7 +102,6 @@ pub(crate) fn vertical(
                 .pb(rail::PAD_Y)
                 .gap(rail::GAP)
                 .child(top::row(browser, window, palette, cx))
-                .child(top::address(browser, window, palette, cx))
                 .child(body(browser, palette, cx))
                 .children(bottom::agent(browser, palette, cx))
                 .children(bottom::playing(browser, palette, cx))

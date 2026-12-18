@@ -142,12 +142,6 @@ pub mod toolbar {
     pub const AGENT_RADIUS: Pixels = px(8.);
     /// Between buttons.
     pub const GAP: Pixels = px(4.);
-    /// A thin line between two groups of buttons.
-    pub const DIVIDER_HEIGHT: Pixels = px(18.);
-    /// Beside the sidebar the row holds the bookmarks and the buttons only: it is this tall, and
-    /// this far under the top of the window.
-    pub const SIDE_HEIGHT: Pixels = px(36.);
-    pub const SIDE_TOP: Pixels = px(6.);
 }
 
 /// The agent's panel beside the page, as the canvas draws it: a white card, its header with the
@@ -291,14 +285,8 @@ pub mod rail {
     pub const PAD_LEFT: Pixels = px(12.);
     pub const PAD_RIGHT: Pixels = px(6.);
     pub const PAD_Y: Pixels = px(8.);
-    /// Between the parts of it, from the address to the foot.
+    /// Between the parts of it, from its first row to the foot.
     pub const GAP: Pixels = px(10.);
-    /// Back, forward and reload at the end of its first row.
-    pub const NAV_WIDTH: Pixels = px(26.);
-    pub const NAV_HEIGHT: Pixels = px(28.);
-    pub const NAV_RADIUS: Pixels = px(8.);
-    /// The address under them, which is round at the corners rather than a pill.
-    pub const ADDRESS_RADIUS: Pixels = px(12.);
     /// A favourite, four to a line.
     pub const FAVORITE_HEIGHT: Pixels = px(44.);
     pub const FAVORITE_RADIUS: Pixels = px(12.);

@@ -205,8 +205,10 @@ pub(crate) enum BarLayout {
     /// The window's top row, over a sidebar that is collapsed or over a page with its tabs hidden:
     /// the window's buttons, the navigation, the address and the buttons, in one row.
     Row,
-    /// Beside the expanded sidebar, which has the window's buttons, the navigation and the address:
-    /// only the bookmarks and the buttons are left for this row, a little above the page.
+    /// Beside the expanded sidebar, which has the window's buttons: the navigation, the address and
+    /// the buttons, in a row at the top of the window. The sidebar has the agent's own card, so the
+    /// row has no button for it. The bookmarks are in a row under this one, as they are under every
+    /// other.
     Side,
 }
 
@@ -225,17 +227,13 @@ impl BarLayout {
     pub(crate) fn top(self) -> f32 {
         match self {
             Self::Strip => tabs::horizontal_height(),
-            Self::Row => 0.,
-            Self::Side => design_tokens::toolbar::SIDE_TOP.into(),
+            Self::Row | Self::Side => 0.,
         }
     }
 
-    /// How tall the row is.
+    /// How tall the row is: the canvas's 48 px in every layout.
     pub(crate) fn height(self) -> f32 {
-        match self {
-            Self::Strip | Self::Row => design_tokens::toolbar::HEIGHT.into(),
-            Self::Side => design_tokens::toolbar::SIDE_HEIGHT.into(),
-        }
+        design_tokens::toolbar::HEIGHT.into()
     }
 
     /// What the row keeps free after its last button.
@@ -358,9 +356,9 @@ mod tests {
         // Only the row that is the window's top has the window's buttons in it.
         assert!(BarLayout::Row.has_window_buttons());
         assert!(!BarLayout::Side.has_window_buttons() && !BarLayout::Strip.has_window_buttons());
-        // Beside the sidebar the row is small and a little under the top: its buttons are 32 px,
-        // and the page's own top is under it.
-        assert_eq!((BarLayout::Side.top(), BarLayout::Side.height()), (6., 36.));
+        // Beside the sidebar the row is the window's top row, as it is over a collapsed sidebar:
+        // 48 px from the top, so that the middle of its buttons is 24 px down.
+        assert_eq!((BarLayout::Side.top(), BarLayout::Side.height()), (0., 48.));
         assert_eq!(BarLayout::Side.center(), 24.);
         assert_eq!(BarLayout::Row.center(), 24.);
         // Under the strip the row is the canvas's: 48 px from the strip's 50, so that its middle,

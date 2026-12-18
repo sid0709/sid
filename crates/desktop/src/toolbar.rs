@@ -1,7 +1,6 @@
 mod address;
 mod download_ring;
 mod proxy;
-mod side;
 mod trailing;
 
 pub(crate) use address::Look;
@@ -111,17 +110,6 @@ pub(crate) fn nav_button(
     ))
 }
 
-/// The address as the sidebar of vertical tabs holds it, `width` wide.
-pub(crate) fn rail_address(
-    browser: &BrowserWindow,
-    width: f32,
-    palette: Palette,
-    window: &Window,
-    cx: &Context<BrowserWindow>,
-) -> Stateful<Div> {
-    address::render(browser, width, Look::Rail, palette, window, cx)
-}
-
 pub(crate) fn render(
     browser: &BrowserWindow,
     page_width: f32,
@@ -131,11 +119,8 @@ pub(crate) fn render(
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    if layout == BarLayout::Side {
-        return side::render(browser, palette, window, cx);
-    }
     // Whoever has the window's buttons has the room for them: the strip across the top does, and
-    // so does the expanded sidebar. Only where neither is there is this row the window's top.
+    // so does the expanded sidebar. Only where neither is there does this row carry them.
     let hidden_tabs = layout == BarLayout::Row && browser.profile.hide_tabs;
     let leading = layout.has_window_buttons();
     let inset = if leading {
@@ -316,9 +301,8 @@ fn navigation_button(
     go_on(nav_button(glyph, 18., palette, enabled), back, enabled, cx)
 }
 
-/// What a press on Back or Forward does, whatever the button looks like: the sidebar's are
-/// narrower than the toolbar's.
-pub(crate) fn go_on(
+/// What a press on Back or Forward does.
+fn go_on(
     button: Stateful<Div>,
     back: bool,
     enabled: bool,
@@ -362,6 +346,6 @@ fn reload_button(loading: bool, palette: Palette, cx: &Context<BrowserWindow>) -
     )
 }
 
-pub(crate) fn reload_on(button: Stateful<Div>, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+fn reload_on(button: Stateful<Div>, cx: &Context<BrowserWindow>) -> Stateful<Div> {
     button.on_click(cx.listener(|view, _, _, _| view.reload(true)))
 }
