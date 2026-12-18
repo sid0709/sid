@@ -77,6 +77,8 @@ pub(crate) mod shared {
     pub(crate) use super::theme::PRESETS;
     pub(crate) use super::privacy::safe_browsing_lists;
     pub(crate) use super::account::device_time;
+    pub(crate) use super::schedules::describe;
+    pub(crate) use crate::pages::operations::{date_text, time_text};
 }
 
 pub(super) fn page(

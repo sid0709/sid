@@ -205,7 +205,7 @@ fn run_row(record: &RunRecord) -> String {
 }
 
 /// How often a task runs, in words.
-pub(super) fn describe(repeat: &Repeat) -> String {
+pub(crate) fn describe(repeat: &Repeat) -> String {
     let (hour, minute) = repeat.time();
     let time = time_text(hour, minute);
     match repeat {

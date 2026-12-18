@@ -31,6 +31,16 @@ pub(crate) struct SettingsFields {
     picks: HashMap<(SharedString, &'static str), SharedString>,
 }
 
+/// A field of the form sent as `form` that holds lines, such as a task's prompt or a routine pasted
+/// as text: it grows to this many lines, and Shift-Return starts a new one.
+pub(crate) fn lines_of(form: &str, name: &str) -> Option<usize> {
+    match (form, name) {
+        ("schedule-save", "prompt") | ("routine-import", "text") => Some(6),
+        ("schedule-save", "sites") => Some(3),
+        _ => None,
+    }
+}
+
 /// A field of the form sent as `form` that holds a secret, such as an API key or a key of the Key
 /// Vault: what is typed in it is not shown.
 pub(crate) fn is_secret(form: &str, name: &str) -> bool {
@@ -40,6 +50,7 @@ pub(crate) fn is_secret(form: &str, name: &str) -> bool {
     ) || name.ends_with("-key")
         || (form == "key-add" && matches!(name, "value" | "number" | "expiry" | "cvc"))
         || (form == "private-save" && matches!(name, "number" | "totp"))
+        || form == "agent/key-keep"
 }
 
 impl SettingsFields {
@@ -108,7 +119,10 @@ impl BrowserWindow {
                 let field = cx.new(|cx| {
                     let mut field = AddressBar::with_placeholder(cx, held, placeholder);
                     field.set_masked(is_secret(form.key, name), cx);
-                    field
+                    match lines_of(form.key, name) {
+                        Some(most) => field.multiline(most),
+                        None => field,
+                    }
                 });
                 // What is typed shows at once where a section reads it, as a filter does.
                 cx.observe(&field, |_, _, cx| cx.notify()).detach();
@@ -134,11 +148,27 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         let values = self.settings_fields.values(form, cx);
-        let fields: Vec<(&str, &str)> = values
+        let mut fields: Vec<(&str, &str)> = values
             .iter()
             .map(|(name, value)| (*name, value.as_str()))
             .collect();
-        if self.change_setting_form(form.key, &fields, window, cx) {
+        // The agent's forms go where its page posts them, and a key goes with a request of its own.
+        let request = format!(
+            "{:x}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since| since.as_nanos())
+        );
+        let taken = match form.key.strip_prefix("agent/") {
+            Some(name) => {
+                if name == "key-keep" {
+                    fields.push(("request", &request));
+                }
+                self.change_agent(name, &fields, window, cx)
+            }
+            None => self.change_setting_form(form.key, &fields, window, cx),
+        };
+        if taken {
             self.settings_fields.forms.remove(&form.id);
             self.settings_sheet = None;
             window.focus(&self.page_focus);

@@ -9,6 +9,7 @@
 
 mod accessibility;
 mod account;
+mod agent;
 mod appearance;
 mod autofill;
 mod choices;
@@ -67,6 +68,7 @@ pub(crate) enum Section {
     SignIn,
     Autofill,
     Account,
+    Agent,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -106,6 +108,7 @@ impl Section {
             "sign-in" | "signin" => Some(Self::SignIn),
             "autofill" => Some(Self::Autofill),
             "account" => Some(Self::Account),
+            "agent" => Some(Self::Agent),
             "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
@@ -133,6 +136,7 @@ impl Section {
             Self::SignIn => "sign-in",
             Self::Autofill => "autofill",
             Self::Account => "account",
+            Self::Agent => "agent",
             Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
@@ -200,6 +204,7 @@ pub(super) fn render(
             Section::SignIn => autofill::sign_in(snap, &look, cx),
             Section::Autofill => autofill::autofill(snap, &look, cx),
             Section::Account => account::render(snap, &look, cx),
+            Section::Agent => agent::render(snap, &look, cx),
             Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
@@ -218,6 +223,7 @@ pub(super) fn render(
             Section::Keys => keys::sheet(snap, &look, cx),
             Section::SignIn | Section::Autofill => autofill::sheet(snap, &look, cx),
             Section::Account => account::sheet(snap, &look, cx),
+            Section::Agent => agent::sheet(snap, &look, cx),
             Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };

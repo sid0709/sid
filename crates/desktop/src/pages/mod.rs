@@ -4,7 +4,7 @@ pub(crate) use data_range::OPTIONS as DATA_RANGES;
 mod mutations;
 mod operations;
 
-pub(crate) use agent::AgentRequest;
+pub(crate) use agent::{AgentRequest, AgentView, plan_detail};
 pub(crate) use operations::{ControlAction, Operation, RoutineAction, ScheduleAction, Transfer};
 mod context_documents;
 mod frame;

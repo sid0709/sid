@@ -67,6 +67,33 @@ impl BrowserWindow {
         taken
     }
 
+    /// What Settings in GPUI shows of the agent now.
+    pub(crate) fn agent_view(&self) -> crate::pages::AgentView {
+        self.internal_pages.agent_now()
+    }
+
+    /// Changes the agent's settings from Settings in GPUI, as its page posts the change `name`;
+    /// one that is refused says why on the section. Whether it was taken.
+    pub(crate) fn change_agent(
+        &mut self,
+        name: &str,
+        fields: &[(&str, &str)],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.settings_menu = None;
+        let taken = match self.internal_pages.change_agent(name, fields) {
+            Ok(()) => true,
+            Err(why) => {
+                self.internal_pages.status(why, true);
+                false
+            }
+        };
+        self.sync_agent_settings(window, cx);
+        cx.notify();
+        taken
+    }
+
     /// Opens the menu of choices `id` in Settings in GPUI, or closes it when it is open.
     pub(crate) fn toggle_settings_menu(&mut self, id: SharedString, cx: &mut Context<Self>) {
         self.settings_menu = if self.settings_menu.as_ref() == Some(&id) {
