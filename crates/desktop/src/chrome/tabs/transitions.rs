@@ -115,6 +115,18 @@ pub(super) fn partner_at(slots: &[&VisualTab], index: usize, tabs: &Tabs) -> Opt
 }
 
 impl VisualTab {
+    /// The same tab, to be drawn as the tab in front (or not) whatever it is: the two halves of a
+    /// split view are both the tab in front when the split view is.
+    pub(super) fn drawn(&self, selected: bool) -> Self {
+        Self {
+            tab: self.tab.clone(),
+            selected,
+            closing: self.closing,
+            extent: self.extent,
+            reveal: self.reveal,
+        }
+    }
+
     fn new(tab: &Tab, visible: bool) -> Self {
         Self {
             tab: tab.clone(),

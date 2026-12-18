@@ -1,30 +1,28 @@
-//! The two tabs of a split view in the sidebar's list: two rows on one tray, which tells them from
-//! two tabs that happen to stand together. Each row keeps its icon, its title and its own ×.
+//! The two tabs of a split view in the sidebar's list, as Chrome's vertical tabs draw them: on one
+//! row, side by side, each a card of half the row's width. Each keeps its icon, its title and its
+//! own ×, and with the split view in front both are the card of the tab in front.
 
-use design_tokens::{Fills, rail};
-use gpui::{AnyElement, Context, Div, div, prelude::*, px};
+use design_tokens::rail;
+use gpui::{AnyElement, Context, Div, div, prelude::*};
 
 use crate::{lively::Palette, window::BrowserWindow};
 
 use super::super::{VisualTab, row, transitions::partner_at};
 
-/// How far the tray goes round the rows.
-const PADDING: f32 = 2.;
-
-/// The two rows on their tray.
-pub(super) fn tray(rows: [Div; 2], palette: Palette) -> Div {
+/// The two halves on their row, each taking half of it. `kid` is whether the rows are those of a
+/// group's tabs, which stand further in: the row does, and not the icon inside the half, which
+/// has no room to spare.
+pub(super) fn tray(halves: [Div; 2], kid: bool) -> Div {
     div()
         .flex_none()
         .flex()
-        .flex_col()
+        .items_start()
         .gap(rail::ROW_GAP)
-        .p(px(PADDING))
-        .rounded(rail::ROW_RADIUS + px(PADDING))
-        .bg(Fills::of(palette.dark).group)
-        .children(rows)
+        .when(kid, |tray| tray.ml(rail::KID_INDENT))
+        .children(halves.map(|half| half.flex_1().min_w_0()))
 }
 
-/// The rows of `slots`, the two tabs of a split view on one tray. `kid` is whether the rows are
+/// The rows of `slots`, the two tabs of a split view on one row. `kid` is whether the rows are
 /// those of a group's tabs.
 pub(super) fn rows(
     slots: &[&VisualTab],
@@ -40,11 +38,14 @@ pub(super) fn rows(
         let slot = slots[index];
         match partner_at(slots, index, &browser.tabs) {
             Some(at) => {
+                // The split view is in front, or it is not: the two halves are alike in that.
+                let front = slot.selected || slots[at].selected;
                 rows_out.push(
                     tray(
-                        [slot, slots[at]]
-                            .map(|half| row(half, browser, show_ring, kid, palette, cx)),
-                        palette,
+                        [slot, slots[at]].map(|half| {
+                            row(&half.drawn(front), browser, show_ring, false, palette, cx)
+                        }),
+                        kid,
                     )
                     .into_any_element(),
                 );
