@@ -7,7 +7,7 @@
 
 use std::cmp::Ordering;
 
-use engine_cef::BrowserTask;
+use engine_cef::{BrowserTask, TaskKind};
 
 use crate::{locale::t, memory_size::format_bytes};
 
@@ -90,6 +90,28 @@ pub(crate) struct Row<'a> {
     /// Whether it is the first of the tasks in its process that are listed: the memory and the
     /// processor use are those of the process, and are told on this one only.
     pub(crate) leads: bool,
+}
+
+/// What the icon in front of a task stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Mark {
+    /// The page of a tab: the tab's own icon.
+    Tab,
+    Extension,
+    /// The other parts of a page: its frames and workers.
+    Frame,
+    /// What the browser itself runs.
+    Browser,
+}
+
+/// The icon of a task of `kind`, which is the page of a tab when `of_tab`.
+pub(crate) fn mark(kind: TaskKind, of_tab: bool) -> Mark {
+    match kind {
+        _ if of_tab => Mark::Tab,
+        TaskKind::Extension => Mark::Extension,
+        TaskKind::Renderer | TaskKind::Worker => Mark::Frame,
+        TaskKind::Browser | TaskKind::Gpu | TaskKind::Utility | TaskKind::Other => Mark::Browser,
+    }
 }
 
 /// The rows to list: the tasks of `category` whose process has a task with `search` in its title
@@ -201,8 +223,6 @@ pub(crate) fn cpu_text(task: &BrowserTask) -> String {
 
 #[cfg(test)]
 mod tests {
-    use engine_cef::TaskKind;
-
     use super::*;
 
     const MIB: i64 = 1 << 20;
@@ -399,5 +419,21 @@ mod tests {
         assert_eq!(cpu_text(&waiting), "—");
         assert_eq!(memory_text(measured.bytes), "646 MB");
         assert_eq!(cpu_text(&measured), "12.2");
+    }
+
+    #[test]
+    fn an_icon_stands_for_the_tab_the_extension_the_frame_or_the_browser() {
+        assert_eq!(mark(TaskKind::Renderer, true), Mark::Tab);
+        assert_eq!(mark(TaskKind::Renderer, false), Mark::Frame);
+        assert_eq!(mark(TaskKind::Worker, false), Mark::Frame);
+        assert_eq!(mark(TaskKind::Extension, false), Mark::Extension);
+        for kind in [
+            TaskKind::Browser,
+            TaskKind::Gpu,
+            TaskKind::Utility,
+            TaskKind::Other,
+        ] {
+            assert_eq!(mark(kind, false), Mark::Browser, "{kind:?}");
+        }
     }
 }

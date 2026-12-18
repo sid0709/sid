@@ -190,6 +190,14 @@ impl Engine {
         .and_then(task_watch::measured)
     }
 
+    /// The task of a tab's page as the task manager lists it (`browser_tasks`): the one a row of
+    /// the list is matched to its tab by. None for a tab with no page, and while Chromium has not
+    /// listed the page's task yet.
+    pub fn task_of_tab(&self, id: TabId) -> Option<i64> {
+        let browser = self.pages.get(&id)?.browser_id();
+        task_watch::read(|manager| manager.task_id_for_browser_id(browser)).filter(|task| *task >= 0)
+    }
+
     /// Has Chromium's task manager measure from now on, ahead of a read that is about to come: a
     /// task's memory is there a moment after the first ask, not at once. It goes on measuring for
     /// a while after the last read, and stops when nobody asks.

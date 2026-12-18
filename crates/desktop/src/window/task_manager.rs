@@ -8,8 +8,9 @@
 
 mod table;
 
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
+use browser_core::Tab;
 use design_tokens::{Tokens, radius, text};
 use design_ui::{Button, SearchField, Ui};
 use engine_cef::Engine;
@@ -146,6 +147,21 @@ fn card(
         .map(|row| row.task);
     // The list takes what the card has left under its head, its tabs and its foot.
     let list_room = (room - 190.).clamp(96., 360.);
+    // The task of a tab's page is told by its icon, and a double press on it goes to the tab.
+    let tabs: HashMap<i64, &Tab> = browser
+        .tabs
+        .iter()
+        .filter_map(|tab| browser.engine.task_of_tab(tab.id).map(|task| (task, tab)))
+        .collect();
+    let pane = table::Pane {
+        view,
+        listed: !tasks.is_empty(),
+        room: list_room,
+        tabs,
+        browser,
+        ui,
+        palette,
+    };
     div()
         .id("task-manager")
         .relative()
@@ -157,15 +173,7 @@ fn card(
         .text_color(tokens.ink)
         .child(heading(palette, cx))
         .child(controls(browser, view.category, !typed.is_empty(), ui, cx))
-        .child(table::list(
-            &rows,
-            !tasks.is_empty(),
-            view,
-            list_room,
-            ui,
-            palette,
-            cx,
-        ))
+        .child(table::list(&rows, &pane, cx))
         .child(foot(chosen.map(|task| (task.id, task.can_end)), ui, cx))
 }
 

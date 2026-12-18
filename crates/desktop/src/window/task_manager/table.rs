@@ -2,36 +2,53 @@
 //! row for each task, the one pressed chosen. A process's memory and processor use are told on the
 //! first of its tasks, as Chrome's table tells them.
 
+use std::collections::HashMap;
+
+use browser_core::Tab;
 use design_tokens::{popup as measure, radius};
 use design_ui::Ui;
-use gpui::{Div, FontWeight, Stateful, div, prelude::*, px};
+use gpui::{AnyElement, ClickEvent, Div, FontWeight, Stateful, div, img, prelude::*, px};
 
 use super::{BrowserWindow, View};
 use crate::{
-    icons::icon,
+    icons::{self, icon, site_icon},
     lively::Palette,
     locale::t,
-    task_list::{self, Column, Row},
+    task_list::{self, Column, Mark, Row},
 };
 
 /// How wide the two columns of numbers are; the task's own takes what is left.
 const MEMORY_WIDTH: f32 = 132.;
 const CPU_WIDTH: f32 = 72.;
-/// How high a row is.
+/// How high a row is, and how big the icon in front of its name.
 const ROW_HEIGHT: f32 = 30.;
+const ICON_SIZE: f32 = 16.;
 
-/// The heads of the columns and the rows under them, `room` high at the most; the rows scroll.
-/// `listed` says whether Chromium has reported any task at all, for the word that stands in for
-/// rows that are not there.
-pub(super) fn list(
-    rows: &[Row<'_>],
-    listed: bool,
-    view: View,
-    room: f32,
-    ui: Ui,
-    palette: Palette,
-    cx: &gpui::Context<BrowserWindow>,
-) -> Div {
+/// What the table is drawn from besides its rows.
+pub(super) struct Pane<'a> {
+    pub(super) view: View,
+    /// Whether Chromium has reported any task at all, for the word that stands in for rows that
+    /// are not there.
+    pub(super) listed: bool,
+    /// How high the rows may be, all of them together; they scroll.
+    pub(super) room: f32,
+    /// The tab each task is the page of, by the task.
+    pub(super) tabs: HashMap<i64, &'a Tab>,
+    pub(super) browser: &'a BrowserWindow,
+    pub(super) ui: Ui,
+    pub(super) palette: Palette,
+}
+
+/// The heads of the columns and the rows under them.
+pub(super) fn list(rows: &[Row<'_>], pane: &Pane<'_>, cx: &gpui::Context<BrowserWindow>) -> Div {
+    let Pane {
+        view,
+        listed,
+        room,
+        ui,
+        palette,
+        ..
+    } = *pane;
     let tk = ui.tk;
     let table = div()
         .flex()
@@ -64,10 +81,7 @@ pub(super) fn list(
             .flex()
             .flex_col()
             .pt(px(4.))
-            .children(
-                rows.iter()
-                    .map(|row| task_row(row, view.selected == Some(row.task.id), ui, cx)),
-            ),
+            .children(rows.iter().map(|row| task_row(row, pane, cx))),
     )
 }
 
@@ -158,16 +172,15 @@ fn head_cell(
         }))
 }
 
-/// A row: the task's name, and, on the first row of a process, the process's memory and processor
-/// use. A press chooses it.
-fn task_row(
-    row: &Row<'_>,
-    chosen: bool,
-    ui: Ui,
-    cx: &gpui::Context<BrowserWindow>,
-) -> Stateful<Div> {
-    let tk = ui.tk;
+/// A row: the task's icon and name, and, on the first row of a process, the process's memory and
+/// processor use. A press chooses it; a second press at once, on the page of a tab, goes to the
+/// tab, as a double press does in Chrome's.
+fn task_row(row: &Row<'_>, pane: &Pane<'_>, cx: &gpui::Context<BrowserWindow>) -> Stateful<Div> {
+    let tk = pane.ui.tk;
     let (task, id) = (row.task, row.task.id);
+    let chosen = pane.view.selected == Some(id);
+    let tab = pane.tabs.get(&id).copied();
+    let tab_id = tab.map(|tab| tab.id);
     let number = |text: String, width: f32| {
         div()
             .flex_none()
@@ -197,13 +210,30 @@ fn task_row(
                 .flex_1()
                 .min_w_0()
                 .px(px(10.))
-                .truncate()
-                .font_weight(if chosen {
-                    FontWeight::MEDIUM
-                } else {
-                    FontWeight::NORMAL
-                })
-                .child(task.title.clone()),
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(ICON_SIZE))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(task_icon(task.kind, tab, pane)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(if chosen {
+                            FontWeight::MEDIUM
+                        } else {
+                            FontWeight::NORMAL
+                        })
+                        .child(task.title.clone()),
+                ),
         )
         .child(number(
             if row.leads {
@@ -221,8 +251,30 @@ fn task_row(
             },
             CPU_WIDTH,
         ))
-        .on_click(cx.listener(move |_, _, _, cx| {
+        .on_click(cx.listener(move |browser, event: &ClickEvent, window, cx| {
             cx.default_global::<View>().selected = Some(id);
-            cx.notify();
+            match tab_id {
+                Some(tab) if event.click_count() >= 2 => {
+                    browser.activate_search_result(tab, window, cx);
+                }
+                _ => cx.notify(),
+            }
         }))
+}
+
+/// The icon in front of a task: the tab's own for the page of a tab, a glyph for the rest.
+fn task_icon(kind: engine_cef::TaskKind, tab: Option<&Tab>, pane: &Pane<'_>) -> AnyElement {
+    let palette = pane.palette;
+    match (task_list::mark(kind, tab.is_some()), tab) {
+        (Mark::Tab, Some(tab)) => match pane.browser.favicon(tab) {
+            Some(image) => img(image)
+                .size(px(ICON_SIZE))
+                .rounded(px(4.))
+                .into_any_element(),
+            None => site_icon(&tab.address, ICON_SIZE, palette.icon, palette.dark),
+        },
+        (Mark::Extension, _) => icon("extension", ICON_SIZE, palette.icon).into_any_element(),
+        (Mark::Browser, _) => icons::mark(ICON_SIZE).into_any_element(),
+        _ => icon("globe", ICON_SIZE, palette.icon).into_any_element(),
+    }
 }
