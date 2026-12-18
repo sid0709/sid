@@ -27,6 +27,7 @@
 
 mod button;
 mod choice;
+mod color;
 mod field;
 mod glyph;
 mod keys;
@@ -44,6 +45,7 @@ use gpui::{App, ClickEvent, FontWeight, Hsla, Pixels, SharedString, Svg, Window,
 
 pub use button::{Button, IconButton, LinkPill};
 pub use choice::{Chips, Choice, Menu, PressDown};
+pub use color::{Hue, Swatch, TintPad, hue_color};
 pub use field::{Field, SearchField};
 pub use glyph::glyph;
 pub use keys::Keycaps;

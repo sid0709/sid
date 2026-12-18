@@ -127,12 +127,12 @@ pub(super) fn chips_row(
 
 /// A menu of choices (value, name), `id` naming it among the menus that can be open: picking one
 /// sends `key` with `fields` and its value.
-pub(super) fn menu_for(
+pub(super) fn menu_for<V: AsRef<str>>(
     look: &Look,
     cx: &Context<BrowserWindow>,
     (id, key): (SharedString, &'static str),
     fields: Vec<(&'static str, SharedString)>,
-    options: &[(&'static str, SharedString)],
+    options: &[(V, SharedString)],
     chosen: &str,
 ) -> design_ui::Menu {
     let close = (look.browser.settings_menu.as_ref() == Some(&id)).then(|| -> PressDown {
@@ -149,11 +149,12 @@ pub(super) fn menu_for(
     let choices = options
         .iter()
         .map(|(value, name)| {
+            let value = value.as_ref();
             let mut sent = fields.clone();
-            sent.push(("value", (*value).into()));
+            sent.push(("value", SharedString::from(value.to_owned())));
             Choice {
                 label: name.clone(),
-                chosen: *value == chosen,
+                chosen: value == chosen,
                 press: send(cx, key, sent),
             }
         })

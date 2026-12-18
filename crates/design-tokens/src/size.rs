@@ -153,3 +153,27 @@ pub mod notice {
     pub const PAD_X: Pixels = px(14.);
     pub const PAD_Y: Pixels = px(10.);
 }
+
+/// The theme's editor: its swatches, and the pad where the tint's colours are placed.
+pub mod tint {
+    use gpui::{Pixels, px};
+
+    /// The editor's column, under the theme's row.
+    pub const BODY_MAX_WIDTH: Pixels = px(320.);
+    pub const BODY_GAP: Pixels = px(12.);
+    pub const BODY_PAD_X: Pixels = px(16.);
+    pub const BODY_PAD_TOP: Pixels = px(4.);
+    pub const BODY_PAD_BOTTOM: Pixels = px(24.);
+    /// A swatch: the button, and the colour in it.
+    pub const SWATCH: Pixels = px(30.);
+    pub const SWATCH_FILL: Pixels = px(24.);
+    pub const PAD_HEIGHT: Pixels = px(168.);
+    pub const PAD_RADIUS: Pixels = px(14.);
+    /// A colour's knob on the pad, a little larger while it is the one chosen.
+    pub const KNOB: Pixels = px(22.);
+    pub const KNOB_CHOSEN: Pixels = px(24.5);
+    pub const KNOB_BORDER: Pixels = px(3.);
+    /// Knobs keep this far in from the pad's edges.
+    pub const KNOB_INSET: Pixels = px(12.);
+    pub const ACTIONS_GAP: Pixels = px(14.);
+}

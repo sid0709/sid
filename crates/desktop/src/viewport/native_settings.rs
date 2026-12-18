@@ -8,7 +8,9 @@
 //! that have.
 
 mod accessibility;
+mod appearance;
 mod choices;
+mod display;
 mod downloads;
 mod forms;
 mod gestures;
@@ -23,6 +25,7 @@ mod startup;
 mod system;
 #[cfg(test)]
 mod tests;
+mod theme;
 mod wire;
 
 use std::sync::OnceLock;
@@ -44,6 +47,7 @@ use crate::{
 /// A section of Settings drawn here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Section {
+    Appearance,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -72,6 +76,7 @@ impl Section {
             "performance" => Some(Self::Performance),
             "downloads" => Some(Self::Downloads),
             "languages" => Some(Self::Languages),
+            "appearance" => Some(Self::Appearance),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
             "system" => Some(Self::System),
@@ -88,6 +93,7 @@ impl Section {
             Self::Performance => "performance",
             Self::Downloads => "downloads",
             Self::Languages => "languages",
+            Self::Appearance => "appearance",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
             Self::System => "system",
@@ -144,6 +150,7 @@ pub(super) fn render(
             Section::Performance => performance::render(snap, &look, cx),
             Section::Downloads => downloads::render(snap, &look, cx),
             Section::Languages => languages::render(snap, &look, cx),
+            Section::Appearance => appearance::render(snap, &look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
             Section::System => system::system(snap, &look, cx),

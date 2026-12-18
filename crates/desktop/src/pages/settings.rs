@@ -74,6 +74,7 @@ pub(crate) mod shared {
     };
     pub(crate) use super::navigation::{Entry, GROUPS};
     pub(crate) use super::shortcuts::{canonical, chord_parts, chord_text};
+    pub(crate) use super::theme::PRESETS;
 }
 
 pub(super) fn page(

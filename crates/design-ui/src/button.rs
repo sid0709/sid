@@ -126,6 +126,7 @@ pub struct IconButton {
     ui: Ui,
     id: ElementId,
     path: SharedString,
+    disabled: bool,
     press: Option<Press>,
 }
 
@@ -136,8 +137,14 @@ impl IconButton {
             ui,
             id: id.into(),
             path: path.into(),
+            disabled: false,
             press: None,
         }
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     pub fn on_click(
@@ -153,6 +160,7 @@ impl RenderOnce for IconButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tk = self.ui.tk;
         let (state, hover, _) = lit(&self.id, false, window, cx);
+        let hover = if self.disabled { 0. } else { hover };
         div()
             .id(self.id)
             .flex_none()
@@ -162,9 +170,15 @@ impl RenderOnce for IconButton {
             .justify_center()
             .rounded(radius::PILL)
             .bg(faded(tk.fill_hover, hover))
-            .cursor_pointer()
-            .on_hover(on_hover(state))
-            .when_some(self.press, |button, press| button.on_click(press))
+            .when(self.disabled, |button| {
+                button.opacity(control::DISABLED_OPACITY)
+            })
+            .when(!self.disabled, |button| {
+                button
+                    .cursor_pointer()
+                    .on_hover(on_hover(state))
+                    .when_some(self.press, |button, press| button.on_click(press))
+            })
             .child(icon(self.path, control::ICON, tk.ink_icon))
     }
 }

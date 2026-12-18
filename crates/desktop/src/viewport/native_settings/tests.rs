@@ -193,6 +193,7 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::Performance,
         Section::Downloads,
         Section::Languages,
+        Section::Appearance,
         Section::Gestures,
         Section::Accessibility,
         Section::System,

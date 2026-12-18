@@ -175,3 +175,55 @@ fn colours_mix_and_a_wash_lies_over_its_ground() {
     let expected = 1. - 0.06 * (1. - 0x05 as f32 / 255.);
     assert!((washed.r - expected).abs() < 1e-4, "{washed:?}");
 }
+
+#[test]
+fn a_knob_dragged_on_the_tint_pad_hands_on_its_colour_when_let_go() {
+    use std::{cell::RefCell, rc::Rc};
+
+    use gpui::{Modifiers, MouseButton, point};
+
+    use crate::{Hue, TintPad};
+
+    let handed: Rc<RefCell<Vec<Vec<Hue>>>> = Rc::default();
+    let mut app = TestAppContext::single();
+    let (_, cx) = app.add_window_view({
+        let handed = handed.clone();
+        move |_, _| {
+            Harness(Box::new({
+                let handed = handed.clone();
+                move || {
+                    let handed = handed.clone();
+                    div()
+                        .w(px(320.))
+                        .flex()
+                        .flex_col()
+                        .debug_selector(|| "pad".into())
+                        .child(TintPad::new(ui(), "tint", vec![(620, 300)]).on_change(
+                            move |colors, _, _| handed.borrow_mut().push(colors.to_vec()),
+                        ))
+                        .into_any_element()
+                }
+            }))
+        }
+    });
+    // The pad is the first 168 of the column; its knob starts at hue 620, saturation 300.
+    let pad = bounds(cx, "pad");
+    let at = |hue: f32, saturation: f32| {
+        point(
+            pad.origin.x + pad.size.width * hue,
+            pad.origin.y + px(168.) * (1. - saturation),
+        )
+    };
+    cx.simulate_mouse_down(at(0.62, 0.3), MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(at(0.25, 0.75), Some(MouseButton::Left), Modifiers::none());
+    assert!(
+        handed.borrow().is_empty(),
+        "nothing is handed on while dragging"
+    );
+    cx.simulate_mouse_up(at(0.25, 0.75), MouseButton::Left, Modifiers::none());
+    let handed = handed.borrow();
+    assert_eq!(handed.len(), 1, "{handed:?}");
+    let (hue, saturation) = handed[0][0];
+    assert!((hue as i32 - 250).abs() <= 2, "{hue}");
+    assert!((saturation as i32 - 750).abs() <= 2, "{saturation}");
+}
