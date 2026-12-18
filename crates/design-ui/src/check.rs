@@ -127,3 +127,39 @@ impl RenderOnce for Bars {
             .rounded(radius::SMALL)
     }
 }
+
+/// A bar that fills to `fraction` of its track, in `color`, as something goes on.
+#[derive(IntoElement)]
+pub struct Progress {
+    ui: Ui,
+    fraction: f32,
+    color: gpui::Rgba,
+}
+
+impl Progress {
+    pub fn new(ui: Ui, fraction: f32, color: gpui::Rgba) -> Self {
+        Self {
+            ui,
+            fraction: fraction.clamp(0., 1.),
+            color,
+        }
+    }
+}
+
+impl RenderOnce for Progress {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        div()
+            .mt(design_tokens::progress::TOP)
+            .w_full()
+            .h(design_tokens::progress::HEIGHT)
+            .rounded(design_tokens::progress::RADIUS)
+            .bg(self.ui.tk.fill_track)
+            .child(
+                div()
+                    .h_full()
+                    .w(relative(self.fraction))
+                    .rounded(design_tokens::progress::RADIUS)
+                    .bg(self.color),
+            )
+    }
+}

@@ -30,6 +30,7 @@ mod system;
 #[cfg(test)]
 mod tests;
 mod theme;
+mod tor;
 mod wire;
 
 use std::sync::OnceLock;
@@ -55,6 +56,8 @@ pub(crate) enum Section {
     Search,
     Privacy,
     Content,
+    Tor,
+    Reset,
     DefaultBrowser,
     OnStartup,
     StartPage,
@@ -88,6 +91,8 @@ impl Section {
             "privacy" => Some(Self::Privacy),
             // A site's own page belongs to Site Settings.
             "content" | "content/site" => Some(Self::Content),
+            "tor" => Some(Self::Tor),
+            "reset" | "resetProfileSettings" => Some(Self::Reset),
             "gestures" => Some(Self::Gestures),
             "accessibility" => Some(Self::Accessibility),
             "system" => Some(Self::System),
@@ -108,6 +113,8 @@ impl Section {
             Self::Search => "search",
             Self::Privacy => "privacy",
             Self::Content => "content",
+            Self::Tor => "tor",
+            Self::Reset => "reset",
             Self::Gestures => "gestures",
             Self::Accessibility => "accessibility",
             Self::System => "system",
@@ -168,6 +175,8 @@ pub(super) fn render(
             Section::Search => search::render(snap, &look, cx),
             Section::Privacy => privacy::render(snap, &look, cx),
             Section::Content => content::render(snap, &look, cx),
+            Section::Tor => tor::render(snap, &look, cx),
+            Section::Reset => tor::reset(&look, cx),
             Section::Gestures => gestures::render(snap, &look, cx),
             Section::Accessibility => accessibility::render(snap, &look, cx),
             Section::System => system::system(snap, &look, cx),
@@ -180,6 +189,8 @@ pub(super) fn render(
             Section::Search => search::sheet(snap, &look, cx),
             Section::Privacy => privacy::sheet(snap, &look, cx),
             Section::Content => content::sheet(&look, cx),
+            Section::Tor => tor::sheet(&look, cx),
+            Section::Reset => tor::reset_sheet(&look, cx),
             _ => None,
         };
         (snap.status.clone(), body, sheet)

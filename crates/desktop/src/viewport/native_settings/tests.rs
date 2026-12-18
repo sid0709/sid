@@ -202,6 +202,8 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::Search,
         Section::Privacy,
         Section::Content,
+        Section::Tor,
+        Section::Reset,
         Section::Gestures,
         Section::Accessibility,
         Section::System,

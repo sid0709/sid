@@ -197,3 +197,13 @@ pub mod chart {
     /// A day with nothing counted is drawn this faint.
     pub const EMPTY_OPACITY: f32 = 0.25;
 }
+
+/// A bar that fills as something goes on, under a row's words.
+pub mod progress {
+    use gpui::{Pixels, px};
+
+    pub const HEIGHT: Pixels = px(6.);
+    pub const RADIUS: Pixels = px(3.);
+    /// From the words above it.
+    pub const TOP: Pixels = px(8.);
+}
