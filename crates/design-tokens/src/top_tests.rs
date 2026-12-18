@@ -70,3 +70,46 @@ fn the_chip_in_front_lifts_as_the_canvas_has_it() {
         );
     }
 }
+
+/// A fill laid over its ground as one colour: half white over black is mid grey, and a fill with
+/// nothing in it leaves the ground as it is.
+#[test]
+fn a_fill_over_its_ground_is_one_colour() {
+    let black = Rgba {
+        r: 0.,
+        g: 0.,
+        b: 0.,
+        a: 1.,
+    };
+    let half_white = Rgba {
+        r: 1.,
+        g: 1.,
+        b: 1.,
+        a: 0.5,
+    };
+    let grey = over(black, half_white);
+    assert_eq!((grey.r, grey.g, grey.b, grey.a), (0.5, 0.5, 0.5, 1.));
+    let nothing = Rgba {
+        r: 1.,
+        g: 0.,
+        b: 0.,
+        a: 0.,
+    };
+    assert_eq!(over(black, nothing), black);
+}
+
+/// A button's corners are a rectangle's: the field's 12 on the usual height, less on a small one,
+/// and never a pill.
+#[test]
+fn a_button_is_a_rounded_rectangle_whatever_its_height() {
+    assert_eq!(radius::BUTTON, radius::FIELD);
+    let corners = |height: f32| px_of(radius::button(height));
+    assert_eq!(corners(34.), 12.);
+    assert_eq!(corners(32.), 12.);
+    assert_eq!(corners(30.), 11.);
+    assert_eq!(corners(28.), 10.);
+    assert_eq!(corners(24.), 9.);
+    assert_eq!(corners(20.), 8.);
+    // However tall, never round.
+    assert_eq!(corners(60.), 12.);
+}

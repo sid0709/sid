@@ -105,6 +105,9 @@ pub mod strip {
     pub const CLOSE_RADIUS: Pixels = px(4.);
     pub const CLOSE_END: Pixels = px(8.);
     pub const CLOSE_TOP: Pixels = px(9.);
+    /// While the pointer is over a tab its title may run under the ×, which hover cannot make room
+    /// for: a veil of the tab's own colour lies behind the ×, with this fade to its left.
+    pub const CLOSE_FADE: Pixels = px(14.);
     /// A group's label over its tabs, and the line under them. The label carries a folder (14 px)
     /// before the name.
     pub const LABEL_HEIGHT: Pixels = px(26.);

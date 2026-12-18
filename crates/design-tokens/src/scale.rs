@@ -30,8 +30,17 @@ pub mod radius {
     pub const CARD: Pixels = px(16.);
     /// A sheet over the window.
     pub const SHEET: Pixels = px(18.);
-    /// A pill: a chip, a switch, the primary button.
+    /// A button, a chip that opens a choice, a choice among a few: the corners of a field, so that
+    /// a button and a dropdown side by side match. A rounded rectangle, never a pill.
+    pub const BUTTON: Pixels = px(12.);
+    /// A pill: a switch, a dot, a count, an avatar. Not a button.
     pub const PILL: Pixels = px(9999.);
+
+    /// The corners of a button of another height: the same shape, a little over a third of it,
+    /// from 8 to 12.
+    pub fn button(height: f32) -> Pixels {
+        px((height * 0.36).round().clamp(8., 12.))
+    }
 }
 
 /// Motion: quick for hovers, calm for panels, slow for what arrives, all on one curve. A view

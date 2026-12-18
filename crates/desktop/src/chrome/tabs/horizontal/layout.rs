@@ -21,6 +21,14 @@ pub(super) const MIN_TAB_WIDTH: f32 = 36.;
 pub(super) const MIN_ACTIVE_WIDTH: f32 = 120.;
 pub(super) const MAX_TAB_WIDTH: f32 = 216.;
 pub(super) const NEW_TAB_BUTTON: f32 = 32.;
+/// The button for a new tab stands this much nearer the tabs than the row's gap leaves it, 6 px
+/// from the last tab as it is 6 px over the strip's bottom edge (the canvas leaves it 18 from the
+/// one and 5 from the other, which read as uneven margins). It overlaps the end of the scroll
+/// area's padding, which holds nothing but the last tab's flare.
+pub(super) const NEW_TAB_PULL: f32 = 12.;
+/// Its margin above, which with the centring of the row puts it from 12 to 44 in the strip: 6 over
+/// the bottom edge, and level with the middle of the titles.
+pub(super) const NEW_TAB_MARGIN_TOP: f32 = 2.;
 /// The strip's end, which moves the window, is never narrower than this: the canvas keeps 8 px
 /// after the button for a new tab.
 pub(super) const DRAG_WIDTH: f32 = 8.;
@@ -46,7 +54,7 @@ pub(super) struct Row {
 pub(super) fn row(width: f32, leading: f32, spaces_width: f32, pinned: f32) -> Row {
     let actions: f32 = strip::ACTIONS_BUTTON.into();
     let before = leading + GAP + actions + GAP + spaces_width + APART;
-    let after = GAP + NEW_TAB_BUTTON + GAP + DRAG_WIDTH + TRAILING_INSET;
+    let after = GAP - NEW_TAB_PULL + NEW_TAB_BUTTON + GAP + DRAG_WIDTH + TRAILING_INSET;
     let room = (width - before - after).max(0.);
     let pinned = if pinned > 0. {
         pinned.min((room - APART).max(0.) / 2.)
@@ -130,9 +138,10 @@ mod tests {
         assert!(near(some.pinned, 244.6));
         assert!(near(some.scrolls_from, 332. + 244.6 + 21.));
         // The scroll area takes what is left before the button for a new tab, the strip's end
-        // and the gaps: its limit ends 6 + 32 + 6 + 8 + 8 px before the window's edge, so that at
-        // 1,440 it ends at 1,380 as the canvas's does.
-        assert!(near(some.limit, 1440. - some.scrolls_from - 60.));
+        // and the gaps: its limit ends 6 - 12 + 32 + 6 + 8 + 8 px before the window's edge (the
+        // button is drawn 12 nearer the tabs than the canvas has it), so that at 1,440 it ends at
+        // 1,392.
+        assert!(near(some.limit, 1440. - some.scrolls_from - 48.));
     }
 
     /// A zone of pinned tabs that wants more than half of the room is cut, so that the other
@@ -140,10 +149,10 @@ mod tests {
     #[test]
     fn the_pinned_zone_never_takes_more_than_half_the_room() {
         let wide = row(1000., 78., 191., 5000.);
-        let room = 1000. - (78. + 6. + 30. + 6. + 191. + 21.) - 60.;
+        let room = 1000. - (78. + 6. + 30. + 6. + 191. + 21.) - 48.;
         assert_eq!(wide.pinned, (room - 21.) / 2.);
         assert!(wide.limit > 0.);
-        assert!(wide.scrolls_from + wide.limit + 60. <= 1000.001);
+        assert!(wide.scrolls_from + wide.limit + 48. <= 1000.001);
         // Nowhere to put anything: nothing takes room that is not there.
         let none = row(100., 78., 191., 100.);
         assert_eq!(none.pinned, 0.);

@@ -27,8 +27,8 @@ use crate::{
 use super::VisualTab;
 use groups::Item;
 use layout::{
-    DRAG_WIDTH, GAP, LEADING_INSET, MIN_ACTIVE_WIDTH, NEW_TAB_BUTTON, Row, STRIP_PADDING,
-    TRAILING_INSET, ZONE_PADDING, measure, row,
+    DRAG_WIDTH, GAP, LEADING_INSET, MIN_ACTIVE_WIDTH, NEW_TAB_BUTTON, NEW_TAB_MARGIN_TOP,
+    NEW_TAB_PULL, Row, STRIP_PADDING, TRAILING_INSET, ZONE_PADDING, measure, row,
 };
 use tab::{Place, Run};
 
@@ -216,7 +216,8 @@ pub(crate) fn horizontal(
                 .id("plus")
                 .flex_none()
                 .size(px(NEW_TAB_BUTTON))
-                .mt(px(4.))
+                .mt(px(NEW_TAB_MARGIN_TOP))
+                .ml(px(-NEW_TAB_PULL))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -339,7 +340,8 @@ mod tests {
     use browser_core::Tabs;
 
     use super::{
-        MIN_ACTIVE_WIDTH, STRIP_PADDING, horizontal_height, lights_row, measure, tab::Fit,
+        GAP, MIN_ACTIVE_WIDTH, NEW_TAB_BUTTON, NEW_TAB_MARGIN_TOP, NEW_TAB_PULL, STRIP_PADDING,
+        horizontal_height, lights_row, measure, tab::Fit,
     };
     use crate::chrome::tabs::TabTransitions;
 
@@ -366,6 +368,18 @@ mod tests {
     fn the_strip_is_as_tall_as_the_canvas_draws_it() {
         assert_eq!(horizontal_height(), 50.);
         assert_eq!(lights_row(), 54.);
+    }
+
+    /// The button for a new tab has the same margin on two sides: 6 px from the last tab, and 6 px
+    /// over the strip's bottom edge. Its row is 46 px under the frame's 4, and centres its margin
+    /// box, which is the button and the margin above it.
+    #[test]
+    fn the_new_tab_button_is_as_far_from_the_tabs_as_from_the_bottom_edge() {
+        let (frame, row) = (4., horizontal_height() - 4.);
+        let top = frame + (row - (NEW_TAB_MARGIN_TOP + NEW_TAB_BUTTON)) / 2. + NEW_TAB_MARGIN_TOP;
+        let bottom_margin = horizontal_height() - (top + NEW_TAB_BUTTON);
+        let tab_margin = STRIP_PADDING + GAP - NEW_TAB_PULL;
+        assert_eq!((top, bottom_margin, tab_margin), (12., 6., 6.));
     }
 
     const ACTIVE: Fit = Fit {

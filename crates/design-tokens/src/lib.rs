@@ -174,6 +174,22 @@ pub fn shadow(layers: &[Layer]) -> Vec<BoxShadow> {
         .collect()
 }
 
+/// `wash` laid over `ground`, as one colour: what a translucent fill looks like on its ground, for
+/// a part that has to cover what is under it and look as the fill does.
+pub fn over(ground: Rgba, wash: Rgba) -> Rgba {
+    let alpha = wash.a + ground.a * (1. - wash.a);
+    if alpha <= 0. {
+        return ground;
+    }
+    let channel = |top: f32, under: f32| (top * wash.a + under * ground.a * (1. - wash.a)) / alpha;
+    Rgba {
+        r: channel(wash.r, ground.r),
+        g: channel(wash.g, ground.g),
+        b: channel(wash.b, ground.b),
+        a: alpha,
+    }
+}
+
 #[cfg(test)]
 mod tests;
 

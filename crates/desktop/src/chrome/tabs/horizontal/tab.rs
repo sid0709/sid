@@ -4,10 +4,10 @@
 //! a short tick.
 
 use browser_core::{GroupColor, Tab, TabId};
-use design_tokens::{Fills, Tokens, strip};
+use design_tokens::{Fills, Tokens, over, strip};
 use gpui::{
     Context, Div, FontWeight, MouseButton, PathBuilder, Rgba, SharedString, Stateful, canvas, div,
-    point, prelude::*, px, rgb,
+    linear_color_stop, linear_gradient, point, prelude::*, px, rgb,
 };
 
 use crate::{
@@ -142,15 +142,18 @@ pub(super) fn render(
         audio: (tab.audible || tab.muted).then(|| audio_button(tab, palette, cx)),
         title: fit.title.then(|| title(tab, selected, palette)),
     };
-    // The × takes room from the title while it shows: always on the tab in front, and under the
-    // pointer on the others.
-    let lined = line_up(div(), fit, selected, parts).when(fit.close && !selected, |row| {
-        row.group_hover(hover.clone(), |style| style.pr(px(PAD_RIGHT_CLOSE)))
-    });
+    // The × takes room from the title always on the tab in front. On the others it shows over the
+    // end of the title while the pointer is over the tab: a hover cannot change a layout, so the
+    // title cannot make room for it, and a veil of the tab's own colour keeps the two apart.
+    let lined = line_up(div(), fit, selected, parts);
+    let ground = over(rgb(palette.canvas), fills.tab_wash);
     control
         .child(lined)
+        .when(fit.close && !selected && !slot.closing, |row| {
+            row.child(veil(hover.clone(), ground))
+        })
         .when(fit.close && !slot.closing, |row| {
-            row.child(close(tab.id, selected, hover, tokens, cx))
+            row.child(close(tab.id, selected, hover, fills, tokens, cx))
         })
 }
 
@@ -186,15 +189,21 @@ fn line_up(row: Div, fit: Fit, with_close: bool, parts: Parts) -> Div {
         .children(parts.title.map(|title| title.flex_1().min_w_0()))
 }
 
-/// The × of a tab, 20 px, 7 px in from the tab's end.
+/// The × of a tab, 20 px, 8 px in from the tab's end. On a tab that is not in front it comes with
+/// the pointer, as a chip of its own with rounded corners, so that it is seen against the veil.
 fn close(
     id: browser_core::TabId,
     selected: bool,
     group: SharedString,
+    fills: Fills,
     tokens: Tokens,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    let wash = tokens.hover_ghost;
+    let wash = if selected {
+        tokens.hover_ghost
+    } else {
+        fills.ghost_cool
+    };
     close_frame()
         .id(("tab-close", id.value()))
         .flex()
@@ -206,6 +215,7 @@ fn close(
         .child(icon("tab-close", 12., plain(tokens.ink_icon)))
         .when(!selected, |button| {
             button
+                .bg(fills.ghost)
                 .opacity(0.)
                 .group_hover(group, |style| style.opacity(1.))
         })
@@ -223,6 +233,35 @@ fn close_frame() -> Div {
         .right(strip::CLOSE_END)
         .top(strip::CLOSE_TOP)
         .size(strip::CLOSE)
+}
+
+/// What keeps a long title from running under the × of a tab while the pointer is over it: the
+/// colour the wash gives the tab, solid behind the × and a little to its left, and fading out
+/// further left. It lies inside the wash, with its corners, and shows and goes with it.
+fn veil(group: SharedString, ground: Rgba) -> Div {
+    let clear = Rgba { a: 0., ..ground };
+    let solid = strip::CLOSE_END - strip::WASH_INSET_X + strip::CLOSE + px(4.);
+    div()
+        .absolute()
+        .right(strip::WASH_INSET_X)
+        .top(strip::WASH_INSET_TOP)
+        .bottom(strip::WASH_INSET_BOTTOM)
+        .flex()
+        .opacity(0.)
+        .group_hover(group, |style| style.opacity(1.))
+        .child(div().w(strip::CLOSE_FADE).h_full().bg(linear_gradient(
+            90.,
+            linear_color_stop(clear, 0.),
+            linear_color_stop(ground, 1.),
+        )))
+        .child(
+            div()
+                .w(solid)
+                .h_full()
+                .bg(ground)
+                .rounded_tr(strip::WASH_RADIUS)
+                .rounded_br(strip::WASH_RADIUS),
+        )
 }
 
 /// The wash that lies inside a tab while the pointer is over it, in from its edges so that the
@@ -337,159 +376,4 @@ fn flare(left: bool, color: Rgba) -> impl IntoElement {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui::{Bounds, Pixels, TestAppContext, VisualTestContext, point, size};
-
-    use super::*;
-
-    fn fit(width: f32, selected: bool) -> (bool, bool) {
-        let fit = Fit::of(width, selected, false);
-        (fit.close, fit.title)
-    }
-
-    #[test]
-    fn an_active_tab_shows_its_close_button_and_then_its_title() {
-        // (width, close, title)
-        for (width, close, title) in [
-            (36., false, false),
-            (44., false, false),
-            (61., false, false),
-            (62., true, false),
-            (76., true, false),
-            (95., true, false),
-            (96., true, true),
-            (120., true, true),
-            (216., true, true),
-        ] {
-            assert_eq!(fit(width, true), (close, title), "active, {width} px");
-        }
-    }
-
-    #[test]
-    fn an_inactive_tab_offers_its_close_button_to_the_pointer_when_the_title_keeps_room() {
-        for (width, close, title) in [
-            (36., false, false),
-            (65., false, false),
-            (66., false, true),
-            (80., false, true),
-            (95., false, true),
-            (96., true, true),
-            (216., true, true),
-        ] {
-            assert_eq!(fit(width, false), (close, title), "inactive, {width} px");
-        }
-    }
-
-    #[test]
-    fn a_pinned_tab_shows_only_its_icon() {
-        for selected in [false, true] {
-            for width in [34., 42., 44., 112., 216.] {
-                let fit = Fit::of(width, selected, true);
-                assert_eq!((fit.close, fit.title), (false, false), "{width} px");
-            }
-        }
-    }
-
-    #[test]
-    fn an_active_tab_never_has_a_title_without_its_close_button() {
-        for width in (0..=300).map(|width| width as f32) {
-            let fit = Fit::of(width, true, false);
-            assert!(fit.close || !fit.title, "{width} px");
-        }
-    }
-
-    /// A stand-in for a part of a tab.
-    fn part(name: &'static str, extent: f32) -> Stateful<Div> {
-        div()
-            .id(name)
-            .size(px(extent))
-            .flex_none()
-            .debug_selector(move || name.into())
-    }
-
-    /// Draws a tab `width` px wide with stand-ins for its parts, lined up as the strip lines them
-    /// up, and says what fit.
-    fn draw(cx: &mut VisualTestContext, width: f32, selected: bool, audio: bool) -> Fit {
-        let fit = Fit::of(width, selected, false);
-        let parts = Parts {
-            glyph: div()
-                .size(px(16.))
-                .flex_none()
-                .debug_selector(|| "icon".into()),
-            audio: audio.then(|| part("audio", 14.)),
-            title: fit.title.then(|| div().debug_selector(|| "title".into())),
-        };
-        cx.draw(point(px(0.), px(0.)), size(px(400.), px(38.)), |_, _| {
-            div()
-                .relative()
-                .w(px(width))
-                .h(strip::TAB_HEIGHT)
-                .child(line_up(div(), fit, selected, parts))
-                .when(fit.close, |tab| {
-                    tab.child(close_frame().debug_selector(|| "close".into()))
-                })
-        });
-        fit
-    }
-
-    fn bounds(cx: &mut VisualTestContext, name: &'static str) -> Bounds<Pixels> {
-        cx.debug_bounds(name)
-            .unwrap_or_else(|| panic!("{name} was not drawn"))
-    }
-
-    fn near(actual: Pixels, expected: f32) -> bool {
-        (f32::from(actual) - expected).abs() < 0.51
-    }
-
-    /// The reason for taking the × out of the row: with no room for a title it used to slide into
-    /// the middle of the tab, next to the icon.
-    #[test]
-    fn the_close_button_keeps_the_trailing_edge_at_every_width() {
-        for selected in [true, false] {
-            for audio in [false, true] {
-                for width in [36., 44., 50., 62., 76., 85., 96., 104., 120., 150., 216.] {
-                    // The speaker, the icon and the × together need more room than a narrow tab has.
-                    if audio && width < 112. {
-                        continue;
-                    }
-                    let mut app = TestAppContext::single();
-                    let cx = app.add_empty_window();
-                    let fit = draw(cx, width, selected, audio);
-                    let which = format!(
-                        "{} tab, {width} px, speaker: {audio}",
-                        if selected { "active" } else { "inactive" }
-                    );
-                    let icon = bounds(cx, "icon");
-                    if fit.at_edges() {
-                        assert!(near(icon.left(), PAD_LEFT), "icon at the start: {which}");
-                    } else {
-                        assert!(near(icon.center().x, width / 2.), "icon centered: {which}");
-                    }
-                    if fit.close {
-                        let close = bounds(cx, "close");
-                        assert!(
-                            near(close.right(), width - 8.),
-                            "× at the end: {which}: icon {icon:?}, × {close:?}"
-                        );
-                        assert!(close.left() >= icon.right(), "× clear of the icon: {which}");
-                    }
-                    if fit.title {
-                        let title = bounds(cx, "title");
-                        assert!(
-                            title.left() >= icon.right(),
-                            "title after the icon: {which}"
-                        );
-                        // The tab in front keeps room for its ×; the others take it only while
-                        // the pointer is over them.
-                        let end = if selected && fit.close {
-                            width - PAD_RIGHT_CLOSE
-                        } else {
-                            width - PAD_RIGHT
-                        };
-                        assert!(near(title.right(), end), "title up to the end: {which}");
-                    }
-                }
-            }
-        }
-    }
-}
+mod tests;
