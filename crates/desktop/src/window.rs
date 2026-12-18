@@ -37,6 +37,7 @@ mod tab_overview;
 mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
+mod task_manager;
 mod tasks;
 mod web_app;
 

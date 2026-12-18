@@ -252,7 +252,10 @@ impl BrowserWindow {
         })
         .detach();
         cx.observe(&browser.popup_input, |view, _, cx| {
-            if matches!(view.popup, Some(Popup::TabSearch | Popup::AddFolder(_))) {
+            if matches!(
+                view.popup,
+                Some(Popup::TabSearch | Popup::AddFolder(_) | Popup::TaskManager)
+            ) {
                 cx.notify();
             }
         })

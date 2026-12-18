@@ -8,7 +8,7 @@ use gpui::{AppContext as _, Context, Pixels, Point, RenderImage, Task, Timer, Wi
 use super::{BrowserWindow, page_interaction::PageInteraction};
 
 const CACHE_SIZE: usize = 12;
-/// The memory above which the card always shows it, counted in the task manager's megabytes.
+/// The memory above which the card always shows it, counted as the task manager counts.
 const LARGE: u64 = 800 * 1_048_576;
 /// How soon the card looks again for a memory that Chromium has not measured yet, and how often
 /// once it has one: Chromium measures every second or two.

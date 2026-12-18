@@ -31,6 +31,7 @@ mod small_gaps;
 mod start;
 mod strip;
 mod tabs;
+mod task_manager;
 mod voice;
 mod web_risk;
 mod webdriver;
@@ -353,6 +354,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| strip::word(english))
                 .or_else(|| forms::word(english))
                 .or_else(|| agent::word(english))
+                .or_else(|| task_manager::word(english))
                 .or_else(|| workspaces::word(english));
         }
     })

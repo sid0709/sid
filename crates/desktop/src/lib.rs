@@ -24,6 +24,7 @@ mod services;
 mod shortcuts;
 mod sidebar;
 mod speech;
+mod task_list;
 mod toolbar;
 mod update;
 mod vault;

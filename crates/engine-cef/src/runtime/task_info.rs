@@ -274,7 +274,7 @@ mod tests {
         unsafe extern "C" fn free_title(text: *mut sys::char16_t) {
             // SAFETY: made in `get_task_info` as a boxed slice of this length.
             drop(unsafe {
-                Box::from_raw(slice::from_raw_parts_mut(
+                Box::from_raw(ptr::slice_from_raw_parts_mut(
                     text,
                     TITLE.encode_utf16().count(),
                 ))

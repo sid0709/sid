@@ -9,7 +9,7 @@ use crate::{
     toolbar,
 };
 
-use super::{BrowserWindow, rail_peek::flyout_shown};
+use super::{BrowserWindow, rail_peek::flyout_shown, task_manager};
 
 mod banner;
 mod keys;
@@ -312,6 +312,9 @@ impl BrowserWindow {
                         cx,
                     )
                     .into_any_element()
+                } else if popup == popup::Popup::TaskManager {
+                    task_manager::dialog(self, (width, size.height.to_f64() as f32), palette, cx)
+                        .into_any_element()
                 } else if let popup::Popup::AddFolder(parent) = popup {
                     popup::folder_dialog::overlay(
                         self,
