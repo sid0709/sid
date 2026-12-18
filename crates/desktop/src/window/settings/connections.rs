@@ -3,9 +3,11 @@
 //! closes. The harness makes the check (`sid_harness::connect::check`) on a thread of its own; each
 //! of its asks comes to the window, which hands it to the engine with the profile's storage and no
 //! page, and the engine's answer goes back to the thread. The window decides nothing of the page.
+//! Other jobs of the harness that read with the browser's sign-in and no page (the Today rail's
+//! calendars) ask the same way, through `session_port`.
 
 use std::{
-    sync::mpsc::{self, Receiver, Sender},
+    sync::mpsc::{self, Receiver, Sender, TryRecvError},
     time::{Duration, Instant},
 };
 
@@ -36,8 +38,11 @@ enum Ask {
 /// The window's part of Connected Apps.
 #[derive(Default)]
 pub(in crate::window) struct Connections {
-    /// The asks of the check under way, and the tab whose storage answers them.
-    check: Option<(Receiver<Ask>, TabId)>,
+    /// The asks of the jobs under way (a check, a read of the calendars), each with the tab whose
+    /// storage answers them, until the job lets its port go.
+    bridges: Vec<(Receiver<Ask>, TabId)>,
+    /// A check is under way.
+    checking: bool,
     /// Another check is due once the one under way is done.
     again: bool,
     /// A tab opened to sign in.
@@ -55,9 +60,9 @@ struct SignIn {
 }
 
 impl Connections {
-    /// Whether a check is under way, which keeps the window's ticks quick.
+    /// Whether a job asks through the window, which keeps the window's ticks quick.
     pub(in crate::window) fn busy(&self) -> bool {
-        self.check.is_some()
+        !self.bridges.is_empty()
     }
 }
 
@@ -151,50 +156,63 @@ impl BrowserWindow {
         if !due {
             return;
         }
-        if self.connections.check.is_some() {
+        if self.connections.checking {
             self.connections.again = true;
         } else {
             self.check_connections(cx);
         }
     }
 
-    /// Hands the engine what the check under way asked since the last poll.
+    /// A port to the profile's storage with no page, for a job of the harness on a thread of its
+    /// own: its asks are answered at each poll with the storage of the tab in front (the profile's
+    /// own), until the job lets the port go. None with no tab.
+    pub(crate) fn session_port(&mut self) -> Option<Box<dyn connect::Port + Send>> {
+        let tab = self.tabs.active().map(|tab| tab.id)?;
+        let (asks, heard) = mpsc::channel();
+        self.connections.bridges.push((heard, tab));
+        Some(Box::new(Asking(asks)))
+    }
+
+    /// Hands the engine what the jobs under way asked since the last poll, and forgets a job that
+    /// let its port go.
     fn answer_connect_asks(&mut self) {
-        let Some((asks, tab)) = &self.connections.check else {
-            return;
-        };
-        let tab = *tab;
-        while let Ok(ask) = asks.try_recv() {
-            match ask {
-                Ask::Cookies(address, reply) => self.engine.cookie_names(tab, &[address], reply),
-                Ask::Fetch(request, reply) => self.engine.session_fetch(tab, request, reply),
+        let engine = &mut self.engine;
+        self.connections.bridges.retain(|(asks, tab)| {
+            loop {
+                match asks.try_recv() {
+                    Ok(Ask::Cookies(address, reply)) => {
+                        engine.cookie_names(*tab, &[address], reply)
+                    }
+                    Ok(Ask::Fetch(request, reply)) => engine.session_fetch(*tab, request, reply),
+                    Err(TryRecvError::Empty) => break true,
+                    Err(TryRecvError::Disconnected) => break false,
+                }
             }
-        }
+        });
     }
 
     /// Starts a check with the storage of the tab in front (the settings page's, or the sign-in
     /// tab's: the profile's own), on a thread of its own; the pages are drawn again when it is done.
     fn check_connections(&mut self, cx: &mut Context<Self>) {
-        let Some(tab) = self.tabs.active().map(|tab| tab.id) else {
+        let Some(mut port) = self.session_port() else {
             return;
         };
-        let (asks, heard) = mpsc::channel();
         let (done, found) = futures::channel::oneshot::channel();
-        self.connections.check = Some((heard, tab));
+        self.connections.checking = true;
         self.connections.again = false;
         let started = std::thread::Builder::new()
             .name("connected-apps".into())
             .spawn(move || {
-                let _ = done.send(connect::check(&mut Asking(asks)));
+                let _ = done.send(connect::check(&mut *port));
             });
         if started.is_err() {
-            self.connections.check = None;
+            self.connections.checking = false;
             return;
         }
         cx.spawn(async move |browser, cx| {
             let found = found.await;
             let _ = browser.update(cx, |browser, cx| {
-                browser.connections.check = None;
+                browser.connections.checking = false;
                 browser.connections.checked = Some(Instant::now());
                 if let Ok(found) = found {
                     browser.internal_pages.set_connect_found(found);

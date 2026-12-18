@@ -32,6 +32,15 @@ pub(crate) fn on_by_default(name: &str) -> bool {
     matches!(name, HCAPTCHA | TURNSTILE) || sid_harness::skillset::by_name(name).is_some()
 }
 
+/// The built-in skills that are on (turned on, or on until turned off), by name: what the harness's
+/// Connected Apps and the Today rail's calendars weigh (`sid_harness::connect`).
+pub(crate) fn skills_on(preferences: &BrowserPreferences) -> Vec<String> {
+    built_in_names()
+        .filter(|name| preferences.agent.skill_on(name, on_by_default(name)))
+        .map(str::to_owned)
+        .collect()
+}
+
 /// The skills a run is given: the built-in ones that are on (turned on, or on until turned off), then
 /// the ones the person imported and turned on.
 pub(super) fn enabled_skills(preferences: &BrowserPreferences) -> impl Iterator<Item = Skill> {

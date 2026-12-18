@@ -23,7 +23,7 @@ const CHIPS: &[(&str, &str)] = &[
 
 pub(super) fn page(url: &InternalUrl, snap: &PageSnapshot) -> String {
     let page = connect::snapshot(
-        &skills_on(snap),
+        &crate::sidebar::agent::skills_on(&snap.preferences),
         snap.connect_found.as_deref(),
         &servers(snap),
     );
@@ -55,16 +55,6 @@ pub(super) fn page(url: &InternalUrl, snap: &PageSnapshot) -> String {
     head + &filter + &sections + &empty
 }
 
-/// The skills that are on, as the agent's switches show them.
-fn skills_on(snap: &PageSnapshot) -> Vec<String> {
-    let agent = &snap.preferences.agent;
-    sid_harness::skillset::SKILLS
-        .iter()
-        .map(|skill| skill.name)
-        .filter(|name| agent.skill_on(name, crate::sidebar::agent::on_by_default(name)))
-        .map(str::to_owned)
-        .collect()
-}
 
 /// The servers the profile keeps, as the harness's page needs them.
 fn servers(snap: &PageSnapshot) -> Vec<connect::Server> {

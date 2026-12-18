@@ -1,4 +1,3 @@
-mod calendar;
 pub(crate) mod sheets;
 mod data;
 mod identity;
