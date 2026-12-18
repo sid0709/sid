@@ -17,7 +17,10 @@ use crate::{
     window::BrowserWindow,
 };
 
-use super::groups::estimate;
+use super::{
+    groups::estimate,
+    layout::{MIN_ACTIVE_WIDTH, MIN_TAB_WIDTH, row},
+};
 
 /// A chip that is not in front: its glyph with 6 px each side, never narrower than this.
 const CHIP_MIN: f32 = 30.;
@@ -37,12 +40,18 @@ const FRONT_PAD: f32 = 8. + 16. + 6. + 10.;
 const NAME_CUSHION: f32 = 4.;
 /// A name shown on the chip in front is cut at this width.
 const NAME_MAX: f32 = 120.;
-/// The window must be wider than the canvas's 1,320 px for the front chip to show its name: at
-/// 1,320 and under the canvas draws every chip as its glyph alone.
-const NAMES_FROM: f32 = 1321.;
+/// Whether the chip in front shows its name. The canvas draws it so only in a window wider than
+/// 1,320 px, and as its glyph alone at 1,320 and under, which left the space in front without its
+/// name in the windows people mostly work in. Here it has its name as long as the strip, with the
+/// name, still has room for the tab in front at its least width and one tab beside it.
+pub(super) fn shows_names(browser: &BrowserWindow, strip_width: f32, leading: f32) -> bool {
+    names_fit(strip_width, leading, width(browser, true))
+}
 
-pub(super) fn shows_names(width: f32) -> bool {
-    width >= NAMES_FROM
+/// Whether a strip `strip_width` wide, with the window's buttons `leading` wide before it, has the
+/// room for those tabs after a group of spaces that is `with_names` wide.
+fn names_fit(strip_width: f32, leading: f32, with_names: f32) -> bool {
+    row(strip_width, leading, with_names, 0.).limit >= MIN_ACTIVE_WIDTH + MIN_TAB_WIDTH
 }
 
 /// How wide the group of spaces is drawn.
@@ -177,4 +186,42 @@ fn add(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -
                 view.begin_input(Popup::AddWorkspace, "", window, cx)
             }),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The group of spaces with the name of the one in front shown: Main, and one more.
+    fn with_names() -> f32 {
+        2. * GROUP_PAD
+            + FRONT_PAD
+            + estimate("Main", 24).min(NAME_MAX)
+            + NAME_CUSHION
+            + CHIP_MIN
+            + ADD_WIDTH
+            + 2. * GROUP_GAP
+    }
+
+    #[test]
+    fn the_space_in_front_has_its_name_in_the_windows_people_work_in() {
+        // The canvas hid the name at 1,320 px and under; a window of 1,000 has room to spare.
+        for width in [1320., 1000., 800., 600.] {
+            assert!(names_fit(width, 78., with_names()), "{width} px");
+        }
+    }
+
+    #[test]
+    fn it_is_a_glyph_alone_where_the_name_would_leave_the_tabs_no_room() {
+        assert!(!names_fit(420., 78., with_names()));
+        // A longer name takes more of the room: where Main fits, a name of many words does not.
+        let long = 2. * GROUP_PAD
+            + FRONT_PAD
+            + NAME_MAX
+            + NAME_CUSHION
+            + CHIP_MIN
+            + ADD_WIDTH
+            + 2. * GROUP_GAP;
+        assert!(names_fit(530., 78., with_names()) && !names_fit(530., 78., long));
+    }
 }

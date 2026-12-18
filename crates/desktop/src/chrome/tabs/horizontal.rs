@@ -55,7 +55,7 @@ pub(crate) fn horizontal(
 ) -> Div {
     let inset = window_inset(window);
     let leading = if inset > 0. { inset } else { LEADING_INSET };
-    let names = spaces::shows_names(width);
+    let names = spaces::shows_names(browser, width, leading);
     let spaces_width = spaces::width(browser, names);
     let (pinned, pages): (Vec<_>, Vec<_>) = browser
         .tab_transitions
