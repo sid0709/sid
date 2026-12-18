@@ -134,12 +134,7 @@ fn actions(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow
                 ),
                 palette,
             )
-            .on_click(cx.listener(move |view, _, window, cx| {
-                view.profile.horizontal_tabs = !horizontal;
-                view.profile.hide_tabs = false;
-                view.save_profile();
-                view.close_popup(window, cx);
-            })),
+            .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_layout(window, cx))),
         )
         .when(browser.uses_ai(), |rows| {
             let row = action_row(

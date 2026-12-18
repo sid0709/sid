@@ -4,8 +4,6 @@ mod extensions;
 mod extras;
 mod proxy;
 mod shields;
-mod suggestions;
-pub(super) use suggestions::suggestions;
 mod menu;
 mod page;
 #[cfg(target_os = "macos")]

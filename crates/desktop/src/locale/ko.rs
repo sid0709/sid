@@ -18,6 +18,7 @@ mod gestures;
 mod history_text;
 mod ip_protection;
 mod panel;
+mod palette;
 mod parallel_runs;
 mod passkeys;
 mod platform;
@@ -342,6 +343,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         _ => {
             return settings::word(english)
                 .or_else(|| panel::word(english))
+                .or_else(|| palette::word(english))
                 .or_else(|| parallel_runs::word(english))
                 .or_else(|| start::word(english))
                 .or_else(|| script::word(english))

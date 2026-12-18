@@ -294,6 +294,14 @@ impl BrowserWindow {
                         cx,
                     )
                     .into_any_element()
+                } else if popup == popup::Popup::CommandBar {
+                    popup::command_bar::overlay(
+                        self,
+                        (width, size.height.to_f64() as f32),
+                        palette,
+                        cx,
+                    )
+                    .into_any_element()
                 } else if let popup::Popup::AddFolder(parent) = popup {
                     popup::folder_dialog::overlay(
                         self,

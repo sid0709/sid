@@ -187,6 +187,8 @@ pub(crate) struct BrowserWindow {
     /// Which parts of the search of tabs are folded away: the open tabs (bit 0), the closed ones
     /// (bit 1).
     pub(crate) tab_search_folded: std::cell::Cell<u8>,
+    /// The scroll of the command bar's list, which the highlight keeps in view.
+    pub(crate) command_scroll: gpui::ScrollHandle,
     /// Whether the page's own window had the keyboard at the last poll, to tell a press on it.
     page_had_keyboard: bool,
     /// The swipe of two fingers across the sidebar that switches workspace.

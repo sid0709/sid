@@ -307,3 +307,125 @@ pub mod shot {
 
     pub const RADIUS: Pixels = px(8.);
 }
+
+/// The command bar, the dialog the address opens: a field over what the address can go to, with
+/// the keys that move in it at its foot. Its numbers are the canvas's.
+pub mod command {
+    use gpui::{Pixels, Rgba, px};
+
+    use crate::{Layer, Tokens, themes::hex};
+
+    /// The dialog is this wide where the window leaves the room, keeps `MARGIN` from the window's
+    /// sides, and stands `TOP` below the window's top.
+    pub const WIDTH: f32 = 640.;
+    pub const MARGIN: f32 = 16.;
+    pub const TOP: f32 = 96.;
+    pub const RADIUS: f32 = 20.;
+
+    /// The field's row: its height, the room at its start and end, between its parts.
+    pub const HEAD_HEIGHT: Pixels = px(60.);
+    pub const HEAD_PAD_LEFT: Pixels = px(18.);
+    pub const HEAD_PAD_RIGHT: Pixels = px(14.);
+    pub const HEAD_GAP: Pixels = px(12.);
+    /// The magnifier at its start, the field, and the text in it.
+    pub const SEARCH_ICON: f32 = 20.;
+    pub const FIELD_HEIGHT: Pixels = px(40.);
+    pub const FIELD_TEXT: Pixels = px(18.);
+    pub const FIELD_LINE: Pixels = px(24.);
+    /// The keycap at its end that says Escape closes it.
+    pub const KEY_TEXT: Pixels = px(12.);
+    pub const KEY_LINE: Pixels = px(20.);
+    pub const KEY_PAD_X: Pixels = px(7.);
+    pub const KEY_RADIUS: Pixels = px(6.);
+
+    /// The list under the field is as tall as its rows are, at most `LIST_MAX` and at most what
+    /// the window leaves under `LIST_ROOM` from its bottom; it keeps this round its rows.
+    pub const LIST_MAX: f32 = 440.;
+    pub const LIST_ROOM: f32 = 230.;
+    pub const LIST_PAD_X: Pixels = px(8.);
+    pub const LIST_PAD_TOP: Pixels = px(4.);
+    pub const LIST_PAD_BOTTOM: Pixels = px(8.);
+
+    /// A group's name over its rows.
+    pub const LABEL_PAD_X: Pixels = px(10.);
+    pub const LABEL_PAD_TOP: Pixels = px(12.);
+    pub const LABEL_PAD_BOTTOM: Pixels = px(4.);
+    pub const LABEL_TEXT: Pixels = px(12.);
+    pub const LABEL_LINE: Pixels = px(16.);
+
+    /// A row: its height, what it keeps at its sides, between its parts, its corners; the tile
+    /// that holds its icon, and the icon of a tab in it.
+    pub const ROW_HEIGHT: Pixels = px(42.);
+    pub const ROW_PAD_X: Pixels = px(10.);
+    pub const ROW_GAP: Pixels = px(12.);
+    pub const ROW_RADIUS: Pixels = px(12.);
+    pub const TILE: Pixels = px(28.);
+    pub const TILE_RADIUS: Pixels = px(8.);
+    pub const TILE_ICON: f32 = 16.;
+    pub const FAVICON: Pixels = px(16.);
+    pub const FAVICON_RADIUS: Pixels = px(4.);
+    /// The words after a row's title, and the hint at its end.
+    pub const SUB_TEXT: Pixels = px(13.);
+    pub const SUB_GAP: Pixels = px(8.);
+    pub const HINT_TEXT: Pixels = px(12.);
+    pub const HINT_LINE: Pixels = px(16.);
+
+    /// The foot with the keys: its height, its sides and between its parts.
+    pub const FOOT_HEIGHT: Pixels = px(36.);
+    pub const FOOT_PAD_X: Pixels = px(18.);
+    pub const FOOT_GAP: Pixels = px(18.);
+
+    /// The foot's ground: a cooler white than a panel's in the light theme, the panel's in the
+    /// dark.
+    pub fn foot(tokens: &Tokens) -> Rgba {
+        if tokens.dark {
+            tokens.panel
+        } else {
+            hex(0xFBFAF8)
+        }
+    }
+
+    /// The ring and the shadows round the dialog: a sheet's, the deepest of them blurred over 48.
+    pub fn edge(tokens: &Tokens) -> [Layer; 3] {
+        let sheet = tokens.sheet_edge;
+        [
+            sheet[0],
+            sheet[1],
+            Layer {
+                blur: 48.,
+                ..sheet[2]
+            },
+        ]
+    }
+
+    /// The wash of a keycap, a little fainter than a hairline.
+    pub fn keycap(tokens: &Tokens) -> Rgba {
+        Rgba {
+            a: tokens.hairline.a * 5. / 8.,
+            ..tokens.hairline
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use crate::{DARK, LIGHT};
+
+        #[test]
+        fn the_dialog_keeps_a_sheets_ring_and_shadows_with_a_wider_blur() {
+            for tokens in [LIGHT, DARK] {
+                let edge = edge(&tokens);
+                assert_eq!(edge[0], tokens.sheet_edge[0]);
+                assert_eq!(edge[1], tokens.sheet_edge[1]);
+                assert_eq!(edge[2].color, tokens.sheet_edge[2].color);
+                assert_eq!((edge[2].y, edge[2].blur), (16., 48.));
+            }
+        }
+
+        #[test]
+        fn a_keycap_is_five_hundredths_in_the_light_theme() {
+            assert!((keycap(&LIGHT).a - 0.05).abs() < 1e-6);
+            assert!((keycap(&DARK).a - 0.0575).abs() < 1e-4);
+        }
+    }
+}

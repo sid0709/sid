@@ -133,14 +133,14 @@ pub(super) fn render(
         tk,
         medium,
         t("New tab"),
-        Some(t("Open the search popup over the page, or open a new tab immediately.").into()),
+        Some(t("The New Tab button and its shortcut open the search dialog over the page, or a new tab right away.").into()),
         vec![
             menu_for(
                 look,
                 cx,
                 ("new-tab-mode".into(), "new-tab-mode"),
                 Vec::new(),
-                &named(&[("search", "Search popup"), ("start", "Start Page")]),
+                &named(&[("search", "Show the search dialog"), ("start", "Open a new tab")]),
                 if prefs.new_tab_search {
                     "search"
                 } else {

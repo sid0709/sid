@@ -2,7 +2,11 @@ use browser_core::{EngineEvent, NEW_TAB, NavigationCommand, TabId, resolve_addre
 use gpui::{Context, Focusable as _, Window};
 
 use super::BrowserWindow;
-use crate::address_bar::{CancelEdit, Submit};
+use crate::{
+    address_bar::{CancelEdit, Submit},
+    chrome::popup::Popup,
+    locale::t,
+};
 
 impl BrowserWindow {
     pub(crate) fn open_builtin(
@@ -112,18 +116,14 @@ impl BrowserWindow {
             .read(cx)
             .focus_handle(cx)
             .is_focused(window);
+        if !home && self.popup == Some(Popup::CommandBar) && self.command_enter(window, cx) {
+            return;
+        }
         let input = if home {
             &self.home_search
         } else {
             &self.address
         };
-        if !home
-            && self.popup == Some(crate::chrome::popup::Popup::SearchSuggestions)
-            && let Some(index) = self.suggestions.selected
-        {
-            self.open_suggestion(index, window, cx);
-            return;
-        }
         let text = input.read(cx).text().trim();
         if !text.is_empty() {
             let local = text
@@ -148,6 +148,15 @@ impl BrowserWindow {
             let new_tab = !home && std::mem::take(&mut self.address_new_tab);
             self.open_url(url, new_tab, window, cx);
         }
+    }
+
+    /// The address Return takes `text` to: the address typed, a search of a site that has a
+    /// keyword (`keyword words`), or a search of the engine.
+    pub(super) fn address_for(&self, text: &str) -> String {
+        let local = text
+            .split_once(char::is_whitespace)
+            .map_or((text, ""), |(key, query)| (key, query.trim()));
+        self.search_address(text, local)
     }
 
     fn search_address(&self, text: &str, (keyword, query): (&str, &str)) -> String {
@@ -222,13 +231,43 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    /// Opens the command bar, with the page's address in its field, selected. With the bar open
+    /// already it keeps what was typed and only selects it again.
     pub(crate) fn focus_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.dismiss_popup();
-        self.sync_address(cx);
+        // The bar is drawn over the browser: a window that shows something else has none.
+        if self.web_app.is_some()
+            || self.full_agent
+            || self.tab_overview.is_open()
+            || self.private_lock.locked()
+        {
+            return;
+        }
+        if self.popup != Some(Popup::CommandBar) {
+            self.dismiss_popup();
+            self.sync_address(cx);
+            self.address.update(cx, |input, cx| {
+                input.set_placeholder(t("Search tabs, the web, or type an address"), cx)
+            });
+            self.popup = Some(Popup::CommandBar);
+            self.show_idle(cx);
+        }
         self.engine.focus(false);
         window.focus(&self.address.read(cx).focus_handle(cx));
         self.address
             .update(cx, |view, cx| view.select_entire_address(window, cx));
+        cx.notify();
+    }
+
+    /// Puts the keys where a new tab is begun: in the search of its Start Page, or on the page
+    /// it opened to.
+    pub(crate) fn focus_new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_popup();
+        if self.shows_start_page() {
+            self.engine.focus(false);
+            window.focus(&self.home_search.read(cx).focus_handle(cx));
+        } else {
+            self.focus_page(window);
+        }
         cx.notify();
     }
 
@@ -255,24 +294,28 @@ impl BrowserWindow {
     pub(crate) fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.open(self.profile.new_tab_address());
         self.selection_changed(window, cx);
-        self.focus_address(window, cx);
+        self.focus_new_tab(window, cx);
     }
 
+    /// What the New Tab button and its keys do: open the command bar to make the tab from what is
+    /// chosen or typed in it, or make the tab at once, as Settings says.
     pub(crate) fn request_new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.profile.preferences.new_tab_search && !self.address_new_tab {
             self.focus_address(window, cx);
-            self.address_new_tab = true;
-            self.address.update(cx, |input, cx| input.set_text("", cx));
-        } else {
-            self.address_new_tab = false;
-            self.new_tab(window, cx);
+            if self.popup == Some(Popup::CommandBar) {
+                self.address_new_tab = true;
+                self.address.update(cx, |input, cx| input.set_text("", cx));
+                return;
+            }
         }
+        self.address_new_tab = false;
+        self.new_tab(window, cx);
     }
 
     pub(crate) fn new_tab_after(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.open_after(id, self.profile.new_tab_address());
         self.selection_changed(window, cx);
-        self.focus_address(window, cx);
+        self.focus_new_tab(window, cx);
     }
 
     pub(crate) fn reopen_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {

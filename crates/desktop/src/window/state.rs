@@ -147,6 +147,11 @@ impl BrowserWindow {
     }
 
     pub(crate) fn dismiss_popup(&mut self) {
+        // The command bar's list goes with it, and the answer of the search engine that may be
+        // coming for it.
+        if self.popup == Some(Popup::CommandBar) {
+            self.forget_suggestions();
+        }
         self.popup = None;
         self.site_page = SitePage::default();
         self.lasso_selection = None;

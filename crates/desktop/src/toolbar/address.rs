@@ -1,13 +1,10 @@
 use browser_core::NEW_TAB;
 use design_tokens::{Fills, Layer, Tokens, rail, shadow, toolbar as bar};
-use gpui::{
-    BoxShadow, Context, Div, Focusable as _, FontWeight, SharedString, Stateful, Window, div,
-    point, prelude::*, px, rgb, rgba,
-};
+use gpui::{Context, Div, FontWeight, SharedString, Stateful, Window, div, prelude::*, px, rgb};
 
 use super::{round_button, round_button_with};
 use crate::{
-    chrome::{self, plain, popup::Popup},
+    chrome::{plain, popup::Popup},
     icons::{icon, site_icon},
     lively::Palette,
     window::BrowserWindow,
@@ -26,19 +23,18 @@ pub(crate) enum Look {
 }
 
 /// The address, as the canvas draws it: a pill 36 px tall on the toolbar, with the site's icon at
-/// its start, the domain and the path, and the star and the link at its end.
+/// its start, the domain and the path, and the star and the link at its end. It is not a field:
+/// pressed, it opens the command bar, which has the field (`chrome/popup/command_bar.rs`).
 pub(super) fn render(
     browser: &BrowserWindow,
     width: f32,
     look: Look,
     palette: Palette,
-    window: &Window,
+    _window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let (tokens, fills) = (Tokens::of(palette.dark), Fills::of(palette.dark));
-    let editing = browser.address.read(cx).focus_handle(cx).is_focused(window);
     let start = browser.shows_start_page();
-    let accent = chrome::accent(palette);
     let mut pill = div()
         .id("omnibox")
         .on_mouse_down(
@@ -63,23 +59,7 @@ pub(super) fn render(
         .when(look != Look::Rail, |pill| pill.rounded(bar::ADDRESS_RADIUS))
         .text_size(px(14.))
         .line_height(px(20.))
-        .when(editing, |pill| {
-            pill.bg(tokens.card).shadow(vec![
-                BoxShadow {
-                    color: rgba((accent << 8) | 0xd0).into(),
-                    offset: point(px(0.), px(0.)),
-                    blur_radius: px(0.),
-                    spread_radius: px(1.5),
-                },
-                BoxShadow {
-                    color: rgba((accent << 8) | 0x2e).into(),
-                    offset: point(px(0.), px(2.)),
-                    blur_radius: px(8.),
-                    spread_radius: px(0.),
-                },
-            ])
-        })
-        .when(!editing && look == Look::Strip, |pill| {
+        .when(look == Look::Strip, |pill| {
             pill.bg(fills.field).hover(move |style| {
                 style.bg(fills.field_hover).shadow(shadow(&[Layer {
                     y: 0.,
@@ -90,26 +70,13 @@ pub(super) fn render(
             })
         })
         // On the frame the address is a wash of white, which only gets whiter under the pointer.
-        .when(!editing && look != Look::Strip, |pill| {
+        .when(look != Look::Strip, |pill| {
             pill.bg(fills.tab_wash)
                 .hover(move |style| style.bg(fills.field_hover))
         })
-        .child(if editing {
-            div()
-                .flex_none()
-                .size(px(28.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon("search", 16., palette.ink))
-                .into_any_element()
-        } else {
-            site_button(browser, start, look, palette, cx).into_any_element()
-        });
-    if editing {
-        pill = pill.child(browser.address.clone());
-    } else {
-        pill = pill.child(
+        .child(browser.popup_openers.mark(Popup::CommandBar))
+        .child(site_button(browser, start, look, palette, cx))
+        .child(
             div()
                 .id("edit-address")
                 .flex_1()
@@ -122,34 +89,33 @@ pub(super) fn render(
                 .on_click(cx.listener(|view, _, window, cx| view.focus_address(window, cx)))
                 .children(address_label(browser, palette, look != Look::Rail)),
         );
-        if !start && width >= 215. {
-            let bookmarked = browser
-                .tabs
-                .active()
-                .is_some_and(|tab| browser.profile.is_bookmarked(&tab.address));
-            pill = pill
-                .when(!browser.kind.is_private(), |pill| {
-                    pill.child(
-                        inner_button("bookmark-page", look, palette)
-                            .child(icon(
-                                if bookmarked { "star-fill" } else { "star" },
-                                16.,
-                                if bookmarked {
-                                    plain(tokens.waiting_dot)
-                                } else {
-                                    palette.icon
-                                },
-                            ))
-                            .on_click(cx.listener(|view, _, _, cx| view.toggle_bookmark(cx))),
-                    )
-                })
-                .child(
-                    inner_button("link", look, palette)
-                        .when(look != Look::Rail, |button| button.ml(px(-2.)))
-                        .child(icon("link", 15., palette.icon))
-                        .on_click(cx.listener(|view, _, _, cx| view.copy_address(cx))),
-                );
-        }
+    if !start && width >= 215. {
+        let bookmarked = browser
+            .tabs
+            .active()
+            .is_some_and(|tab| browser.profile.is_bookmarked(&tab.address));
+        pill = pill
+            .when(!browser.kind.is_private(), |pill| {
+                pill.child(
+                    inner_button("bookmark-page", look, palette)
+                        .child(icon(
+                            if bookmarked { "star-fill" } else { "star" },
+                            16.,
+                            if bookmarked {
+                                plain(tokens.waiting_dot)
+                            } else {
+                                palette.icon
+                            },
+                        ))
+                        .on_click(cx.listener(|view, _, _, cx| view.toggle_bookmark(cx))),
+                )
+            })
+            .child(
+                inner_button("link", look, palette)
+                    .when(look != Look::Rail, |button| button.ml(px(-2.)))
+                    .child(icon("link", 15., palette.icon))
+                    .on_click(cx.listener(|view, _, _, cx| view.copy_address(cx))),
+            );
     }
     pill
 }

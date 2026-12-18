@@ -33,8 +33,8 @@ pub use chrome::{
 };
 pub use scale::{AGENT_MARK, AGENT_MARK_ANGLE, focus, motion, radius, switch, text};
 pub use size::{
-    chart, control, dragged, form, group, highlight, identity, keycap, menu, nav, notice, page,
-    progress, quote, reveal, row, sheet, shot, tile, tint,
+    chart, command, control, dragged, form, group, highlight, identity, keycap, menu, nav, notice,
+    page, progress, quote, reveal, row, sheet, shot, tile, tint,
 };
 pub use themes::{DARK, LIGHT};
 

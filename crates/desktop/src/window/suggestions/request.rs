@@ -1,5 +1,4 @@
 use super::*;
-use crate::chrome::{BarLayout, RailMode};
 
 impl BrowserWindow {
     pub(in crate::window) fn request_suggestions(
@@ -7,6 +6,10 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The list is the command bar's: with the bar closed there is nothing to list.
+        if self.popup != Some(Popup::CommandBar) {
+            return;
+        }
         // Typed text may be completed inline. That completion is an edit as well, so it is
         // looked at once more, and then only the typed part is searched for.
         if self.address.update(cx, |input, _| input.take_typed())
@@ -16,32 +19,24 @@ impl BrowserWindow {
                 .update(cx, |input, cx| input.complete(&suffix, cx));
             return;
         }
-        let (query, focused) = {
-            let input = self.address.read(cx);
-            (
-                input.typed().trim().to_owned(),
-                input.focus_handle(cx).is_focused(window),
-            )
-        };
+        let query = self.address.read(cx).typed().trim().to_owned();
         // Focusing the bar selects the page's own address, which nobody has typed.
-        if query.is_empty()
-            || !focused
-            || query == visible_address(&self.tabs)
-            || self
-                .popup
-                .is_some_and(|popup| popup != Popup::SearchSuggestions)
-        {
-            self.clear_suggestions(cx);
+        if query.is_empty() || query == visible_address(&self.tabs) {
+            if !self.suggestions.idle {
+                self.show_idle(cx);
+            }
             return;
         }
-        if self.suggestions.query == query {
+        if !self.suggestions.idle && self.suggestions.query == query {
             return;
         }
-        self.clear_suggestions(cx);
-        self.suggestions.query.clone_from(&query);
+        self.suggestions = Suggestions {
+            query: query.clone(),
+            ..Suggestions::default()
+        };
         self.suggestions.local = self.local_suggestions(&query);
         let web = self.suggestion_query(window, cx);
-        self.show_suggestions(window, cx);
+        self.show_suggestions(false, cx);
         let Some((engine, query)) = web else {
             return;
         };
@@ -60,7 +55,7 @@ impl BrowserWindow {
                     return;
                 }
                 browser.suggestions.web = values.into_iter().map(Suggestion::Search).collect();
-                browser.show_suggestions(window, cx);
+                browser.show_suggestions(true, cx);
             });
         }));
     }
@@ -77,9 +72,7 @@ impl BrowserWindow {
             || self.kind.is_private()
             || !prefs.search_suggestions
             || !prefs.default_site_search.is_empty()
-            || self
-                .popup
-                .is_some_and(|popup| popup != Popup::SearchSuggestions)
+            || self.popup != Some(Popup::CommandBar)
             || !input.focus_handle(cx).is_focused(window)
             || query.chars().count() < 2
             || query.len() > 160
@@ -97,41 +90,56 @@ impl BrowserWindow {
         Some((engine, query.into()))
     }
 
-    fn show_suggestions(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let ask = self.ask_suggestion();
-        let values: Vec<Suggestion> = self
-            .suggestions
-            .local
-            .iter()
-            .chain(&self.suggestions.web)
-            .cloned()
-            .chain(ask)
-            .collect();
-        let empty = values.is_empty();
-        self.suggestions.values = values;
-        if empty {
-            if self.popup == Some(Popup::SearchSuggestions) {
-                self.dismiss_popup();
-                cx.notify();
-            }
-            return;
+    /// Lists what the address says nothing of yet: the other tabs of the workspace and what can
+    /// be done.
+    pub(in crate::window) fn show_idle(&mut self, cx: &mut Context<Self>) {
+        self.suggestions = Suggestions::default();
+        self.suggestions.values = self.idle_suggestions();
+        self.suggestions.idle = true;
+        self.suggestions.selected = (!self.suggestions.values.is_empty()).then_some(0);
+        self.command_scroll
+            .set_offset(gpui::point(gpui::px(0.), gpui::px(0.)));
+        cx.notify();
+    }
+
+    /// Lists where the typed text goes and what matches it, the groups each in its place. With
+    /// `keep`, the highlight stays on its row where rows came in above it (what the search engine
+    /// answered late), else it goes to the first row, which is what Return does.
+    fn show_suggestions(&mut self, keep: bool, cx: &mut Context<Self>) {
+        let query = self.suggestions.query.clone();
+        let mut values: Vec<Suggestion> = Vec::new();
+        if scope(&query).0.is_none() {
+            values.extend(self.go_suggestions(&query));
         }
-        self.popup = Some(Popup::SearchSuggestions);
-        let width = window.viewport_size().width.to_f64() as f32;
-        let horizontal = self.uses_horizontal_tabs(width);
-        let layout = BarLayout::of(horizontal, RailMode::of(&self.profile, horizontal));
-        // Under the address: in the sidebar when the address is there, else under the toolbar,
-        // in the middle of the page.
-        let (left, top) = if layout == BarLayout::Side {
-            (
-                f32::from(design_tokens::rail::PAD_LEFT),
-                crate::chrome::tabs::address_end() + 6.,
-            )
+        values.extend(
+            self.suggestions
+                .local
+                .iter()
+                .chain(&self.suggestions.web)
+                .cloned(),
+        );
+        // The groups keep their order, and the rows in each theirs.
+        values.sort_by_key(|value| value.group(false));
+        let before = &self.suggestions.values;
+        let at = before
+            .iter()
+            .filter(|value| value.group(false) < Group::Suggestions)
+            .count();
+        let added = values.len().saturating_sub(before.len());
+        self.suggestions.selected = if keep {
+            self.suggestions
+                .selected
+                .map(|row| if row >= at { row + added } else { row })
         } else {
-            let body_width = width - self.sidebar.width(width);
-            ((body_width - 320.) / 2., layout.top() + layout.height())
+            matches!(values.first(), Some(Suggestion::Go { .. })).then_some(0)
         };
-        self.popup_anchor = Some(point(px(left), px(top - 24.)));
+        self.suggestions.values = values;
+        self.suggestions.idle = false;
+        if !keep {
+            self.suggestions.moved = false;
+            self.command_scroll
+                .set_offset(gpui::point(gpui::px(0.), gpui::px(0.)));
+        }
         cx.notify();
     }
 }

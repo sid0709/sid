@@ -6,6 +6,7 @@ pub(crate) mod look;
 mod menus;
 pub(crate) mod native;
 mod openers;
+pub(crate) mod command_bar;
 mod site;
 mod task_manager;
 pub(crate) mod toolbar;
@@ -40,7 +41,8 @@ pub(crate) enum Popup {
     TabBar,
     BookmarkBar,
     TabSearch,
-    SearchSuggestions,
+    /// The command bar, which the address opens: its field, and what it can go to.
+    CommandBar,
     LassoActions,
     AddBookmark,
     EditBookmark(usize, Option<usize>),
@@ -133,14 +135,18 @@ impl Popup {
     pub(crate) fn closes_on_outside_press(self) -> bool {
         matches!(
             self,
-            Self::Workspaces | Self::AddWorkspace | Self::RenameWorkspace(_) | Self::TabSearch
+            Self::Workspaces
+                | Self::AddWorkspace
+                | Self::RenameWorkspace(_)
+                | Self::TabSearch
+                | Self::CommandBar
         )
     }
 
     /// The panels that carry their own way of being closed in their head, or none at all, as the
     /// canvas's popovers do: a press outside them closes them.
     pub(crate) fn has_own_head(self) -> bool {
-        matches!(self, Self::TabSearch | Self::Extensions)
+        matches!(self, Self::TabSearch | Self::Extensions | Self::CommandBar)
     }
 
     pub(crate) fn at_pointer(self) -> bool {
@@ -194,7 +200,9 @@ pub(crate) fn panel(
                 | Popup::ExtensionMenu(_)
                 | Popup::SidOptions
                 | Popup::SidAutonomy
-                | Popup::SidModel => div(),
+                | Popup::SidModel
+                // Drawn as a dialog of its own (`palette`).
+                | Popup::CommandBar => div(),
                 Popup::TabSearch => {
                     // As tall as the window leaves it under the button, and at most the canvas's 620.
                     let height = context_window.map_or(measure::TABS_MAX_HEIGHT, |window| {
@@ -206,7 +214,6 @@ pub(crate) fn panel(
                     let room = (height - top - 8.).clamp(240., measure::TABS_MAX_HEIGHT);
                     context::tab_search(browser, room, palette, cx)
                 }
-                Popup::SearchSuggestions => toolbar::suggestions(browser, palette, cx),
                 Popup::LassoActions => lasso::panel(browser, palette, cx),
                 Popup::NewBookmark(_) => {
                     form::bookmark(browser, "New Bookmark", context_window, palette, cx)
