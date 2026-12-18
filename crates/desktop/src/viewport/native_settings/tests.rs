@@ -48,7 +48,12 @@ fn an_address_of_settings_names_the_section_drawn_here() {
     );
     // The list of downloads is a page of the library, not this section.
     assert_eq!(Section::of("sid://settings/downloads/history"), None);
-    assert_eq!(Section::of("sid://settings/privacy"), None);
+    assert_eq!(
+        Section::of("sid://settings/privacy"),
+        Some(Section::Privacy)
+    );
+    // A section not drawn here yet stays the page's.
+    assert_eq!(Section::of("sid://settings/autofill"), None);
     assert_eq!(Section::of("sid://settings"), None);
     assert_eq!(Section::of("https://example.com/downloads"), None);
     assert!(Section::Downloads.entry().is_some());
@@ -195,6 +200,7 @@ fn each_section_drawn_here_is_the_page_its_entry_leads_to() {
         Section::Languages,
         Section::Appearance,
         Section::Search,
+        Section::Privacy,
         Section::Gestures,
         Section::Accessibility,
         Section::System,

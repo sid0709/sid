@@ -1,5 +1,6 @@
 mod agent;
 mod data_range;
+pub(crate) use data_range::OPTIONS as DATA_RANGES;
 mod mutations;
 mod operations;
 

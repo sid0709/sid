@@ -167,3 +167,31 @@ impl RenderOnce for Row {
             })
     }
 }
+
+/// What a row says at its end where it has nothing to press: a setting fixed as it is, a count.
+#[derive(IntoElement)]
+pub struct Value {
+    ui: Ui,
+    said: SharedString,
+}
+
+impl Value {
+    pub fn new(ui: Ui, said: impl Into<SharedString>) -> Self {
+        Self {
+            ui,
+            said: said.into(),
+        }
+    }
+}
+
+impl RenderOnce for Value {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        div()
+            .flex_none()
+            .text_size(text::DETAIL.size)
+            .line_height(text::DETAIL.line_height)
+            .text_color(self.ui.tk.ink_secondary)
+            .whitespace_nowrap()
+            .child(self.said)
+    }
+}

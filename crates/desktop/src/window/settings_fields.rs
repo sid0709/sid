@@ -27,9 +27,21 @@ type Typed = Vec<(&'static str, Entity<AddressBar>)>;
 #[derive(Default)]
 pub(crate) struct SettingsFields {
     forms: HashMap<SharedString, (SettingsForm, Typed)>,
+    /// What was picked in a form without typing: a box ticked, a choice made, by form and name.
+    picks: HashMap<(SharedString, &'static str), SharedString>,
+}
+
+/// A field that holds a secret, such as an API key: what is typed in it is not shown.
+pub(crate) fn is_secret(name: &str) -> bool {
+    name == "key" || name.ends_with("-key")
 }
 
 impl SettingsFields {
+    /// What was picked for `name` in the form `id`, if anything was.
+    pub(crate) fn pick(&self, id: &str, name: &'static str) -> Option<&SharedString> {
+        self.picks.get(&(SharedString::from(id.to_owned()), name))
+    }
+
     /// The field `name` of the form `id`, when it was pressed to type in.
     pub(crate) fn field(&self, id: &str, name: &str) -> Option<&Entity<AddressBar>> {
         let (_, fields) = self.forms.get(id)?;
@@ -87,7 +99,11 @@ impl BrowserWindow {
         let field = match self.settings_fields.field(&form.id, name) {
             Some(field) => field.clone(),
             None => {
-                let field = cx.new(|cx| AddressBar::with_placeholder(cx, held, placeholder));
+                let field = cx.new(|cx| {
+                    let mut field = AddressBar::with_placeholder(cx, held, placeholder);
+                    field.set_masked(is_secret(name), cx);
+                    field
+                });
                 let (_, fields) = self
                     .settings_fields
                     .forms
@@ -167,8 +183,29 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    /// Picks `value` for `name` in the form `id`, as a box ticked or a choice made in it.
+    pub(crate) fn pick_settings_value(
+        &mut self,
+        id: SharedString,
+        name: &'static str,
+        value: SharedString,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings_menu = None;
+        self.settings_fields.picks.insert((id, name), value);
+        cx.notify();
+    }
+
+    /// Forgets what was picked in the form `id`, once it is sent.
+    pub(crate) fn forget_settings_picks(&mut self, id: &str) {
+        self.settings_fields
+            .picks
+            .retain(|(form, _), _| form.as_ref() != id);
+    }
+
     /// What was typed and opened in a section goes when another is shown.
     pub(super) fn forget_settings_fields(&mut self) {
+        self.settings_fields.picks.clear();
         self.settings_fields.forms.clear();
         self.settings_sheet = None;
         self.settings_menu = None;

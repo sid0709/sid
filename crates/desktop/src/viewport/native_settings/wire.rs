@@ -268,7 +268,7 @@ pub(super) fn named(choices: &[(&'static str, &'static str)]) -> Vec<(&'static s
 pub(super) fn confirm_sheet(
     look: &Look,
     cx: &Context<BrowserWindow>,
-    (key, value): (&'static str, &'static str),
+    (key, value): (&'static str, impl Into<SharedString>),
     (label, question): (&'static str, &'static str),
 ) -> AnyElement {
     let (tk, medium) = (look.tk, look.medium);

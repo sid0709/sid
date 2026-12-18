@@ -26,6 +26,7 @@
 //! ```
 
 mod button;
+mod check;
 mod choice;
 mod color;
 mod field;
@@ -44,6 +45,7 @@ use design_tokens::{Tokens, text};
 use gpui::{App, ClickEvent, FontWeight, Hsla, Pixels, SharedString, Svg, Window, prelude::*, svg};
 
 pub use button::{Button, IconButton, LinkPill};
+pub use check::{Bars, Checkbox};
 pub use choice::{Chips, Choice, Menu, PressDown};
 pub use color::{Hue, Swatch, TintPad, hue_color};
 pub use field::{Field, Labeled, SearchField};
@@ -53,7 +55,7 @@ pub use motion::{reduced_motion, set_reduced_motion};
 pub use nav::{NavItem, NavLabel};
 pub use page::{Group, Notice, Page, SectionHead};
 pub use sheet::Sheet;
-pub use surface::{Card, Row};
+pub use surface::{Card, Row, Value};
 pub use switch::Switch;
 
 /// What a part is drawn with: the theme's tokens, and the medium weight of the face drawn in.

@@ -64,6 +64,12 @@ pub mod control {
     pub const FIELD_PAD_X: Pixels = px(12.);
     pub const ICON_BUTTON: Pixels = px(32.);
     pub const ICON: Pixels = px(15.);
+    /// The mark at a row's end that says all is well, as the safety check's.
+    pub const STATUS_ICON: Pixels = px(20.);
+    /// A box to tick, its corners, and its tick.
+    pub const CHECKBOX: Pixels = px(18.);
+    pub const CHECKBOX_RADIUS: Pixels = px(5.);
+    pub const CHECK: Pixels = px(12.);
     /// Between a field's name, the field, and the hint under it.
     pub const LABEL_GAP: Pixels = px(4.);
     /// What cannot be pressed now, or is turned off, is drawn this faint.
@@ -178,4 +184,16 @@ pub mod tint {
     /// Knobs keep this far in from the pad's edges.
     pub const KNOB_INSET: Pixels = px(12.);
     pub const ACTIONS_GAP: Pixels = px(14.);
+}
+
+/// A chart of counts by day: bars side by side, as tall as their counts.
+pub mod chart {
+    use gpui::{Pixels, px};
+
+    pub const HEIGHT: Pixels = px(56.);
+    pub const GAP: Pixels = px(3.);
+    pub const BAR_RADIUS: Pixels = px(2.);
+    pub const BAR_MIN: Pixels = px(2.);
+    /// A day with nothing counted is drawn this faint.
+    pub const EMPTY_OPACITY: f32 = 0.25;
 }

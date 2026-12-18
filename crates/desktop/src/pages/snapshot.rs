@@ -91,6 +91,13 @@ impl PageSnapshot {
     }
 }
 
+impl PageSnapshot {
+    /// How many pages the profile remembers.
+    pub(crate) fn history_len(&self) -> usize {
+        self.history.len()
+    }
+}
+
 pub(super) fn snapshot(
     profile: &Profile,
     agent_open: bool,

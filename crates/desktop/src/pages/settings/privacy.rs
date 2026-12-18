@@ -205,7 +205,7 @@ fn safe_browsing(snap: &PageSnapshot) -> String {
 }
 
 /// How the lists are: where they come from, how many addresses, when they were checked.
-fn safe_browsing_lists(status: &engine_cef::threats::Status) -> String {
+pub(crate) fn safe_browsing_lists(status: &engine_cef::threats::Status) -> String {
     use crate::locale::{is_korean, phrase};
 
     // The feeds' names, joined the way the language joins two.
