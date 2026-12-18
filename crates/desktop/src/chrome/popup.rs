@@ -2,6 +2,7 @@ mod bookmark_editor;
 mod context;
 pub(crate) mod folder_dialog;
 mod lasso;
+pub(crate) mod look;
 mod menus;
 mod openers;
 mod site;
@@ -10,22 +11,23 @@ use bookmark_editor::bookmark_editor;
 pub(crate) mod native;
 pub(crate) mod toolbar;
 
+pub(crate) use look::corner;
+use look::field;
+pub(super) use look::{body, detail, icon_row, menu_body, row, scroll, separator};
 pub(crate) use openers::Openers;
 pub(crate) use site::SitePage;
 
 use std::time::Duration;
 
 use browser_core::TabId;
-use gpui::{
-    Animation, AnimationExt as _, Context, Div, ElementId, FontWeight, SharedString, Stateful, div,
-    prelude::*, px, rgb,
-};
+use design_tokens::{Tokens, motion, popup as measure};
+use gpui::{Animation, AnimationExt as _, Context, Div, div, prelude::*, px};
 
-use crate::{icons::icon, lively::Palette, toolbar::round_button, window::BrowserWindow};
+use crate::{lively::Palette, window::BrowserWindow};
 
 use super::bookmarks;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Popup {
     More,
     ReadingList,
@@ -119,7 +121,6 @@ impl Popup {
                 | Self::RenameWorkspace(_)
                 | Self::GroupTab(_)
                 | Self::RenameGroup(_)
-                | Self::TabSearch
         )
     }
 
@@ -128,8 +129,14 @@ impl Popup {
     pub(crate) fn closes_on_outside_press(self) -> bool {
         matches!(
             self,
-            Self::Workspaces | Self::AddWorkspace | Self::RenameWorkspace(_)
+            Self::Workspaces | Self::AddWorkspace | Self::RenameWorkspace(_) | Self::TabSearch
         )
+    }
+
+    /// The panels that carry their own way of being closed in their head, or none at all, as the
+    /// canvas's popovers do: a press outside them closes them.
+    pub(crate) fn has_own_head(self) -> bool {
+        matches!(self, Self::TabSearch | Self::Extensions)
     }
 
     pub(crate) fn at_pointer(self) -> bool {
@@ -181,7 +188,17 @@ pub(crate) fn panel(
             | Popup::SidOptions
             | Popup::SidAutonomy
             | Popup::SidModel => div(),
-            Popup::TabSearch => context::tab_search(browser, palette, cx),
+            Popup::TabSearch => {
+                // As tall as the window leaves it under the button, and at most the canvas's 620.
+                let height = context_window.map_or(measure::TABS_MAX_HEIGHT, |window| {
+                    window.viewport_size().height.to_f64() as f32
+                });
+                let top = browser
+                    .popup_anchor
+                    .map_or(44., |point| point.y.to_f64() as f32);
+                let room = (height - top - 8.).clamp(240., measure::TABS_MAX_HEIGHT);
+                context::tab_search(browser, room, palette, cx)
+            }
             Popup::SearchSuggestions => toolbar::suggestions(browser, palette, cx),
             Popup::LassoActions => lasso::panel(browser, palette, cx),
             Popup::NewBookmark(_) => bookmark_editor(browser, "New Bookmark", palette, cx),
@@ -219,38 +236,33 @@ pub(crate) fn panel(
             Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),
             Popup::AddShortcut => input(browser, "Add a Shortcut", "Add Address", palette, cx),
         });
+    let tokens = Tokens::of(palette.dark);
+    let enter = if crate::chrome::motion::reduced() {
+        1
+    } else {
+        measure::ENTER_MS
+    };
     div()
         .id("browser-popup")
         .relative()
         .occlude()
-        .rounded(px(if popup.toolbar_menu() {
-            toolbar::CORNER_RADIUS as f32
-        } else if popup.at_pointer() {
-            12.
-        } else {
-            20.
-        }))
-        .border_1()
-        .border_color(rgb(palette.outline))
-        .bg(rgb(if matches!(popup, Popup::Shields | Popup::Proxy) {
-            // The raised plane Lively puts its popovers on.
-            crate::controls::Tones::of(palette).raised
-        } else if popup.toolbar_menu() {
-            toolbar::surface(palette)
-        } else {
-            palette.surface
-        }))
-        .shadow(palette.panel_lift())
+        .rounded(px(look::corner(popup)))
+        .bg(tokens.card)
+        // The card has no border, as the canvas's, and no shadow: whoever puts it on the window
+        // gives it the lift (`look::lifted`), which a box that scrolls it would cut off.
         .child(content)
-        .when(!popup.at_pointer() && !popup.toolbar_menu(), |panel| {
-            panel.child(
-                div().absolute().top(px(8.)).right(px(8.)).child(
-                    round_button("close-popup", 26., palette, true)
-                        .child(icon("close", 12., palette.muted))
-                        .on_click(cx.listener(|view, _, window, cx| view.close_popup(window, cx))),
-                ),
-            )
-        })
+        .when(
+            !popup.at_pointer() && !popup.toolbar_menu() && !popup.has_own_head(),
+            |panel| {
+                panel.child(
+                    div().absolute().top(px(8.)).right(px(8.)).child(
+                        look::close_button(palette).on_click(
+                            cx.listener(|view, _, window, cx| view.close_popup(window, cx)),
+                        ),
+                    ),
+                )
+            },
+        )
         .on_mouse_down_out(
             cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
                 // A press on the button that opened a panel is that button's click, which closes it.
@@ -264,95 +276,9 @@ pub(crate) fn panel(
         )
         .with_animation(
             "browser-popup-enter",
-            Animation::new(Duration::from_millis(140)).with_easing(|t| 1. - (1. - t).powi(3)),
+            Animation::new(Duration::from_millis(enter)).with_easing(motion::ease),
             |panel, t| panel.opacity(t),
         )
-}
-
-pub(super) fn menu_body(palette: Palette) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .p(px(5.))
-        .text_color(rgb(palette.ink))
-}
-
-pub(super) fn separator(palette: Palette) -> Div {
-    div()
-        .h(px(1.))
-        .mx(px(8.))
-        .my(px(4.))
-        .bg(rgb(palette.outline))
-}
-
-pub(super) fn body(title: impl Into<SharedString>, palette: Palette) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .p(px(6.))
-        .text_color(rgb(palette.ink))
-        .child(
-            div()
-                .h(px(30.))
-                .flex()
-                .items_center()
-                .pl(px(10.))
-                .pr(px(28.))
-                .text_size(px(13.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(div().min_w_0().truncate().child(title.into())),
-        )
-}
-
-pub(super) fn detail(text: impl Into<SharedString>, palette: Palette) -> Div {
-    div()
-        .px(px(10.))
-        .py(px(5.))
-        .text_size(px(12.))
-        .text_color(rgb(palette.muted))
-        .child(text.into())
-}
-
-pub(super) fn scroll(id: &'static str) -> Stateful<Div> {
-    div()
-        .id(id)
-        .max_h(px(198.))
-        .min_h_0()
-        .overflow_y_scroll()
-        .flex()
-        .flex_col()
-}
-
-pub(super) fn row(
-    id: impl Into<ElementId>,
-    glyph: &'static str,
-    label: impl Into<SharedString>,
-    palette: Palette,
-) -> Stateful<Div> {
-    icon_row(id, icon(glyph, 14., palette.muted), label, palette)
-}
-
-pub(super) fn icon_row(
-    id: impl Into<ElementId>,
-    icon: impl IntoElement,
-    label: impl Into<SharedString>,
-    palette: Palette,
-) -> Stateful<Div> {
-    div()
-        .id(id)
-        .h(px(32.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(9.))
-        .px(px(9.))
-        .rounded(px(10.))
-        .text_size(px(12.5))
-        .cursor_pointer()
-        .hover(move |style| style.bg(rgb(palette.wash)))
-        .child(icon)
-        .child(div().min_w_0().truncate().child(label.into()))
 }
 
 fn input(
@@ -363,20 +289,7 @@ fn input(
     cx: &Context<BrowserWindow>,
 ) -> Div {
     body(title, palette)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .px(px(8.))
-                .m(px(4.))
-                .border_1()
-                .border_color(rgb(palette.outline))
-                .rounded(px(9.))
-                .text_size(px(13.))
-                .line_height(px(16.))
-                .bg(rgb(palette.plate))
-                .child(browser.popup_input.clone()),
-        )
+        .child(field(palette).child(browser.popup_input.clone()))
         .child(
             row("submit-popup", "check", action, palette)
                 .on_click(cx.listener(|view, _, window, cx| view.submit_popup(window, cx))),

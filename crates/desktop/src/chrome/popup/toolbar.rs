@@ -1,3 +1,4 @@
+mod avatar;
 mod downloads;
 mod extensions;
 mod extras;
@@ -12,6 +13,7 @@ mod panel;
 mod profile;
 mod rows;
 
+pub(crate) use avatar::{profile_avatar, ringed};
 pub(super) use downloads::downloads;
 pub(crate) use extensions::can_pin;
 pub(super) use extensions::extensions;
@@ -30,28 +32,16 @@ use gpui::{
     AnyWindowHandle, App, Context, MouseButton, MouseDownEvent, Window, div, prelude::*, px,
 };
 
+use design_tokens::popup as measure;
+
 use crate::{
     chrome::{BarLayout, PRIVATE_BADGE_WIDTH},
-    icons::icon,
     lively::Palette,
     toolbar,
     window::BrowserWindow,
 };
 
 use super::Popup;
-
-pub(crate) const CORNER_RADIUS: i32 = 22;
-
-/// The height of the tip over a toolbar menu, which points at its button.
-const TIP: f32 = 11.;
-
-pub(crate) fn surface(palette: Palette) -> u32 {
-    if palette.dark {
-        0x27272b
-    } else {
-        palette.surface
-    }
-}
 
 thread_local! {
     /// The browser window whose toolbar menu is being drawn in a panel of its own (macOS), for
@@ -94,12 +84,10 @@ fn listen<E: 'static>(
 /// Where a toolbar menu goes in the window: under its button, or the proxy's card under its chip.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Placement {
-    /// The menu's left edge, its top under its tip, and its width, in the window's points.
+    /// The menu's left edge, its top and its width, in the window's points.
     left: f32,
     top: f32,
     width: f32,
-    /// Where the tip that points at the button starts, from the menu's left edge.
-    tip: f32,
     /// The row of buttons the menus hang from, left, right, top and bottom: a press there is the
     /// buttons' own and not one outside the menu.
     buttons: (f32, f32, f32, f32),
@@ -141,25 +129,25 @@ pub(crate) fn placement(
         chip.center().x.to_f64() as f32
     });
     let widest = match popup {
-        Popup::Profile | Popup::Extensions => 340.,
-        Popup::Downloads => 380.,
-        Popup::Proxy => 320.,
+        Popup::More => measure::BROWSER_WIDTH,
+        Popup::Profile => measure::PROFILE_WIDTH,
+        Popup::Extensions | Popup::Downloads => measure::PANEL_WIDTH,
+        Popup::Proxy | Popup::Shields => measure::DIALOG_WIDTH,
         _ => 300.,
     };
     let width = (page_right - 16.).clamp(1., widest);
-    let lead = match popup {
-        Popup::Profile => width - 56.,
-        Popup::Proxy => width / 2.,
-        _ => width - 30.,
+    // As the canvas puts a menu: its right edge is its button's. The proxy's card hangs from the
+    // middle of its chip.
+    let wanted = match chip {
+        Some(_) => center_x - width / 2.,
+        None => center_x + button_size / 2. - width,
     };
-    let left = (center_x - lead).clamp(8., (page_right - width - 8.).max(8.));
-    let tip = (center_x - left - 12.).clamp(0., (width - 24.).max(0.));
-    let top = chip.map_or(buttons_bottom, |chip| chip.bottom().to_f64() as f32) + 8.;
+    let left = wanted.clamp(8., (page_right - width - 8.).max(8.));
+    let top = chip.map_or(buttons_bottom, |chip| chip.bottom().to_f64() as f32) + measure::GAP;
     Placement {
         left,
         top,
         width,
-        tip,
         buttons: (
             buttons_left,
             buttons_right,
@@ -212,21 +200,22 @@ pub(crate) fn overlay(
     div()
         .id("toolbar-popup-overlay")
         .absolute()
-        .top(px(placement.top - TIP))
+        .top(px(placement.top))
         .left(px(placement.left))
         .w(px(placement.width))
-        .pt(px(TIP))
         .on_mouse_down_out(close_when_pressed_outside(popup, placement, cx))
-        .child(
-            div()
-                .id("toolbar-popup-scroll")
-                .relative()
-                .max_h(px(menu_height))
-                .overflow_y_scroll()
-                .child(browser.viewport.capture_overlay(CORNER_RADIUS))
-                .child(super::panel(browser, popup, palette, None, cx)),
-        )
-        .child(tip(popup, placement.tip, palette))
+        .child(super::look::lifted(
+            popup,
+            palette,
+            Some(menu_height),
+            [
+                browser
+                    .viewport
+                    .capture_overlay(super::corner(popup) as i32)
+                    .into_any_element(),
+                super::panel(browser, popup, palette, None, cx).into_any_element(),
+            ],
+        ))
 }
 
 /// What stays in the window of a toolbar menu drawn in a panel of its own: it closes the menu
@@ -247,26 +236,4 @@ pub(crate) fn press_outside(
         .left(px(placement.left))
         .size(px(1.))
         .on_mouse_down_out(close_when_pressed_outside(popup, placement, cx))
-}
-
-/// The tip over a toolbar menu that points at its button, `left` from the menu's left edge.
-fn tip(popup: Popup, left: f32, palette: Palette) -> impl IntoElement {
-    div()
-        .absolute()
-        .top_0()
-        .left(px(left))
-        .size(px(24.))
-        .child(
-            icon(
-                "popover-tip",
-                24.,
-                if matches!(popup, Popup::Shields | Popup::Proxy) {
-                    crate::controls::Tones::of(palette).raised
-                } else {
-                    surface(palette)
-                },
-            )
-            .absolute(),
-        )
-        .child(icon("popover-tip-outline", 24., palette.outline).absolute())
 }

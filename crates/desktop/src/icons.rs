@@ -1,4 +1,5 @@
 mod chrome;
+mod menu;
 mod privacy;
 mod site;
 mod strip;
@@ -51,6 +52,7 @@ impl AssetSource for Icons {
             .chain(chrome::SHAPES)
             .chain(privacy::SHAPES)
             .chain(strip::SHAPES)
+            .chain(menu::SHAPES)
             .find(|(name, _)| *name == path)
         else {
             return Ok(None);
@@ -67,6 +69,7 @@ impl AssetSource for Icons {
             .chain(chrome::SHAPES)
             .chain(privacy::SHAPES)
             .chain(strip::SHAPES)
+            .chain(menu::SHAPES)
             .map(|(name, _)| *name)
             .chain(chrome::ASSETS.iter().map(|(name, _)| *name))
             .chain(["sid-mark"])

@@ -149,6 +149,20 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         self.popup = Some(popup);
+        if popup == Popup::TabSearch {
+            // The search of tabs hangs from the button that opens it: 6 under it, as the canvas
+            // puts its popovers. Opened by a key, it is under the first such button drawn.
+            self.tab_search_folded.set(0);
+            if let Some(button) = self
+                .popup_openers
+                .bounds_at(Popup::TabSearch, window.mouse_position())
+            {
+                self.popup_anchor = Some(gpui::point(
+                    button.left(),
+                    button.bottom() + gpui::px(design_tokens::popup::GAP),
+                ));
+            }
+        }
         self.engine.focus(false);
         // The one field serves every popup that asks for a line of text; only this one says what
         // it is for.

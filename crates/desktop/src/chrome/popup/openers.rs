@@ -33,6 +33,23 @@ impl Openers {
         .size_full()
     }
 
+    /// Where the button of `popup` is: the one `point` is on, or else the first drawn, for a panel
+    /// that several buttons open.
+    pub(crate) fn bounds_at(&self, popup: Popup, point: Point<Pixels>) -> Option<Bounds<Pixels>> {
+        let buttons = self.0.borrow();
+        let mut ones = buttons
+            .iter()
+            .filter(|(opens, _)| *opens == popup)
+            .map(|(_, bounds)| *bounds);
+        let first = ones.next()?;
+        Some(
+            std::iter::once(first)
+                .chain(ones)
+                .find(|bounds| bounds.contains(&point))
+                .unwrap_or(first),
+        )
+    }
+
     /// Whether `point` is on a button that opens `popup`.
     pub(crate) fn on(&self, popup: Popup, point: Point<Pixels>) -> bool {
         self.0

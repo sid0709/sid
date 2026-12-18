@@ -16,12 +16,19 @@ use gpui::{
     point, prelude::*, px, rgb, size,
 };
 
-use super::{Placement, TIP};
+use design_tokens::popup as measure;
+
+use super::Placement;
 use crate::{chrome::popup::Popup, window::BrowserWindow};
 
-/// The room beside and under the menu for the shadow the panel draws round it.
-const SIDE: f32 = 18.;
-const BELOW: f32 = 26.;
+/// The room above, beside and under the menu for the shadow the panel draws round it. Above is
+/// only the gap to the menu's button: the panel stays under the toolbar and never covers a button.
+/// The shadow of the canvas's menus reaches 40 points to the sides and 60 below.
+const ABOVE: f32 = measure::GAP;
+const SIDE: f32 = 44.;
+const BELOW: f32 = 64.;
+/// How near the bottom of the screen the menu's own bottom edge may come.
+const MARGIN: f32 = 16.;
 /// The least height a menu is given under its button where the screen leaves less: it scrolls.
 const LEAST_ROOM: f32 = 160.;
 
@@ -29,26 +36,25 @@ const LEAST_ROOM: f32 = 160.;
 #[derive(Clone, Copy, PartialEq)]
 struct Request {
     popup: Popup,
-    /// The menu's width, and where its tip starts from its left edge.
+    /// The menu's width.
     width: f32,
-    tip: f32,
     /// The panel's top left corner on the screen, in AppKit's points from the bottom left of the
     /// primary screen.
     left: f64,
     top: f64,
-    /// The most height the menu may take under its tip before it scrolls: down to the bottom of
-    /// the screen, above the Dock.
+    /// The most height the menu may take before it scrolls: down to the bottom of the screen,
+    /// above the Dock.
     room: f32,
 }
 
 impl Request {
-    /// Where the panel goes for a menu whose tip and body are `height` high together.
+    /// Where the panel goes for a menu `height` high.
     fn spot(&self, height: f32) -> Spot {
         Spot {
             left: self.left,
             top: self.top,
             width: f64::from(self.width + 2. * SIDE),
-            height: f64::from(height + BELOW),
+            height: f64::from(ABOVE + height + BELOW),
         }
     }
 }
@@ -125,12 +131,12 @@ impl MenuPanels {
 /// Where the panel goes for the menu at `placement` in `window`, and how much room the screen
 /// leaves under it; None if the window's place on the screen cannot be read.
 fn request(popup: Popup, placement: Placement, window: &Window) -> Option<Request> {
-    let (left, top, bottom) = macos::to_screen(window, placement.left - SIDE, placement.top - TIP)?;
-    let room = ((top - bottom) as f32 - TIP - BELOW).max(LEAST_ROOM);
+    let (left, top, bottom) =
+        macos::to_screen(window, placement.left - SIDE, placement.top - ABOVE)?;
+    let room = ((top - bottom) as f32 - ABOVE - MARGIN).max(LEAST_ROOM);
     Some(Request {
         popup,
         width: placement.width,
-        tip: placement.tip,
         left: left.round(),
         top: top.round(),
         room,
@@ -149,7 +155,7 @@ fn open(browser: WeakEntity<BrowserWindow>, host: AnyWindowHandle, cx: &mut App)
     let Some(request) = request else {
         return;
     };
-    let spot = request.spot(TIP + request.room);
+    let spot = request.spot(request.room);
     let options = WindowOptions {
         // Where it goes is set once its menu is measured (`MenuPanel::render`); it is shown then.
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -214,7 +220,7 @@ fn close(panel: WindowHandle<MenuPanel>, cx: &mut App) {
     let _ = panel.update(cx, |_, window, _| window.remove_window());
 }
 
-/// The panel's view: the browser window's menu, its tip, and the shadow round them.
+/// The panel's view: the browser window's menu, and the shadow round it.
 pub(crate) struct MenuPanel {
     browser: WeakEntity<BrowserWindow>,
     /// The browser window the panel belongs to, where the menu's handlers run.
@@ -268,19 +274,15 @@ impl Render for MenuPanel {
             .child(
                 div()
                     .absolute()
-                    .top_0()
+                    .top(px(ABOVE))
                     .left(px(SIDE))
                     .w(px(request.width))
-                    .pt(px(TIP))
-                    .child(
-                        div()
-                            .id("toolbar-panel-scroll")
-                            .relative()
-                            .max_h(px(request.room))
-                            .overflow_y_scroll()
-                            .child(menu),
-                    )
-                    .child(super::tip(request.popup, request.tip, palette))
+                    .child(crate::chrome::popup::look::lifted(
+                        request.popup,
+                        palette,
+                        Some(request.room),
+                        [menu],
+                    ))
                     .child(
                         canvas(
                             move |bounds, window, cx| {
@@ -440,7 +442,7 @@ mod macos {
 
 #[cfg(test)]
 mod tests {
-    use super::{BELOW, Request, SIDE, Spot};
+    use super::{ABOVE, BELOW, Request, SIDE, Spot};
     use crate::chrome::popup::Popup;
 
     #[test]
@@ -448,7 +450,6 @@ mod tests {
         let request = Request {
             popup: Popup::More,
             width: 300.,
-            tip: 270.,
             left: 1000.,
             top: 800.,
             room: 600.,
@@ -464,9 +465,9 @@ mod tests {
                 left: 1000.,
                 top: 800.,
                 width: f64::from(300. + 2. * SIDE),
-                height: f64::from(200. + BELOW),
+                height: f64::from(ABOVE + 200. + BELOW),
             }
         );
-        assert_eq!(tall.height, f64::from(900. + BELOW));
+        assert_eq!(tall.height, f64::from(ABOVE + 900. + BELOW));
     }
 }

@@ -210,6 +210,53 @@ pub mod full {
     pub const DOCK_PICTURE_HEIGHT: Pixels = px(96.);
 }
 
+/// The popups and menus of the browser, as the canvas draws its menus (`.pop` of the Browser board): a
+/// white card on a hairline ring and a deep soft shadow, rows 34 high with the icon in a column of
+/// 16, a hairline between groups, and no tip pointing at the button.
+pub mod popup {
+    use gpui::{Pixels, px};
+
+    /// What a menu keeps free round its rows.
+    pub const PAD: Pixels = px(6.);
+    /// From the button to the menu under it.
+    pub const GAP: f32 = 6.;
+    /// A row: its height, what it keeps free at its sides, the space between its parts, its corners.
+    pub const ROW_HEIGHT: Pixels = px(34.);
+    pub const ROW_PAD_X: Pixels = px(10.);
+    pub const ROW_GAP: Pixels = px(10.);
+    pub const ROW_RADIUS: Pixels = px(8.);
+    /// The column of a row's icon, and the icon in it.
+    pub const ICON_COLUMN: Pixels = px(16.);
+    pub const ICON: f32 = 15.;
+    /// The title over a menu's rows, and a group's head.
+    pub const TITLE_PAD_X: Pixels = px(10.);
+    pub const TITLE_PAD_Y: Pixels = px(6.);
+    /// The hairline between groups.
+    pub const SEPARATOR_MARGIN_X: Pixels = px(8.);
+    pub const SEPARATOR_MARGIN_Y: Pixels = px(4.);
+    /// The corners of a menu of a pointer's place, of the browser's menus and dialogs, and of the card
+    /// of the profile.
+    pub const MENU_RADIUS: f32 = 14.;
+    pub const BROWSER_RADIUS: f32 = 16.;
+    pub const PROFILE_RADIUS: f32 = 20.;
+    /// The corners of the panels the toolbar's buttons open: the extensions, the downloads, the
+    /// bookmarks.
+    pub const PANEL_RADIUS: f32 = 18.;
+    /// Their widths: a list, the browser menu, a submenu, a dialog, the profile's card, a panel of
+    /// the toolbar, and the bookmarks and the tab actions, which are the widest.
+    pub const MENU_WIDTH: f32 = 240.;
+    pub const BROWSER_WIDTH: f32 = 288.;
+    pub const SUBMENU_WIDTH: f32 = 276.;
+    pub const DIALOG_WIDTH: f32 = 320.;
+    pub const PROFILE_WIDTH: f32 = 328.;
+    pub const PANEL_WIDTH: f32 = 340.;
+    pub const WIDE_WIDTH: f32 = 384.;
+    /// The tab actions: the card has the profile's corners and at most this height.
+    pub const TABS_MAX_HEIGHT: f32 = 620.;
+    /// How long a menu takes to arrive, which is its opacity from nothing.
+    pub const ENTER_MS: u64 = 180;
+}
+
 /// The sidebar of vertical tabs, on the window's frame: the navigation and the address, the
 /// favourites as tiles, the space and its tabs, the agent, and the spaces at the foot.
 pub mod rail {

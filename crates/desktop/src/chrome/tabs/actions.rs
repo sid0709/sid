@@ -33,6 +33,7 @@ pub(super) fn tab_actions(
         })
         .hover(move |style| style.bg(fills.actions_hover))
         .child(icon("tab-actions", 16., palette.ink))
+        .child(browser.popup_openers.mark(Popup::TabSearch))
         .when(!open && browser.popup.is_none(), |button| {
             button.tooltip(hint(
                 t("Search tabs"),

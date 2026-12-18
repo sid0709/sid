@@ -28,7 +28,8 @@ mod themes;
 use gpui::{BoxShadow, Rgba, point, px};
 
 pub use chrome::{
-    Fills, Hue, Space, Tone, agent, full, pane, plain_frame, rail, space, strip, surface, toolbar,
+    Fills, Hue, Space, Tone, agent, full, pane, plain_frame, popup, rail, space, strip, surface,
+    toolbar,
 };
 pub use scale::{AGENT_MARK, AGENT_MARK_ANGLE, focus, motion, radius, switch, text};
 pub use size::{
@@ -124,6 +125,12 @@ pub struct Tokens {
     pub shadow_pop: &'static [Layer],
     /// Under a sheet over the window.
     pub shadow_sheet: &'static [Layer],
+    /// Round a menu or a popover: a hairline ring and its deep soft shadow.
+    pub pop_edge: &'static [Layer],
+    /// Round the card that hangs from the profile button: a hairline ring and the sheet's shadow.
+    pub sheet_edge: &'static [Layer],
+    /// Round the card of the tab actions: the ring and a still deeper shadow.
+    pub dialog_edge: &'static [Layer],
     /// Round the page, a card on the surface under the toolbar: a hairline ring and two soft shadows.
     pub pane_edge: &'static [Layer],
     /// Under what is chosen on the frame: the tab in front among the sidebar's rows, a favourite,

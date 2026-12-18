@@ -72,7 +72,7 @@ pub(crate) fn flyout(
                 .h_full()
                 .flex()
                 .flex_col()
-                .child(controls_of(palette, cx))
+                .child(controls_of(browser, palette, cx))
                 .child(divider(palette))
                 .child(
                     div()
@@ -89,7 +89,7 @@ pub(crate) fn flyout(
                 )
                 .children(popup_in_rail(
                     browser,
-                    Hang::of(browser, CONTROLS_HEIGHT, CONTROLS_HEIGHT + 1. + RAIL_PAD),
+                    Hang::of(browser, CONTROLS_HEIGHT + 1. + RAIL_PAD),
                     (RAIL_PAD, RAIL_PAD),
                     palette,
                     cx,
@@ -99,10 +99,11 @@ pub(crate) fn flyout(
 
 /// The two controls at the top: the one that docks the sidebar, and Tab search, each as wide as
 /// the sidebar and named.
-fn controls_of(palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+fn controls_of(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     controls(
         expand_button(palette, cx),
         named("flyout-search", "tab-search", "Search tabs", palette)
+            .child(browser.popup_openers.mark(Popup::TabSearch))
             .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx))),
     )
 }

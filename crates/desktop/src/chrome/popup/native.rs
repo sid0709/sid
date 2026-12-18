@@ -22,6 +22,19 @@ use crate::window::BrowserWindow;
 
 use super::Popup;
 
+/// Says in the diagnostics log that a menu opened, and how it ended, for the first few menus of a
+/// run: what a right click led to is told by whether these lines are there, and how long the menu
+/// was open.
+#[cfg(target_os = "macos")]
+fn note(what: &str) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static LINES: AtomicUsize = AtomicUsize::new(0);
+    if LINES.fetch_add(1, Ordering::Relaxed) < 200 {
+        engine_cef::diagnostic("menu", what);
+    }
+}
+
 type Action = Box<dyn FnOnce(&mut BrowserWindow, &mut Window, &mut Context<BrowserWindow>)>;
 
 enum Entry {
@@ -137,8 +150,17 @@ pub(crate) fn show(
         return false;
     };
     let Some(anchor) = appkit::Anchor::new(window, position) else {
+        note(&format!(
+            "{popup:?}: the window gave no view to hang the menu from"
+        ));
         return false;
     };
+    note(&format!(
+        "{popup:?}: a menu of {} entries opens at {:.0}, {:.0}",
+        entries.len(),
+        position.x.to_f64(),
+        position.y.to_f64()
+    ));
     if !entries.is_empty() {
         let bookmark = if let Popup::BookmarkItem(index, _) = popup {
             browser
@@ -155,16 +177,11 @@ pub(crate) fn show(
         cx.spawn_in(window, async move |view, cx| {
             let shown = std::time::Instant::now();
             let chosen = anchor.show(entries);
-            if page_menu {
-                engine_cef::diagnostic(
-                    "menu",
-                    &format!(
-                        "the page menu closed after {} ms, an entry was chosen: {}",
-                        shown.elapsed().as_millis(),
-                        chosen.is_some()
-                    ),
-                );
-            }
+            note(&format!(
+                "{popup:?}: the menu closed after {} ms, an entry was chosen: {}",
+                shown.elapsed().as_millis(),
+                chosen.is_some()
+            ));
             if let Some(action) = chosen {
                 let _ = view.update_in(cx, |browser, window, cx| {
                     if browser.full_agent {

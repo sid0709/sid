@@ -152,7 +152,6 @@ fn panels_hang_from_what_opens_them_and_those_from_the_foot_sit_above_it() {
     let tile = f32::from(rail::FAVORITE_HEIGHT);
     let between = f32::from(rail::FAVORITE_GAP);
     let hang = Hang {
-        controls_end: 44.,
         favorites_start: 100.,
         favorite_lines: 1,
     };
@@ -178,7 +177,8 @@ fn panels_hang_from_what_opens_them_and_those_from_the_foot_sit_above_it() {
             panel_top(popup, hang).map(|top| top + tile + between)
         );
     }
-    assert_eq!(panel_top(Popup::TabSearch, hang), Some(44. + PANEL_GAP));
+    // The search of tabs hangs from its own button, in the window, and not from the sidebar.
+    assert_eq!(panel_top(Popup::TabSearch, hang), None);
     // What opens from the foot sits above it.
     assert_eq!(panel_top(Popup::History, hang), None);
     assert_eq!(panel_top(Popup::Bookmarks, hang), None);

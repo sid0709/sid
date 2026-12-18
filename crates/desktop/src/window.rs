@@ -184,6 +184,9 @@ pub(crate) struct BrowserWindow {
     pub(crate) proxy_chip: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
     /// Where the buttons that open the panels that close on a press outside them were drawn.
     pub(crate) popup_openers: crate::chrome::popup::Openers,
+    /// Which parts of the search of tabs are folded away: the open tabs (bit 0), the closed ones
+    /// (bit 1).
+    pub(crate) tab_search_folded: std::cell::Cell<u8>,
     /// Whether the page's own window had the keyboard at the last poll, to tell a press on it.
     page_had_keyboard: bool,
     /// The swipe of two fingers across the sidebar that switches workspace.

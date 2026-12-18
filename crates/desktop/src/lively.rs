@@ -145,13 +145,6 @@ impl Palette {
         ]
     }
 
-    pub fn address_lift(self) -> Vec<BoxShadow> {
-        vec![
-            shadow(1., 2., if self.dark { 128 } else { 20 }),
-            shadow(4., 12., if self.dark { 89 } else { 13 }),
-        ]
-    }
-
     pub fn tab_lift(self) -> Vec<BoxShadow> {
         vec![
             shadow(1., 2., if self.dark { 128 } else { 15 }),

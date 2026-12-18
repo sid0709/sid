@@ -244,8 +244,8 @@ fn foot_button(
         })
 }
 
-/// The row at the foot: the history and the bookmarks at its start, the spaces in its middle, and
-/// the button that makes another space at its end.
+/// The row at the foot, as the canvas draws it: the archive of what was closed at its start, the
+/// spaces in its middle, and the button that makes another space at its end.
 pub(super) fn foot(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     let (tokens, fills) = (Tokens::of(palette.dark), Fills::of(palette.dark));
     let workspace = browser.tabs.workspace();
@@ -258,27 +258,14 @@ pub(super) fn foot(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
         .child(
             foot_button(
                 "history-footer",
-                "history",
-                18.,
+                "menu-archive",
+                17.,
                 "History",
                 browser,
                 palette,
             )
             .on_click(
                 cx.listener(|view, _, window, cx| view.toggle_popup(Popup::History, window, cx)),
-            ),
-        )
-        .child(
-            foot_button(
-                "bookmark-footer",
-                "bookmark",
-                17.,
-                "Bookmarks",
-                browser,
-                palette,
-            )
-            .on_click(
-                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Bookmarks, window, cx)),
             ),
         )
         .child(div().flex_1())
@@ -347,10 +334,17 @@ pub(super) fn foot(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
         )
         .child(div().flex_1())
         .child(
-            foot_button("add-workspace", "plus", 17., "New space", browser, palette)
-                .child(browser.popup_openers.mark(Popup::AddWorkspace))
-                .on_click(cx.listener(|view, _, window, cx| {
-                    view.begin_input(Popup::AddWorkspace, "", window, cx)
-                })),
+            foot_button(
+                "add-workspace",
+                "menu-add",
+                17.,
+                "New space",
+                browser,
+                palette,
+            )
+            .child(browser.popup_openers.mark(Popup::AddWorkspace))
+            .on_click(cx.listener(|view, _, window, cx| {
+                view.begin_input(Popup::AddWorkspace, "", window, cx)
+            })),
         )
 }

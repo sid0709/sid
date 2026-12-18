@@ -116,6 +116,7 @@ impl BrowserWindow {
             menu_panel: Default::default(),
             proxy_chip: Default::default(),
             popup_openers: Default::default(),
+            tab_search_folded: Default::default(),
             page_had_keyboard: false,
             workspace_swipe: Default::default(),
             shield_counts: None,

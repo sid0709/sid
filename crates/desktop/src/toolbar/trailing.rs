@@ -143,11 +143,6 @@ pub(super) fn render(
     let tones = Tones::of(palette);
     let fills = Fills::of(palette.dark);
     let blocking = browser.blocks_on_page(cx);
-    let (shield, shield_ink) = if blocking {
-        ("checkmark-shield", palette.ink)
-    } else {
-        ("shield-slash", tones.ink_tertiary)
-    };
     let shield_hint = if blocking {
         "Ads and trackers are blocked on this site"
     } else {
@@ -175,28 +170,37 @@ pub(super) fn render(
                     return crate::window::extensions::button(browser, index, palette, cx);
                 }
                 Button::Downloads => return super::download_ring::button(browser, palette, cx),
-                Button::Bookmarks => ("bookmarks-stack", "sid://settings/bookmarks"),
-                Button::History => ("history", "sid://settings/history"),
+                Button::Bookmarks => ("menu-bookmark", "sid://settings/bookmarks"),
+                Button::History => ("menu-history", "sid://settings/history"),
                 Button::Share => ("external", ""),
                 Button::Menu(popup) => {
-                    let (id, glyph, size) = match popup {
-                        Popup::Extensions => ("extensions-menu", "extension", 17.),
-                        Popup::Shields => ("shields-menu", shield, 17.),
-                        Popup::ReadingList => ("reading-list-menu", "reading-list", 17.),
-                        Popup::Media => ("media-menu", "media", 17.),
-                        _ => ("profile", "", 26.),
+                    let (id, glyph) = match popup {
+                        Popup::Extensions => ("extensions-menu", "menu-puzzle"),
+                        Popup::Shields => ("shields-menu", ""),
+                        Popup::ReadingList => ("reading-list-menu", "menu-reading"),
+                        Popup::Media => ("media-menu", "media"),
+                        _ => ("profile", ""),
                     };
-                    return round_button(id, MENU_BUTTON_SIZE, palette, true)
-                        .when(popup == Popup::Profile, |button| button.rounded_full())
-                        .when(browser.popup == Some(popup), |button| {
+                    // The canvas gives the profile's button no wash of its own: its mark has a
+                    // ring that says enough.
+                    let profile = popup == Popup::Profile;
+                    return round_button(id, MENU_BUTTON_SIZE, palette, !profile)
+                        .when(profile, |button| button.rounded_full().cursor_pointer())
+                        .when(!profile && browser.popup == Some(popup), |button| {
                             button.bg(fills.ghost)
                         })
-                        .child(if popup == Popup::Profile {
-                            toolbar::profile_mark(size, browser.profile_id, cx).into_any_element()
+                        .child(if profile {
+                            let name = browser.profile_name(cx);
+                            toolbar::ringed(
+                                toolbar::profile_avatar(28., 11., browser.profile_id, &name, cx),
+                                browser.profile_id,
+                                cx,
+                            )
+                            .into_any_element()
                         } else if popup == Popup::Shields {
-                            icon(glyph, size, shield_ink).into_any_element()
+                            shield_tile(blocking).into_any_element()
                         } else {
-                            icon(glyph, size, palette.icon).into_any_element()
+                            icon(glyph, 17., palette.icon).into_any_element()
                         })
                         .when(
                             popup == Popup::Profile && browser.received_tab_count() > 0,
@@ -247,7 +251,7 @@ pub(super) fn render(
                 .when(browser.popup == Some(Popup::More), |button| {
                     button.bg(fills.ghost)
                 })
-                .child(icon("menu", 18., palette.icon))
+                .child(icon("menu-dots", 18., palette.icon))
                 .on_click(
                     cx.listener(|view, _, window, cx| view.toggle_popup(Popup::More, window, cx)),
                 ),
@@ -295,4 +299,19 @@ fn agent_button(
             palette.dark,
         ))
         .on_click(cx.listener(|view, _, window, cx| view.ask_from_toolbar(window, cx)))
+}
+
+/// The shields' button as the canvas draws an extension that blocks what tracks: a tile of ink, 20
+/// across and 6 round, with a shield on it, and fainter where nothing is blocked.
+fn shield_tile(blocking: bool) -> Div {
+    div()
+        .flex_none()
+        .size(px(20.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(6.))
+        .bg(rgb(0x15110C))
+        .when(!blocking, |tile| tile.opacity(0.45))
+        .child(icon("menu-shield", 14., 0xFFFFFF))
 }

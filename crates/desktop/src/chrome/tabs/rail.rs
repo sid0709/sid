@@ -43,7 +43,6 @@ use super::{DraggedTab, ICON_INSET, favorite, list, tab_icon};
 pub(crate) use collapsed::collapsed;
 pub(crate) use flyout::flyout;
 pub(crate) use top::address_end;
-use top::title_height;
 
 use body::body;
 #[cfg(test)]
@@ -76,11 +75,7 @@ pub(crate) fn vertical(
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let pads = (f32::from(rail::PAD_LEFT), f32::from(rail::PAD_RIGHT));
-    let hang = Hang::of(
-        browser,
-        title_height(),
-        address_end() + f32::from(rail::GAP),
-    );
+    let hang = Hang::of(browser, address_end() + f32::from(rail::GAP));
     div()
         .w(px(width))
         .h_full()

@@ -464,3 +464,79 @@ fn the_full_agent_has_the_canvas_measures() {
     // A mission's card holds its picture with the room round it that the card keeps.
     assert!(f32::from(full::DOCK_PICTURE_HEIGHT) + 2. * 8. <= f32::from(full::DOCK_CARD_HEIGHT));
 }
+
+#[test]
+fn the_popups_have_the_canvas_measures() {
+    use crate::popup;
+    // `.pop` of the Browser board: padding 6, rows 34 with 10 at the sides and between the parts,
+    // corners 8, the icon in a column of 16, a title of 6 over 10, a hairline with 4 over 8.
+    assert_eq!(f32::from(popup::PAD), 6.);
+    // The menu hangs 6 under the button that opens it.
+    assert_eq!(popup::GAP, 6.);
+    assert_eq!(f32::from(popup::ROW_HEIGHT), 34.);
+    assert_eq!(f32::from(popup::ROW_PAD_X), 10.);
+    assert_eq!(f32::from(popup::ROW_GAP), 10.);
+    assert_eq!(f32::from(popup::ROW_RADIUS), 8.);
+    assert_eq!(f32::from(popup::ICON_COLUMN), 16.);
+    assert_eq!(f32::from(popup::TITLE_PAD_Y), 6.);
+    assert_eq!(f32::from(popup::TITLE_PAD_X), 10.);
+    assert_eq!(f32::from(popup::SEPARATOR_MARGIN_Y), 4.);
+    assert_eq!(f32::from(popup::SEPARATOR_MARGIN_X), 8.);
+    // A list, the browser menu, a submenu, a dialog and the profile's card.
+    assert_eq!(
+        [
+            popup::MENU_WIDTH,
+            popup::BROWSER_WIDTH,
+            popup::SUBMENU_WIDTH,
+            popup::DIALOG_WIDTH,
+            popup::PROFILE_WIDTH
+        ],
+        [240., 288., 276., 320., 328.]
+    );
+    assert_eq!(
+        [popup::PANEL_RADIUS, popup::PANEL_WIDTH, popup::WIDE_WIDTH],
+        [18., 340., 384.]
+    );
+    assert_eq!(
+        [
+            popup::MENU_RADIUS,
+            popup::BROWSER_RADIUS,
+            popup::PROFILE_RADIUS
+        ],
+        [14., 16., 20.]
+    );
+}
+
+#[test]
+fn a_menu_stands_on_a_hairline_ring_and_the_canvas_s_two_shadows() {
+    for dark in [false, true] {
+        let t = Tokens::of(dark);
+        // A ring that takes no room, then what `shadow_pop` is (menus) or `shadow_sheet` (the profile).
+        assert_eq!(t.pop_edge.len(), 1 + t.shadow_pop.len());
+        assert_eq!((t.pop_edge[0].spread, t.pop_edge[0].blur), (1., 0.));
+        assert_eq!(&t.pop_edge[1..], t.shadow_pop);
+        assert_eq!(t.sheet_edge.len(), 1 + t.shadow_sheet.len());
+        assert_eq!(&t.sheet_edge[1..], t.shadow_sheet);
+        // The tab actions stand on the ring and the same small shadow, with a deeper one.
+        assert_eq!(t.dialog_edge[..2], t.pop_edge[..2]);
+        assert_eq!((t.dialog_edge[2].y, t.dialog_edge[2].blur), (18., 44.));
+    }
+    // The canvas: `0 2px 2px` and `0 12px 32px`, and `0 16px 40px` for the profile.
+    let light = Tokens::of(false);
+    assert_eq!(
+        light
+            .pop_edge
+            .iter()
+            .map(|layer| (layer.y, layer.blur))
+            .collect::<Vec<_>>(),
+        [(0., 0.), (2., 2.), (12., 32.)]
+    );
+    assert_eq!(
+        light
+            .sheet_edge
+            .iter()
+            .map(|layer| (layer.y, layer.blur))
+            .collect::<Vec<_>>(),
+        [(0., 0.), (2., 2.), (16., 40.)]
+    );
+}

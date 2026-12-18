@@ -114,6 +114,21 @@ pub const LIGHT: Tokens = Tokens {
         layer(2., 2., rgba(BLACK, 0.06)),
         layer(16., 40., rgba(INK, 0.2)),
     ],
+    pop_edge: &[
+        ring(rgba(HAIR, 0.08)),
+        layer(2., 2., rgba(BLACK, 0.06)),
+        layer(12., 32., rgba(INK, 0.18)),
+    ],
+    sheet_edge: &[
+        ring(rgba(HAIR, 0.08)),
+        layer(2., 2., rgba(BLACK, 0.06)),
+        layer(16., 40., rgba(INK, 0.2)),
+    ],
+    dialog_edge: &[
+        ring(rgba(HAIR, 0.08)),
+        layer(2., 2., rgba(BLACK, 0.06)),
+        layer(18., 44., rgba(INK, 0.22)),
+    ],
     pane_edge: &[
         ring(rgba(INK, 0.05)),
         layer(1., 2., rgba(BLACK, 0.05)),
@@ -198,6 +213,21 @@ pub const DARK: Tokens = Tokens {
     shadow_sheet: &[
         layer(2., 2., rgba(BLACK, 0.192)),
         layer(16., 40., rgba(BLACK, 0.46)),
+    ],
+    pop_edge: &[
+        ring(rgba(DARK_HAIR, 0.092)),
+        layer(2., 2., rgba(BLACK, 0.192)),
+        layer(12., 32., rgba(BLACK, 0.42)),
+    ],
+    sheet_edge: &[
+        ring(rgba(DARK_HAIR, 0.092)),
+        layer(2., 2., rgba(BLACK, 0.192)),
+        layer(16., 40., rgba(BLACK, 0.46)),
+    ],
+    dialog_edge: &[
+        ring(rgba(DARK_HAIR, 0.092)),
+        layer(2., 2., rgba(BLACK, 0.192)),
+        layer(18., 44., rgba(BLACK, 0.5)),
     ],
     pane_edge: &[
         ring(rgba(DARK_INK, 0.075)),

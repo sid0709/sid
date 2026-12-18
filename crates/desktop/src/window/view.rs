@@ -417,30 +417,51 @@ pub(super) fn page_overlay(
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
-    let menu_width = (width - 16.).clamp(1., 280.);
+    // The search of tabs hangs from the button that opens it, 384 wide and as tall as the canvas
+    // gives it; the other panels are 280 wide.
+    let tabs = popup == popup::Popup::TabSearch;
+    let menu_width = if tabs {
+        (width - 16.).clamp(1., design_tokens::popup::WIDE_WIDTH)
+    } else {
+        (width - 16.).clamp(1., 280.)
+    };
     let (x, y) = browser
         .popup_anchor
         .map_or((width - menu_width - 8., 94.), |point| {
             (point.x.to_f64() as f32, point.y.to_f64() as f32)
         });
     let left = x.clamp(8., (width - menu_width - 8.).max(8.));
-    let top = if popup.at_pointer() { y } else { y + 24. };
+    let top = if popup.at_pointer() || tabs {
+        y
+    } else {
+        y + 24.
+    };
     let top = top.clamp(
         4.,
         (height - if popup.at_pointer() { 370. } else { 300. }).max(4.),
     );
+    let room = (height - top - 8.).max(30.);
+    let room = if tabs {
+        room.min(design_tokens::popup::TABS_MAX_HEIGHT)
+    } else {
+        room
+    };
     div()
         .id("page-menu-overlay")
         .absolute()
         .top(px(top))
         .left(px(left))
         .w(px(menu_width))
-        .max_h(px((height - top - 8.).max(30.)))
-        .overflow_y_scroll()
-        .child(
-            browser
-                .viewport
-                .capture_overlay(if popup.at_pointer() { 12 } else { 20 }),
-        )
-        .child(popup::panel(browser, popup, palette, Some(window), cx))
+        .child(popup::look::lifted(
+            popup,
+            palette,
+            Some(room),
+            [
+                browser
+                    .viewport
+                    .capture_overlay(popup::corner(popup) as i32)
+                    .into_any_element(),
+                popup::panel(browser, popup, palette, Some(window), cx).into_any_element(),
+            ],
+        ))
 }

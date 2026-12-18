@@ -56,6 +56,7 @@ pub(crate) fn collapsed(
         .child(controls(
             expand_button(palette, cx),
             strip_tile("tile-search", "tab-search", "Search tabs", palette)
+                .child(browser.popup_openers.mark(Popup::TabSearch))
                 .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx))),
         ))
         .child(divider(palette))
