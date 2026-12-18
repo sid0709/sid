@@ -1,17 +1,25 @@
 use std::sync::mpsc;
 
 use browser_core::{EditCommand, TabId};
-use cef::{CefString, ImplBrowserHost as _, ImplTaskManager as _, TaskInfo};
+use cef::{CefString, ImplBrowserHost as _, ImplTaskManager as _};
 
-use super::{Engine, task_watch};
+use super::{
+    Engine,
+    task_info::{self, TaskKind},
+    task_watch,
+};
 use crate::{Viewport, devtools::DevToolsPanel};
 
 #[derive(Clone, Debug)]
 pub struct BrowserTask {
     pub id: i64,
+    /// What Chromium calls the task, as its task manager does: "Tab: Hacker News", "GPU Process".
     pub title: String,
+    pub kind: TaskKind,
+    /// The share of the processors the task's process takes, 100 being one of them.
     pub cpu: f64,
-    /// The memory the task takes, or -1 while Chromium has not measured it.
+    /// The memory the task's process takes, or -1 while Chromium has not measured it. Tasks that
+    /// share a process share it.
     pub bytes: i64,
     pub can_end: bool,
 }
@@ -174,8 +182,7 @@ impl Engine {
         let browser = self.pages.get(&id)?.browser_id();
         task_watch::read(|manager| {
             let task = manager.task_id_for_browser_id(browser);
-            let mut info = TaskInfo::default();
-            (manager.task_info(task, Some(&mut info)) != 0).then_some(info.memory)
+            task_info::details(manager, task).map(|task| task.memory)
         })
         .flatten()
         .and_then(task_watch::measured)
@@ -196,15 +203,15 @@ impl Engine {
             }
             ids.into_iter()
                 .filter_map(|id| {
-                    let mut info = TaskInfo::default();
-                    (manager.task_info(id, Some(&mut info)) != 0).then(|| BrowserTask {
+                    task_info::details(manager, id).map(|task| BrowserTask {
                         id,
-                        title: info.title.to_string(),
-                        cpu: info.cpu_usage,
-                        bytes: task_watch::measured(info.memory)
+                        title: task.title,
+                        kind: task.kind,
+                        cpu: task.cpu,
+                        bytes: task_watch::measured(task.memory)
                             .and_then(|bytes| i64::try_from(bytes).ok())
                             .unwrap_or(-1),
-                        can_end: info.is_killable != 0,
+                        can_end: task.can_end,
                     })
                 })
                 .collect()
@@ -214,8 +221,7 @@ impl Engine {
 
     pub fn end_browser_task(id: i64) {
         task_watch::read(|manager| {
-            let mut info = TaskInfo::default();
-            if manager.task_info(id, Some(&mut info)) != 0 && info.is_killable != 0 {
+            if task_info::details(manager, id).is_some_and(|task| task.can_end) {
                 manager.kill_task(id);
             }
         });

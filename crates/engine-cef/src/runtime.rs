@@ -29,6 +29,7 @@ mod session;
 mod shutdown;
 mod split;
 mod startup;
+mod task_info;
 mod task_watch;
 mod transfer;
 mod web_app;
@@ -40,6 +41,7 @@ pub use network::ProxyRoute;
 pub use page_tools::BrowserTask;
 pub use security::{MixedContent, PageCertificate};
 pub use startup::Startup;
+pub use task_info::TaskKind;
 
 use std::{
     cell::{Cell, RefCell},

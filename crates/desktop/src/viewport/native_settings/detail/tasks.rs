@@ -121,12 +121,15 @@ fn total_text(tasks: &[&BrowserTask]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use engine_cef::TaskKind;
+
     use super::*;
 
     fn task(id: i64, title: &str, megabytes: i64, can_end: bool) -> BrowserTask {
         BrowserTask {
             id,
             title: title.into(),
+            kind: TaskKind::Renderer,
             cpu: 1.0,
             bytes: megabytes * 1_048_576,
             can_end,
