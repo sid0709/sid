@@ -1,16 +1,17 @@
 mod element;
 mod input;
+mod lines;
 
 use element::PromptElement;
+use lines::Lines;
 use std::ops::Range;
 
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, ElementInputHandler,
     Entity, EntityInputHandler, FocusHandle, Focusable, GlobalElementId, Hsla, InspectorElementId,
     IntoElement, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    PaintQuad, Pixels, Point, Render, ShapedLine, SharedString, Style, Styled, TextRun,
-    UTF16Selection, UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative,
-    size,
+    PaintQuad, Pixels, Point, Render, SharedString, Style, Styled, TextRun, UTF16Selection,
+    UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -31,6 +32,11 @@ actions!(
         PromptCopy,
         PromptSubmit,
         PromptEscape,
+        PromptNewline,
+        PromptUp,
+        PromptDown,
+        PromptSelectUp,
+        PromptSelectDown,
     ]
 );
 
@@ -56,6 +62,13 @@ pub fn install_keymap(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-v"), PromptPaste, ctx),
         KeyBinding::new("enter", PromptSubmit, ctx),
         KeyBinding::new("escape", PromptEscape, ctx),
+        // Return sends; Shift-Return (or Option-Return) breaks the line, as a chat app has it.
+        KeyBinding::new("shift-enter", PromptNewline, ctx),
+        KeyBinding::new("alt-enter", PromptNewline, ctx),
+        KeyBinding::new("up", PromptUp, ctx),
+        KeyBinding::new("down", PromptDown, ctx),
+        KeyBinding::new("shift-up", PromptSelectUp, ctx),
+        KeyBinding::new("shift-down", PromptSelectDown, ctx),
     ]);
 }
 
@@ -69,11 +82,18 @@ pub(crate) struct AgentPrompt {
     selected_range: Range<usize>,
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
-    last_layout: Option<ShapedLine>,
+    last_lines: Option<Lines>,
     last_bounds: Option<Bounds<Pixels>>,
+    /// How far the text is drawn up, to keep the cursor's row in sight when the text is taller than the field.
+    scroll: Pixels,
+    /// Where Up and Down began on their row, and the offset they left the cursor at: anything else that moves the
+    /// cursor makes them begin afresh.
+    row_goal: Option<(Pixels, usize)>,
     selecting: bool,
     /// What is typed is hidden behind dots, as in a secure field.
     masked: bool,
+    /// The field takes several lines and grows with them, up to `element::MOST_ROWS`; else it keeps to one row.
+    multiline: bool,
     pub(crate) accent: Hsla,
     pub(crate) placeholder_color: Hsla,
     /// What the selected text lies on.
@@ -89,14 +109,23 @@ impl AgentPrompt {
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
-            last_layout: None,
+            last_lines: None,
             last_bounds: None,
+            scroll: px(0.),
+            row_goal: None,
             selecting: false,
             masked: false,
+            multiline: false,
             accent: gpui::rgb(0x15110C).into(),
             placeholder_color: gpui::rgb(0x6A7785).into(),
             selection_color: gpui::rgba(0x0171E31F).into(),
         }
+    }
+
+    /// A field of several lines, as a chat's composer is.
+    pub(crate) fn multiline(mut self) -> Self {
+        self.multiline = true;
+        self
     }
 
     pub(crate) fn text(&self) -> &str {
@@ -201,11 +230,14 @@ impl AgentPrompt {
         if self.content.is_empty() {
             return 0;
         }
-        let (Some(bounds), Some(line)) = (self.last_bounds.as_ref(), self.last_layout.as_ref())
+        let (Some(bounds), Some(lines)) = (self.last_bounds.as_ref(), self.last_lines.as_ref())
         else {
             return 0;
         };
-        self.content_offset(line.closest_index_for_x(position.x - bounds.left()))
+        self.content_offset(lines.offset(point(
+            position.x - bounds.left(),
+            position.y - bounds.top() + self.scroll,
+        )))
     }
 
     fn offset_from_utf16(&self, offset: usize) -> usize {
@@ -295,7 +327,12 @@ impl AgentPrompt {
 
     fn paste(&mut self, _: &PromptPaste, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.replace_text_in_range(None, &text.replace(['\r', '\n'], " "), window, cx);
+            let text = if self.multiline {
+                text.replace("\r\n", "\n").replace('\r', "\n")
+            } else {
+                text.replace(['\r', '\n'], " ")
+            };
+            self.replace_text_in_range(None, &text, window, cx);
         }
     }
 
@@ -374,11 +411,16 @@ impl Render for AgentPrompt {
             .on_action(cx.listener(Self::paste))
             .on_action(cx.listener(Self::cut))
             .on_action(cx.listener(Self::copy))
+            .on_action(cx.listener(Self::newline))
+            .on_action(cx.listener(Self::up))
+            .on_action(cx.listener(Self::down))
+            .on_action(cx.listener(Self::select_up))
+            .on_action(cx.listener(Self::select_down))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .h(px(32.0))
+            .min_h(px(32.0))
             .items_center()
             .child(PromptElement { input: cx.entity() })
     }

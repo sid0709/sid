@@ -98,24 +98,33 @@ impl EntityInputHandler for AgentPrompt {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        let line = self.last_layout.as_ref()?;
+        let lines = self.last_lines.as_ref()?;
         let range = self.range_from_utf16(&range_utf16);
-        let (start, end) = (self.drawn_offset(range.start), self.drawn_offset(range.end));
+        let (start, end) = (
+            lines.position(self.drawn_offset(range.start)),
+            lines.position(self.drawn_offset(range.end)),
+        );
+        // The row the range begins on: where the input method puts its window.
+        let right = if start.y == end.y { end.x } else { start.x };
+        let top = bounds.top() - self.scroll + start.y;
         Some(Bounds::from_corners(
-            point(bounds.left() + line.x_for_index(start), bounds.top()),
-            point(bounds.left() + line.x_for_index(end), bounds.bottom()),
+            point(bounds.left() + start.x, top),
+            point(bounds.left() + right, top + lines.line_height),
         ))
     }
 
     fn character_index_for_point(
         &mut self,
-        point: Point<Pixels>,
+        at: Point<Pixels>,
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<usize> {
         let bounds = self.last_bounds?;
-        let line = self.last_layout.as_ref()?;
-        let utf8 = self.content_offset(line.closest_index_for_x(point.x - bounds.left()));
+        let lines = self.last_lines.as_ref()?;
+        let utf8 = self.content_offset(lines.offset(point(
+            at.x - bounds.left(),
+            at.y - bounds.top() + self.scroll,
+        )));
         Some(self.offset_to_utf16(utf8))
     }
 }

@@ -122,7 +122,8 @@ pub struct AgentHome {
 
 impl AgentHome {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let prompt = cx.new(|cx| AgentPrompt::new(cx, "Ask Sid anything, or give him a mission"));
+        let prompt = cx
+            .new(|cx| AgentPrompt::new(cx, "Ask Sid anything, or give him a mission").multiline());
         let detail = cx.new(|cx| AgentPrompt::new(cx, "Type it here"));
         // The composer's buttons follow what is typed: the arrow, and beside the Stop of a mission at work.
         cx.observe(&prompt, |_, _, cx| cx.notify()).detach();

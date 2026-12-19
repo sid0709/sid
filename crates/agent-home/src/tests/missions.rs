@@ -107,6 +107,43 @@ fn while_the_mission_works_the_composer_holds_its_stop_and_the_arrow_comes_with_
 }
 
 #[test]
+fn the_composer_takes_several_lines_and_return_still_sends() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    stage
+        .home
+        .clone()
+        .update_in(stage.cx, |home, window, cx| home.focus_prompt(window, cx));
+    stage.cx.simulate_input("Find a morning flight");
+    stage.cx.run_until_parked();
+    let first = stage.at("fa-composer").expect("the composer").size.height;
+    // Shift-Return breaks the line, and the field grows with the lines.
+    stage.cx.simulate_keystrokes("shift-enter");
+    stage.cx.simulate_input("to Jeju");
+    stage.cx.simulate_keystrokes("shift-enter");
+    stage.cx.simulate_input("and back on Sunday");
+    stage.cx.run_until_parked();
+    let typed = stage
+        .home
+        .read_with(stage.cx, |home, cx| home.prompt.read(cx).text().to_owned());
+    assert_eq!(typed, "Find a morning flight\nto Jeju\nand back on Sunday");
+    let three = stage.at("fa-composer").expect("the composer").size.height;
+    assert!(three > first, "{three:?} is not taller than {first:?}");
+    // Up goes a line up, and Down back to the end, where typing goes on.
+    stage.cx.simulate_keystrokes("up");
+    stage.cx.simulate_keystrokes("down");
+    stage.cx.simulate_input("!");
+    // Return sends the lines as they are.
+    stage.cx.simulate_keystrokes("enter");
+    assert_eq!(
+        stage.asked(),
+        [LiveRequest::Start {
+            goal: "Find a morning flight\nto Jeju\nand back on Sunday!".into()
+        }]
+    );
+}
+
+#[test]
 fn the_composer_speaks_to_the_mission_shown_and_new_mission_begins_another() {
     let mut app = TestAppContext::single();
     let mut stage = Stage::open(&mut app);

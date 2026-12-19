@@ -51,7 +51,8 @@ pub(super) fn render(
                 .pr(px(6.))
                 .py(px(6.))
                 .flex()
-                .items_center()
+                // The buttons stay at the foot as the field grows with its lines.
+                .items_end()
                 .gap(px(10.))
                 .rounded(px(28.))
                 .bg(t.card)
@@ -63,6 +64,8 @@ pub(super) fn render(
                     div()
                         .flex_1()
                         .min_w_0()
+                        // A row of the field stands level with the buttons' middle.
+                        .mb(px(3.))
                         .text_size(px(15.))
                         .line_height(px(22.))
                         .child(home.prompt.clone()),
