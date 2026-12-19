@@ -1,4 +1,5 @@
-//! Where the sloth's window stands, how big it is, and how it follows the pointer when dragged.
+//! Where the sloth's window stands, how big it is, how AppKit shows it (bare, over every app), and how it follows the
+//! pointer when dragged.
 
 use gpui::{App, Bounds, Pixels, Point, Window, point, px, size};
 
@@ -43,6 +44,15 @@ pub(super) fn origin(window: &Window) -> Point<Pixels> {
 pub(super) fn keep_up(window: &Window) {
     #[cfg(target_os = "macos")]
     macos::keep_up(window);
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+}
+
+/// Takes the window's frame away, so only the sloth shows: GPUI makes every window a titled one, even one without a
+/// title bar, and macOS draws a titled window's rounded glass backing and its shadow behind the clear canvas.
+pub(super) fn bare(window: &Window) {
+    #[cfg(target_os = "macos")]
+    macos::bare(window);
     #[cfg(not(target_os = "macos"))]
     let _ = window;
 }
@@ -201,6 +211,24 @@ mod macos {
             px(frame.origin.x as f32),
             px((height - frame.origin.y - frame.size.height) as f32),
         ))
+    }
+
+    /// AppKit's `NSWindowStyleMaskNonactivatingPanel`: a press on the panel leaves the app in front where it is.
+    const NONACTIVATING_PANEL: u64 = 1 << 7;
+
+    /// A borderless panel (no title bar, rounded corners, glass or edge) with no shadow over a clear background.
+    pub(super) fn bare(window: &Window) {
+        if let Some(ns_window) = ns_window(window) {
+            // SAFETY: as in `frame_origin`. The frame stays the same size: the content already filled it.
+            unsafe {
+                let mask: u64 = msg_send![ns_window, styleMask];
+                let _: () = msg_send![ns_window, setStyleMask: mask & NONACTIVATING_PANEL];
+                let _: () = msg_send![ns_window, setHasShadow: NO];
+                let _: () = msg_send![ns_window, setOpaque: NO];
+                let clear: id = msg_send![class!(NSColor), clearColor];
+                let _: () = msg_send![ns_window, setBackgroundColor: clear];
+            }
+        }
     }
 
     pub(super) fn keep_up(window: &Window) {

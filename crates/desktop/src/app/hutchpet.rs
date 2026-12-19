@@ -99,6 +99,7 @@ fn open_window(character: hutchpet::Character, cx: &mut App) -> Option<WindowHan
     };
     let window = cx
         .open_window(options, |window, cx| {
+            place::bare(window);
             place::keep_up(window);
             cx.new(|cx| PetView::new(character, window, cx))
         })
