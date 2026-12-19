@@ -42,8 +42,10 @@ pub struct LiveMission {
     /// The window's number for it, which a request names it by.
     pub key: u64,
     pub snapshot: MissionSnapshot,
-    /// Its tab as its run last saw it.
+    /// Its tab as its run last saw it, small, for its card in the dock.
     pub preview: Option<Arc<RenderImage>>,
+    /// The same, as large as the page in the middle of the screen needs.
+    pub page: Option<Arc<RenderImage>>,
 }
 
 /// A mission as the view draws it: the snapshot, and the card the harness makes of it.
@@ -52,6 +54,7 @@ pub(crate) struct Shown {
     pub snapshot: MissionSnapshot,
     pub card: Card,
     pub preview: Option<Arc<RenderImage>>,
+    pub page: Option<Arc<RenderImage>>,
 }
 
 impl Shown {
@@ -195,6 +198,7 @@ impl AgentHome {
                 card: board::card(&mission.snapshot),
                 snapshot: mission.snapshot,
                 preview: mission.preview,
+                page: mission.page,
             })
             .collect();
         self.pictures = pictures;

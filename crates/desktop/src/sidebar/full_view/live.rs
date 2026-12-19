@@ -42,6 +42,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.drop_gone_previews(window);
         if !visible || !window.is_window_active() {
             if self.full.live.last.is_some() {
                 self.full.live = Capture::default();
@@ -95,7 +96,9 @@ impl BrowserWindow {
                         .previews
                         .insert(serial, (image, browser.full.looks))
                     {
-                        let _ = window.drop_image(old);
+                        for image in old.images() {
+                            let _ = window.drop_image(image);
+                        }
                     }
                     browser.sync_full_missions(cx);
                     cx.notify();

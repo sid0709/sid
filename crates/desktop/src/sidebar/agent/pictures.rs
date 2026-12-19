@@ -14,23 +14,57 @@ pub(crate) struct Picture {
     pub path: PathBuf,
 }
 
-/// The preview of the run's tab, from the picture of its last look (a data URL, `browse::Preview`), as Full Agent's
-/// mission card shows it (docs/full-agent-harness.md §11 W4). Made small on the run's thread.
-pub(crate) fn preview(picture: &str) -> Option<Arc<RenderImage>> {
+/// The run's tab as Full Agent draws it (docs/full-agent-harness.md §11 W4, §12.4): small for a mission's card in the
+/// dock, and as large as the page in the middle of the screen needs, so that a Retina screen draws it smaller than it
+/// is, never larger (blurred).
+#[derive(Clone)]
+pub(crate) struct Preview {
+    pub card: Arc<RenderImage>,
+    pub page: Arc<RenderImage>,
+}
+
+impl Preview {
+    /// Both pictures, for the window to take out of the GPU's atlas once they are replaced: GPUI keeps an image
+    /// there until it is told to let it go.
+    pub(crate) fn images(&self) -> [Arc<RenderImage>; 2] {
+        [self.card.clone(), self.page.clone()]
+    }
+}
+
+/// The largest picture for a mission's card in the dock.
+const CARD: (u32, u32) = (640, 400);
+/// The largest picture for the page in the middle of the screen, some 800 points wide: 1600 pixels on a Retina screen.
+const PAGE: (u32, u32) = (1920, 1440);
+
+/// The preview of the run's tab, from a picture of it (a data URL): its last look's (`browse::Preview`), or one the
+/// window takes while the Full Agent shows it (`full_view/live.rs`). Made on the run's thread or in the background.
+pub(crate) fn preview(picture: &str) -> Option<Preview> {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     let (_, data) = picture.split_once(";base64,")?;
     if data.len() > 16 * 1024 * 1024 {
         return None;
     }
     let bytes = STANDARD.decode(data).ok()?;
-    let mut pixels = image::load_from_memory(&bytes)
-        .ok()?
-        .thumbnail(640, 400)
-        .to_rgba8();
+    let picture = image::load_from_memory(&bytes).ok()?;
+    let card = drawn(picture.thumbnail(CARD.0, CARD.1));
+    let page = if picture.width() > PAGE.0 || picture.height() > PAGE.1 {
+        picture.resize(PAGE.0, PAGE.1, image::imageops::FilterType::CatmullRom)
+    } else {
+        picture
+    };
+    Some(Preview {
+        card,
+        page: drawn(page),
+    })
+}
+
+/// A picture in the order of colours GPUI draws.
+fn drawn(picture: image::DynamicImage) -> Arc<RenderImage> {
+    let mut pixels = picture.to_rgba8();
     for pixel in pixels.pixels_mut() {
         pixel.0.swap(0, 2);
     }
-    Some(Arc::new(RenderImage::new([image::Frame::new(pixels)])))
+    Arc::new(RenderImage::new([image::Frame::new(pixels)]))
 }
 
 /// The picture as the chat shows it: small, and in the order of colours GPUI draws.
@@ -67,10 +101,17 @@ mod tests {
     }
 
     #[test]
-    fn a_look_s_picture_becomes_a_small_preview_and_anything_else_none() {
+    fn a_look_s_picture_becomes_a_small_card_and_a_sharp_page_and_anything_else_none() {
         let preview = super::preview(&look(1440, 900)).expect("a preview");
-        let size = preview.size(0);
-        assert!(size.width.0 <= 640 && size.height.0 <= 400, "{size:?}");
+        let card = preview.card.size(0);
+        assert!(card.width.0 <= 640 && card.height.0 <= 400, "{card:?}");
+        // The page in the middle keeps the picture as it is: a Retina screen draws it smaller, never larger.
+        let page = preview.page.size(0);
+        assert_eq!((page.width.0, page.height.0), (1440, 900));
+        // A HiDPI picture of the tab is made as large as the page needs, its shape kept.
+        let large = super::preview(&look(2400, 1500)).expect("a preview");
+        let page = large.page.size(0);
+        assert_eq!((page.width.0, page.height.0), (1920, 1200));
         assert!(super::preview("data:image/jpeg;base64,not a picture").is_none());
         assert!(super::preview("no data url").is_none());
     }

@@ -111,6 +111,7 @@ impl<'a> Stage<'a> {
                 key: *key,
                 snapshot: self.host.snapshot(id).expect("held").clone(),
                 preview: None,
+                page: None,
             })
             .collect();
         self.home.update(self.cx, |home, cx| {

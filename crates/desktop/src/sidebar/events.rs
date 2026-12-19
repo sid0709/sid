@@ -67,7 +67,7 @@ impl BrowserWindow {
         // records it.
         if let Event::Preview(image) = event {
             if full {
-                self.keep_full_preview(image);
+                self.keep_full_preview(image, window);
             }
             return;
         }

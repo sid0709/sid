@@ -7,14 +7,14 @@
 
 mod live;
 
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 use agent_home::{LiveMission, LiveRequest};
 use browser_core::NEW_TAB;
-use gpui::{Context, RenderImage, Window};
+use gpui::{Context, Window};
 use sid_harness::mission::{Intent, Line};
 
-use crate::{agent_settings::AgentHub, locale::t, window::BrowserWindow};
+use crate::{agent_settings::AgentHub, locale::t, sidebar::agent::Preview, window::BrowserWindow};
 
 /// The chats of the window that the Full Agent shows as its missions.
 #[derive(Default)]
@@ -22,7 +22,9 @@ pub(crate) struct FullMissions {
     /// Their numbers, the newest first.
     serials: Vec<u64>,
     /// Each mission's tab as its run last saw it, and which look that was, counted.
-    previews: HashMap<u64, (Arc<RenderImage>, u64)>,
+    previews: HashMap<u64, (Preview, u64)>,
+    /// Previews that left the list, for the window to take out of the GPU's atlas at its next turn.
+    gone: Vec<Preview>,
     looks: u64,
     live: live::Capture,
     /// What the view was last handed: each mission's number, how far its snapshot was and when it last changed,
@@ -44,12 +46,28 @@ impl BrowserWindow {
         self.full.has(self.sidebar.serial())
     }
 
-    /// The tab of the chat on screen as its run's last look saw it, kept for its mission's card.
-    pub(super) fn keep_full_preview(&mut self, image: Arc<RenderImage>) {
+    /// The tab of the chat on screen as its run's last look saw it, kept for its mission's card and page. The one it
+    /// replaces leaves the GPU's atlas: the view is handed the new one before it draws again.
+    pub(super) fn keep_full_preview(&mut self, preview: Preview, window: &mut Window) {
         self.full.looks += 1;
-        self.full
+        if let Some((old, _)) = self
+            .full
             .previews
-            .insert(self.sidebar.serial(), (image, self.full.looks));
+            .insert(self.sidebar.serial(), (preview, self.full.looks))
+        {
+            for image in old.images() {
+                let _ = window.drop_image(image);
+            }
+        }
+    }
+
+    /// Takes the previews that left the list out of the GPU's atlas: the view was handed its missions without them.
+    pub(super) fn drop_gone_previews(&mut self, window: &mut Window) {
+        for preview in self.full.gone.drain(..) {
+            for image in preview.images() {
+                let _ = window.drop_image(image);
+            }
+        }
     }
 
     /// Hands the Full Agent its missions as they are now, when anything of them changed since it was last handed
@@ -66,9 +84,14 @@ impl BrowserWindow {
                 .is_some_and(|mission| !mission.lines.is_empty())
         };
         self.full.serials.retain(is_mission);
-        self.full
-            .previews
-            .retain(|serial, _| sidebar.chat_running(*serial));
+        let gone = &mut self.full.gone;
+        self.full.previews.retain(|serial, (preview, _)| {
+            let running = sidebar.chat_running(*serial);
+            if !running {
+                gone.push(preview.clone());
+            }
+            running
+        });
         let previews = &self.full.previews;
         let stand = |serial: &u64| -> Option<Shown> {
             let mission = sidebar.snapshot_of(*serial)?;
@@ -93,7 +116,12 @@ impl BrowserWindow {
                 Some(LiveMission {
                     key: *serial,
                     snapshot: sidebar.snapshot_of(*serial)?.clone(),
-                    preview: previews.get(serial).map(|(image, _)| image.clone()),
+                    preview: previews
+                        .get(serial)
+                        .map(|(preview, _)| preview.card.clone()),
+                    page: previews
+                        .get(serial)
+                        .map(|(preview, _)| preview.page.clone()),
                 })
             })
             .collect();

@@ -112,44 +112,49 @@ fn mission_page(mission: &Shown, theme: SfTheme) -> impl IntoElement {
         .when(taken, |page| {
             page.border_2().border_color(theme.t.waiting_dot)
         })
-        .child(match mission.preview.clone() {
-            Some(picture) => div()
-                .size_full()
-                .bg(theme.t.panel)
-                .child(img(picture).size_full().object_fit(ObjectFit::Contain)),
-            None => div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .gap(px(10.))
-                .px(px(32.))
-                .bg(theme.t.panel)
-                .child(sid(40.))
-                .child(
-                    div()
-                        .max_w(px(420.))
-                        .text_size(px(18.))
-                        .line_height(px(24.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_center()
-                        .child(SharedString::from(mission.snapshot.title.clone())),
-                )
-                .child(
-                    div()
-                        .max_w(px(420.))
-                        .text_size(px(14.))
-                        .line_height(px(20.))
-                        .text_color(theme.ink2)
-                        .text_center()
-                        .child(if live {
-                            "Sid has not looked at a page yet."
-                        } else {
-                            "No page was kept for this mission."
-                        }),
-                ),
-        })
+        .child(
+            match mission.page.clone().or_else(|| mission.preview.clone()) {
+                // GPUI clips no child to its parent's round corners: the inside is rounded as the card is.
+                Some(picture) => div()
+                    .size_full()
+                    .rounded(radius::CARD)
+                    .bg(theme.t.panel)
+                    .child(img(picture).size_full().object_fit(ObjectFit::Contain)),
+                None => div()
+                    .size_full()
+                    .rounded(radius::CARD)
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(10.))
+                    .px(px(32.))
+                    .bg(theme.t.panel)
+                    .child(sid(40.))
+                    .child(
+                        div()
+                            .max_w(px(420.))
+                            .text_size(px(18.))
+                            .line_height(px(24.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_center()
+                            .child(SharedString::from(mission.snapshot.title.clone())),
+                    )
+                    .child(
+                        div()
+                            .max_w(px(420.))
+                            .text_size(px(14.))
+                            .line_height(px(20.))
+                            .text_color(theme.ink2)
+                            .text_center()
+                            .child(if live {
+                                "Sid has not looked at a page yet."
+                            } else {
+                                "No page was kept for this mission."
+                            }),
+                    ),
+            },
+        )
         .when(live && !said.is_empty(), |page| {
             page.child(says(said, theme))
         })
