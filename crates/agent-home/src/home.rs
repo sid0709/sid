@@ -30,7 +30,10 @@ use crate::{
     profile::ProfileBadge,
     prompt::AgentPrompt,
     theme::SfTheme,
-    view::pointer::{Glide, Pointer},
+    view::{
+        Participation,
+        pointer::{Glide, Pointer},
+    },
 };
 
 type BrowserOpener = Box<dyn Fn(&mut Window, &mut App)>;
@@ -125,6 +128,9 @@ pub struct AgentHome {
     /// Sid's cursor over the page as it is drawn (`view/pointer.rs`), and the frame on its way for it.
     pub(crate) glide: Glide,
     cursor_tick: Option<(u64, Instant)>,
+    /// How much the person takes part, as the app's setting has it, and whether its menu is open.
+    pub(crate) participation: Participation,
+    pub(crate) participation_open: bool,
     ticks: u64,
     on_browser: Option<BrowserOpener>,
     profile: Option<ProfileSource>,
@@ -165,6 +171,8 @@ impl AgentHome {
             tick: None,
             glide: Glide::default(),
             cursor_tick: None,
+            participation: Participation::default(),
+            participation_open: false,
             ticks: 0,
             on_browser: None,
             profile: None,

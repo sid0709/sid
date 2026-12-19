@@ -40,6 +40,7 @@ const BLIND: &str = "This model does not read images, and the agent sends it a s
 const ASKS: &str = "Ask first: the agent asks before it agrees, certifies, submits or signs up for you, and remembers a yes for that site.";
 const DECIDES: &str = "Auto: you hand the agent every decision; what you write is the only limit.";
 const READS: &str = "Read only: the agent reads, scrolls, opens and searches pages, but never clicks, types or sends anything.";
+const CHECKS: &str = "Step by step: the agent checks with you before each important step, and every time before it agrees, submits or signs up for you.";
 
 /// What the composer keeps between frames.
 pub(super) struct Composer {
@@ -160,7 +161,11 @@ impl Sidebar {
             .child(self.options_button(row, browser.popup, warning, cx))
             .child(self.model_chip(row, name, model_help(described.as_ref(), plan), cx))
             .child(div().flex_1())
-            .child(self.autonomy_pill(row, (settings.read_only, settings.decides), cx))
+            .child(self.autonomy_pill(
+                row,
+                (settings.read_only, settings.decides, settings.steps),
+                cx,
+            ))
             .when(locked, |controls| controls.child(stop_button(palette, cx)))
             .when(voice, |controls| {
                 controls.child(self.composer.voice.button(palette, cx))
@@ -301,7 +306,7 @@ impl Sidebar {
     fn autonomy_pill(
         &self,
         row: Row,
-        (read_only, decides): (bool, bool),
+        (read_only, decides, steps): (bool, bool, bool),
         cx: &Context<BrowserWindow>,
     ) -> Stateful<Div> {
         let palette = row.palette;
@@ -309,15 +314,19 @@ impl Sidebar {
             ("shield-check-fill", palette.muted, READS)
         } else if decides {
             ("bolt-fill", palette.amber, DECIDES)
+        } else if steps {
+            ("shield-check-fill", palette.mint(), CHECKS)
         } else {
             ("shield-check-fill", palette.mint(), ASKS)
         };
-        let label = match (read_only, decides, row.compact) {
-            (true, _, true) => t("Read"),
-            (true, _, false) => t("Read only"),
-            (false, true, _) => t("Auto"),
-            (false, false, true) => t("Ask"),
-            (false, false, false) => t("Ask first"),
+        let label = match (read_only, decides, steps, row.compact) {
+            (true, _, _, true) => t("Read"),
+            (true, _, _, false) => t("Read only"),
+            (false, true, _, _) => t("Auto"),
+            (false, false, true, true) => t("Steps"),
+            (false, false, true, false) => t("Step by step"),
+            (false, false, false, true) => t("Ask"),
+            (false, false, false, false) => t("Ask first"),
         };
         let (tone, ink, line) = if row.locked {
             (palette.tertiary(), palette.tertiary(), palette.line)

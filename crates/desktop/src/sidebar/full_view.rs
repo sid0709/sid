@@ -9,12 +9,27 @@ mod live;
 
 use std::collections::HashMap;
 
-use agent_home::{LiveMission, LiveRequest, Pointer};
-use browser_core::NEW_TAB;
+use agent_home::{LiveMission, LiveRequest, Participation, Pointer};
+use browser_core::{AgentSettings, NEW_TAB};
 use gpui::{Context, Window};
 use sid_harness::mission::{Intent, Line};
 
 use crate::{agent_settings::AgentHub, locale::t, sidebar::agent::Preview, window::BrowserWindow};
+
+/// How much the person takes part, as the app's agent settings have it: the panel's pill and the Full Agent's show the
+/// same.
+pub(crate) fn full_participation(cx: &gpui::App) -> Participation {
+    let settings = cx.global::<AgentHub>().settings();
+    if settings.read_only {
+        Participation::ReadOnly
+    } else if settings.decides {
+        Participation::Auto
+    } else if settings.steps {
+        Participation::Steps
+    } else {
+        Participation::AskFirst
+    }
+}
 
 /// The chats of the window that the Full Agent shows as its missions.
 #[derive(Default)]
@@ -194,6 +209,16 @@ impl BrowserWindow {
                 self.today_request(source, *action, window, cx);
             }
             LiveRequest::Settings(page) => self.open_settings_page(*page, window, cx),
+            // The panel's setting, the same as its pill chooses (`composer/menus.rs`).
+            LiveRequest::Participation(choice) => {
+                let choice = *choice;
+                cx.global::<AgentHub>()
+                    .change(move |settings: &mut AgentSettings| {
+                        settings.read_only = choice == Participation::ReadOnly;
+                        settings.decides = choice == Participation::Auto;
+                        settings.steps = choice == Participation::Steps;
+                    });
+            }
         }
         // The view shows what came of it at once.
         self.sync_full_missions(cx);

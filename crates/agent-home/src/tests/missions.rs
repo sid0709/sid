@@ -144,6 +144,25 @@ fn the_composer_takes_several_lines_and_return_still_sends() {
 }
 
 #[test]
+fn how_much_the_person_takes_part_is_chosen_under_the_composer_and_waits_while_a_mission_works() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    // The pill opens its menu; a choice goes to the window as the app's setting, and the menu closes.
+    stage.click("fa-participation");
+    assert!(stage.shows("fa-participation-steps") && stage.shows("fa-participation-auto"));
+    stage.click("fa-participation-steps");
+    assert_eq!(
+        stage.asked(),
+        [LiveRequest::Participation(crate::Participation::Steps)]
+    );
+    assert!(!stage.shows("fa-participation-menu"));
+    // While the mission shown works, the pill waits: a mission keeps the way it began.
+    stage.begin(FLIGHT);
+    stage.click("fa-participation");
+    assert!(!stage.shows("fa-participation-menu"));
+}
+
+#[test]
 fn the_composer_speaks_to_the_mission_shown_and_new_mission_begins_another() {
     let mut app = TestAppContext::single();
     let mut stage = Stage::open(&mut app);

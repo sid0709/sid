@@ -13,8 +13,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "What the agent may do" => "에이전트가 할 수 있는 작업",
         "Not set" => "설정되지 않음",
         "Provider key" => "제공업체 키",
-        "The agent's permission is chosen in the agent panel: Read only, Ask first or Auto. Payments and deletions are asked about every time in Ask first." => {
-            "에이전트의 권한은 에이전트 패널에서 ‘읽기 전용’, ‘먼저 묻기’, ‘자동’ 중에서 선택합니다. ‘먼저 묻기’에서는 결제와 삭제를 매번 묻습니다."
+        "The agent's permission is chosen in the agent panel or under the Full Agent's composer: Read only, Step by step, Ask first or Auto. Payments and deletions are asked about every time in Ask first, and every important step in Step by step." => {
+            "에이전트의 권한은 에이전트 패널이나 Full Agent 입력란 아래에서 ‘읽기 전용’, ‘단계마다 확인’, ‘먼저 묻기’, ‘자동’ 중에서 선택합니다. ‘먼저 묻기’에서는 결제와 삭제를 매번 묻고, ‘단계마다 확인’에서는 중요한 단계마다 묻습니다."
         }
         "AI features" => "AI 기능",
         // You and the Agent: the model each job uses, the runs and the panel.

@@ -123,7 +123,7 @@ fn ai_features(
         group(
             tk,
             t("AI features"),
-            t("The agent's permission is chosen in the agent panel: Read only, Ask first or Auto. Payments and deletions are asked about every time in Ask first."),
+            t("The agent's permission is chosen in the agent panel or under the Full Agent's composer: Read only, Step by step, Ask first or Auto. Payments and deletions are asked about every time in Ask first, and every important step in Step by step."),
             card(tk, rows),
         )
         .into_any_element(),

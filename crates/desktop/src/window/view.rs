@@ -46,8 +46,11 @@ impl Render for BrowserWindow {
         {
             // The screen is drawn in the window's theme, on the colour of its space.
             let palette = self.chrome_palette();
+            // How much the person takes part, as the panel's pill has it: one setting for both views.
+            let participation = crate::sidebar::full_participation(cx);
             agent.update(cx, |home, cx| {
-                home.set_look(palette.dark, gpui::rgb(palette.canvas), cx)
+                home.set_look(palette.dark, gpui::rgb(palette.canvas), cx);
+                home.set_participation(participation, cx);
             });
             // Files dropped on Full Agent open in tabs, as on the browser's own parts, and the browser shows them.
             let agent = div()

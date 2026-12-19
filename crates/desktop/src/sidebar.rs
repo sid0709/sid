@@ -36,7 +36,7 @@ use crate::{address_bar::AddressBar, agent_settings::AgentHub, window::BrowserWi
 
 use agent::{Chat, Event, Run, RunCommand};
 use draft::Draft;
-pub(crate) use full_view::FullMissions;
+pub(crate) use full_view::{FullMissions, full_participation};
 pub(crate) use glance::{Glance, Pulse};
 
 /// What the empty field asks for, and while a run is on.

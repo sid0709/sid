@@ -40,6 +40,9 @@ pub struct AgentSettings {
     /// The agent only reads: it may open, search and scroll pages, never click, type, fill or
     /// send. It wins over `decides`.
     pub read_only: bool,
+    /// The agent checks in with the person before each important step, and asks each time
+    /// before what commits beyond the page (step by step). `read_only` and `decides` win over it.
+    pub steps: bool,
     /// An OpenAI-compatible model server, such as Ollama's `http://localhost:11434/v1`. Set,
     /// every model call goes there, with the models these settings name, instead of to
     /// OpenRouter or OpenAI.
@@ -69,6 +72,7 @@ impl Default for AgentSettings {
             view: AgentViewMode::default(),
             decides: false,
             read_only: false,
+            steps: false,
             local_server: String::new(),
             subscription: String::new(),
             effort: String::new(),
@@ -85,12 +89,14 @@ impl AgentSettings {
         save_json(self, path)
     }
 
-    /// The agent's permission, in words: read only, ask first or auto.
+    /// The agent's permission, in words: read only, step by step, ask first or auto.
     pub fn permission(&self) -> &'static str {
         if self.read_only {
             "Read only"
         } else if self.decides {
             "Auto"
+        } else if self.steps {
+            "Step by step"
         } else {
             "Ask first"
         }
@@ -123,6 +129,7 @@ impl AgentSettings {
             view: AgentViewMode::deserialize(&agent["view_mode"]).unwrap_or_default(),
             decides: agent["decide_actions"].as_bool().unwrap_or(false),
             read_only: false,
+            steps: false,
             local_server: String::new(),
             subscription: String::new(),
             effort: String::new(),
@@ -154,6 +161,13 @@ mod tests {
         settings.depth = AnswerDepth::Deep;
         settings.decides = true;
         settings.subscription = "claude".into();
+        settings.save(&path).unwrap();
+        assert_eq!(AgentSettings::load(&path).unwrap(), Some(settings.clone()));
+        // Step by step is kept too, and said as the permission when nothing wins over it.
+        assert_eq!(settings.permission(), "Auto");
+        settings.decides = false;
+        settings.steps = true;
+        assert_eq!(settings.permission(), "Step by step");
         settings.save(&path).unwrap();
         assert_eq!(AgentSettings::load(&path).unwrap(), Some(settings));
         // Settings kept before plans could be used have none.
@@ -196,6 +210,7 @@ mod tests {
                 view: AgentViewMode::Image,
                 decides: true,
                 read_only: false,
+                steps: false,
                 local_server: String::new(),
                 subscription: String::new(),
                 effort: String::new(),

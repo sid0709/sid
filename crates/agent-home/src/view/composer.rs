@@ -117,11 +117,21 @@ pub(super) fn render(
         .child(
             div()
                 .px(px(6.))
-                .truncate()
-                .text_size(px(12.))
-                .line_height(px(16.))
-                .font_weight(FontWeight::NORMAL)
-                .text_color(t.ink_secondary)
-                .child(SharedString::from(to)),
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                // How much the person takes part, as the panel's pill chooses it.
+                .child(super::participation::chip(home, theme, cx))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(12.))
+                        .line_height(px(16.))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(t.ink_secondary)
+                        .child(SharedString::from(to)),
+                ),
         )
 }

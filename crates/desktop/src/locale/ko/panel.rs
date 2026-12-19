@@ -94,6 +94,14 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Ask" => "묻기",
         "Ask first" => "먼저 묻기",
         "Auto" => "자동",
+        "Steps" => "단계",
+        "Step by step" => "단계마다 확인",
+        "Step by step: the agent checks with you before each important step, and every time before it agrees, submits or signs up for you." => {
+            "단계마다 확인: 에이전트가 중요한 단계마다 먼저 확인하고, 대신 동의하거나 제출하거나 가입하기 전에는 매번 묻습니다."
+        }
+        "I check with you before each important step, and every time before I agree, submit or sign up for you." => {
+            "중요한 단계마다 먼저 확인하고, 대신 동의하거나 제출하거나 가입하기 전에는 매번 묻습니다."
+        }
         "Read only: the agent reads, scrolls, opens and searches pages, but never clicks, types or sends anything." => {
             "읽기 전용: 에이전트는 페이지를 읽고 스크롤하고 열고 검색하지만, 클릭하거나 입력하거나 무언가를 보내지는 않습니다."
         }

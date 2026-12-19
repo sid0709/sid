@@ -170,7 +170,7 @@ fn options(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow
 /// How much a run decides for the person.
 fn autonomy(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     let settings = cx.global::<AgentHub>().settings();
-    let (read_only, decides) = (settings.read_only, settings.decides);
+    let (read_only, decides, steps) = (settings.read_only, settings.decides, settings.steps);
     let locked = browser.sidebar.has_run();
     let reads = Choice {
         id: ("sid-asks", 2),
@@ -189,7 +189,17 @@ fn autonomy(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
         text: t(
             "I check with you before I agree, certify, submit or sign up for you, and remember a yes for that site.",
         ),
-        picked: !read_only && !decides,
+        picked: !read_only && !decides && !steps,
+        locked,
+    };
+    let checks = Choice {
+        id: ("sid-asks", 3),
+        name: t("Step by step"),
+        was: "",
+        text: t(
+            "I check with you before each important step, and every time before I agree, submit or sign up for you.",
+        ),
+        picked: !read_only && !decides && steps,
         locked,
     };
     let auto = Choice {
@@ -205,14 +215,22 @@ fn autonomy(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
         .child(reads.row(palette, cx, |settings| {
             settings.read_only = true;
             settings.decides = false;
+            settings.steps = false;
+        }))
+        .child(checks.row(palette, cx, |settings| {
+            settings.read_only = false;
+            settings.decides = false;
+            settings.steps = true;
         }))
         .child(asks.row(palette, cx, |settings| {
             settings.read_only = false;
             settings.decides = false;
+            settings.steps = false;
         }))
         .child(auto.row(palette, cx, |settings| {
             settings.read_only = false;
             settings.decides = true;
+            settings.steps = false;
         }))
         .when(locked, |menu| menu.child(held(palette)))
 }

@@ -10,6 +10,7 @@ mod dock;
 mod header;
 mod page;
 mod panel;
+mod participation;
 mod parts;
 pub(crate) mod pointer;
 mod rail;
@@ -17,6 +18,7 @@ mod remembered;
 mod run;
 mod wires;
 
+pub use participation::Participation;
 pub use pointer::Pointer;
 
 use design_tokens::{full, text};

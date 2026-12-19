@@ -26,6 +26,8 @@ pub enum LiveRequest {
     },
     /// A page of Settings, from the rail: where tasks are scheduled, or a calendar connected.
     Settings(SettingsPage),
+    /// How much the person takes part in the missions to come, chosen under the composer: the app's setting.
+    Participation(crate::Participation),
 }
 
 impl EventEmitter<LiveRequest> for AgentHome {}
