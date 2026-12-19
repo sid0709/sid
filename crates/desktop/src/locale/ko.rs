@@ -16,6 +16,7 @@ mod fingerprint;
 mod forms;
 mod gestures;
 mod history_text;
+mod hutchpet;
 mod ip_protection;
 mod panel;
 mod palette;
@@ -328,6 +329,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| start::word(english))
                 .or_else(|| script::word(english))
                 .or_else(|| history_text::word(english))
+                .or_else(|| hutchpet::word(english))
                 .or_else(|| web_risk::word(english))
                 .or_else(|| webdriver::word(english))
                 .or_else(|| devtools::word(english))

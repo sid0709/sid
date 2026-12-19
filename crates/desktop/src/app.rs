@@ -9,6 +9,7 @@ pub(crate) mod control;
 pub(crate) mod crash_reports;
 pub(crate) mod default_browser;
 pub(crate) mod hold_quit;
+mod hutchpet;
 pub(crate) mod media;
 pub(crate) mod notifications;
 pub(crate) mod passkeys;
@@ -244,6 +245,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         crash_reports::start(crash_reports, cx);
         schedules::start(cx);
         tor::start(cx);
+        hutchpet::start(cx);
         #[cfg(unix)]
         {
             let data = cx.global::<Profiles>().root.clone();

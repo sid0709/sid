@@ -10,6 +10,7 @@ mod history_digest;
 mod internal;
 mod key_chord;
 mod omnibox;
+mod pet;
 mod preferences;
 mod profile;
 mod profiles;
@@ -54,6 +55,7 @@ pub use omnibox::{
     NEW_TAB, navigation_address, resolve_address, resolve_address_with_search, resolve_web_address,
     search_address, web_address,
 };
+pub use pet::{HutchPetPreferences, PetCharacter};
 pub use preferences::{AccountPreferences, PendingExtension};
 pub use preferences::AskAnywhere;
 pub use preferences::{

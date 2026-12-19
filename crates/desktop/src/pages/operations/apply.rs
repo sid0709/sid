@@ -447,6 +447,7 @@ impl State {
                     || self.snapshot.change_routine(action, &field)
                     || self.snapshot.change_gestures(action, &field)
                     || self.snapshot.change_lasso(action, &field)
+                    || self.snapshot.change_hutchpet(action, value)
                     || self.snapshot.change_autofill(action, value)
                     || self.snapshot.change_ai(action, value)
                     || self.snapshot.change_agent(action, &field)

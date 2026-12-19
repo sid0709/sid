@@ -61,6 +61,7 @@ impl Profile {
             preferences.start_agent,
             preferences.theme_tint,
             preferences.tab_previews.images,
+            preferences.hutchpet,
             preferences.tab_previews.memory,
             preferences.downloads.directory,
             preferences.downloads.prompt,

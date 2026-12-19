@@ -44,11 +44,46 @@ pub(super) fn render(
     let mut cards = vec![
         theme::card_for(snap, look, cx),
         dark.into_any_element(),
+        hutchpet(snap, look, cx),
         toolbar(snap, look, cx),
         layout(snap, look, cx),
     ];
     cards.extend(display::render(snap, look, cx));
     cards
+}
+
+/// Sid's sloth floating over the desktop: shown or not, and who plays it.
+fn hutchpet(snap: &PageSnapshot, look: &Look, cx: &Context<BrowserWindow>) -> AnyElement {
+    let pet = snap.preferences.hutchpet;
+    let characters: Vec<(&'static str, &'static str)> = browser_core::PetCharacter::OPTIONS
+        .iter()
+        .map(|(_, key, name)| (*key, *name))
+        .collect();
+    card(
+        look.tk,
+        vec![
+            switch_row(
+                look,
+                cx,
+                "hutchpet",
+                (
+                    "HutchPet",
+                    Some(t("A small sloth floats over every app and acts out what the agent is doing, so you see when Sid works, waits for you or is done. Press it to open the agent, drag it to move it, right-click it to make it dance.").into()),
+                ),
+                pet.shown,
+            ),
+            chips_row(
+                look,
+                cx,
+                "hutchpet-character",
+                ("Character", None),
+                &characters,
+                pet.character.key(),
+                !pet.shown,
+            ),
+        ],
+    )
+    .into_any_element()
 }
 
 /// The buttons the toolbar shows besides back, forward and reload.
