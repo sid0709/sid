@@ -26,7 +26,12 @@ use sid_harness::mission::{
     board::{self, Card},
 };
 
-use crate::{profile::ProfileBadge, prompt::AgentPrompt, theme::SfTheme};
+use crate::{
+    profile::ProfileBadge,
+    prompt::AgentPrompt,
+    theme::SfTheme,
+    view::pointer::{Glide, Pointer},
+};
 
 type BrowserOpener = Box<dyn Fn(&mut Window, &mut App)>;
 type ProfileSource = Box<dyn Fn(&App) -> Option<ProfileBadge>>;
@@ -46,6 +51,10 @@ pub struct LiveMission {
     pub preview: Option<Arc<RenderImage>>,
     /// The same, as large as the page in the middle of the screen needs.
     pub page: Option<Arc<RenderImage>>,
+    /// How large the page the pictures show is, in its CSS pixels, where the cursor's place is counted.
+    pub page_css: Option<(f32, f32)>,
+    /// Where its run last moved the cursor the person sees it by on its tab.
+    pub pointer: Option<Pointer>,
 }
 
 /// A mission as the view draws it: the snapshot, and the card the harness makes of it.
@@ -55,6 +64,8 @@ pub(crate) struct Shown {
     pub card: Card,
     pub preview: Option<Arc<RenderImage>>,
     pub page: Option<Arc<RenderImage>>,
+    pub page_css: Option<(f32, f32)>,
+    pub pointer: Option<Pointer>,
 }
 
 impl Shown {
@@ -111,6 +122,9 @@ pub struct AgentHome {
     chat_mark: (Option<u64>, usize),
     /// The frame `breathe` has on its way: its number and when it is due.
     tick: Option<(u64, Instant)>,
+    /// Sid's cursor over the page as it is drawn (`view/pointer.rs`), and the frame on its way for it.
+    pub(crate) glide: Glide,
+    cursor_tick: Option<(u64, Instant)>,
     ticks: u64,
     on_browser: Option<BrowserOpener>,
     profile: Option<ProfileSource>,
@@ -149,6 +163,8 @@ impl AgentHome {
             chat_scroll: ScrollHandle::new(),
             chat_mark: (None, 0),
             tick: None,
+            glide: Glide::default(),
+            cursor_tick: None,
             ticks: 0,
             on_browser: None,
             profile: None,
@@ -202,9 +218,12 @@ impl AgentHome {
                 snapshot: mission.snapshot,
                 preview: mission.preview,
                 page: mission.page,
+                page_css: mission.page_css,
+                pointer: mission.pointer,
             })
             .collect();
         self.pictures = pictures;
+        self.follow_pointer(cx);
         if let Some(key) = arrived {
             self.picked = Some(key);
             self.fresh = false;

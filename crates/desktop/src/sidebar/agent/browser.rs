@@ -47,7 +47,8 @@ pub(super) fn tab_browser(
 /// Where the previews of the run's tab go: made small on the run's thread, then to the window.
 fn previews(events: Sender<Event>) -> Previews {
     Arc::new(move |preview: Preview| {
-        if let Some(image) = super::pictures::preview(&preview.picture) {
+        // A look's picture is the page's size in CSS pixels (`browse::Look`).
+        if let Some(image) = super::pictures::preview(&preview.picture, 1.) {
             let _ = events.send(Event::Preview(image));
         }
     })

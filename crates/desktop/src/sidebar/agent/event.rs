@@ -48,6 +48,10 @@ pub(crate) enum Event {
     /// The run's tab as its last look saw it, made on the run's thread: Full Agent's mission
     /// card and page show it. No change of the mission.
     Preview(pictures::Preview),
+    /// Where the run moved the cursor the person sees it by on its tab, in the page's CSS
+    /// pixels, and whether it pressed there; none when it put the cursor away. Full Agent
+    /// draws it over the tab's picture. No change of the mission.
+    Cursor(Option<(f64, f64, bool)>),
     TabChanged,
     TabPreload(TabId, String),
     ResearchPreload(Vec<(TabId, String)>),
@@ -76,6 +80,7 @@ impl Event {
             Self::Finished(..) => "finished",
             Self::Shown(..) => "shown",
             Self::Preview(..) => "preview",
+            Self::Cursor(..) => "cursor",
             Self::TabChanged => "tab_changed",
             Self::TabPreload(..) => "tab_preload",
             Self::ResearchPreload(..) => "research_preload",

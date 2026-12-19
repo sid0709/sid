@@ -18,3 +18,4 @@ pub use cards::{CardChoice, CardColors, ChoiceCard, choice_card};
 pub use home::{AgentHome, LiveMission, LiveRequest, ResourceInfo, SettingsPage, TodayAction};
 pub use profile::ProfileBadge;
 pub use prompt::install_keymap;
+pub use view::Pointer;

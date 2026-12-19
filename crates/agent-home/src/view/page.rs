@@ -6,8 +6,8 @@
 use crate::named::Named as _;
 use design_tokens::{AGENT_MARK, full, radius, shadow};
 use gpui::{
-    Context, Div, FontWeight, IntoElement, ObjectFit, SharedString, div, img, linear_color_stop,
-    linear_gradient, prelude::*, px,
+    AnyElement, Context, Div, FontWeight, IntoElement, ObjectFit, SharedString, div, img,
+    linear_color_stop, linear_gradient, prelude::*, px,
 };
 use sid_harness::mission::{
     agenda::{Item, Section},
@@ -51,7 +51,9 @@ pub(super) fn render(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) 
     let shown = home.shown();
     let working = shown.is_some_and(|mission| mission.card.standing == Standing::Working);
     let inner = match shown {
-        Some(mission) => mission_page(mission, theme).into_any_element(),
+        Some(mission) => {
+            mission_page(mission, super::pointer::cursor(home, mission), theme).into_any_element()
+        }
         None => desk(home, theme, cx).into_any_element(),
     };
     div()
@@ -92,7 +94,7 @@ fn card(theme: SfTheme) -> Div {
 }
 
 /// A mission's tab as its run last saw it, and where there is none yet, what the mission is and where it stands.
-fn mission_page(mission: &Shown, theme: SfTheme) -> impl IntoElement {
+fn mission_page(mission: &Shown, cursor: Option<AnyElement>, theme: SfTheme) -> impl IntoElement {
     let key = mission.key;
     let card_ = &mission.card;
     let taken = card_.standing == Standing::Taken;
@@ -155,6 +157,8 @@ fn mission_page(mission: &Shown, theme: SfTheme) -> impl IntoElement {
                     ),
             },
         )
+        // Sid's cursor over the tab, under the words of what he does.
+        .children(cursor)
         .when(live && !said.is_empty(), |page| {
             page.child(says(said, theme))
         })

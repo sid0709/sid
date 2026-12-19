@@ -11,10 +11,13 @@ mod header;
 mod page;
 mod panel;
 mod parts;
+pub(crate) mod pointer;
 mod rail;
 mod remembered;
 mod run;
 mod wires;
+
+pub use pointer::Pointer;
 
 use design_tokens::{full, text};
 use gpui::{Context, Div, FontWeight, IntoElement, Window, div, prelude::*, px};

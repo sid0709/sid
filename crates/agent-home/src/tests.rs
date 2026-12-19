@@ -112,6 +112,8 @@ impl<'a> Stage<'a> {
                 snapshot: self.host.snapshot(id).expect("held").clone(),
                 preview: None,
                 page: None,
+                page_css: None,
+                pointer: None,
             })
             .collect();
         self.home.update(self.cx, |home, cx| {

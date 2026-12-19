@@ -159,6 +159,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             | Event::TabChanged
             | Event::Shown(_)
             | Event::Preview(_)
+            | Event::Cursor(_)
             | Event::Told(Told::Picture(_))
             | Event::Tabs(_)
             | Event::BrowserData(_, _)

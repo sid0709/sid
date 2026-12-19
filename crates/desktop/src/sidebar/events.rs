@@ -71,6 +71,13 @@ impl BrowserWindow {
             }
             return;
         }
+        // Where the run moved its cursor on the tab: Full Agent draws it over the tab's picture.
+        if let Event::Cursor(point) = event {
+            if full {
+                self.keep_full_cursor(point);
+            }
+            return;
+        }
         // A picture is shown from the file the change names; its image is kept for the views.
         if let Event::Shown(picture) = &event {
             self.sidebar

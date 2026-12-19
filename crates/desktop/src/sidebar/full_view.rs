@@ -9,7 +9,7 @@ mod live;
 
 use std::collections::HashMap;
 
-use agent_home::{LiveMission, LiveRequest};
+use agent_home::{LiveMission, LiveRequest, Pointer};
 use browser_core::NEW_TAB;
 use gpui::{Context, Window};
 use sid_harness::mission::{Intent, Line};
@@ -26,13 +26,16 @@ pub(crate) struct FullMissions {
     /// Previews that left the list, for the window to take out of the GPU's atlas at its next turn.
     gone: Vec<Preview>,
     looks: u64,
+    /// Where each mission's run last moved its cursor on its tab, and the moves, counted.
+    cursors: HashMap<u64, Pointer>,
+    moves: u64,
     live: live::Capture,
     /// What the view was last handed: each mission's number, how far its snapshot was and when it last changed,
-    /// and the look its preview was.
+    /// the look its preview was, and the move of its cursor.
     shown: Vec<Shown>,
 }
 
-type Shown = (u64, u64, u64, u64);
+type Shown = (u64, u64, u64, u64, u64);
 
 impl FullMissions {
     pub(super) fn has(&self, serial: u64) -> bool {
@@ -57,6 +60,27 @@ impl BrowserWindow {
         {
             for image in old.images() {
                 let _ = window.drop_image(image);
+            }
+        }
+    }
+
+    /// Where the run of the chat on screen moved its cursor on its tab, for its mission's page; none when it put the
+    /// cursor away.
+    pub(super) fn keep_full_cursor(&mut self, point: Option<(f64, f64, bool)>) {
+        let serial = self.sidebar.serial();
+        match point {
+            Some((x, y, click)) => {
+                self.full.moves += 1;
+                let pointer = Pointer {
+                    x: x as f32,
+                    y: y as f32,
+                    click,
+                    moved: self.full.moves,
+                };
+                self.full.cursors.insert(serial, pointer);
+            }
+            None => {
+                self.full.cursors.remove(&serial);
             }
         }
     }
@@ -92,11 +116,15 @@ impl BrowserWindow {
             }
             running
         });
-        let previews = &self.full.previews;
+        self.full
+            .cursors
+            .retain(|serial, _| sidebar.chat_running(*serial));
+        let (previews, cursors) = (&self.full.previews, &self.full.cursors);
         let stand = |serial: &u64| -> Option<Shown> {
             let mission = sidebar.snapshot_of(*serial)?;
             let look = previews.get(serial).map_or(0, |(_, look)| *look);
-            Some((*serial, mission.seq, mission.updated_ms, look))
+            let moved = cursors.get(serial).map_or(0, |pointer| pointer.moved);
+            Some((*serial, mission.seq, mission.updated_ms, look, moved))
         };
         if self
             .full
@@ -122,6 +150,8 @@ impl BrowserWindow {
                     page: previews
                         .get(serial)
                         .map(|(preview, _)| preview.page.clone()),
+                    page_css: previews.get(serial).map(|(preview, _)| preview.css),
+                    pointer: cursors.get(serial).copied(),
                 })
             })
             .collect();

@@ -176,12 +176,16 @@ impl Page for CefPage {
         let request = match operation {
             "measure" => PageRequest::Measure(world),
             "snapshot" => PageRequest::Snapshot(world),
-            "cursor" => PageRequest::Cursor(
-                world,
-                args.as_array().and_then(|point| {
+            "cursor" => {
+                let point = args.as_array().and_then(|point| {
                     Some((point[0].as_f64()?, point[1].as_f64()?, point[2].as_bool()?))
-                }),
-            ),
+                });
+                // Full Agent draws the run's cursor over the tab's picture as it moves.
+                if page == PageId::Run {
+                    self.event(Event::Cursor(point));
+                }
+                PageRequest::Cursor(world, point)
+            }
             "scroll" => PageRequest::Scroll(world, args),
             "target" => PageRequest::Target(
                 world,
