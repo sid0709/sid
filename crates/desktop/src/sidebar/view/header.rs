@@ -37,7 +37,7 @@ impl Sidebar {
                     .flex()
                     .items_center()
                     .gap(agent::HEADER_GAP)
-                    .child(design_ui::agent_mark(agent::MARK, 0.))
+                    .child(design_ui::agent_mark(agent::MARK))
                     .child(
                         div()
                             .flex_1()

@@ -112,7 +112,7 @@ pub(super) fn render(
             row.child(div().flex_none().w(px(inset(window))).h_full().child(""))
                 .child(tabs(theme, cx))
         })
-        .child(sid(30., 0.))
+        .child(sid(30.))
         .child(
             div()
                 .flex_1()

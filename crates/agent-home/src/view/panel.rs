@@ -42,7 +42,7 @@ fn top(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) -> Div {
         .flex()
         .items_center()
         .gap(px(10.))
-        .child(sid(28., 0.))
+        .child(sid(28.))
         .child(
             div()
                 .flex_1()

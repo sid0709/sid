@@ -147,7 +147,7 @@ pub(super) fn sid_row(_: SfTheme, content: Div) -> Div {
         .flex()
         .items_start()
         .gap(px(10.))
-        .child(sid(22., 0.))
+        .child(sid(22.))
         .child(content.flex_1())
 }
 

@@ -343,7 +343,7 @@ fn agent_button(
         .line_height(px(20.))
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
-        .child(design_ui::agent_mark(px(MARK), 0.))
+        .child(design_ui::agent_mark(px(MARK)))
         .when(!compact, |button| button.child(agent_word(browser)))
         .tooltip(hint(
             t(if open {

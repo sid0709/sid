@@ -126,7 +126,7 @@ fn mission_page(mission: &Shown, theme: SfTheme) -> impl IntoElement {
                 .gap(px(10.))
                 .px(px(32.))
                 .bg(theme.t.panel)
-                .child(sid(40., 0.))
+                .child(sid(40.))
                 .child(
                     div()
                         .max_w(px(420.))
@@ -174,7 +174,7 @@ fn says(words: String, theme: SfTheme) -> Div {
         .text_size(px(13.))
         .line_height(px(16.))
         .font_weight(FontWeight::MEDIUM)
-        .child(sid(18., 0.))
+        .child(sid(18.))
         .child(div().truncate().child(SharedString::from(words)))
 }
 

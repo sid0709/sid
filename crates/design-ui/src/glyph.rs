@@ -13,6 +13,10 @@ pub fn glyph(name: &str) -> Option<String> {
             r#"<path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9L3.4 9.5l6-.8z"/>"#,
         ));
     }
+    if name == "sid-logo" {
+        // The product's logo, as the repository keeps it: one shape, drawn in the ink it is given.
+        return Some(include_str!("../../../assets/sid-logo.svg").to_owned());
+    }
     if name == "sparkle" {
         return Some(svg(
             r#"fill="black""#,

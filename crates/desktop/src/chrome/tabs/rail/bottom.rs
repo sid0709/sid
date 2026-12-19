@@ -54,7 +54,7 @@ pub(super) fn agent(
                     .hover(move |style| style.bg(fills.tile_hover))
             })
             .cursor_pointer()
-            .child(design_ui::agent_mark(px(24.), 0.))
+            .child(design_ui::agent_mark(px(24.)))
             .child(
                 div()
                     .flex_1()

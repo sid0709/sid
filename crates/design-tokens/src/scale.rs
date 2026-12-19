@@ -1,12 +1,15 @@
 //! What is the same in both themes: corners, motion, the focus ring, the switch, type, and the
-//! agent's mark.
+//! colours of Sid's mark.
 
 use gpui::Rgba;
 
 use crate::themes::hex;
 
-/// The agent's mark: a conic gradient from [`AGENT_MARK_ANGLE`] through these colours, back to
-/// the first. GPUI draws linear gradients only, so a view that draws the mark takes the colours.
+/// Sid's own blue, the colour of the logo: the agent's mark wherever the agent is shown.
+pub const SID_BLUE: Rgba = hex(0x3D6CF5);
+
+/// The colours round a page the agent works in, and of what it uses now (the canvas's gradient of
+/// the agent).
 pub const AGENT_MARK: [Rgba; 5] = [
     hex(0xF5C451),
     hex(0xF29B7B),
@@ -14,8 +17,6 @@ pub const AGENT_MARK: [Rgba; 5] = [
     hex(0x5B9BFF),
     hex(0xF5C451),
 ];
-/// Where the agent's mark starts, in degrees from the top.
-pub const AGENT_MARK_ANGLE: f32 = 200.;
 
 /// Corners.
 pub mod radius {

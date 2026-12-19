@@ -270,7 +270,7 @@ impl Sidebar {
                             div()
                                 .flex_none()
                                 .mt(px(1.))
-                                .child(design_ui::agent_mark(agent::REPLY_MARK, 0.)),
+                                .child(design_ui::agent_mark(agent::REPLY_MARK)),
                         )
                         .child(
                             div()

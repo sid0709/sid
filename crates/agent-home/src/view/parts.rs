@@ -145,12 +145,12 @@ pub(super) fn link(
         .on_click(on_click)
 }
 
-/// Sid's mark beside what he says: the agent's, as the panel has it, `turn` degrees round while a mission works.
-pub(super) fn sid(size: f32, turn: f32) -> Div {
+/// Sid's mark beside what he says: the agent's, as the panel has it.
+pub(super) fn sid(size: f32) -> Div {
     div()
         .flex_none()
         .size(px(size))
-        .child(design_ui::agent_mark(px(size), turn))
+        .child(design_ui::agent_mark(px(size)))
 }
 
 /// A few words shown while the pointer rests on a control: a pill of ink with the card's colour as its text.

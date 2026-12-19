@@ -31,7 +31,7 @@ pub use chrome::{
     Fills, Hue, Space, Tone, agent, full, pane, plain_frame, popup, rail, space, strip, surface,
     toolbar,
 };
-pub use scale::{AGENT_MARK, AGENT_MARK_ANGLE, focus, motion, radius, switch, text};
+pub use scale::{AGENT_MARK, SID_BLUE, focus, motion, radius, switch, text};
 pub use size::{
     chart, command, control, dragged, form, group, highlight, identity, keycap, menu, nav, notice,
     page, progress, quote, reveal, row, sheet, shot, tile, tint,
