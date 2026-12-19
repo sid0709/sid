@@ -261,6 +261,8 @@ impl Platform for Phone {
                 },
                 read_only: false,
                 decides: false,
+                // The iPhone has no choice of how much the person takes part yet: Ask first.
+                steps: false,
                 // The default of Sid's settings on every platform (`browser_core`'s view).
                 mode: Mode::Hybrid,
                 language: settings.language,

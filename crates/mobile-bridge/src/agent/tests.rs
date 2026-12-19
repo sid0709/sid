@@ -69,7 +69,7 @@ impl MobilePage for Scripted {
         Ok(match operation {
             "snapshot" => {
                 json!({"screenshot": "", "url": URL, "title": "Hours", "viewport": viewport,
-                "load": {"drawn": true}, "page": {"nodes": [{"id": 1, "role": "text", "depth": 0,
+                "load": {"drawn": true, "idle": true}, "page": {"nodes": [{"id": 1, "role": "text", "depth": 0,
                 "name": "Open 9 to 5", "x": 10, "y": 10, "w": 200, "h": 20}]}})
                 .to_string()
             }
