@@ -7,7 +7,7 @@ mod start_page;
 use std::{cell::Cell, rc::Rc};
 
 use browser_core::{RendererExit, TabId};
-use engine_cef::{OverlayRect, Viewport};
+use engine_cef::{Notch, OverlayRect, Viewport};
 use gpui::{Context, Div, FontWeight, IntoElement, Window, canvas, div, prelude::*, px, rgb};
 
 use crate::{icons::icon, lively::Palette, locale::t, window::BrowserWindow};
@@ -42,6 +42,10 @@ type SplitBounds = [(Option<browser_core::TabId>, Option<Viewport>); 2];
 pub(crate) struct ViewportState {
     bounds: Rc<Cell<Option<Viewport>>>,
     split_bounds: Rc<Cell<SplitBounds>>,
+    /// The corner each side of a split view gives up to its chip, where the engine can cut one
+    /// (`split::pane`); none where the chip hangs under the pane.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    split_notches: Rc<Cell<[Option<Notch>; 2]>>,
     /// How much of a split view's width the left page has, as its divider was dragged to (none
     /// yet: half).
     split_ratio: Cell<f32>,
@@ -74,6 +78,19 @@ impl ViewportState {
         self.overlay.set(None);
     }
 
+    /// The corner each page of a split view gives up, by the tab: what the engine cuts out of the
+    /// page's window for the chip that stands there.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn notches(&self) -> Vec<(TabId, Notch)> {
+        let cuts = self.split_notches.get();
+        self.split_bounds
+            .get()
+            .into_iter()
+            .zip(cuts)
+            .filter_map(|((tab, _), cut)| Some((tab?, cut?)))
+            .collect()
+    }
+
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(crate) fn overlay(&self) -> Option<OverlayRect> {
         self.overlay.get()
@@ -90,10 +107,11 @@ impl ViewportState {
     ) -> impl IntoElement {
         if let Some((left, right)) = browser.tabs.active_split() {
             return self
-                .render_split(browser, left, right, palette, cx)
+                .render_split(browser, left, right, page_width, palette, window, cx)
                 .into_any_element();
         }
         self.split_bounds.set(Default::default());
+        self.split_notches.set(Default::default());
         let layout = self.bounds.clone();
         #[cfg(target_os = "linux")]
         let frames = self.frames.clone();
@@ -177,6 +195,17 @@ fn renderer_exit_page(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
+    renderer_exit_content(id, reason, palette, cx).bg(rgb(palette.plate))
+}
+
+/// What `renderer_exit_page` says, on no fill of its own: for a pane that draws the fill itself
+/// (`split::pane::notched`).
+fn renderer_exit_content(
+    id: TabId,
+    reason: RendererExit,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
     let title = match reason {
         RendererExit::Crash => t("This page stopped working"),
         RendererExit::MemoryEviction => t("This tab was unloaded to save memory"),
@@ -189,7 +218,6 @@ fn renderer_exit_page(
         .items_center()
         .justify_center()
         .gap(px(12.))
-        .bg(rgb(palette.plate))
         .child(icon("warning", 40., palette.muted))
         .child(
             div()

@@ -326,6 +326,10 @@ impl BrowserWindow {
             || self.private_lock.locked()
             || self.shows_native_page()
             || self.shows_renderer_exit_page();
+        // The corner each page of a split view gives up for its chip goes to the engine before the
+        // pages are placed, so that the page's cut and where it is drawn stay in step.
+        #[cfg(target_os = "macos")]
+        self.engine.set_notches(&self.viewport.notches());
         let shown = [
             if previewing {
                 self.link_preview_page().map(|(page, _)| page)

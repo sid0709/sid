@@ -77,12 +77,15 @@ impl ViewportState {
         self.set_split_ratio(1. - self.split_ratio());
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn render_split(
         &self,
         browser: &BrowserWindow,
         left: TabId,
         right: TabId,
+        page_width: f32,
         palette: Palette,
+        window: &Window,
         cx: &Context<BrowserWindow>,
     ) -> Div {
         let active = browser.tabs.active().map(|tab| tab.id);
@@ -92,7 +95,16 @@ impl ViewportState {
             .enumerate()
             .filter_map(|(index, id)| {
                 let tab = browser.tabs.iter().find(|tab| tab.id == id)?;
-                Some(self.pane(index, browser, tab, active == Some(id), ratio, palette, cx))
+                Some(self.pane(
+                    index,
+                    browser,
+                    tab,
+                    active == Some(id),
+                    (ratio, page_width),
+                    palette,
+                    window,
+                    cx,
+                ))
             })
             .collect();
         if panes.len() == 2 {
@@ -119,8 +131,8 @@ impl ViewportState {
 }
 
 /// The bar between the two panes of a split view, which drags to share the width otherwise. It
-/// stands as high as the panes' frames, with the feet under them left out, and shows its handle
-/// where it is held.
+/// stands as high as the panes' frames, with the feet under them left out (where they have any), and
+/// shows its handle where it is held.
 fn divider(palette: Palette) -> impl IntoElement {
     div()
         .id("split-divider")
@@ -130,7 +142,7 @@ fn divider(palette: Palette) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .pb(px(pane::FOOT))
+        .pb(px(pane::foot_height()))
         .cursor(CursorStyle::ResizeLeftRight)
         .on_drag(SplitDivider, |_, _, _, cx| cx.new(|_| SplitDivider))
         .child(

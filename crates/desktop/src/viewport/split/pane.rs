@@ -1,18 +1,18 @@
 //! One pane of a split view, as Chrome draws it: the page in a card, a ring round the card that
-//! tells the pane in front from the other, and under the ring, hanging from it at its right end, a
-//! chip. On the pane in front the chip is a × alone; on the other it names the site of the page, and
-//! has its × too.
+//! tells the pane in front from the other, and a chip. On the pane in front the chip is a × alone; on
+//! the other it names the site of the page, and has its × too.
 //!
-//! The page itself is a native view over the window, so it is a rectangle with nothing drawn over
-//! it: the chip cannot lie in the card's corner as Chrome's does, and hangs under it, in a foot of
-//! its own.
+//! Where the engine can cut a corner out of the page's own window (`engine_cef::Notch`, a Mac's), the
+//! chip stands in that corner, with the ring stepping in round it, as Chrome's does
+//! (`notched`). Elsewhere the page is a rectangle with nothing drawn over it, and the chip hangs
+//! under the ring, in a foot of its own.
 
 use browser_core::{NEW_TAB, Tab, TabId};
 use design_tokens::{Fills, Tokens, pane as sizes, radius};
 use engine_cef::Viewport;
 use gpui::{
-    AnyElement, Context, Div, MouseButton, MouseDownEvent, SharedString, Stateful, canvas, div,
-    prelude::*, px, relative, rgb,
+    AnyElement, Context, Div, MouseButton, MouseDownEvent, SharedString, Stateful, Window, canvas,
+    div, prelude::*, px, relative, rgb,
 };
 
 use crate::{
@@ -22,14 +22,21 @@ use crate::{
     window::{BrowserWindow, context_tabs::site},
 };
 
-use super::super::{ViewportState, renderer_exit_page};
+use super::super::{ViewportState, renderer_exit_content, renderer_exit_page};
+use super::DIVIDER_WIDTH;
+
+mod notch;
+mod notched;
 
 /// What lies between a pane's ring and its page: the room of the ring (2 px on the pane in front)
 /// and the gap after it. The ring is 1 px on the other pane, within the same margin, so the pages
 /// do not move as the panes change places.
 const MARGIN: f32 = 4.;
-/// The foot under a pane's frame, where its chip hangs.
-pub(super) const FOOT: f32 = 24.;
+/// Whether a pane's chip stands in a notch of its page (`notched`), which the engine cuts out of the
+/// page's window on a Mac; elsewhere it hangs in a foot under the frame.
+const NOTCHED: bool = cfg!(target_os = "macos");
+/// The foot under a pane's frame, where its chip hangs when it does not stand in a notch.
+const FOOT: f32 = 24.;
 /// How far from the frame's end the chip hangs, which keeps it clear of the ring's corner.
 const CHIP_INSET: f32 = 20.;
 const CHIP_RADIUS: f32 = 10.;
@@ -38,6 +45,12 @@ const NAME_MAX: f32 = 160.;
 /// The × in the chip.
 const CLOSE: f32 = 18.;
 
+/// How tall the part of a pane under its frame is: the foot, or nothing where the chip stands in a
+/// notch of the page.
+pub(super) fn foot_height() -> f32 {
+    if NOTCHED { 0. } else { FOOT }
+}
+
 /// The ring's corners, round the page's with `MARGIN` between.
 fn frame_radius() -> f32 {
     f32::from(sizes::RADIUS) + MARGIN
@@ -45,7 +58,8 @@ fn frame_radius() -> f32 {
 
 impl ViewportState {
     /// The pane for the tab `id` at place `index` of the split view: it keeps `ratio` of the width
-    /// when it is the first, and the rest when it is the other.
+    /// when it is the first, and the rest when it is the other. `page_width` is the width of the
+    /// region both panes share.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn pane(
         &self,
@@ -53,43 +67,29 @@ impl ViewportState {
         browser: &BrowserWindow,
         tab: &Tab,
         in_front: bool,
-        ratio: f32,
+        (ratio, page_width): (f32, f32),
         palette: Palette,
+        window: &Window,
         cx: &Context<BrowserWindow>,
     ) -> AnyElement {
         let id = tab.id;
-        let layout = self.split_bounds.clone();
-        #[cfg(target_os = "linux")]
-        let frames = if index == 0 {
-            self.frames.clone()
+        // How wide the cut is for the chip, where the chip stands in a notch of the page.
+        let cut = NOTCHED.then(|| {
+            let frame = self.frame_width(index, id, ratio, page_width);
+            notched::cut(tab, in_front, frame, window)
+        });
+        let card = if NOTCHED {
+            notched::card()
         } else {
-            self.split_frames.clone()
+            card(palette)
         };
-        let surface = canvas(
-            move |bounds, window, _| {
-                let mut panes = layout.get();
-                panes[index] = (
-                    Some(id),
-                    Some(Viewport {
-                        x: bounds.origin.x.to_f64().round() as i32,
-                        y: bounds.origin.y.to_f64().round() as i32,
-                        width: bounds.size.width.to_f64().round().max(1.) as i32,
-                        height: bounds.size.height.to_f64().round().max(1.) as i32,
-                        scale: window.scale_factor(),
-                    }),
-                );
-                layout.set(panes);
-            },
-            move |_bounds, _, _window, _| {
-                #[cfg(target_os = "linux")]
-                frames.paint(_bounds, _window);
-            },
-        )
-        .absolute()
-        .size_full();
-        let card = card(palette).child(surface);
+        let card = card.child(self.surface(index, id, cut));
         let card = if let Some(reason) = tab.renderer_exit {
-            card.child(renderer_exit_page(id, reason, palette, cx))
+            card.child(if NOTCHED {
+                renderer_exit_content(id, reason, palette, cx)
+            } else {
+                renderer_exit_page(id, reason, palette, cx)
+            })
         } else if tab.address == NEW_TAB {
             // A blank pane is drawn here and no page lies over it, so a press anywhere on its card
             // is a press on the pane: it comes to the front and asks for an address.
@@ -118,13 +118,71 @@ impl ViewportState {
         } else {
             div().flex_1()
         };
-        width
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .child(framed(card, in_front, palette))
-            .child(foot(chip(browser, tab, in_front, palette, cx)))
-            .into_any_element()
+        let pane = width.min_w_0().flex().flex_col();
+        match cut {
+            Some(cut) => {
+                let art = notched::art(cut, in_front, tab.renderer_exit.is_some(), palette);
+                let chip = notched::chip(browser, tab, in_front, cut, palette, cx);
+                pane.child(notched::frame(art, card, chip))
+            }
+            None => pane
+                .child(framed(card, in_front, palette))
+                .child(foot(chip(browser, tab, in_front, palette, cx))),
+        }
+        .into_any_element()
+    }
+
+    /// How wide the pane's frame is: as the last frame drew it, or, before it was drawn, its share of
+    /// the width the two panes and the bar between them have.
+    fn frame_width(&self, index: usize, id: TabId, ratio: f32, page_width: f32) -> f32 {
+        if let (Some(tab), Some(page)) = self.split_bounds.get()[index]
+            && tab == id
+        {
+            return page.width as f32 + 2. * MARGIN;
+        }
+        let share = (page_width - DIVIDER_WIDTH).max(0.);
+        if index == 0 {
+            share * ratio
+        } else {
+            share * (1. - ratio)
+        }
+    }
+
+    /// The area the page's native view is laid over: where it is drawn is what the engine is told of
+    /// the page (`split_bounds`), and where the chip stands in the page's corner (`cut` wide) the
+    /// notch the engine cuts (`split_notches`).
+    fn surface(&self, index: usize, id: TabId, cut: Option<f32>) -> impl IntoElement {
+        let layout = self.split_bounds.clone();
+        let notches = self.split_notches.clone();
+        #[cfg(target_os = "linux")]
+        let frames = if index == 0 {
+            self.frames.clone()
+        } else {
+            self.split_frames.clone()
+        };
+        canvas(
+            move |bounds, window, _| {
+                let page = Viewport {
+                    x: bounds.origin.x.to_f64().round() as i32,
+                    y: bounds.origin.y.to_f64().round() as i32,
+                    width: bounds.size.width.to_f64().round().max(1.) as i32,
+                    height: bounds.size.height.to_f64().round().max(1.) as i32,
+                    scale: window.scale_factor(),
+                };
+                let mut panes = layout.get();
+                panes[index] = (Some(id), Some(page));
+                layout.set(panes);
+                let mut cuts = notches.get();
+                cuts[index] = cut.map(|cut| notch::page_notch(page, cut, MARGIN));
+                notches.set(cuts);
+            },
+            move |_bounds, _, _window, _| {
+                #[cfg(target_os = "linux")]
+                frames.paint(_bounds, _window);
+            },
+        )
+        .absolute()
+        .size_full()
     }
 }
 
@@ -223,19 +281,26 @@ fn chip(
                 .child(name(tab, palette))
                 .on_click(cx.listener(move |view, _, window, cx| view.show_only(id, window, cx)))
         })
-        .child(close(id, palette, fills, cx))
+        .child(close(id, CLOSE, palette, fills, cx))
 }
 
-/// The × of a chip: it closes the pane's tab, and the other tab stays as a tab of its own.
-fn close(id: TabId, palette: Palette, fills: Fills, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+/// The × of a chip, `size` square: it closes the pane's tab, and the other tab stays as a tab of its
+/// own.
+fn close(
+    id: TabId,
+    size: f32,
+    palette: Palette,
+    fills: Fills,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
     div()
         .id(("split-close", id.value()))
-        .size(px(CLOSE))
+        .size(px(size))
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
-        .rounded(radius::button(CLOSE))
+        .rounded(radius::button(size))
         .cursor_pointer()
         .hover(move |style| style.bg(fills.ghost_cool))
         .child(icon("tab-close", 11., palette.icon))
@@ -260,11 +325,15 @@ fn site_mark(browser: &BrowserWindow, tab: &Tab, palette: Palette) -> AnyElement
 
 /// The site the page is on, as Chrome names the pane that is not in front, or the page's own label
 /// where it has no site.
-fn name(tab: &Tab, palette: Palette) -> Div {
-    let text: SharedString = site(&tab.address)
+fn label(tab: &Tab) -> SharedString {
+    site(&tab.address)
         .map(|host| host.trim_start_matches("www.").to_owned())
         .unwrap_or_else(|| tab.label().to_owned())
-        .into();
+        .into()
+}
+
+/// The text of `label` in a chip.
+fn name(tab: &Tab, palette: Palette) -> Div {
     div()
         .truncate()
         .min_w_0()
@@ -272,7 +341,7 @@ fn name(tab: &Tab, palette: Palette) -> Div {
         .text_size(px(12.))
         .line_height(px(16.))
         .text_color(rgb(palette.ink))
-        .child(text)
+        .child(label(tab))
 }
 
 #[cfg(test)]
