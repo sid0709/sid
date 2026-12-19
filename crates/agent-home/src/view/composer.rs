@@ -1,10 +1,13 @@
 //! The composer, under the conversation, as the panel's is: what the person types goes to the mission the
-//! conversation shows, where the harness decides what it means, or begins a new mission when none is shown.
+//! conversation shows, where the harness decides what it means, or begins a new mission when none is shown. While
+//! that mission works, the field holds its Stop, where the person looks, as a chat app has it.
 
 use crate::named::Named as _;
 use design_tokens::{radius, shadow};
 use gpui::{Context, Div, Focusable as _, FontWeight, SharedString, Window, div, prelude::*, px};
+use sid_harness::mission::Intent;
 
+use super::parts::hint;
 use crate::{AgentHome, assets::sf_icon_w, theme::SfTheme};
 
 pub(super) fn render(
@@ -16,6 +19,11 @@ pub(super) fn render(
     let t = theme.t;
     let focused = home.prompt.read(cx).focus_handle(cx).is_focused(window);
     let ready = !home.prompt.read(cx).text().trim().is_empty();
+    // The mission the conversation shows, while it works and can be stopped.
+    let running = home
+        .shown()
+        .filter(|mission| mission.card.can_stop)
+        .map(|mission| mission.key);
     // Whom the words go to, said under the field.
     let to = match (home.answering_question(), home.shown()) {
         (Some(question), _) => format!("Your answer to “{question}”"),
@@ -59,24 +67,49 @@ pub(super) fn render(
                         .line_height(px(22.))
                         .child(home.prompt.clone()),
                 )
-                .child(
-                    div()
-                        .id("fa-send")
-                        .named(|| "fa-send".into())
-                        .flex_none()
-                        .size(px(38.))
-                        .rounded(radius::button(38.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
-                        .bg(if ready { t.primary } else { t.primary_disabled })
-                        .when(ready, |send| {
-                            send.hover(move |style| style.bg(t.primary_hover))
-                        })
-                        .child(sf_icon_w("up", 18., "2.2", t.on_primary))
-                        .on_click(cx.listener(|home, _, window, cx| home.submit(window, cx))),
-                ),
+                .when_some(running, |field, key| {
+                    // A square of the card's colour on ink, as a chat app stops what it does.
+                    field.child(
+                        div()
+                            .id("fa-stop")
+                            .named(|| "fa-stop".into())
+                            .flex_none()
+                            .size(px(38.))
+                            .rounded(radius::button(38.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .bg(t.primary)
+                            .hover(move |style| style.bg(t.primary_hover))
+                            .child(div().size(px(12.)).rounded(px(3.)).bg(t.on_primary))
+                            .tooltip(hint("Stop the mission", theme))
+                            .on_click(cx.listener(move |home, _, _, cx| {
+                                home.intend(key, Intent::Stop, cx)
+                            })),
+                    )
+                })
+                // While the mission works, the arrow comes once there is something to tell it.
+                .when(running.is_none() || ready, |field| {
+                    field.child(
+                        div()
+                            .id("fa-send")
+                            .named(|| "fa-send".into())
+                            .flex_none()
+                            .size(px(38.))
+                            .rounded(radius::button(38.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .bg(if ready { t.primary } else { t.primary_disabled })
+                            .when(ready, |send| {
+                                send.hover(move |style| style.bg(t.primary_hover))
+                            })
+                            .child(sf_icon_w("up", 18., "2.2", t.on_primary))
+                            .on_click(cx.listener(|home, _, window, cx| home.submit(window, cx))),
+                    )
+                }),
         )
         .child(
             div()

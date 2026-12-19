@@ -85,6 +85,28 @@ fn a_mission_at_work_has_its_card_and_the_person_takes_its_tab_and_gives_it_back
 }
 
 #[test]
+fn while_the_mission_works_the_composer_holds_its_stop_and_the_arrow_comes_with_words() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    let key = stage.begin(FLIGHT);
+    // An empty field while the run works: its Stop stands where the arrow was.
+    assert!(stage.shows("fa-stop") && !stage.shows("fa-send"));
+    // Words to tell the run bring the arrow back beside it.
+    stage.write("Only direct flights");
+    assert!(stage.shows("fa-stop") && stage.shows("fa-send"));
+    stage.write("");
+    stage.click("fa-stop");
+    assert_eq!(stage.asked.borrow().as_slice(), tell(key, Intent::Stop));
+    assert!(stage.carry_out().stop);
+    let stopped = Change::Stopped {
+        message: "Stopped.".into(),
+    };
+    stage.run_says(key, stopped);
+    // A run that ended has no Stop: the arrow goes on with the mission.
+    assert!(!stage.shows("fa-stop") && stage.shows("fa-send"));
+}
+
+#[test]
 fn the_composer_speaks_to_the_mission_shown_and_new_mission_begins_another() {
     let mut app = TestAppContext::single();
     let mut stage = Stage::open(&mut app);

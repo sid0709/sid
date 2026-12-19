@@ -93,10 +93,10 @@ fn what_is_in_a_part_of_the_screen_stays_in_it() {
         // The row of missions: the card of the mission and the one that begins another.
         ("fa-mission-head-1", "fa-dock"),
         ("fa-new-mission", "fa-dock"),
-        // The panel: the conversation, and the composer at its foot with its button.
+        // The panel: the conversation, and the composer at its foot with the Stop of the mission at work.
         ("fa-chat", "fa-panel"),
         ("fa-composer", "fa-panel"),
-        ("fa-send", "fa-composer"),
+        ("fa-stop", "fa-composer"),
         ("fa-side", "fa-panel"),
     ] {
         assert!(

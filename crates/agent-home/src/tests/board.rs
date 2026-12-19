@@ -152,7 +152,8 @@ fn a_narrow_window_has_no_rail_and_the_dark_theme_draws() {
     });
     stage.cx.run_until_parked();
     assert!(stage.home.read_with(stage.cx, |home, _| home.dark));
-    assert!(stage.shows("fa-send") && stage.shows("fa-new-mission"));
+    // The composer holds the Stop of the mission at work.
+    assert!(stage.shows("fa-stop") && stage.shows("fa-new-mission"));
 }
 
 #[test]
