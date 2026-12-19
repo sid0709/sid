@@ -42,7 +42,7 @@ pub use extensions::{
 pub use host::capture::CapturePolicy;
 #[cfg(target_os = "macos")]
 pub use host::macos::capture::set_window_capture_excluded;
-pub use host::{OverlayRect, Viewport};
+pub use host::{Notch, OverlayRect, Viewport};
 pub use page_bridge::{FillField, PageEvent};
 pub use policy::{allows_sync, set_managed_policy};
 pub use runtime::{

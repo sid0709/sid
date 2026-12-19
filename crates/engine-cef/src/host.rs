@@ -34,6 +34,21 @@ impl Viewport {
     }
 }
 
+/// The corner of a page that the page gives up to something of Sid's drawn there, as the chip in the
+/// corner of a split view's pane stands in it: the page is cut away from this point to its bottom
+/// right. The page has a concave corner above and to the left of the cut, and its two corners where
+/// the cut meets its own right and bottom edges are round. In the window's own coordinates, from
+/// its top left, as `OverlayRect`. Only a Mac cuts a page's window so.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Notch {
+    pub x: i32,
+    pub y: i32,
+    /// How round the page's concave corner is, at the cut's top left.
+    pub radius: i32,
+    /// How round its two corners are where the cut meets the page's edges.
+    pub ear: i32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OverlayRect {
     pub x: i32,

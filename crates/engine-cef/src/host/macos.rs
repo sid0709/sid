@@ -20,7 +20,7 @@ use cocoa::{
 use objc::{class, msg_send, sel, sel_impl};
 use raw_window_handle::{RawWindowHandle, WindowHandle};
 
-use super::{OverlayRect, Viewport};
+use super::{Notch, OverlayRect, Viewport};
 
 pub(crate) use application::{install_application_methods, load_framework};
 pub(crate) use inspector::InspectorHost;
@@ -50,6 +50,8 @@ pub(crate) struct PageHost {
     container: id,
     viewport: Viewport,
     overlay: Option<OverlayRect>,
+    /// The corner the page gives up, when it gives one.
+    notch: Option<Notch>,
     /// The page's window when it is of Chrome style: kept over the container, which stays
     /// hidden and measures where the page is.
     chrome: Option<chrome::ChromeWindow>,
@@ -92,6 +94,7 @@ impl PageHost {
                 container,
                 viewport,
                 overlay: None,
+                notch: None,
                 chrome: None,
             })
         }
@@ -303,7 +306,7 @@ impl PageHost {
         }
         if let Some(chrome) = &self.chrome {
             self.sync_chrome();
-            chrome.set_cutout(self.viewport, self.overlay);
+            chrome.set_cutout(self.viewport, self.overlay, self.notch);
         }
         true
     }
@@ -312,7 +315,17 @@ impl PageHost {
             self.overlay = rect;
             overlay::apply(self.container, self.viewport, self.overlay);
             if let Some(chrome) = &self.chrome {
-                chrome.set_cutout(self.viewport, self.overlay);
+                chrome.set_cutout(self.viewport, self.overlay, self.notch);
+            }
+        }
+    }
+
+    /// The page gives up its bottom right corner from `notch` (or no longer does).
+    pub(crate) fn set_notch(&mut self, notch: Option<Notch>) {
+        if self.notch != notch {
+            self.notch = notch;
+            if let Some(chrome) = &self.chrome {
+                chrome.set_cutout(self.viewport, self.overlay, self.notch);
             }
         }
     }

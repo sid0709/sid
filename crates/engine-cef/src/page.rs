@@ -321,6 +321,12 @@ impl Page {
         self.docked.set_overlay(overlay);
     }
 
+    /// The page gives up its bottom right corner from `notch`, or no longer does.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn set_notch(&mut self, notch: Option<crate::Notch>) {
+        self.platform.set_notch(notch);
+    }
+
     #[cfg(target_os = "linux")]
     pub(crate) fn render_state(&self) -> crate::offscreen::RenderState {
         self.platform.render_state()

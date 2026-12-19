@@ -285,6 +285,22 @@ impl Engine {
         }
     }
 
+    /// The pages of `notches` give up their bottom right corner from where each is told, and no
+    /// other page gives up any: the chip of a split view's pane stands in it (a Mac cuts the
+    /// page's window so). Said again each time the window is laid out; what has not changed costs
+    /// nothing.
+    #[cfg(target_os = "macos")]
+    pub fn set_notches(&mut self, notches: &[(TabId, crate::Notch)]) {
+        for (id, page) in &mut self.pages {
+            page.set_notch(
+                notches
+                    .iter()
+                    .find(|(tab, _)| tab == id)
+                    .map(|(_, notch)| *notch),
+            );
+        }
+    }
+
     pub fn has_active_page(&self) -> bool {
         self.active.is_some()
     }

@@ -28,6 +28,8 @@ impl Page {
         self.set_foreground(false);
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.platform.set_overlay(&host, None);
+        #[cfg(target_os = "macos")]
+        self.platform.set_notch(None);
         self.resize(viewport);
         Ok(())
     }
