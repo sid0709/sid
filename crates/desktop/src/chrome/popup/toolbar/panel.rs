@@ -7,6 +7,10 @@
 //! the key window, and the menu's handlers run in the browser window ([`super::listen`]). Each
 //! time the browser window draws it says what the panel shows and where ([`MenuPanels::sync`]);
 //! the panel measures the menu and takes its height.
+//!
+//! Where the screen leaves less room under the button than the menu is tall, the menu stands
+//! higher up, as Chrome's does, and scrolls only where it is taller than the whole screen
+//! ([`place`]).
 
 use std::{cell::Cell, rc::Rc};
 
@@ -16,52 +20,9 @@ use gpui::{
     point, prelude::*, px, rgb, size,
 };
 
-use super::{Placement, TIP};
+use super::Placement;
 use crate::{chrome::popup::Popup, window::BrowserWindow};
-
-/// The room beside and under the menu for the shadow the panel draws round it.
-const SIDE: f32 = 18.;
-const BELOW: f32 = 26.;
-/// The least height a menu is given under its button where the screen leaves less: it scrolls.
-const LEAST_ROOM: f32 = 160.;
-
-/// What a browser window asks its panel to show, and where.
-#[derive(Clone, Copy, PartialEq)]
-struct Request {
-    popup: Popup,
-    /// The menu's width, and where its tip starts from its left edge.
-    width: f32,
-    tip: f32,
-    /// The panel's top left corner on the screen, in AppKit's points from the bottom left of the
-    /// primary screen.
-    left: f64,
-    top: f64,
-    /// The most height the menu may take under its tip before it scrolls: down to the bottom of
-    /// the screen, above the Dock.
-    room: f32,
-}
-
-impl Request {
-    /// Where the panel goes for a menu whose tip and body are `height` high together.
-    fn spot(&self, height: f32) -> Spot {
-        Spot {
-            left: self.left,
-            top: self.top,
-            width: f64::from(self.width + 2. * SIDE),
-            height: f64::from(height + BELOW),
-        }
-    }
-}
-
-/// Where a panel is put on the screen, in AppKit's points.
-#[derive(Clone, Copy, PartialEq, Debug)]
-struct Spot {
-    left: f64,
-    /// The panel's top edge, which stays under the button whatever the menu's height.
-    top: f64,
-    width: f64,
-    height: f64,
-}
+use place::{ABOVE, Request, SIDE, Spot};
 
 /// A browser window's panel for its toolbar menus.
 #[derive(Default)]
@@ -122,19 +83,20 @@ impl MenuPanels {
     }
 }
 
-/// Where the panel goes for the menu at `placement` in `window`, and how much room the screen
-/// leaves under it; None if the window's place on the screen cannot be read.
+/// Where the card of the menu at `placement` in `window` stands under its button on the screen,
+/// and what the screen leaves free round it; None if the window's place on the screen cannot be
+/// read. The screen is the one the card's right edge is on, where the menu's button is: a window
+/// across two screens opens its menus on the screen of the button.
 fn request(popup: Popup, placement: Placement, window: &Window) -> Option<Request> {
-    let (left, top, bottom) = macos::to_screen(window, placement.left - SIDE, placement.top - TIP)?;
-    let room = ((top - bottom) as f32 - TIP - BELOW).max(LEAST_ROOM);
-    Some(Request {
+    let inside = placement.width - 1.;
+    let (right, top, screen) = macos::to_screen(window, placement.left + inside, placement.top)?;
+    Some(Request::new(
         popup,
-        width: placement.width,
-        tip: placement.tip,
-        left: left.round(),
-        top: top.round(),
-        room,
-    })
+        placement.width,
+        right - f64::from(inside),
+        top,
+        screen,
+    ))
 }
 
 fn open(browser: WeakEntity<BrowserWindow>, host: AnyWindowHandle, cx: &mut App) {
@@ -149,7 +111,7 @@ fn open(browser: WeakEntity<BrowserWindow>, host: AnyWindowHandle, cx: &mut App)
     let Some(request) = request else {
         return;
     };
-    let spot = request.spot(TIP + request.room);
+    let spot = request.spot(request.room());
     let options = WindowOptions {
         // Where it goes is set once its menu is measured (`MenuPanel::render`); it is shown then.
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -214,7 +176,7 @@ fn close(panel: WindowHandle<MenuPanel>, cx: &mut App) {
     let _ = panel.update(cx, |_, window, _| window.remove_window());
 }
 
-/// The panel's view: the browser window's menu, its tip, and the shadow round them.
+/// The panel's view: the browser window's menu, and the shadow round it.
 pub(crate) struct MenuPanel {
     browser: WeakEntity<BrowserWindow>,
     /// The browser window the panel belongs to, where the menu's handlers run.
@@ -257,7 +219,7 @@ impl Render for MenuPanel {
         div()
             .size_full()
             // As the browser window's root sets them for the menus it draws itself.
-            .font_family(".SystemUIFont")
+            .font_family(design_tokens::text::FAMILY)
             .text_size(px(13.))
             .line_height(px(17.))
             .text_color(rgb(palette.ink))
@@ -268,19 +230,15 @@ impl Render for MenuPanel {
             .child(
                 div()
                     .absolute()
-                    .top_0()
+                    .top(px(ABOVE))
                     .left(px(SIDE))
                     .w(px(request.width))
-                    .pt(px(TIP))
-                    .child(
-                        div()
-                            .id("toolbar-panel-scroll")
-                            .relative()
-                            .max_h(px(request.room))
-                            .overflow_y_scroll()
-                            .child(menu),
-                    )
-                    .child(super::tip(request.popup, request.tip, palette))
+                    .child(crate::chrome::popup::look::lifted(
+                        request.popup,
+                        palette,
+                        Some(request.room()),
+                        [menu],
+                    ))
                     .child(
                         canvas(
                             move |bounds, window, cx| {
@@ -301,172 +259,5 @@ impl Render for MenuPanel {
     }
 }
 
-mod macos {
-    #![allow(unexpected_cfgs)]
-
-    use cocoa::{
-        base::{id, nil},
-        foundation::{NSPoint, NSRect, NSSize},
-    };
-    use gpui::{AnyWindowHandle, App, Window};
-    use objc::{
-        class, msg_send,
-        runtime::{BOOL, NO, YES},
-        sel, sel_impl,
-    };
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-
-    use super::Spot;
-
-    /// `NSWindowCollectionBehaviorTransient`, `IgnoresCycle` and `FullScreenAuxiliary`: the panel
-    /// stays out of Mission Control and of ⌘` and may show over a window in full screen.
-    const COLLECTION: usize = (1 << 3) | (1 << 6) | (1 << 8);
-
-    fn view(window: &Window) -> Option<id> {
-        let RawWindowHandle::AppKit(handle) = HasWindowHandle::window_handle(window).ok()?.as_raw()
-        else {
-            return None;
-        };
-        Some(handle.ns_view.as_ptr().cast())
-    }
-
-    fn ns_window(window: &Window) -> Option<id> {
-        let view = view(window)?;
-        // SAFETY: GPUI's view, live on the main thread.
-        let ns_window: id = unsafe { msg_send![view, window] };
-        (!ns_window.is_null()).then_some(ns_window)
-    }
-
-    /// Where the point `x`, `y` of the window (from its top left, in points) is on the screen, in
-    /// AppKit's points, and the bottom of the room windows may use on the screen it is on.
-    pub(super) fn to_screen(window: &Window, x: f32, y: f32) -> Option<(f64, f64, f64)> {
-        let view = view(window)?;
-        // SAFETY: GPUI's view and its window, live on the main thread; the rectangles are values.
-        unsafe {
-            let ns_window: id = msg_send![view, window];
-            if ns_window.is_null() {
-                return None;
-            }
-            let bounds: NSRect = msg_send![view, bounds];
-            let flipped: BOOL = msg_send![view, isFlipped];
-            let y = if flipped == YES {
-                f64::from(y)
-            } else {
-                bounds.size.height - f64::from(y)
-            };
-            let in_view = NSRect::new(
-                NSPoint::new(bounds.origin.x + f64::from(x), bounds.origin.y + y),
-                NSSize::new(0., 0.),
-            );
-            let in_window: NSRect = msg_send![view, convertRect: in_view toView: nil];
-            let on_screen: NSRect = msg_send![ns_window, convertRectToScreen: in_window];
-            let point = on_screen.origin;
-            Some((point.x, point.y, bottom_of_screen(point, ns_window)))
-        }
-    }
-
-    /// The bottom of the visible part of the screen `point` is on, above the Dock; of the
-    /// window's screen if the point is on none.
-    unsafe fn bottom_of_screen(point: NSPoint, ns_window: id) -> f64 {
-        unsafe {
-            let screens: id = msg_send![class!(NSScreen), screens];
-            let count: usize = msg_send![screens, count];
-            let mut chosen: id = msg_send![ns_window, screen];
-            for index in 0..count {
-                let screen: id = msg_send![screens, objectAtIndex: index];
-                let frame: NSRect = msg_send![screen, frame];
-                if point.x >= frame.origin.x
-                    && point.x < frame.origin.x + frame.size.width
-                    && point.y > frame.origin.y
-                    && point.y <= frame.origin.y + frame.size.height
-                {
-                    chosen = screen;
-                    break;
-                }
-            }
-            if chosen.is_null() {
-                return point.y - 600.;
-            }
-            let visible: NSRect = msg_send![chosen, visibleFrame];
-            visible.origin.y
-        }
-    }
-
-    /// Makes the panel a menu's: it draws its own shadow, never becomes the key window (GPUI's view
-    /// never asks to), goes when Sid is not the active app, and shows no window buttons.
-    pub(super) fn configure(window: &Window) {
-        let Some(ns_window) = ns_window(window) else {
-            return;
-        };
-        // SAFETY: The new panel, on the main thread. None of these calls back into GPUI.
-        unsafe {
-            let _: () = msg_send![ns_window, setHasShadow: NO];
-            let _: () = msg_send![ns_window, setBecomesKeyOnlyIfNeeded: YES];
-            let _: () = msg_send![ns_window, setHidesOnDeactivate: YES];
-            let _: () = msg_send![ns_window, setCollectionBehavior: COLLECTION];
-            // NSWindowCloseButton, NSWindowMiniaturizeButton and NSWindowZoomButton.
-            for kind in 0..3_usize {
-                let button: id = msg_send![ns_window, standardWindowButton: kind];
-                if !button.is_null() {
-                    let _: () = msg_send![button, setHidden: YES];
-                }
-            }
-        }
-    }
-
-    /// Puts the panel at `spot`, and shows it if `show`. It is done after the frame: moving a
-    /// window tells GPUI, which is busy while it draws and would miss the news.
-    pub(super) fn place(panel: AnyWindowHandle, spot: Spot, show: bool, cx: &mut App) {
-        cx.spawn(async move |cx| {
-            let Ok(Some(ns_window)) = panel.update(cx, |_, window, _| ns_window(window)) else {
-                return;
-            };
-            let frame = NSRect::new(
-                NSPoint::new(spot.left, spot.top - spot.height),
-                NSSize::new(spot.width, spot.height),
-            );
-            // SAFETY: The panel's window, just seen alive, on the main thread, and outside the
-            // drawing of any window.
-            unsafe {
-                let _: () = msg_send![ns_window, setFrame: frame display: YES];
-                if show {
-                    let _: () = msg_send![ns_window, orderFront: nil];
-                }
-            }
-        })
-        .detach();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{BELOW, Request, SIDE, Spot};
-    use crate::chrome::popup::Popup;
-
-    #[test]
-    fn the_panel_keeps_its_top_under_the_button_and_takes_the_menus_height() {
-        let request = Request {
-            popup: Popup::More,
-            width: 300.,
-            tip: 270.,
-            left: 1000.,
-            top: 800.,
-            room: 600.,
-        };
-        let short = request.spot(200.);
-        let tall = request.spot(900.);
-        assert_eq!(short.top, tall.top);
-        assert_eq!(short.left, tall.left);
-        assert_eq!(short.width, f64::from(300. + 2. * SIDE));
-        assert_eq!(
-            short,
-            Spot {
-                left: 1000.,
-                top: 800.,
-                width: f64::from(300. + 2. * SIDE),
-                height: f64::from(200. + BELOW),
-            }
-        );
-        assert_eq!(tall.height, f64::from(900. + BELOW));
-    }
-}
+mod macos;
+mod place;

@@ -1,30 +1,33 @@
+mod actions;
+mod drag;
 mod horizontal;
 mod list;
 mod rail;
 mod transitions;
 
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{rc::Rc, time::Duration};
 
 use browser_core::{GroupColor, Tab, TabId, container_color};
+use design_tokens::{Fills, Tokens, rail as sizes, shadow};
 use gpui::{
-    AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton,
-    MouseDownEvent, Render, SharedString, Stateful, Window, WindowId, div, prelude::*, px, rgb,
-    rgba,
+    App, AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton,
+    MouseDownEvent, SharedString, Stateful, Window, div, prelude::*, px, rgb, rgba,
 };
 
 use crate::{
     icons::{icon, site_icon},
     lively::Palette,
-    toolbar::close_button,
     window::{
         BrowserWindow,
         tab_drag::{Axis, Edge, Look},
     },
 };
 
-use super::{popup::Popup, rings::turning, workspace_style};
+use super::{popup::Popup, rings::turning};
 
-pub(crate) use horizontal::{HorizontalTabScroll, horizontal, horizontal_height};
+use drag::TabPreview;
+pub(crate) use drag::{DraggedTab, DraggingTab};
+pub(crate) use horizontal::{HorizontalTabScroll, horizontal, horizontal_height, lights_row};
 pub(crate) use rail::{collapsed, flyout, vertical};
 pub(crate) use transitions::TabTransitions;
 use transitions::VisualTab;
@@ -34,38 +37,40 @@ use transitions::VisualTab;
 /// move as the sidebar widens.
 const ICON_INSET: f32 = 10.;
 
-/// How tall the tile of a pinned tab is, in the sidebar that has the pinned tabs as big tiles.
-const FAVORITE_ROW: f32 = 44.;
+/// What a right press on a space does, wherever the strip or the sidebar draws one: the spaces are
+/// listed, as the chips across the top list them. The press goes no further, or the sidebar's own
+/// right press would open the menu of the tab bar over the list.
+fn list_spaces(
+    cx: &Context<BrowserWindow>,
+) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    cx.listener(|view, event: &MouseDownEvent, window, cx| {
+        cx.stop_propagation();
+        view.show_context(Popup::Workspaces, event.position, window, cx);
+    })
+}
 
-/// The color a tab group or container is drawn in.
-pub(crate) fn group_tone(color: GroupColor) -> u32 {
+/// The hue of the tokens a tab group or container is drawn in.
+pub(crate) fn hue(color: GroupColor) -> design_tokens::Hue {
+    use design_tokens::Hue;
     match color {
-        GroupColor::Blue => 0x1a73e8,
-        GroupColor::Red => 0xd93025,
-        GroupColor::Yellow => 0xf9ab00,
-        GroupColor::Green => 0x1e8e3e,
-        GroupColor::Pink => 0xd01884,
-        GroupColor::Purple => 0x9334e6,
-        GroupColor::Cyan => 0x12b5cb,
-        GroupColor::Grey => 0x80868b,
+        GroupColor::Blue => Hue::Blue,
+        GroupColor::Red => Hue::Red,
+        GroupColor::Yellow => Hue::Yellow,
+        GroupColor::Green => Hue::Green,
+        GroupColor::Pink => Hue::Pink,
+        GroupColor::Purple => Hue::Purple,
+        GroupColor::Cyan => Hue::Cyan,
+        GroupColor::Grey => Hue::Grey,
     }
+}
+
+/// The color a tab group or container is drawn in: the hue's own, as a dot or a line.
+pub(crate) fn group_tone(color: GroupColor) -> u32 {
+    super::plain(hue(color).tone(false).icon)
 }
 
 fn container_tone(name: &str) -> u32 {
     group_tone(container_color(name))
-}
-
-fn workspace_badge(index: usize, size: f32) -> Div {
-    let (glyph, tone) = workspace_style(index);
-    div()
-        .size(px(size))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(size * 0.28))
-        .bg(rgb(tone))
-        .child(icon(glyph, size * 0.57, 0xffffff))
 }
 
 fn favorite(
@@ -75,51 +80,54 @@ fn favorite(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
+    let tokens = Tokens::of(palette.dark);
+    let selected = Some(tab.id) == active;
     tab_control(
         tab,
-        Some(tab.id) == active,
+        selected,
         false,
         browser.tab_look(tab.id, Axis::Across),
-        14.,
+        Skin::tile(sizes::FAVORITE_RADIUS.into(), palette),
         palette,
         cx,
     )
-    .h(px(FAVORITE_ROW))
+    .h(sizes::FAVORITE_HEIGHT)
     .flex_1()
     .min_w_0()
     .justify_center()
-    .rounded(px(14.))
-    .bg(rgb(palette.surface))
-    .shadow(palette.tab_lift())
+    .when(selected, |tile| tile.shadow(shadow(tokens.row_edge)))
     .child(tab_icon(tab, browser, 22., palette.ink, palette, false))
 }
 
+/// A tab as a row of the sidebar. A tab of a group is a row further in (`kid`).
 fn row(
     slot: &VisualTab,
     browser: &BrowserWindow,
     show_ring: bool,
+    kid: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let tab = &slot.tab;
     let selected = slot.selected;
     let group = tab_hover(tab.id);
+    let tokens = Tokens::of(palette.dark);
     let row = tab_control(
         tab,
         selected,
         slot.closing,
         browser.tab_look(tab.id, Axis::Down),
-        10.,
+        Skin::card(sizes::ROW_RADIUS.into(), palette),
         palette,
         cx,
     )
     .group(group.clone())
-    .h(px(34.))
+    .h(sizes::ROW_HEIGHT)
     .flex_none()
-    .when(selected, |row| row.shadow(palette.tab_lift()))
-    .pl(px(ICON_INSET))
-    .pr(px(4.))
-    .gap(px(8.))
+    .when(selected, |row| row.shadow(shadow(tokens.row_edge)))
+    .pl(sizes::ROW_INSET + if kid { sizes::KID_INDENT } else { px(0.) })
+    .pr(sizes::CLOSE_ROOM)
+    .gap(px(10.))
     .child(tab_icon(
         tab,
         browser,
@@ -133,10 +141,10 @@ fn row(
     })
     .child(tab_title(tab, selected, palette).flex_1().min_w_0())
     .when(!slot.closing, |row| {
-        row.child(tab_close(tab.id, selected, group, palette, cx))
+        row.child(row_close(tab.id, group, palette, cx))
     });
     div()
-        .h(px(34. * slot.extent))
+        .h(sizes::ROW_HEIGHT * slot.extent)
         .flex_none()
         .when(slot.extent < 1., |clip| {
             clip.overflow_hidden().opacity(slot.extent)
@@ -160,7 +168,10 @@ fn tab_icon(
     let favicon = browser.favicon(tab);
     let round_icon = loading && favicon.is_some();
     let glyph = match favicon {
-        Some(image) => gpui::img(image).size(px(size)).into_any_element(),
+        Some(image) => gpui::img(image)
+            .size(px(size))
+            .rounded(px((size * 0.25).round()))
+            .into_any_element(),
         None if loading => turning("spinner", size, accent, Duration::from_millis(900)),
         None => site_icon(&tab.address, size, color, palette.dark),
     };
@@ -234,8 +245,9 @@ fn tab_hover(id: TabId) -> SharedString {
 fn tab_title(tab: &Tab, selected: bool, palette: Palette) -> Div {
     div()
         .truncate()
-        .text_size(px(13.))
-        .text_color(rgb(if selected { palette.ink } else { palette.muted }))
+        .text_size(px(14.))
+        .line_height(px(20.))
+        .text_color(rgb(palette.ink))
         .font_weight(if selected {
             FontWeight::SEMIBOLD
         } else {
@@ -244,19 +256,29 @@ fn tab_title(tab: &Tab, selected: bool, palette: Palette) -> Div {
         .child(SharedString::from(tab.label().to_owned()))
 }
 
-fn tab_close(
+/// The × at the end of a row, which is there while the pointer is over the row.
+fn row_close(
     id: TabId,
-    selected: bool,
     group: SharedString,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    close_button(palette)
-        .when(!selected, |button| {
-            button
-                .opacity(0.)
-                .group_hover(group, |style| style.opacity(1.))
-        })
+    let fills = Fills::of(palette.dark);
+    div()
+        .id(("row-close", id.value()))
+        .absolute()
+        .right(px(6.))
+        .top(px(6.))
+        .size(sizes::CLOSE)
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(sizes::CLOSE_RADIUS)
+        .cursor_pointer()
+        .opacity(0.)
+        .group_hover(group, |style| style.opacity(1.))
+        .hover(move |style| style.bg(fills.ghost_cool))
+        .child(icon("tab-close", 13., palette.icon))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |view, _, window, cx| {
             cx.stop_propagation();
@@ -264,33 +286,90 @@ fn tab_close(
         }))
 }
 
+/// How a tab is drawn as a control: the radii of its corners (top left, top right, bottom right,
+/// bottom left), what fills it while it is in front, what fills it otherwise, and the wash under the
+/// pointer, if it has one.
+#[derive(Clone, Copy)]
+pub(super) struct Skin {
+    pub radii: [f32; 4],
+    pub front: u32,
+    pub rest: Option<gpui::Rgba>,
+    pub hover: Option<gpui::Rgba>,
+}
+
+impl Skin {
+    /// A row of the sidebar, on the window's frame: round on every side, the surface when it is in
+    /// front, a wash of white under the pointer.
+    pub(super) fn card(radius: f32, palette: Palette) -> Self {
+        Self {
+            radii: [radius; 4],
+            front: palette.surface,
+            rest: None,
+            hover: Some(design_tokens::Fills::of(palette.dark).tab_wash),
+        }
+    }
+
+    /// A favourite of the sidebar: a tile that is a little white at rest and whiter under the
+    /// pointer, the surface when it is in front.
+    pub(super) fn tile(radius: f32, palette: Palette) -> Self {
+        let fills = design_tokens::Fills::of(palette.dark);
+        Self {
+            radii: [radius; 4],
+            front: palette.surface,
+            rest: Some(fills.tile),
+            hover: Some(fills.tile_hover),
+        }
+    }
+
+    /// A tab of the strip across the top: it stands on the strip's bottom edge, round at the top,
+    /// and in front it is the surface its flares join it to. The wash under the pointer is drawn
+    /// inside it.
+    pub(super) fn strip(palette: Palette) -> Self {
+        let corner: f32 = design_tokens::strip::TAB_RADIUS.into();
+        Self {
+            radii: [corner, corner, 0., 0.],
+            front: palette.surf,
+            rest: None,
+            hover: None,
+        }
+    }
+}
+
 /// A tab as a control: what it shows when it is in front or picked, and what a press, a click and a
-/// drag on it do. Each caller adds what it holds. `radius` is how round its corners are.
+/// drag on it do. Each caller adds what it holds. `skin` is how it is drawn.
 fn tab_control(
     tab: &Tab,
     selected: bool,
     closing: bool,
     look: Look,
-    radius: f32,
+    skin: Skin,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let id = tab.id;
     let accent = crate::chrome::accent(palette);
+    let [top_left, top_right, bottom_right, bottom_left] = skin.radii.map(px);
     let control = div()
         .id(("browser-tab", id.value()))
         .relative()
         .flex()
         .items_center()
-        .rounded(px(radius))
-        .when(selected, |row| row.bg(rgb(palette.surface)))
+        .rounded_tl(top_left)
+        .rounded_tr(top_right)
+        .rounded_br(bottom_right)
+        .rounded_bl(bottom_left)
+        .when(selected, |row| row.bg(rgb(skin.front)))
+        .when_some(skin.rest.filter(|_| !selected), |row, fill| row.bg(fill))
         // Tabs picked together are tinted and outlined, the one in front among them.
         .when(look.picked, |row| {
-            row.child(picked_mark(selected, radius, accent))
+            row.child(picked_mark(selected, skin.radii, accent))
         })
         .when(look.carried, |row| row.opacity(0.4))
         .when(!closing, |row| row.child(look.rects.tab(id, look.axis)))
-        .children(look.edge.map(|edge| drop_line(edge, look.axis, accent)));
+        .children(
+            look.edge
+                .map(|edge| drop_line(edge, look.axis, palette.ink)),
+        );
     if closing {
         return control;
     }
@@ -298,8 +377,8 @@ fn tab_control(
     let view = cx.weak_entity();
     control
         .cursor_pointer()
-        .when(!selected, |row| {
-            row.hover(move |style| style.bg(rgb(palette.wash)))
+        .when_some(skin.hover.filter(|_| !selected), |row, wash| {
+            row.hover(move |style| style.bg(wash))
         })
         .on_hover(
             cx.listener(move |view, hovered, window, cx| view.hover_tab(id, *hovered, window, cx)),
@@ -352,121 +431,28 @@ fn tab_control(
 
 /// What marks a tab as one of the picked: a tint, which the tab in front has no use for, and an
 /// outline. It lies over the whole tab and takes no press.
-fn picked_mark(selected: bool, radius: f32, accent: u32) -> Div {
+fn picked_mark(selected: bool, radii: [f32; 4], accent: u32) -> Div {
+    let [top_left, top_right, bottom_right, bottom_left] = radii.map(px);
     div()
         .absolute()
         .inset_0()
-        .rounded(px(radius))
+        .rounded_tl(top_left)
+        .rounded_tr(top_right)
+        .rounded_br(bottom_right)
+        .rounded_bl(bottom_left)
         .border_1()
         .border_color(rgba(accent << 8 | 0xb0))
         .when(!selected, |mark| mark.bg(rgba(accent << 8 | 0x2a)))
 }
 
-/// The line that shows where dragged tabs would land, along the edge of the tab they land beside.
-fn drop_line(edge: Edge, axis: Axis, accent: u32) -> Div {
-    let line = div().absolute().rounded_full().bg(rgb(accent));
+/// The line that shows where dragged tabs would land, along the edge of the tab they land beside:
+/// two points of ink, as the canvas draws it.
+fn drop_line(edge: Edge, axis: Axis, ink: u32) -> Div {
+    let line = div().absolute().rounded_full().bg(rgb(ink));
     match (axis, edge) {
-        (Axis::Across, Edge::Before) => line.top(px(3.)).bottom(px(3.)).left(px(0.)).w(px(3.)),
-        (Axis::Across, Edge::After) => line.top(px(3.)).bottom(px(3.)).right(px(0.)).w(px(3.)),
-        (Axis::Down, Edge::Before) => line.left(px(6.)).right(px(6.)).top(px(0.)).h(px(3.)),
-        (Axis::Down, Edge::After) => line.left(px(6.)).right(px(6.)).bottom(px(0.)).h(px(3.)),
-    }
-}
-
-/// The tab a drag grabbed. The tabs it carries are the picked ones when this is one of them.
-pub(crate) struct DraggedTab(pub(crate) TabId);
-
-/// The tab a drag is carrying. The window reads it when the drag is released, to put the tabs where
-/// they were dropped, or to take them out of the strip.
-pub(crate) struct DraggingTab(pub(crate) TabId);
-
-impl gpui::Global for DraggingTab {}
-
-impl DraggingTab {
-    /// Takes the record of the drag that a release of the mouse ends, if it was a tab's.
-    ///
-    /// Every release of every button asks, and almost none of them end a tab drag, so having no
-    /// record is the usual answer. `remove_global` panics without one, and a panic in a mouse
-    /// handler ends the whole browser.
-    pub(crate) fn take(cx: &mut gpui::App) -> Option<TabId> {
-        cx.has_global::<Self>()
-            .then(|| cx.remove_global::<Self>().0)
-    }
-}
-
-/// What follows the pointer while tabs are dragged: the grabbed tab's name, as a stack with the
-/// number of tabs on it when there are several.
-struct TabPreview {
-    label: SharedString,
-    count: usize,
-    palette: Palette,
-    /// The window the drag began in. GPUI draws what follows the pointer in every window, each at
-    /// where the pointer last was in it; only this one hears it move.
-    home: WindowId,
-    /// Not drawn while the window it is in goes with the pointer (`tab_drag/carry.rs`).
-    hidden: Rc<Cell<bool>>,
-}
-
-impl Render for TabPreview {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        if window.window_handle().window_id() != self.home || self.hidden.get() {
-            return div().into_any_element();
-        }
-        let palette = self.palette;
-        let accent = crate::chrome::accent(palette);
-        let layer = |offset: f32| {
-            div()
-                .absolute()
-                .top(px(offset))
-                .left(px(offset))
-                .right(px(-offset))
-                .bottom(px(-offset))
-                .rounded(px(10.))
-                .border_1()
-                .border_color(rgb(palette.outline))
-                .bg(rgb(palette.wash))
-        };
-        div()
-            .relative()
-            .pb(px(if self.count > 1 { 8. } else { 0. }))
-            .pr(px(if self.count > 1 { 8. } else { 0. }))
-            .when(self.count > 2, |stack| stack.child(layer(8.)))
-            .when(self.count > 1, |stack| stack.child(layer(4.)))
-            .child(
-                div()
-                    .relative()
-                    .max_w(px(200.))
-                    .truncate()
-                    .rounded(px(10.))
-                    .p(px(8.))
-                    .border_1()
-                    .border_color(rgb(palette.outline))
-                    .bg(rgb(palette.surface))
-                    .shadow(palette.tab_lift())
-                    .text_color(rgb(palette.ink))
-                    .text_size(px(13.))
-                    .child(self.label.clone()),
-            )
-            .when(self.count > 1, |stack| {
-                stack.child(
-                    div()
-                        .absolute()
-                        .top(px(-8.))
-                        .right(px(0.))
-                        .min_w(px(20.))
-                        .h(px(20.))
-                        .px(px(6.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded_full()
-                        .bg(rgb(accent))
-                        .text_color(rgb(0xffffff))
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(SharedString::from(self.count.to_string())),
-                )
-            })
-            .into_any_element()
+        (Axis::Across, Edge::Before) => line.top(px(6.)).bottom(px(6.)).left(px(-2.)).w(px(2.)),
+        (Axis::Across, Edge::After) => line.top(px(6.)).bottom(px(6.)).right(px(-2.)).w(px(2.)),
+        (Axis::Down, Edge::Before) => line.left(px(6.)).right(px(6.)).top(px(-1.)).h(px(2.)),
+        (Axis::Down, Edge::After) => line.left(px(6.)).right(px(6.)).bottom(px(-1.)).h(px(2.)),
     }
 }

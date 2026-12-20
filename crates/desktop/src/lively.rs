@@ -1,22 +1,41 @@
-use gpui::{BoxShadow, Div, FontWeight, Styled, div, point, px, rgb, rgba};
+use gpui::{BoxShadow, FontWeight, point, px, rgba};
 
+/// The colors of the browser's chrome in one theme, as plain `0xRRGGBB` numbers. They are the
+/// values of `design_tokens` (Astryx: cream and ink), blended where the tokens are translucent,
+/// on the plane each is drawn on.
 #[derive(Clone, Copy)]
 pub(crate) struct Palette {
+    /// A card, a menu, a field: what is raised over the chrome.
     pub surface: u32,
     pub plate: u32,
+    /// The window's frame: the color of the strip of tabs and of the sidebar, which a space (or
+    /// a tint, or a private window) gives it.
     pub canvas: u32,
+    /// The plane under the toolbar, the bars and the page: the frame mixed toward white.
+    pub surf: u32,
+    /// What the pointer is over, and a chip.
     pub wash: u32,
+    /// A hairline between parts.
     pub line: u32,
+    /// The edge of a control.
     pub outline: u32,
     pub ink: u32,
+    /// The ink of what is secondary, and of icons.
     pub muted: u32,
+    /// The ink of what cannot be pressed, and of a placeholder.
     pub subtle: u32,
+    /// The ink of the icons of buttons, and of what is pressed but not yet.
+    pub icon: u32,
+    /// The ink of an icon that cannot be pressed now.
+    pub disabled: u32,
+    /// What waits: text and marks that say so.
     pub amber: u32,
     pub dark: bool,
     pub accent: Option<u32>,
 }
 
-pub(crate) const ACCENT: u32 = 0x3d6cf5;
+/// The link color of the canvas, which is Sid's accent unless the profile chose another.
+pub(crate) const ACCENT: u32 = 0x0064e0;
 /// The system font's Medium. On macOS it sits a little over 500, and GPUI's matching answers a
 /// plain 500 with Regular.
 pub(crate) const MEDIUM: FontWeight = if cfg!(target_os = "macos") {
@@ -27,28 +46,34 @@ pub(crate) const MEDIUM: FontWeight = if cfg!(target_os = "macos") {
 pub(crate) const LIGHT: Palette = Palette {
     surface: 0xffffff,
     plate: 0xffffff,
-    canvas: 0xf7f7f7,
-    wash: 0xf2f2f2,
-    line: 0xebebeb,
-    outline: 0xdddddd,
-    ink: 0x222222,
-    muted: 0x6a6a6a,
-    subtle: 0x8a8a8a,
-    amber: 0x9a5b00,
+    canvas: 0xeceae5,
+    surf: 0xf8f7f5,
+    wash: 0xf1f1f0,
+    line: 0xebeff2,
+    outline: 0xdce3e8,
+    ink: 0x15110c,
+    muted: 0x445564,
+    subtle: 0x6a7785,
+    icon: 0x4e606f,
+    disabled: 0xa4b0bc,
+    amber: 0x753f07,
     dark: false,
     accent: None,
 };
 pub(crate) const DARK: Palette = Palette {
-    surface: 0x2a2a2f,
-    plate: 0x303035,
-    canvas: 0x161618,
-    wash: 0x3a3a40,
-    line: 0x3a3a40,
-    outline: 0x46464d,
-    ink: 0xf4f4f5,
-    muted: 0xa1a1aa,
-    subtle: 0xa1a1aa,
-    amber: 0xf2b866,
+    surface: 0x272420,
+    plate: 0x2d2a25,
+    canvas: 0x1c1b19,
+    surf: 0x2d2c2a,
+    wash: 0x393631,
+    line: 0x383634,
+    outline: 0x454442,
+    ink: 0xf2ede6,
+    muted: 0xb6bfc8,
+    subtle: 0x8e99a5,
+    icon: 0xa6b1bc,
+    disabled: 0x6a7480,
+    amber: 0xf3ca7c,
     dark: true,
     accent: None,
 };
@@ -69,34 +94,22 @@ fn tinted(color: u32, strength: f32) -> gpui::Rgba {
 impl Palette {
     /// The quieter ink: what cannot be pressed, and a placeholder.
     pub fn tertiary(self) -> u32 {
-        if self.dark { 0x909098 } else { 0x6a6a6a }
+        self.subtle
     }
 
     /// Sid's blue as text and marks, which is lighter on dark planes.
     pub fn accent_ink(self) -> u32 {
-        if self.dark { 0x8faaff } else { ACCENT }
+        if self.dark { 0x7fb2ff } else { ACCENT }
     }
 
     /// What is safe, such as asking first.
     pub fn mint(self) -> u32 {
-        if self.dark { 0x86d1a4 } else { 0x1f7a4c }
+        if self.dark { 0x63d182 } else { 0x0d8626 }
     }
 
     /// The line round a control, which in dark has to show on a raised plane.
     pub fn control_line(self) -> u32 {
-        if self.dark { 0x46464d } else { 0xdddddd }
-    }
-
-    pub fn hover(self) -> u32 {
-        if self.dark { 0x26262b } else { 0xebebeb }
-    }
-
-    pub fn pressed(self) -> u32 {
-        if self.dark { 0x303035 } else { 0xdddddd }
-    }
-
-    pub fn hairline(self) -> u32 {
-        if self.dark { 0x2e2e33 } else { 0xebebeb }
+        self.outline
     }
 
     /// Sid's blue as a wash over a plane.
@@ -109,18 +122,6 @@ impl Palette {
 
     pub fn faded(self, color: u32, strength: f32) -> gpui::Rgba {
         tinted(color, strength)
-    }
-
-    /// The composer's lift while the pointer or the keys are on it.
-    pub fn raised_lift(self) -> Vec<BoxShadow> {
-        vec![
-            shadow(2., 4., if self.dark { 128 } else { 20 }),
-            shadow(
-                8.,
-                if self.dark { 24. } else { 22. },
-                if self.dark { 115 } else { 26 },
-            ),
-        ]
     }
 
     /// A filled button's own shadow, in its color.
@@ -144,25 +145,10 @@ impl Palette {
         ]
     }
 
-    pub fn address_lift(self) -> Vec<BoxShadow> {
-        vec![
-            shadow(1., 2., if self.dark { 128 } else { 20 }),
-            shadow(4., 12., if self.dark { 89 } else { 13 }),
-        ]
-    }
-
     pub fn tab_lift(self) -> Vec<BoxShadow> {
         vec![
             shadow(1., 2., if self.dark { 128 } else { 15 }),
             shadow(2., 8., if self.dark { 89 } else { 18 }),
         ]
-    }
-
-    pub fn card(self) -> Div {
-        div()
-            .bg(rgb(self.surface))
-            .border_1()
-            .border_color(rgb(self.line))
-            .rounded(px(14.))
     }
 }

@@ -16,9 +16,10 @@ fn tell(mission: u64, intent: Intent) -> Vec<LiveRequest> {
 fn the_first_state_is_sid_and_the_composer_and_words_begin_a_mission() {
     let mut app = TestAppContext::single();
     let mut stage = Stage::open(&mut app);
-    // No conversation and no Missions yet: the board, the composer and a few ways to begin.
+    // No conversation and no mission yet: the desk with a few ways to begin, the composer, and the row of missions
+    // with only the card that begins one.
     assert!(stage.shows("fa-send") && stage.shows("fa-starter-0"));
-    assert!(!stage.shows("fa-new-mission") && !stage.shows("fa-new-mission-panel"));
+    assert!(stage.shows("fa-new-mission") && !stage.shows("fa-mission-head-1"));
     stage.send(FLIGHT);
     assert_eq!(
         stage.asked(),
@@ -54,8 +55,8 @@ fn a_mission_at_work_has_its_card_and_the_person_takes_its_tab_and_gives_it_back
     let mut app = TestAppContext::single();
     let mut stage = Stage::open(&mut app);
     let key = stage.begin(FLIGHT);
-    // The conversation and Missions are there now, and the card offers what a run at work allows.
-    assert!(stage.shows("fa-new-mission") && stage.shows("fa-new-mission-panel"));
+    // The mission has its card in the row and the header offers what a run at work allows.
+    assert!(stage.shows("fa-mission-head-1") && stage.shows("fa-new-mission"));
     assert!(stage.shows("fa-take-1") && stage.shows("fa-stop-1") && stage.shows("fa-tab-1"));
     assert!(!stage.shows("fa-give-1") && !stage.shows("fa-dismiss-1"));
     stage.click("fa-tab-1");
@@ -84,6 +85,84 @@ fn a_mission_at_work_has_its_card_and_the_person_takes_its_tab_and_gives_it_back
 }
 
 #[test]
+fn while_the_mission_works_the_composer_holds_its_stop_and_the_arrow_comes_with_words() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    let key = stage.begin(FLIGHT);
+    // An empty field while the run works: its Stop stands where the arrow was.
+    assert!(stage.shows("fa-stop") && !stage.shows("fa-send"));
+    // Words to tell the run bring the arrow back beside it.
+    stage.write("Only direct flights");
+    assert!(stage.shows("fa-stop") && stage.shows("fa-send"));
+    stage.write("");
+    stage.click("fa-stop");
+    assert_eq!(stage.asked.borrow().as_slice(), tell(key, Intent::Stop));
+    assert!(stage.carry_out().stop);
+    let stopped = Change::Stopped {
+        message: "Stopped.".into(),
+    };
+    stage.run_says(key, stopped);
+    // A run that ended has no Stop: the arrow goes on with the mission.
+    assert!(!stage.shows("fa-stop") && stage.shows("fa-send"));
+}
+
+#[test]
+fn the_composer_takes_several_lines_and_return_still_sends() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    stage
+        .home
+        .clone()
+        .update_in(stage.cx, |home, window, cx| home.focus_prompt(window, cx));
+    stage.cx.simulate_input("Find a morning flight");
+    stage.cx.run_until_parked();
+    let first = stage.at("fa-composer").expect("the composer").size.height;
+    // Shift-Return breaks the line, and the field grows with the lines.
+    stage.cx.simulate_keystrokes("shift-enter");
+    stage.cx.simulate_input("to Jeju");
+    stage.cx.simulate_keystrokes("shift-enter");
+    stage.cx.simulate_input("and back on Sunday");
+    stage.cx.run_until_parked();
+    let typed = stage
+        .home
+        .read_with(stage.cx, |home, cx| home.prompt.read(cx).text().to_owned());
+    assert_eq!(typed, "Find a morning flight\nto Jeju\nand back on Sunday");
+    let three = stage.at("fa-composer").expect("the composer").size.height;
+    assert!(three > first, "{three:?} is not taller than {first:?}");
+    // Up goes a line up, and Down back to the end, where typing goes on.
+    stage.cx.simulate_keystrokes("up");
+    stage.cx.simulate_keystrokes("down");
+    stage.cx.simulate_input("!");
+    // Return sends the lines as they are.
+    stage.cx.simulate_keystrokes("enter");
+    assert_eq!(
+        stage.asked(),
+        [LiveRequest::Start {
+            goal: "Find a morning flight\nto Jeju\nand back on Sunday!".into()
+        }]
+    );
+}
+
+#[test]
+fn how_much_the_person_takes_part_is_chosen_under_the_composer_and_waits_while_a_mission_works() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    // The pill opens its menu; a choice goes to the window as the app's setting, and the menu closes.
+    stage.click("fa-participation");
+    assert!(stage.shows("fa-participation-steps") && stage.shows("fa-participation-auto"));
+    stage.click("fa-participation-steps");
+    assert_eq!(
+        stage.asked(),
+        [LiveRequest::Participation(crate::Participation::Steps)]
+    );
+    assert!(!stage.shows("fa-participation-menu"));
+    // While the mission shown works, the pill waits: a mission keeps the way it began.
+    stage.begin(FLIGHT);
+    stage.click("fa-participation");
+    assert!(!stage.shows("fa-participation-menu"));
+}
+
+#[test]
 fn the_composer_speaks_to_the_mission_shown_and_new_mission_begins_another() {
     let mut app = TestAppContext::single();
     let mut stage = Stage::open(&mut app);
@@ -99,9 +178,9 @@ fn the_composer_speaks_to_the_mission_shown_and_new_mission_begins_another() {
         text: "Only direct flights".into(),
     };
     assert_eq!(told, [message]);
-    // New mission: the conversation is put away and the words begin another, beside the first.
+    // New mission: the conversation is put away, the desk is back, and the words begin another, beside the first.
     stage.click("fa-new-mission");
-    assert!(!stage.shows("fa-new-mission") && stage.shows("fa-take-1"));
+    assert!(stage.shows("fa-starter-0") && !stage.shows("fa-take-1"));
     stage.send("Summarize my unread mail");
     let start = LiveRequest::Start {
         goal: "Summarize my unread mail".into(),
@@ -172,7 +251,7 @@ fn a_mission_that_ended_shows_its_result_its_sources_and_goes_on_or_leaves() {
     assert_eq!(stage.asked(), [LiveRequest::Dismiss { mission: key }]);
     stage.missions.clear();
     stage.hand_in();
-    assert!(!stage.shows("fa-new-mission") && stage.shows("fa-starter-0"));
+    assert!(!stage.shows("fa-mission-head-1") && stage.shows("fa-starter-0"));
 }
 
 #[test]

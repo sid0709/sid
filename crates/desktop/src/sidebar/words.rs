@@ -190,13 +190,15 @@ impl Words {
     /// as they are meant, each block of its words one that can be selected. A link in it opens
     /// with `open`.
     pub(crate) fn answer(&self, text: &str, palette: Palette, open: markdown::Open) -> Div {
+        // The canvas sets an answer in 14 px over 22, in the colours of its tokens.
+        let tokens = design_tokens::Tokens::of(palette.dark);
         let look = markdown::Look {
-            muted: rgb(palette.muted).into(),
+            muted: tokens.ink_secondary.into(),
             link: rgb(palette.accent.unwrap_or(ACCENT)).into(),
-            code: rgb(palette.wash).into(),
-            rule: rgb(palette.line).into(),
-            size: 13.5,
-            line: 20.,
+            code: tokens.fill_chip.into(),
+            rule: tokens.hairline.into(),
+            size: 14.,
+            line: 22.,
         };
         let mut words = |piece| self.styled(piece, Some(&open)).into_any_element();
         markdown::draw(&markdown::parse(text), &look, &mut words)

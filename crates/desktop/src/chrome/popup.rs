@@ -1,38 +1,41 @@
-mod bookmark_editor;
+pub(crate) mod command_bar;
 mod context;
 pub(crate) mod folder_dialog;
+mod form;
 mod lasso;
+pub(crate) mod look;
 mod menus;
+pub(crate) mod native;
 mod openers;
 mod site;
 mod task_manager;
-use bookmark_editor::bookmark_editor;
-pub(crate) mod native;
 pub(crate) mod toolbar;
 
+pub(crate) use look::corner;
+pub(super) use look::{body, detail, icon_row, menu_body, row, scroll, separator};
 pub(crate) use openers::Openers;
 pub(crate) use site::SitePage;
 
 use std::time::Duration;
 
 use browser_core::TabId;
-use gpui::{
-    Animation, AnimationExt as _, Context, Div, ElementId, FontWeight, SharedString, Stateful, div,
-    prelude::*, px, rgb,
-};
+use design_tokens::{Tokens, motion, popup as measure};
+use gpui::{Animation, AnimationExt as _, Context, div, prelude::*, px};
 
-use crate::{icons::icon, lively::Palette, toolbar::round_button, window::BrowserWindow};
+use crate::{lively::Palette, window::BrowserWindow};
 
+use self::form::Form;
 use super::bookmarks;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Popup {
     More,
     ReadingList,
     /// The tabs with media, to play, pause or go to.
     Media,
-    TranslateLanguages,
-    SplitPicker(TabId),
+    /// The menu of a split view, from its button in the toolbar: its two sides trade places, or
+    /// the two tabs part.
+    SplitView(TabId),
     Page,
     Share,
     Address,
@@ -40,9 +43,8 @@ pub(crate) enum Popup {
     TabBar,
     BookmarkBar,
     TabSearch,
-    /// The groups of tabs: those open here, and those saved to open again.
-    TabGroups,
-    SearchSuggestions,
+    /// The command bar, which the address opens: its field, and what it can go to.
+    CommandBar,
     LassoActions,
     AddBookmark,
     EditBookmark(usize, Option<usize>),
@@ -71,8 +73,8 @@ pub(crate) enum Popup {
     AddFolder(Option<usize>),
     AddFavorite,
     AddWorkspace,
-    /// Renames the workspace at this place in the list.
-    RenameWorkspace(usize),
+    /// The choice of an icon for the workspace at this place in the list.
+    WorkspaceIcon(usize),
     GroupTab(TabId),
     /// Renames the group the tab is in.
     RenameGroup(TabId),
@@ -104,8 +106,16 @@ impl Popup {
                 | Self::Downloads
                 | Self::ReadingList
                 | Self::Media
-                | Self::TranslateLanguages
-                | Self::SplitPicker(_)
+        )
+    }
+
+    /// The context menus of the tabs and of the strip they stand in, which the window draws
+    /// itself on every system, 240 wide as the canvas draws them, rather than asking the system
+    /// for a menu. So is the menu of a split view, which hangs from its button.
+    pub(crate) fn drawn_by_window(self) -> bool {
+        matches!(
+            self,
+            Self::Tab(_) | Self::GroupMenu(_) | Self::TabBar | Self::SplitView(_)
         )
     }
 
@@ -118,18 +128,10 @@ impl Popup {
                 | Self::History
                 | Self::AddFavorite
                 | Self::AddWorkspace
-                | Self::RenameWorkspace(_)
+                | Self::WorkspaceIcon(_)
                 | Self::GroupTab(_)
                 | Self::RenameGroup(_)
-                | Self::TabSearch
-                | Self::TabGroups
         )
-    }
-
-    /// The in-sidebar panels that open from the controls at the top of the sidebar, and so hang
-    /// from them; the others open from the footer and sit above it.
-    pub(crate) fn hangs_from_top(self) -> bool {
-        matches!(self, Self::TabSearch | Self::TabGroups)
     }
 
     /// The panels of the sidebar that close when the window is pressed anywhere outside them,
@@ -137,8 +139,18 @@ impl Popup {
     pub(crate) fn closes_on_outside_press(self) -> bool {
         matches!(
             self,
-            Self::Workspaces | Self::AddWorkspace | Self::RenameWorkspace(_)
+            Self::Workspaces
+                | Self::AddWorkspace
+                | Self::WorkspaceIcon(_)
+                | Self::TabSearch
+                | Self::CommandBar
         )
+    }
+
+    /// The panels that carry their own way of being closed in their head, or none at all, as the
+    /// canvas's popovers do: a press outside them closes them.
+    pub(crate) fn has_own_head(self) -> bool {
+        matches!(self, Self::TabSearch | Self::Extensions | Self::CommandBar)
     }
 
     pub(crate) fn at_pointer(self) -> bool {
@@ -151,6 +163,7 @@ impl Popup {
                 | Self::StartPage
                 | Self::Tab(_)
                 | Self::GroupMenu(_)
+                | Self::SplitView(_)
                 | Self::TabBar
                 | Self::BookmarkBar
                 | Self::BookmarkItem(..)
@@ -170,103 +183,113 @@ pub(crate) fn panel(
     let content = context_window
         .filter(|_| popup.at_pointer())
         .and_then(|window| native::render(browser, popup, palette, window, cx))
-        .unwrap_or_else(|| match popup {
-            Popup::More => toolbar::browser_menu(browser, palette, cx),
-            Popup::ReadingList => toolbar::reading_list(browser, palette, cx),
-            Popup::Media => toolbar::media(browser, palette, cx),
-            Popup::TranslateLanguages => toolbar::language_picker(palette, cx),
-            Popup::SplitPicker(id) => toolbar::split_picker(browser, id, palette, cx),
-            Popup::Page
-            | Popup::Share
-            | Popup::Address
-            | Popup::StartPage
-            | Popup::TabBar
-            | Popup::BookmarkBar
-            | Popup::Tab(_)
-            | Popup::GroupMenu(_)
-            | Popup::BookmarkItem(..)
-            | Popup::NavigationHistory(_)
-            | Popup::ExtensionMenu(_)
-            | Popup::SidOptions
-            | Popup::SidAutonomy
-            | Popup::SidModel => div(),
-            Popup::TabSearch => context::tab_search(browser, palette, cx),
-            Popup::TabGroups => menus::tab_groups(browser, palette, cx),
-            Popup::SearchSuggestions => toolbar::suggestions(browser, palette, cx),
-            Popup::LassoActions => lasso::panel(browser, palette, cx),
-            Popup::NewBookmark(_) => bookmark_editor(browser, "New Bookmark", palette, cx),
-            Popup::EditBookmark(..) => bookmark_editor(browser, "Edit Bookmark", palette, cx),
-            Popup::BookmarkTabs => {
-                input(browser, "Bookmark All Tabs", "Create Folder", palette, cx)
+        .unwrap_or_else(|| {
+            // The form that asks one line, `label` over the field.
+            let ask =
+                |form: Form, label| form::input(browser, form, label, context_window, palette, cx);
+            match popup {
+                Popup::More => toolbar::browser_menu(browser, palette, cx),
+                Popup::ReadingList => toolbar::reading_list(browser, palette, cx),
+                Popup::Media => toolbar::media(browser, palette, cx),
+                Popup::Page
+                | Popup::Share
+                | Popup::Address
+                | Popup::StartPage
+                | Popup::TabBar
+                | Popup::BookmarkBar
+                | Popup::Tab(_)
+                | Popup::GroupMenu(_)
+                | Popup::SplitView(_)
+                | Popup::BookmarkItem(..)
+                | Popup::NavigationHistory(_)
+                | Popup::ExtensionMenu(_)
+                | Popup::SidOptions
+                | Popup::SidAutonomy
+                | Popup::SidModel
+                // Drawn as a dialog of its own (`palette`).
+                | Popup::CommandBar => div(),
+                Popup::TabSearch => {
+                    // As tall as the window leaves it under the button, and at most the canvas's 620.
+                    let height = context_window.map_or(measure::TABS_MAX_HEIGHT, |window| {
+                        window.viewport_size().height.to_f64() as f32
+                    });
+                    let top = browser
+                        .popup_anchor
+                        .map_or(44., |point| point.y.to_f64() as f32);
+                    let room = (height - top - 8.).clamp(240., measure::TABS_MAX_HEIGHT);
+                    context::tab_search(browser, room, palette, cx)
+                }
+                Popup::LassoActions => lasso::panel(browser, palette, cx),
+                Popup::NewBookmark(_) => {
+                    form::bookmark(browser, "New Bookmark", context_window, palette, cx)
+                }
+                Popup::EditBookmark(..) => {
+                    form::bookmark(browser, "Edit Bookmark", context_window, palette, cx)
+                }
+                Popup::BookmarkTabs => ask(Form::new("Bookmark All Tabs", "Create"), "Folder name"),
+                Popup::NameWindow => form::window_name(browser, context_window, palette, cx),
+                Popup::TaskManager => task_manager::panel(palette, cx),
+                Popup::AddBookmark => ask(Form::new("New Bookmark", "Add"), "Address"),
+                Popup::Site => site::panel(browser, palette, cx),
+                Popup::Shields => toolbar::shields(browser, palette, cx),
+                Popup::Proxy => toolbar::proxy(browser, palette, cx),
+                Popup::Extensions => toolbar::extensions(browser, palette, cx),
+                Popup::Downloads => toolbar::downloads(browser, palette, cx),
+                Popup::Profile => toolbar::profile(browser, palette, cx),
+                Popup::Workspaces => menus::workspaces(browser, palette, cx),
+                Popup::WorkspaceIcon(index) => menus::workspace_icons(browser, index, palette, cx),
+                Popup::Bookmarks => bookmarks::manager(browser, palette, cx),
+                Popup::History => bookmarks::history(browser, palette, cx),
+                Popup::Folder(index) => bookmarks::folder(browser, index, palette, cx),
+                Popup::MoveBookmark(index, child) => {
+                    bookmarks::destinations(browser, index, child, palette, cx)
+                }
+                Popup::RenameBookmark(..) => ask(Form::new("Rename Bookmark", "Save"), "Name"),
+                // Drawn as a dialog of its own (`folder_dialog`); this is what a panel would show.
+                Popup::AddFolder(_) => {
+                    ask(Form::new("New Bookmark Folder", "Create"), "Folder name")
+                }
+                Popup::AddWorkspace => ask(Form::new("New Workspace", "Create"), "Name"),
+                Popup::GroupTab(_) => ask(Form::new("Tab Group", "Create"), "Name"),
+                Popup::RenameGroup(_) => ask(Form::new("Tab Group", "Save"), "Name"),
+                Popup::AddFavorite => ask(Form::new("Pin a Favorite", "Pin"), "Address"),
+                Popup::AddShortcut => ask(Form::new("Add a Shortcut", "Add"), "Address"),
             }
-            Popup::NameWindow => input(browser, "Name Window", "Save", palette, cx),
-            Popup::TaskManager => task_manager::panel(palette, cx),
-            Popup::AddBookmark => input(browser, "New Bookmark", "Add Address", palette, cx),
-            Popup::Site => site::panel(browser, palette, cx),
-            Popup::Shields => toolbar::shields(browser, palette, cx),
-            Popup::Proxy => toolbar::proxy(browser, palette, cx),
-            Popup::Extensions => toolbar::extensions(browser, palette, cx),
-            Popup::Downloads => toolbar::downloads(browser, palette, cx),
-            Popup::Profile => toolbar::profile(browser, palette, cx),
-            Popup::Workspaces => menus::workspaces(browser, palette, cx),
-            Popup::Bookmarks => bookmarks::manager(browser, palette, cx),
-            Popup::History => bookmarks::history(browser, palette, cx),
-            Popup::Folder(index) => bookmarks::folder(browser, index, palette, cx),
-            Popup::MoveBookmark(index, child) => {
-                bookmarks::destinations(browser, index, child, palette, cx)
-            }
-            Popup::RenameBookmark(..) => input(browser, "Rename Bookmark", "Save", palette, cx),
-            // Drawn as a dialog of its own (`folder_dialog`); this is what a panel would show.
-            Popup::AddFolder(_) => {
-                input(browser, "New Bookmark Folder", "Create Folder", palette, cx)
-            }
-            Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
-            Popup::RenameWorkspace(_) => {
-                input(browser, "Rename Workspace", "Rename Workspace", palette, cx)
-            }
-            Popup::GroupTab(_) => input(browser, "Tab Group", "Group Tab", palette, cx),
-            Popup::RenameGroup(_) => input(browser, "Tab Group", "Rename Group", palette, cx),
-            Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),
-            Popup::AddShortcut => input(browser, "Add a Shortcut", "Add Address", palette, cx),
         });
+    let tokens = Tokens::of(palette.dark);
+    let enter = if crate::chrome::motion::reduced() {
+        1
+    } else {
+        measure::ENTER_MS
+    };
     div()
         .id("browser-popup")
         .relative()
         .occlude()
-        .rounded(px(if popup.toolbar_menu() {
-            toolbar::CORNER_RADIUS as f32
-        } else if popup.at_pointer() {
-            12.
-        } else {
-            20.
-        }))
-        .border_1()
-        .border_color(rgb(palette.outline))
-        .bg(rgb(if matches!(popup, Popup::Shields | Popup::Proxy) {
-            // The raised plane Lively puts its popovers on.
-            crate::controls::Tones::of(palette).raised
-        } else if popup.toolbar_menu() {
-            toolbar::surface(palette)
-        } else {
-            palette.surface
-        }))
-        .shadow(palette.panel_lift())
+        .rounded(px(look::corner(popup)))
+        .bg(tokens.card)
+        // The card has no border, as the canvas's, and no shadow: whoever puts it on the window
+        // gives it the lift (`look::lifted`), which a box that scrolls it would cut off.
         .child(content)
-        .when(!popup.at_pointer() && !popup.toolbar_menu(), |panel| {
-            panel.child(
-                div().absolute().top(px(8.)).right(px(8.)).child(
-                    round_button("close-popup", 26., palette, true)
-                        .child(icon("close", 12., palette.muted))
-                        .on_click(cx.listener(|view, _, window, cx| view.close_popup(window, cx))),
-                ),
-            )
-        })
+        .when(
+            !popup.at_pointer() && !popup.toolbar_menu() && !popup.has_own_head(),
+            |panel| {
+                panel.child(
+                    div().absolute().top(px(8.)).right(px(8.)).child(
+                        look::close_button(palette).on_click(
+                            cx.listener(|view, _, window, cx| view.close_popup(window, cx)),
+                        ),
+                    ),
+                )
+            },
+        )
         .on_mouse_down_out(
             cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
                 // A press on the button that opened a panel is that button's click, which closes it.
-                let outside = popup.at_pointer()
-                    || (popup.closes_on_outside_press()
-                        && !view.popup_openers.on(popup, event.position));
+                // A menu that hangs from a button of the toolbar (a split view's) marks it, and the
+                // menus opened where the pointer was have no button to mark.
+                let outside = (popup.at_pointer() || popup.closes_on_outside_press())
+                    && !view.popup_openers.on(popup, event.position);
                 if outside && event.button == gpui::MouseButton::Left && view.popup == Some(popup) {
                     view.close_popup(window, cx);
                 }
@@ -274,121 +297,7 @@ pub(crate) fn panel(
         )
         .with_animation(
             "browser-popup-enter",
-            Animation::new(Duration::from_millis(140)).with_easing(|t| 1. - (1. - t).powi(3)),
+            Animation::new(Duration::from_millis(enter)).with_easing(motion::ease),
             |panel, t| panel.opacity(t),
-        )
-}
-
-pub(super) fn menu_body(palette: Palette) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .p(px(5.))
-        .text_color(rgb(palette.ink))
-}
-
-pub(super) fn separator(palette: Palette) -> Div {
-    div()
-        .h(px(1.))
-        .mx(px(8.))
-        .my(px(4.))
-        .bg(rgb(palette.outline))
-}
-
-pub(super) fn body(title: impl Into<SharedString>, palette: Palette) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .p(px(6.))
-        .text_color(rgb(palette.ink))
-        .child(
-            div()
-                .h(px(30.))
-                .flex()
-                .items_center()
-                .pl(px(10.))
-                .pr(px(28.))
-                .text_size(px(13.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(div().min_w_0().truncate().child(title.into())),
-        )
-}
-
-pub(super) fn detail(text: impl Into<SharedString>, palette: Palette) -> Div {
-    div()
-        .px(px(10.))
-        .py(px(5.))
-        .text_size(px(12.))
-        .text_color(rgb(palette.muted))
-        .child(text.into())
-}
-
-pub(super) fn scroll(id: &'static str) -> Stateful<Div> {
-    div()
-        .id(id)
-        .max_h(px(198.))
-        .min_h_0()
-        .overflow_y_scroll()
-        .flex()
-        .flex_col()
-}
-
-pub(super) fn row(
-    id: impl Into<ElementId>,
-    glyph: &'static str,
-    label: impl Into<SharedString>,
-    palette: Palette,
-) -> Stateful<Div> {
-    icon_row(id, icon(glyph, 14., palette.muted), label, palette)
-}
-
-pub(super) fn icon_row(
-    id: impl Into<ElementId>,
-    icon: impl IntoElement,
-    label: impl Into<SharedString>,
-    palette: Palette,
-) -> Stateful<Div> {
-    div()
-        .id(id)
-        .h(px(32.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(9.))
-        .px(px(9.))
-        .rounded(px(10.))
-        .text_size(px(12.5))
-        .cursor_pointer()
-        .hover(move |style| style.bg(rgb(palette.wash)))
-        .child(icon)
-        .child(div().min_w_0().truncate().child(label.into()))
-}
-
-fn input(
-    browser: &BrowserWindow,
-    title: &'static str,
-    action: &'static str,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Div {
-    body(title, palette)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .px(px(8.))
-                .m(px(4.))
-                .border_1()
-                .border_color(rgb(palette.outline))
-                .rounded(px(9.))
-                .text_size(px(13.))
-                .line_height(px(16.))
-                .bg(rgb(palette.plate))
-                .child(browser.popup_input.clone()),
-        )
-        .child(
-            row("submit-popup", "check", action, palette)
-                .on_click(cx.listener(|view, _, window, cx| view.submit_popup(window, cx))),
         )
 }

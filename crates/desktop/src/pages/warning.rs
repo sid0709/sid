@@ -164,8 +164,6 @@ mod tests {
             url: address.to_owned(),
             form: None,
             form_token: "0123abcd".into(),
-            downloads: Vec::new(),
-            extensions: Vec::new(),
         };
         (url, request)
     }

@@ -1,7 +1,8 @@
 use cocoa::foundation::{NSPoint, NSRect, NSSize};
 
 use super::geometry::*;
-use crate::{OverlayRect, Viewport};
+use super::mask::{self, Local};
+use crate::{Notch, OverlayRect, Viewport};
 
 fn rect(x: f64, y: f64, width: f64, height: f64) -> NSRect {
     NSRect::new(NSPoint::new(x, y), NSSize::new(width, height))
@@ -60,4 +61,109 @@ fn the_page_takes_the_mouse_only_when_shown_with_nothing_of_sids_over_it() {
     assert!(ignores_mouse(false, true));
     assert!(ignores_mouse(true, false));
     assert!(ignores_mouse(true, true));
+}
+
+/// A window 800 wide and 600 tall, from its bottom left, as its layer is.
+fn window() -> NSRect {
+    rect(0., 0., 800., 600.)
+}
+
+fn at(x: f64, y: f64) -> NSPoint {
+    NSPoint::new(x, y)
+}
+
+#[test]
+fn a_notch_is_measured_from_the_pages_top_left() {
+    let viewport = Viewport {
+        x: 100,
+        y: 200,
+        width: 800,
+        height: 600,
+        scale: 2.0,
+    };
+    let notch = Notch {
+        x: 780,
+        y: 740,
+        radius: 12,
+        ear: 6,
+    };
+    assert_eq!(
+        Local::of(viewport, notch),
+        Local {
+            left: 680.,
+            top: 540.,
+            radius: 12.,
+            ear: 6.
+        }
+    );
+}
+
+#[test]
+fn a_notch_takes_the_pages_bottom_right_corner_and_leaves_the_rest() {
+    // The cut starts 700 in and 560 down: from there to the corner, which is 100 wide and 40 tall.
+    let notch = Some(Local {
+        left: 700.,
+        top: 560.,
+        radius: 10.,
+        ear: 0.,
+    });
+    let shows = |x, y| mask::shows(window(), None, notch, at(x, y));
+    assert!(!shows(750., 20.), "the middle of the cut");
+    assert!(!shows(799., 1.), "the corner itself");
+    assert!(shows(750., 100.), "above the cut");
+    assert!(shows(600., 20.), "left of the cut");
+    assert!(shows(5., 5.), "the other corners are the page's");
+    // The cut's top left corner is round: a point that is in the square of it, but outside the
+    // circle that rounds it, is the page's.
+    assert!(shows(701., 39.), "outside the round corner");
+    assert!(!shows(705., 35.), "inside it");
+}
+
+#[test]
+fn a_hole_over_the_page_is_cut_as_before_and_a_page_with_neither_is_whole() {
+    let hole = Some((rect(100., 100., 50., 50.), 4.));
+    assert!(!mask::shows(window(), hole, None, at(120., 120.)));
+    assert!(mask::shows(window(), hole, None, at(300., 300.)));
+    assert!(mask::shows(window(), None, None, at(120., 120.)));
+}
+
+#[test]
+fn a_hole_and_a_notch_that_overlap_take_out_what_each_takes_and_the_page_shows_nowhere_else() {
+    let notch = Some(Local {
+        left: 700.,
+        top: 560.,
+        radius: 10.,
+        ear: 0.,
+    });
+    // A menu that stands over the notch's top left, as one opened from the chip does.
+    let hole = Some((rect(680., 10., 60., 60.), 6.));
+    let shows = |x, y| mask::shows(window(), hole, notch, at(x, y));
+    assert!(!shows(720., 20.), "where both are");
+    assert!(!shows(690., 50.), "the hole alone");
+    assert!(!shows(760., 20.), "the cut alone");
+    assert!(shows(600., 300.), "elsewhere");
+    assert!(shows(750., 300.), "above both");
+}
+
+#[test]
+fn the_page_is_round_where_the_cut_meets_its_right_and_bottom_edges() {
+    // The cut starts 700 in and 560 down. Its two ears have a radius of 10: the page's corner at
+    // the right edge, above the cut, is round, and so is the one at the bottom, left of it.
+    let notch = Some(Local {
+        left: 700.,
+        top: 560.,
+        radius: 10.,
+        ear: 10.,
+    });
+    let shows = |x, y| mask::shows(window(), None, notch, at(x, y));
+    // Above the cut, by the right edge: the square corner is out, a point inside the curve is in.
+    assert!(!shows(799., 41.), "the square corner by the right edge");
+    assert!(shows(795., 45.), "inside the curve");
+    assert!(shows(780., 60.), "well above the cut");
+    // Left of the cut, by the bottom edge.
+    assert!(!shows(699., 1.), "the square corner by the bottom edge");
+    assert!(shows(695., 5.), "inside the curve");
+    assert!(shows(680., 20.), "well left of the cut");
+    // The cut itself is still cut.
+    assert!(!shows(750., 20.));
 }

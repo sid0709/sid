@@ -8,6 +8,8 @@ use gpui::{
     Context, FontWeight, IntoElement, RenderImage, SharedString, div, img, prelude::*, px, rgb,
 };
 
+use design_tokens::radius;
+
 use crate::{AgentHome, theme::SfTheme};
 
 /// The window's profile, as the top bar shows it.
@@ -69,15 +71,17 @@ pub(crate) fn render(
         .flex()
         .items_center()
         .gap(px(8.0))
-        .rounded_full()
         .cursor_pointer()
+        // With the name beside it the badge is a button like the others; the mark alone is a disc.
+        .when(!named, |badge| badge.rounded_full())
         .when(named, |badge| {
             badge
+                .rounded(radius::button(36.))
                 .pl(px(4.0))
                 .pr(px(12.0))
-                .bg(theme.glass)
+                .bg(theme.card)
                 .border_1()
-                .border_color(theme.brd)
+                .border_color(theme.t.hairline_card)
                 .hover(move |style| style.bg(theme.hair))
         })
         .child(mark(profile, size, theme))
@@ -102,7 +106,7 @@ fn mark(profile: &ProfileBadge, size: f32, theme: SfTheme) -> impl IntoElement {
         .rounded_full()
         .overflow_hidden()
         .border_1()
-        .border_color(theme.brd);
+        .border_color(theme.t.hairline_card);
     match (profile.face(), &profile.picture) {
         (Face::Picture, Some(picture)) => {
             disc.child(img(picture.clone()).size(px(size)).rounded_full())

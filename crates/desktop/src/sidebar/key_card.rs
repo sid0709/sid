@@ -1,15 +1,11 @@
 //! What stands in the chat in place of a run when there is no model key: what to do, the task
 //! that waits and where keys come from. Once a key is there, the task can be sent from here.
 
+use design_tokens::{Tokens, radius};
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use super::composer::symbol;
-use crate::{
-    icons::icon,
-    lively::{ACCENT, Palette},
-    locale::t,
-    window::BrowserWindow,
-};
+use crate::{icons::icon, lively::Palette, locale::t, window::BrowserWindow};
 
 const KEYS_PAGE: &str = "https://openrouter.ai/keys";
 
@@ -23,15 +19,16 @@ pub(super) fn key_card(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
+    let tokens = Tokens::of(palette.dark);
     let badge = div()
         .size(px(36.))
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
-        .bg(palette.faded(palette.accent_ink(), if palette.dark { 0.2 } else { 0.12 }))
-        .child(icon("key-fill", 22., palette.accent_ink()));
+        .rounded(px(11.))
+        .bg(tokens.fill_hover)
+        .child(icon("key-fill", 20., palette.ink));
     let head = div().flex().items_center().gap(px(10.)).child(badge).child(
         div()
             .flex_1()
@@ -67,7 +64,7 @@ pub(super) fn key_card(
             .px(px(12.))
             .py(px(9.))
             .rounded(px(12.))
-            .bg(palette.faded(palette.wash, 0.6))
+            .bg(tokens.fill_chip)
             .text_size(px(13.))
             .line_height(px(16.))
             .child(
@@ -116,11 +113,10 @@ pub(super) fn key_card(
         .flex_col()
         .gap(px(12.))
         .p(px(13.))
-        .rounded(px(14.))
+        .rounded(radius::CARD)
         .border_1()
-        .border_color(rgb(palette.line))
-        .bg(rgb(palette.surface))
-        .shadow(palette.raised_lift())
+        .border_color(tokens.hairline_strong)
+        .bg(tokens.panel)
         .child(head)
         .children(waiting)
         .child(
@@ -134,32 +130,32 @@ pub(super) fn key_card(
         )
 }
 
-/// The one button to press: Sid's blue on its shadow, flat grey while it cannot be pressed.
+/// The one button to press: ink, pale while it cannot be pressed.
 fn pill(
     id: (&'static str, usize),
     label: &'static str,
     enabled: bool,
     palette: Palette,
 ) -> Stateful<Div> {
+    let tokens = Tokens::of(palette.dark);
     let pill = div()
         .id(id)
-        .h(px(40.))
+        .h(px(36.))
         .flex_none()
         .flex()
         .items_center()
-        .px(px(20.))
-        .rounded_full()
+        .px(px(16.))
+        .rounded(radius::button(36.))
         .text_size(px(14.))
-        .font_weight(FontWeight::SEMIBOLD)
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(tokens.on_primary)
         .child(label);
     if enabled {
-        pill.bg(rgb(ACCENT))
-            .text_color(rgb(0xffffff))
-            .shadow(palette.button_lift(ACCENT, 0.30))
+        pill.bg(tokens.primary)
             .cursor_pointer()
+            .hover(move |style| style.bg(tokens.primary_hover))
             .active(|style| style.opacity(0.85))
     } else {
-        pill.bg(rgb(palette.hover()))
-            .text_color(rgb(palette.tertiary()))
+        pill.bg(tokens.primary_disabled)
     }
 }

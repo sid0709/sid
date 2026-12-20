@@ -122,10 +122,12 @@ impl Voice {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full()
+            .rounded(px(9.))
             .cursor_pointer()
-            .hover(|button| button.bg(rgb(palette.hover())))
-            .when(recording, |button| button.bg(rgb(palette.wash)))
+            .hover(move |button| button.bg(design_tokens::Tokens::of(palette.dark).hover_ghost))
+            .when(recording, |button| {
+                button.bg(design_tokens::Tokens::of(palette.dark).fill_hover)
+            })
             .child(icon(
                 "mic",
                 16.,

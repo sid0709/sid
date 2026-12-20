@@ -1,5 +1,7 @@
 //! The rows of the list of models: the model that matches, and the id typed that the list does not have.
 
+use design_tokens::Tokens;
+
 use super::*;
 
 /// The list while an id is typed that it does not have: the offer to use it, which is shorter
@@ -68,11 +70,8 @@ pub(super) fn model_row(
     separator: Option<f32>,
     palette: Palette,
 ) -> Stateful<Div> {
-    let line = if palette.dark {
-        rgba(0xffffff1f)
-    } else {
-        rgba(0x0000001a)
-    };
+    let tokens = Tokens::of(palette.dark);
+    let line = tokens.hairline_card;
     div()
         .id(SharedString::from(model.id.clone()))
         .relative()
@@ -85,7 +84,7 @@ pub(super) fn model_row(
         .pt(px(6.))
         .pl(px(8.))
         .pr(px(10.))
-        .when(chosen, |row| row.bg(palette.tint(0.12)))
+        .when(chosen, |row| row.bg(tokens.fill_chip))
         .when_some(separator, |row, from| {
             row.child(
                 div()

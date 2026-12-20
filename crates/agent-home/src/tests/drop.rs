@@ -31,15 +31,13 @@ fn files_dropped_on_full_agent_reach_the_window(app: &mut TestAppContext) {
     app.update(crate::install_keymap);
     let drops = Rc::new(Cell::new(0));
     let counted = drops.clone();
-    let (around, cx) = app.add_window_view(move |_, cx| Around {
+    let (_around, cx) = app.add_window_view(move |_, cx| Around {
         home: cx.new(AgentHome::new),
         drops: counted,
     });
-    let home = around.read_with(cx, |around, _| around.home.clone());
-    home.update(cx, |home, cx| home.toggle_calm(cx));
     cx.run_until_parked();
     let mut places = vec![point(px(400.), px(400.))];
-    for name in ["fa-drag-left", "fa-to-browser", "fa-today", "fa-send"] {
+    for name in ["fa-drag-left", "fa-to-browser", "fa-new-mission", "fa-send"] {
         let bounds = cx.debug_bounds(name);
         places.push(bounds.unwrap_or_else(|| panic!("{name} is drawn")).center());
     }

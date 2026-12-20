@@ -73,6 +73,7 @@ pub(super) fn run_options(
         models: models(&settings),
         read_only: settings.read_only,
         decides: settings.decides,
+        steps: settings.steps,
         mode: match settings.view {
             AgentViewMode::Hybrid => Mode::Hybrid,
             AgentViewMode::Dom => Mode::Dom,

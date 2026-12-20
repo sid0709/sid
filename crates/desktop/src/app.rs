@@ -9,6 +9,7 @@ pub(crate) mod control;
 pub(crate) mod crash_reports;
 pub(crate) mod default_browser;
 pub(crate) mod hold_quit;
+mod hutchpet;
 pub(crate) mod media;
 pub(crate) mod notifications;
 pub(crate) mod passkeys;
@@ -153,6 +154,9 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         crate::window::set_local_offset(offset);
     }
     let root = data_dir()?;
+    // A panic leaves its message and its stack in the data folder; nobody reads the standard error
+    // of an app started from the Finder.
+    crate::panic_log::install(&root);
     // Before the data folder is read or CEF starts: a Sid already running here takes the launch.
     let Some((_instance, launches)) = instance::claim(&root) else {
         return Ok(0);
@@ -180,6 +184,12 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     });
     let (send, receive) = mpsc::channel();
     app.run(move |cx: &mut App| {
+        // The system asking Sid to quit (the Dock's menu, a log out) is an exit that was asked for.
+        cx.on_app_quit(|_| {
+            crate::panic_log::quitting();
+            std::future::ready(())
+        })
+        .detach();
         let runtime = match Runtime::start_with_preferences(
             startup,
             &root.join("chromium"),
@@ -199,6 +209,10 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             eprintln!("Sid: could not restore the window capture preference: {error}");
         }
         crate::locale::init(engine_settings.preferences().ui_language);
+        // Settings is drawn in Figtree, which comes with Sid (`design_tokens::text`).
+        if let Err(error) = design_tokens::text::install(cx) {
+            eprintln!("Sid: could not load Figtree, so Settings uses the system's face: {error}");
+        }
         // The agent's harness says its words in the person's language and logs where Sid logs.
         sid_harness::words::set(sid_harness::words::Words {
             sentence: crate::locale::t,
@@ -231,6 +245,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         crash_reports::start(crash_reports, cx);
         schedules::start(cx);
         tor::start(cx);
+        hutchpet::start(cx);
         #[cfg(unix)]
         {
             let data = cx.global::<Profiles>().root.clone();

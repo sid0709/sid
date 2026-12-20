@@ -6,6 +6,10 @@ use crate::window::{BrowserWindow, context_tabs::site};
 use super::{Entry, Entry::Separator, tab_groups::group_entries};
 use crate::chrome::popup::{Popup, menus::close_related};
 
+mod split;
+pub(super) use split::split_view;
+use split::{picked_entries, split_entries};
+
 pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<Entry> {
     let Some(tab) = browser.tabs.iter().find(|tab| tab.id == id) else {
         return Vec::new();
@@ -39,31 +43,21 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
     // beyond it (the workspaces, when there is more than one, and the containers) follows the
     // entries that move a tab elsewhere. Reopening and the recently closed are in the tab bar's
     // menu, and a tab's sound is muted from its speaker.
-    let mut entries = vec![
-        Entry::item(
-            if horizontal {
-                "New Tab to the Right"
-            } else {
-                "New Tab Below"
-            },
-            move |view, window, cx| view.new_tab_after(id, window, cx),
-        ),
-        if paired {
-            Entry::item("Separate Split View", move |view, window, cx| {
-                view.separate_split(id, window, cx)
-            })
+    let mut entries = vec![Entry::item(
+        if horizontal {
+            "New Tab to the Right"
         } else {
-            Entry::item("Add Tab to New Split View", move |view, window, cx| {
-                view.dismiss_popup();
-                view.toggle_popup(Popup::SplitPicker(id), window, cx);
-            })
-            .enabled(!tab.pinned)
+            "New Tab Below"
         },
+        move |view, window, cx| view.new_tab_after(id, window, cx),
+    )];
+    entries.extend(split_entries(id, paired, tab.pinned));
+    entries.push(
         Entry::item("Add Tab to New Group", move |view, window, cx| {
             view.begin_input(Popup::GroupTab(id), "", window, cx)
         })
         .enabled(!tab.pinned),
-    ];
+    );
     if let Some(group) = tab.group.clone() {
         entries.push(Entry::Submenu("Tab Group", group_entries(browser, &group)));
     }
@@ -171,7 +165,8 @@ fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
         ids.clone(),
         ids.clone(),
     );
-    vec![
+    let split = picked_entries(browser, &ids);
+    let mut entries = vec![
         Entry::item(
             format!("Add {count} Tabs to New Group…"),
             move |view, window, cx| view.begin_input(Popup::GroupTab(first), "", window, cx),
@@ -228,7 +223,10 @@ fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
             view.tabs.clear_selection();
             view.close_popup(window, cx);
         }),
-    ]
+    ];
+    // In front of the entry that groups the tabs, where a single tab's menu has it too.
+    entries.splice(0..0, split);
+    entries
 }
 
 /// The actions for the group a tab belongs to.
@@ -447,3 +445,6 @@ fn layout(browser: &BrowserWindow, window: &Window) -> Entry {
         view.close_popup(window, cx);
     })
 }
+
+#[cfg(test)]
+mod tests;

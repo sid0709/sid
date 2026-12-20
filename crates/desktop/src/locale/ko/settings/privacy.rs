@@ -29,8 +29,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "피싱 및 멀웨어 목록에 있는 페이지는 경고 없이는 열리지 않습니다."
         }
         "Dangerous-site warning" => "위험한 사이트 경고",
-        "Sid looks for a newer release once a day and tells you in About." => {
-            "Sid는 하루에 한 번 새 릴리스가 있는지 확인하고 Sid 정보에서 알려 줍니다."
+        "Sid keeps itself up to date: it downloads a newer release and installs it when you quit." => {
+            "Sid는 새 릴리스를 스스로 내려받고 종료할 때 설치하여 항상 최신 상태를 유지합니다."
         }
         "Update check" => "업데이트 확인",
         "No saved sign-in has a weak, reused or breached password." => {

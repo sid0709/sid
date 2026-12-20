@@ -1,32 +1,40 @@
 use browser_core::NEW_TAB;
-use gpui::{
-    Context, Div, Focusable as _, FontWeight, SharedString, Stateful, Window, div, prelude::*, px,
-    rgb,
-};
+use design_tokens::{Fills, Layer, Tokens, shadow, toolbar as bar};
+use gpui::{Context, Div, FontWeight, SharedString, Stateful, Window, div, prelude::*, px, rgb};
 
-use super::{chrome_button, round_button};
+use super::round_button_with;
 use crate::{
-    chrome::{self, popup::Popup},
-    icons::icon,
-    lively::{ACCENT, Palette},
+    chrome::{plain, popup::Popup},
+    icons::{icon, site_icon},
+    lively::Palette,
     window::BrowserWindow,
 };
 
+/// Where the address is, which decides how it is drawn.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Look {
+    /// On the plane under the strip of tabs: a field a little darker than the plane, a pill.
+    Strip,
+    /// On the frame, as the window's top row: a wash of white, a pill, of the width it is given.
+    Row,
+    /// On the frame beside the expanded sidebar: the wash of the row's, but filling the room the
+    /// buttons leave, as the strip's does.
+    Side,
+}
+
+/// The address, as the canvas draws it: a pill 36 px tall on the toolbar, with the site's icon at
+/// its start, the domain and the path, and the star and the link at its end. It is not a field:
+/// pressed, it opens the command bar, which has the field (`chrome/popup/command_bar.rs`).
 pub(super) fn render(
     browser: &BrowserWindow,
     width: f32,
+    look: Look,
     palette: Palette,
-    window: &Window,
+    _window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    let editing = browser.address.read(cx).focus_handle(cx).is_focused(window);
+    let (tokens, fills) = (Tokens::of(palette.dark), Fills::of(palette.dark));
     let start = browser.shows_start_page();
-    let accent = chrome::accent(palette);
-    let ask_reveal = if !browser.uses_ai() {
-        0.
-    } else {
-        1. - browser.sidebar.motion().0
-    };
     let mut pill = div()
         .id("omnibox")
         .on_mouse_down(
@@ -35,108 +43,115 @@ pub(super) fn render(
                 view.show_context(Popup::Address, event.position, window, cx);
             }),
         )
-        .w(px(width))
-        .h(px(44.))
+        .when(look == Look::Row, |pill| pill.w(px(width)))
+        .h(bar::ADDRESS_HEIGHT)
         .flex_none()
         .flex()
         .items_center()
-        .gap(px(8.))
+        // The canvas: the site's icon at 12 px, its name at 38 (6 + the 28 px button + 4), and the
+        // link 4 px from the end.
+        .gap(px(4.))
         .pl(px(6.))
-        .pr(px(if width < 250. {
-            9.
-        } else {
-            9. - 4. * ask_reveal
-        }))
-        .rounded_full()
-        .border_1()
-        .border_color(rgb(if editing { accent } else { palette.outline }))
-        .bg(rgb(if editing {
-            palette.surface
-        } else {
-            palette.plate
-        }))
+        .pr(px(4.))
+        .rounded(bar::ADDRESS_RADIUS)
         .text_size(px(14.))
-        .line_height(px(17.))
-        .shadow(if editing {
-            vec![chrome::shadow(0., 0., 0x8faaff38)]
-        } else {
-            palette.address_lift()
+        .line_height(px(20.))
+        .when(look == Look::Strip, |pill| {
+            pill.bg(fills.field).hover(move |style| {
+                style.bg(fills.field_hover).shadow(shadow(&[Layer {
+                    y: 0.,
+                    blur: 0.,
+                    spread: 1.,
+                    color: tokens.hairline_control,
+                }]))
+            })
         })
-        .child(if editing {
-            round_button("address-search-icon", 32., palette, false).child(icon(
-                "search",
-                14.,
-                palette.ink,
-            ))
-        } else {
-            let glyph = if start {
-                "home"
-            } else if browser
-                .tabs
-                .active()
-                .is_some_and(|tab| tab.address.starts_with("sid://settings"))
-            {
-                "gear"
-            } else {
-                "controls"
-            };
-            chrome_button(glyph, 32., palette, true).on_click(
-                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)),
-            )
-        });
-    if editing {
-        pill = pill.child(browser.address.clone());
-    } else {
-        pill = pill.child(
+        // On the frame the address is a wash of white, which only gets whiter under the pointer.
+        .when(look != Look::Strip, |pill| {
+            pill.bg(fills.tab_wash)
+                .hover(move |style| style.bg(fills.field_hover))
+        })
+        .child(browser.popup_openers.mark(Popup::CommandBar))
+        .child(site_button(browser, start, palette, cx))
+        .child(
             div()
                 .id("edit-address")
                 .flex_1()
                 .min_w_0()
+                .mr(px(6.))
                 .cursor(gpui::CursorStyle::IBeam)
                 .flex()
                 .items_center()
-                .gap(px(6.))
                 .overflow_hidden()
                 .on_click(cx.listener(|view, _, window, cx| view.focus_address(window, cx)))
                 .children(address_label(browser, palette)),
         );
-        if !start && width >= 215. {
-            let bookmarked = browser
-                .tabs
-                .active()
-                .is_some_and(|tab| browser.profile.is_bookmarked(&tab.address));
-            pill = pill
-                .child(
-                    chrome_button("link", 30., palette, true)
-                        .on_click(cx.listener(|view, _, _, cx| view.copy_address(cx))),
+    if !start && width >= 215. {
+        let bookmarked = browser
+            .tabs
+            .active()
+            .is_some_and(|tab| browser.profile.is_bookmarked(&tab.address));
+        pill = pill
+            .when(!browser.kind.is_private(), |pill| {
+                pill.child(
+                    inner_button("bookmark-page", palette)
+                        .child(icon(
+                            if bookmarked { "star-fill" } else { "star" },
+                            16.,
+                            if bookmarked {
+                                plain(tokens.waiting_dot)
+                            } else {
+                                palette.icon
+                            },
+                        ))
+                        .on_click(cx.listener(|view, _, _, cx| view.toggle_bookmark(cx))),
                 )
-                .when(!browser.kind.is_private(), |pill| {
-                    pill.child(
-                        round_button("bookmark-page", 30., palette, true)
-                            .child(icon(
-                                if bookmarked { "star-fill" } else { "star" },
-                                14.,
-                                if bookmarked { accent } else { palette.ink },
-                            ))
-                            .on_click(cx.listener(|view, _, _, cx| view.toggle_bookmark(cx))),
-                    )
-                });
-        }
-    }
-    if ask_reveal > 0. && width >= 250. {
-        let button_width = if cfg!(target_os = "macos") { 98. } else { 112. };
-        pill = pill.child(
-            div()
-                .h(px(34.))
-                .w(px(button_width * ask_reveal))
-                .flex_none()
-                .when(ask_reveal < 1., |clip| {
-                    clip.overflow_hidden().opacity(ask_reveal)
-                })
-                .child(ask(button_width, palette, cx)),
-        );
+            })
+            .child(
+                inner_button("link", palette)
+                    .ml(px(-2.))
+                    .child(icon("link", 15., palette.icon))
+                    .on_click(cx.listener(|view, _, _, cx| view.copy_address(cx))),
+            );
     }
     pill
+}
+
+/// A button inside the address, 28 px, with the corners of the canvas's (7).
+fn inner_button(id: &'static str, palette: Palette) -> Stateful<Div> {
+    round_button_with(id, 28., bar::INNER_RADIUS.into(), palette, true)
+}
+
+/// The start of the address: the site's icon, which opens what the site is allowed and what the
+/// connection is.
+fn site_button(
+    browser: &BrowserWindow,
+    start: bool,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    let tab = browser.tabs.active();
+    let glyph = if start {
+        icon("home", 16., palette.icon).into_any_element()
+    } else if tab.is_some_and(|tab| tab.address.starts_with("sid://settings")) {
+        icon("gear", 16., palette.icon).into_any_element()
+    } else {
+        match tab.and_then(|tab| browser.favicon(tab)) {
+            Some(image) => gpui::img(image)
+                .size(px(16.))
+                .rounded(px(4.))
+                .into_any_element(),
+            None => site_icon(
+                tab.map_or(NEW_TAB, |tab| tab.address.as_str()),
+                16.,
+                palette.icon,
+                palette.dark,
+            ),
+        }
+    };
+    inner_button("site-info", palette)
+        .child(glyph)
+        .on_click(cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)))
 }
 
 fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
@@ -158,7 +173,7 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
         return vec![
             div()
                 .truncate()
-                .font_weight(FontWeight::SEMIBOLD)
+                .font_weight(FontWeight::MEDIUM)
                 .child(label),
         ];
     }
@@ -169,7 +184,7 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
     let host = url.as_ref().and_then(url::Url::host_str);
     let mut labels = vec![
         div()
-            .font_weight(FontWeight::SEMIBOLD)
+            .font_weight(FontWeight::MEDIUM)
             .truncate()
             .child(SharedString::from(
                 host.unwrap_or("Start Page")
@@ -188,37 +203,4 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
         );
     }
     labels
-}
-
-fn ask(width: f32, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
-    div()
-        .id("ask-sid")
-        .w(px(width))
-        .h(px(34.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(7.))
-        .pl(px(10.))
-        .pr(px(13.))
-        .rounded_full()
-        .bg(rgb(ACCENT))
-        .text_color(rgb(0xffffff))
-        .text_size(px(13.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .cursor_pointer()
-        .hover(move |s| s.bg(rgb(if palette.dark { 0x385fdf } else { 0x365fdf })))
-        .child(icon("sid-mark", 18., 0xffffff))
-        .child("Ask")
-        .child(
-            div()
-                .text_size(px(11.5))
-                .opacity(0.9)
-                .child(if cfg!(target_os = "macos") {
-                    "⌘K"
-                } else {
-                    "Ctrl K"
-                }),
-        )
-        .on_click(cx.listener(|browser, _, window, cx| browser.ask_from_toolbar(window, cx)))
 }

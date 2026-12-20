@@ -2,17 +2,14 @@
 //! answers in words, how much it asks first, and the models.
 
 use browser_core::{AgentSettings, AgentViewMode, AnswerDepth};
+use design_tokens::{Tokens, radius, shadow};
 use gpui::{
-    BoxShadow, Context, Div, FontWeight, IntoElement, MouseDownEvent, Stateful, Window, div, point,
-    prelude::*, px, rgb, rgba,
+    Context, Div, FontWeight, IntoElement, MouseDownEvent, Stateful, Window, div, prelude::*, px,
+    rgb,
 };
 
 use crate::{
-    agent_settings::AgentHub,
-    chrome::popup::Popup,
-    icons::icon,
-    lively::{ACCENT, Palette},
-    locale::t,
+    agent_settings::AgentHub, chrome::popup::Popup, icons::icon, lively::Palette, locale::t,
     window::BrowserWindow,
 };
 
@@ -20,12 +17,12 @@ use super::{model_warning, picker};
 
 const MENU_WIDTH: f32 = 300.;
 const PICKER_WIDTH: f32 = 460.;
-/// The height of the tip that points at the button.
-const TIP: f32 = 11.;
+/// The room between a menu and the button it hangs over.
+const TIP: f32 = 6.;
 const RADIUS: i32 = 12;
 const HELD: &str = "Held while a run is on: it applies to the next one.";
 
-/// The composer's menu that is open, over its button, with a tip pointing down at it.
+/// The composer's menu that is open, over its button.
 pub(crate) fn overlay(
     browser: &BrowserWindow,
     popup: Popup,
@@ -51,18 +48,13 @@ pub(crate) fn overlay(
     }
     .min(width - 16.);
     let left = (center - menu / 2.).clamp(8., (width - menu - 8.).max(8.));
-    let tip = (center - left - 12.).clamp(6., (menu - 30.).max(6.));
     let room = (top - TIP - 8.).max(80.);
     let content = match popup {
         Popup::SidOptions => options(browser, palette, cx).into_any_element(),
         Popup::SidAutonomy => autonomy(browser, palette, cx).into_any_element(),
         _ => picker::panel(browser, room, palette, window, cx).into_any_element(),
     };
-    let edge = if palette.dark {
-        rgba(0xffffff24)
-    } else {
-        rgba(0x0000001f)
-    };
+    let tokens = Tokens::of(palette.dark);
     div()
         .id("sid-composer-menu")
         .absolute()
@@ -71,8 +63,8 @@ pub(crate) fn overlay(
         .w(px(menu))
         .pb(px(TIP))
         .occlude()
-        .font_family(".SystemUIFont")
-        .text_color(rgb(palette.ink))
+        .font_family(design_tokens::text::FAMILY)
+        .text_color(tokens.ink)
         .on_mouse_down_out(
             cx.listener(move |view, event: &MouseDownEvent, window, cx| {
                 // A press on the button that opened it shuts it there.
@@ -90,37 +82,14 @@ pub(crate) fn overlay(
                 .relative()
                 .max_h(px(room))
                 .overflow_y_scroll()
-                .rounded(px(RADIUS as f32))
+                .rounded(radius::FIELD)
                 .border_1()
-                .border_color(edge)
-                .bg(rgb(palette.surface))
-                .shadow(popover_lift(palette))
+                .border_color(tokens.hairline_card)
+                .bg(tokens.card)
+                .shadow(shadow(tokens.shadow_pop))
                 .child(browser.viewport.capture_overlay(RADIUS))
                 .child(content),
         )
-        .child(
-            div()
-                .absolute()
-                .bottom_0()
-                .left(px(tip))
-                .size(px(24.))
-                .child(icon("popover-tip-down", 24., palette.surface).absolute())
-                .child(icon("popover-tip-down-outline", 24., palette.outline).absolute()),
-        )
-}
-
-fn popover_lift(palette: Palette) -> Vec<BoxShadow> {
-    let shadow = |y: f32, blur: f32, color: u32| BoxShadow {
-        color: rgba(color).into(),
-        offset: point(px(0.), px(y)),
-        blur_radius: px(blur),
-        spread_radius: px(0.),
-    };
-    if palette.dark {
-        vec![shadow(2., 6., 0x00000066), shadow(12., 36., 0x000000a6)]
-    } else {
-        vec![shadow(2., 6., 0x00000014), shadow(12., 36., 0x00000030)]
-    }
 }
 
 /// How the model sees the page, and which model answers in words when there is no page.
@@ -201,7 +170,7 @@ fn options(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow
 /// How much a run decides for the person.
 fn autonomy(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     let settings = cx.global::<AgentHub>().settings();
-    let (read_only, decides) = (settings.read_only, settings.decides);
+    let (read_only, decides, steps) = (settings.read_only, settings.decides, settings.steps);
     let locked = browser.sidebar.has_run();
     let reads = Choice {
         id: ("sid-asks", 2),
@@ -220,7 +189,17 @@ fn autonomy(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
         text: t(
             "I check with you before I agree, certify, submit or sign up for you, and remember a yes for that site.",
         ),
-        picked: !read_only && !decides,
+        picked: !read_only && !decides && !steps,
+        locked,
+    };
+    let checks = Choice {
+        id: ("sid-asks", 3),
+        name: t("Step by step"),
+        was: "",
+        text: t(
+            "I check with you before each important step, and every time before I agree, submit or sign up for you.",
+        ),
+        picked: !read_only && !decides && steps,
         locked,
     };
     let auto = Choice {
@@ -236,14 +215,22 @@ fn autonomy(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
         .child(reads.row(palette, cx, |settings| {
             settings.read_only = true;
             settings.decides = false;
+            settings.steps = false;
+        }))
+        .child(checks.row(palette, cx, |settings| {
+            settings.read_only = false;
+            settings.decides = false;
+            settings.steps = true;
         }))
         .child(asks.row(palette, cx, |settings| {
             settings.read_only = false;
             settings.decides = false;
+            settings.steps = false;
         }))
         .child(auto.row(palette, cx, |settings| {
             settings.read_only = false;
             settings.decides = true;
+            settings.steps = false;
         }))
         .when(locked, |menu| menu.child(held(palette)))
 }
@@ -257,8 +244,8 @@ fn title(text: &'static str, palette: Palette) -> Div {
         .pt(px(6.))
         .px(px(8.))
         .pb(px(4.))
-        .text_size(px(11.5))
-        .line_height(px(14.))
+        .text_size(px(12.))
+        .line_height(px(16.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(palette.muted))
         .child(text)
@@ -302,8 +289,10 @@ impl Choice {
             .gap(px(9.))
             .px(px(8.))
             .py(px(7.))
-            .rounded(px(10.))
-            .when(self.picked, |row| row.bg(palette.tint(0.08)))
+            .rounded(radius::ROW)
+            .when(self.picked, |row| {
+                row.bg(Tokens::of(palette.dark).fill_chip)
+            })
             .child(div().pt(px(2.)).child(radio(self.picked, palette)))
             .child(
                 div()
@@ -347,6 +336,7 @@ impl Choice {
                     row.opacity(0.5)
                 } else {
                     row.cursor_pointer()
+                        .hover(move |style| style.bg(Tokens::of(palette.dark).hover_ghost))
                         .on_click(cx.listener(move |view, _, window, cx| {
                             cx.global::<AgentHub>().change(&change);
                             view.close_popup(window, cx);
@@ -364,11 +354,11 @@ fn radio(picked: bool, palette: Palette) -> Div {
         .items_center()
         .justify_center()
         .rounded_full();
+    let tokens = Tokens::of(palette.dark);
     if picked {
-        mark.bg(rgb(ACCENT))
-            .child(div().size(px(5.5)).rounded_full().bg(rgb(0xffffff)))
+        mark.bg(tokens.primary)
+            .child(div().size(px(5.5)).rounded_full().bg(tokens.on_primary))
     } else {
-        mark.border(px(1.5))
-            .border_color(palette.faded(palette.tertiary(), 0.55))
+        mark.border(px(1.5)).border_color(tokens.hairline_strong)
     }
 }

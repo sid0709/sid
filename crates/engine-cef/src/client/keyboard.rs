@@ -98,9 +98,6 @@ wrap_keyboard_handler! {
             _is_keyboard_shortcut: Option<&mut i32>,
         ) -> i32 {
             let (Some(browser), Some(event)) = (browser, event) else { return 0 };
-            if let Some(taken) = recording(browser, event) {
-                return taken;
-            }
             if extension_shortcut(browser, event) {
                 return 1;
             }
@@ -183,36 +180,6 @@ fn extension_shortcut(browser: &mut Browser, event: &KeyEvent) -> bool {
         );
     }
     true
-}
-
-/// While Settings records a shortcut (`key_record.rs`), the chord pressed goes to the page as
-/// text and is not run. `Some(1)` when the press was taken, `Some(0)` for a modifier that the
-/// page may have, `None` when nothing is recorded.
-fn recording(browser: &mut Browser, event: &KeyEvent) -> Option<i32> {
-    if !matches!(
-        event.type_,
-        KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN
-    ) {
-        return None;
-    }
-    let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
-    let chord = KeyChord {
-        code: event.windows_key_code,
-        command: down(Flags::EVENTFLAG_COMMAND_DOWN),
-        control: down(Flags::EVENTFLAG_CONTROL_DOWN),
-        alt: down(Flags::EVENTFLAG_ALT_DOWN),
-        shift: down(Flags::EVENTFLAG_SHIFT_DOWN),
-    };
-    let frame = browser.main_frame()?;
-    let address = cef::CefString::from(&frame.url()).to_string();
-    match crate::key_record::capture(chord, &address)? {
-        crate::key_record::Recorded::Modifier => Some(0),
-        crate::key_record::Recorded::Chord { keys, usable } => {
-            let script = crate::key_record::script(&keys, usable);
-            frame.execute_java_script(Some(&cef::CefString::from(script.as_str())), None, 0);
-            Some(1)
-        }
-    }
 }
 
 /// What the keys of editing do.

@@ -1,11 +1,9 @@
 mod assets;
 mod cards;
 pub mod frame;
-mod geometry;
 mod home;
 pub mod markdown;
 mod named;
-mod paint;
 pub mod part;
 mod profile;
 mod prompt;
@@ -20,3 +18,4 @@ pub use cards::{CardChoice, CardColors, ChoiceCard, choice_card};
 pub use home::{AgentHome, LiveMission, LiveRequest, ResourceInfo, SettingsPage, TodayAction};
 pub use profile::ProfileBadge;
 pub use prompt::install_keymap;
+pub use view::{Participation, Pointer};

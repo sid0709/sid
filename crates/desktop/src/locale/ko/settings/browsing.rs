@@ -31,6 +31,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "도구 모음에 항상 표시됩니다. 끄면 다운로드 중과 그 후 하루 동안 표시됩니다."
         }
         "Next to Back." => "뒤로 버튼 옆에 표시됩니다.",
+        "Split view" => "분할 화면",
+        "Before the address. A press opens a new tab beside the page." => {
+            "주소창 앞에 표시됩니다. 누르면 페이지 옆에 새 탭이 열립니다."
+        }
         "Opens the bookmarks." => "북마크를 엽니다.",
         "Opens the history." => "방문 기록을 엽니다.",
         "Reading list" => "읽기 목록",
@@ -185,10 +189,11 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         }
         "Motion" => "동작",
         "How the start page opens." => "시작 페이지가 열리는 방식입니다.",
-        "Search popup" => "검색 팝업",
+        "Show the search dialog" => "검색 대화상자 열기",
+        "Open a new tab" => "새 탭 바로 열기",
         "New tab" => "새 탭",
-        "Open the search popup over the page, or open a new tab immediately." => {
-            "페이지 위에 검색 팝업을 열거나 새 탭을 바로 엽니다."
+        "The New Tab button and its shortcut open the search dialog over the page, or a new tab right away." => {
+            "새 탭 버튼과 단축키로 페이지 위에 검색 대화상자를 열지, 새 탭을 바로 열지 정합니다."
         }
         "New tab address" => "새 탭 주소",
         "Leave the address empty to open Sid’s Start Page." => {

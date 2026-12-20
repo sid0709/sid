@@ -2,6 +2,7 @@
 //! steps of its start in words, what being connected means, what the Tor Project's check service
 //! saw, and how to see for oneself that the window goes through Tor.
 
+use design_tokens::radius;
 use gpui::{Context, Div, FontWeight, SharedString, div, prelude::*, px, relative, rgb, rgba};
 
 use super::StartPalette;
@@ -80,7 +81,7 @@ pub(super) fn render(palette: StartPalette, cx: &Context<BrowserWindow>) -> Div 
             .px(px(14.))
             .flex()
             .items_center()
-            .rounded_full()
+            .rounded(radius::button(34.))
             .cursor_pointer()
             .text_size(px(13.))
             .border_1()

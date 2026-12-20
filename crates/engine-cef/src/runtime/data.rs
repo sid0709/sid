@@ -39,6 +39,12 @@ impl Engine {
         self.downloads.progress()
     }
 
+    /// Every download of this session the list keeps (the newest 200), the newest first, for the
+    /// page of downloads.
+    pub fn session_downloads(&self) -> Vec<crate::Download> {
+        self.downloads.snapshot()
+    }
+
     /// The downloads of the last day, the newest first, for the toolbar's list (as Chrome's
     /// bubble): those under way, held or ended within `RECENT` seconds.
     pub fn recent_downloads(&self, limit: usize) -> Vec<crate::Download> {
@@ -109,23 +115,22 @@ impl Engine {
         self.downloads.finished_path(id)
     }
 
-    /// Returns a regular finished file recorded by this context and requested by the Downloads page.
+    /// A finished download's file, when it is a regular file that may be dragged out of Sid: for
+    /// the list of downloads that Settings draws.
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    pub fn download_drag_path(&self, id: u32) -> Option<PathBuf> {
-        let page = self.pages.get(&self.active?)?;
-        if crate::scheme::internal_address(&page.address()) != "sid://settings/downloads/history" {
-            return None;
-        }
+    pub fn download_drag_file(&self, id: u32) -> Option<PathBuf> {
         finished_drag_path(self.download_path(id)?)
     }
 
+    /// Starts the drag of a finished download out of the window `parent` is the view of.
     #[cfg(target_os = "macos")]
-    pub fn begin_download_drag(&self, id: u32) -> bool {
-        self.download_drag_path(id).is_some_and(|path| {
-            self.active
-                .and_then(|id| self.pages.get(&id))
-                .is_some_and(|page| page.begin_download_drag(&path))
-        })
+    pub fn begin_download_drag_from(
+        &self,
+        id: u32,
+        parent: raw_window_handle::WindowHandle<'_>,
+    ) -> bool {
+        self.download_drag_file(id)
+            .is_some_and(|path| crate::host::macos::begin_file_drag(parent, &path))
     }
 
     /// Deletes the cookies created since `since`, in seconds since 1970, from this profile and

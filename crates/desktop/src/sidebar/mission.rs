@@ -10,7 +10,7 @@ use sid_harness::{
     diary::View,
     mission::{
         AskAnswer, AskId, Change, DetailReply, Effects, Intent, KeptDetail, KeptFact,
-        MissionVault, Refusal, Source, intend,
+        MissionSnapshot, MissionVault, Refusal, Source, intend,
     },
 };
 
@@ -339,6 +339,16 @@ pub(super) fn detail_intent(leg: u32, id: &str, text: String, private: bool) -> 
             id: id.to_owned(),
         },
         answer: AskAnswer::Detail { text, private },
+    }
+}
+
+impl super::Sidebar {
+    /// Every mission of the window's chats, the one on screen and those of its other tabs, for a view of the agent
+    /// outside the window (the HutchPet).
+    pub(crate) fn missions(&self) -> impl Iterator<Item = (&str, &MissionSnapshot)> {
+        self.missions
+            .ids()
+            .filter_map(|id| Some((id, self.missions.snapshot(id)?)))
     }
 }
 

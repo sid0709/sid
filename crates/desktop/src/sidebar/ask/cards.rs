@@ -5,12 +5,13 @@ mod tests;
 
 pub(in crate::sidebar) use remembered::remembered;
 
+use design_tokens::{Tokens, control, radius};
 use gpui::{Context, Div, ElementId, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
     address_bar::Submit,
     icons::icon,
-    lively::{ACCENT, Palette},
+    lively::Palette,
     locale::{phrase, t},
     window::BrowserWindow,
 };
@@ -24,23 +25,68 @@ const KEEP_PRIVATE_HELP: &str =
 const OPTION_WIDTH: f32 = 96.;
 const OPTION_GAP: f32 = 6.;
 
-/// A card of the chat: raised while it waits for the person, flat once it asks nothing.
-fn card(palette: Palette, decides: bool) -> Div {
-    // The surface's line takes the 14th point of the padding.
-    let card = palette.card().p(px(13.)).flex().flex_col();
-    if decides {
-        card.shadow(palette.raised_lift())
-    } else {
-        card
-    }
+/// A card of the chat, as the canvas draws one: warm, with a hairline, and a stronger one while
+/// it waits for the person.
+pub(in crate::sidebar) fn card(palette: Palette, decides: bool) -> Div {
+    let tokens = Tokens::of(palette.dark);
+    // The line takes the 14th point of the padding.
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .p(px(13.))
+        .rounded(radius::CARD)
+        .bg(tokens.panel)
+        .border_1()
+        .border_color(if decides {
+            tokens.hairline_strong
+        } else {
+            tokens.hairline_card
+        })
 }
 
 /// The system font's medium weighs 530, and a request for 500 falls back to regular.
 const MEDIUM: FontWeight = FontWeight(530.);
 
-/// What a card says, with 3 points between its lines and none above the first or under the last.
+/// What kind of card it is: a tile with its mark, and its name.
+pub(in crate::sidebar) fn kind(
+    glyph: &'static str,
+    name: impl Into<SharedString>,
+    palette: Palette,
+) -> Div {
+    let tokens = Tokens::of(palette.dark);
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(
+            div()
+                .flex_none()
+                .size(px(22.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(7.))
+                .bg(tokens.fill_hover)
+                .child(icon(glyph, 14., palette.ink)),
+        )
+        .child(
+            words(name, 12., 16., palette.ink)
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .font_weight(FontWeight::SEMIBOLD),
+        )
+}
+
+/// What a card says: 14 over 20.
 fn prose(text: impl Into<SharedString>, color: u32) -> Div {
-    words(text, 14., 20., color).my(px(-1.5))
+    words(text, 14., 20., color)
+}
+
+/// What a card asks: 16 over 22, in semibold.
+pub(in crate::sidebar) fn question(text: impl Into<SharedString>, color: u32) -> Div {
+    words(text, 16., 22., color).font_weight(FontWeight::SEMIBOLD)
 }
 
 /// Words of a card, in a size and its line.
@@ -52,9 +98,9 @@ fn words(text: impl Into<SharedString>, size: f32, line: f32, color: u32) -> Div
         .child(text.into())
 }
 
-/// The pill: Sid's blue on its shadow for the one button to press (`primary`), else white with the
-/// control line. A blue one that cannot be pressed yet is flat grey.
-fn pill(
+/// The button: ink for the one button to press (`primary`), else the card's own with a control
+/// line. An ink one that cannot be pressed yet is pale.
+pub(in crate::sidebar) fn pill(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     primary: bool,
@@ -63,6 +109,7 @@ fn pill(
     enabled: bool,
     palette: Palette,
 ) -> Stateful<Div> {
+    let tokens = Tokens::of(palette.dark);
     // An answer gets `room` for its words and ends a long one with "…". Clamped to a line rather
     // than kept from wrapping: GPUI measures words that never wrap once, before it knows the room.
     let words = div().child(label.into());
@@ -82,35 +129,33 @@ fn pill(
         .items_center()
         .justify_center()
         .px(px(14.))
-        .rounded_full()
+        .rounded(radius::button(height))
         .text_size(px(13.))
         .line_height(px(16.))
-        .font_weight(FontWeight::SEMIBOLD)
+        .font_weight(MEDIUM)
         .child(words);
     if primary && enabled {
-        pill.bg(rgb(ACCENT))
-            .text_color(rgb(0xffffff))
-            .shadow(palette.button_lift(ACCENT, 0.30))
+        pill.bg(tokens.primary)
+            .text_color(tokens.on_primary)
             .cursor_pointer()
+            .hover(move |style| style.bg(tokens.primary_hover))
             .active(|style| style.opacity(0.85))
     } else if primary {
-        pill.bg(rgb(palette.hover()))
-            .text_color(rgb(palette.tertiary()))
+        pill.bg(tokens.primary_disabled)
+            .text_color(tokens.on_primary)
     } else {
         // The line takes a point of the padding.
         let pill = pill
             .px(px(13.))
-            .bg(rgb(palette.surface))
             .border_1()
-            .border_color(rgb(palette.outline))
-            .text_color(rgb(palette.ink));
+            .border_color(tokens.hairline_strong)
+            .text_color(tokens.ink);
         if enabled {
-            let edge = palette.faded(palette.tertiary(), 0.6);
             pill.cursor_pointer()
-                .hover(move |style| style.bg(rgb(palette.wash)).border_color(edge))
-                .active(|style| style.bg(rgb(palette.wash)))
+                .hover(move |style| style.bg(tokens.hover_ghost))
+                .active(move |style| style.bg(tokens.fill_hover))
         } else {
-            pill.opacity(0.45)
+            pill.opacity(control::DISABLED_OPACITY)
         }
     }
 }
@@ -123,7 +168,7 @@ fn link(id: impl Into<ElementId>, label: &'static str, palette: Palette) -> Stat
         .text_size(px(12.5))
         .line_height(px(16.))
         .font_weight(MEDIUM)
-        .text_color(rgb(palette.muted))
+        .text_color(Tokens::of(palette.dark).ink_secondary)
         .underline()
         .cursor_pointer()
         .active(|style| style.opacity(0.6))
@@ -218,35 +263,22 @@ impl Ask {
         } else {
             &self.question.about
         };
-        let head = div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(if self.keep_private {
-                mark("lock-fill", (14., 16.), 18., -2.75, palette.accent_ink())
+        // What kind of card it is, and what the run does meanwhile.
+        let head = kind(
+            if self.keep_private {
+                "lock-fill"
             } else {
-                mark(
-                    "question-bubble",
-                    (18.5, 17.),
-                    18.,
-                    0.,
-                    palette.accent_ink(),
-                )
-            })
-            .child(
-                words(about.to_owned(), 13., 16., palette.ink)
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .font_weight(FontWeight::SEMIBOLD),
-            )
-            .when(self.waited && open, |head| {
-                head.child(words(t("The run waits"), 12., 15., palette.muted).flex_none())
-            });
+                "question-bubble"
+            },
+            about.to_owned(),
+            palette,
+        )
+        .when(self.waited && open, |head| {
+            head.child(words(t("The run waits"), 12., 16., palette.subtle).flex_none())
+        });
         let card = card(palette, open)
-            .gap(px(10.))
             .child(head)
-            .child(prose(self.question.text.clone(), palette.ink));
+            .child(question(self.question.text.clone(), palette.ink));
         match &self.state {
             State::Open => self.render_open(card, palette, vault, running, inner, cx),
             State::Answered(said) => card.child(kept(kept_words(said), palette)),
@@ -308,35 +340,45 @@ impl Ask {
             );
         }
         let ready = !self.field.read(cx).text().trim().is_empty();
-        let field = div()
-            .flex_1()
-            .min_w_0()
-            .h(px(34.))
-            .px(px(10.))
+        let tokens = Tokens::of(palette.dark);
+        // The answer in the person's own words: a field with the button that sends it inside.
+        let send = div()
+            .id(("sid-ask-send", id))
+            .flex_none()
+            .size(px(32.))
             .flex()
             .items_center()
-            .rounded(px(10.))
-            .bg(rgb(palette.surface))
+            .justify_center()
+            .rounded(radius::button(32.))
+            .bg(if ready {
+                tokens.primary
+            } else {
+                tokens.primary_disabled
+            })
+            .child(icon("send", 15., palette.surface))
+            .when(ready, |send| {
+                send.cursor_pointer().on_click(
+                    cx.listener(move |browser, _, _, cx| browser.answer_ask(id, None, cx)),
+                )
+            });
+        let field = div()
+            .h(px(42.))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .pl(px(12.))
+            .pr(px(4.))
+            .rounded(radius::FIELD)
+            .bg(tokens.card)
             .border_1()
-            .border_color(rgb(palette.outline))
-            .text_size(px(13.))
-            .line_height(px(16.))
+            .border_color(tokens.hairline_control)
+            .text_size(px(14.))
+            .line_height(px(18.))
             .on_action(cx.listener(move |browser, _: &Submit, _, cx| {
                 browser.answer_ask(id, None, cx);
             }))
-            .child(self.field.clone());
-        let send = pill(
-            ("sid-ask-send", id),
-            t("Send"),
-            true,
-            34.,
-            None,
-            ready,
-            palette,
-        )
-        .when(ready, |send| {
-            send.on_click(cx.listener(move |browser, _, _, cx| browser.answer_ask(id, None, cx)))
-        });
+            .child(div().flex_1().min_w_0().child(self.field.clone()))
+            .child(send);
         let tick = div()
             .size(px(18.))
             .flex_none()
@@ -345,11 +387,12 @@ impl Ask {
             .justify_center()
             .rounded(px(5.));
         let tick = if self.keep_private {
-            tick.bg(rgb(ACCENT)).child(icon("tick", 16., 0xffffff))
+            tick.bg(tokens.primary)
+                .child(icon("tick", 16., palette.surface))
         } else {
-            tick.bg(rgb(palette.surface))
+            tick.bg(tokens.card)
                 .border(px(1.5))
-                .border_color(rgb(palette.outline))
+                .border_color(tokens.hairline_strong)
         };
         let keep = div()
             .id(("sid-ask-keep", id))
@@ -361,19 +404,18 @@ impl Ask {
             .child(words(t("Keep private"), 12.5, 16., palette.ink))
             .tooltip(tip(t(KEEP_PRIVATE_HELP), palette))
             .on_click(cx.listener(move |browser, _, _, cx| browser.keep_privately(id, cx)));
-        card =
-            card.child(div().flex().gap(px(6.)).child(field).child(send))
+        card = card.child(field).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(keep)
+                .child(div().flex_1())
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(keep)
-                        .child(div().flex_1())
-                        .child(link(("sid-ask-skip", id), t("Skip"), palette).on_click(
-                            cx.listener(move |browser, _, _, cx| browser.skip_ask(id, cx)),
-                        )),
-                );
+                    link(("sid-ask-skip", id), t("Skip"), palette)
+                        .on_click(cx.listener(move |browser, _, _, cx| browser.skip_ask(id, cx))),
+                ),
+        );
         if vault {
             let footer = if running {
                 t("Your answer is kept in your vault, so you are not asked again.")

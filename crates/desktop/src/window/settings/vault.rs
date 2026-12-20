@@ -8,19 +8,17 @@ use std::{
 
 use gpui::{Context, Entity, PathPromptOptions, Subscription, Window};
 use memory_vault::Store;
-use serde_json::{Value, json};
 
 use crate::{
     agent_settings::AgentHub,
     app,
-    vault::{self as vaults, Asked, Kit, Other, ProfileVault, Request},
+    vault::{self as vaults, Kit, Other, ProfileVault, Request},
     window::BrowserWindow,
 };
 
-/// The window's hold on its profile's vault, and the page requests it has yet to answer.
+/// The window's hold on its profile's vault.
 pub(crate) struct VaultWatch {
     vault: Entity<ProfileVault>,
-    taken: Vec<(String, u64)>,
     _changes: Subscription,
 }
 
@@ -37,7 +35,6 @@ impl BrowserWindow {
         let changes = cx.observe(&vault, |browser, _, cx| browser.show_vault(cx));
         self.vault = Some(VaultWatch {
             vault: vault.clone(),
-            taken: Vec::new(),
             _changes: changes,
         });
         Some(vault)
@@ -61,36 +58,87 @@ impl BrowserWindow {
         kit
     }
 
-    /// Hands the vault as it is to the settings pages: the next one drawn, and the ones open.
+    /// Hands the vault as it is to Settings: the next one drawn, and the one open.
     pub(crate) fn show_vault(&mut self, cx: &mut Context<Self>) {
         let Some(watch) = &mut self.vault else {
             return;
         };
         let vault = watch.vault.clone();
-        let taken = std::mem::take(&mut watch.taken);
         self.refresh_agent_memories(cx);
         let others = self.other_vaults(cx);
         let state = vaults::view(vault.read(cx).store(), &self.profile_name(cx), &others);
         self.internal_pages
             .set_vault(Some(Arc::from(state.to_string())));
-        self.tell_vault_pages(&json!({ "state": state, "taken": taken }));
+        cx.notify();
     }
 
-    pub(crate) fn answer_vault_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        for asked in self.internal_pages.take_vault_requests() {
-            self.answer_vault_page(asked, window, cx);
+    /// A request of Memory Vault drawn in GPUI.
+    pub(crate) fn vault_request(
+        &mut self,
+        request: Request,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.answer_vault_request(request, window, cx);
+        cx.notify();
+    }
+
+    /// Imports into the vault what was dropped on Memory Vault drawn in GPUI.
+    pub(crate) fn import_into_vault(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        if let Some(vault) = self.profile_vault(cx) {
+            change(&vault, cx, |store| store.import(&paths));
         }
     }
 
-    fn answer_vault_page(&mut self, asked: Asked, window: &mut Window, cx: &mut Context<Self>) {
+    /// A note of the vault as its editor shows it: its name, its words (none for a private one),
+    /// whether it is private, and whether its value is kept in the Keychain.
+    pub(crate) fn vault_note(
+        &self,
+        id: &str,
+        cx: &gpui::App,
+    ) -> Option<(String, String, bool, bool)> {
+        let store = self.vault.as_ref()?.vault.read(cx).store();
+        let note = store.book().entry(id).filter(|entry| entry.is_note())?;
+        let text = if note.private {
+            String::new()
+        } else {
+            note.text.clone()
+        };
+        Some((
+            note.path.clone(),
+            text,
+            note.private,
+            store.has_secret(&note.id),
+        ))
+    }
+
+    pub(crate) fn answer_vault_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Memory Vault drawn in GPUI opens the vault, as its page does when it is shown.
+        let shown = matches!(
+            self.native_settings(),
+            Some(crate::viewport::native_settings::Shown::Section(
+                crate::viewport::native_settings::Section::Memory
+            ))
+        );
+        if shown
+            && self
+                .internal_pages
+                .with_snapshot(|snap| snap.vault.is_none())
+        {
+            self.vault_request(Request::Shown, window, cx);
+            self.show_vault(cx);
+        }
+    }
+
+    fn answer_vault_request(
+        &mut self,
+        request: Request,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(vault) = self.profile_vault(cx) else {
             return;
         };
-        let Asked {
-            page,
-            number,
-            request,
-        } = asked;
         match request {
             Request::Shown => {
                 vault.update(cx, |vault, cx| {
@@ -103,45 +151,18 @@ impl BrowserWindow {
                 }
             }
             Request::AddNote {
-                request,
                 name,
                 text,
                 private,
             } => {
-                let saved = vault.update(cx, |vault, cx| {
+                vault.update(cx, |vault, cx| {
                     vault.change(cx, |store| store.add_note(&name, &text, private))
                 });
-                self.tell_vault_pages(
-                    &json!({ "page": page, "saved": { "request": request, "ok": saved } }),
-                );
             }
-            Request::UpdateNote {
-                request,
-                id,
-                name,
-                text,
-            } => {
-                let saved = vault.update(cx, |vault, cx| {
+            Request::UpdateNote { id, name, text } => {
+                vault.update(cx, |vault, cx| {
                     vault.change(cx, |store| store.update_note(&id, &name, text.as_deref()))
                 });
-                self.tell_vault_pages(
-                    &json!({ "page": page, "saved": { "request": request, "ok": saved } }),
-                );
-            }
-            Request::ReadNote { request, id } => {
-                let store = vault.read(cx).store();
-                if let Some(note) = store.book().entry(&id).filter(|entry| entry.is_note()) {
-                    let text = if note.private { "" } else { &note.text };
-                    let note = json!({
-                        "request": request,
-                        "id": note.id,
-                        "name": note.path,
-                        "text": text,
-                        "private": note.private,
-                        "keeps": store.has_secret(&note.id),
-                    });
-                    self.tell_vault_pages(&json!({ "page": page, "note": note }));
-                }
             }
             Request::Open(id) => {
                 if let Some(file) = vault_file(&vault, &id, cx) {
@@ -155,10 +176,6 @@ impl BrowserWindow {
             }
             Request::Choose { folders } => {
                 self.choose_for_vault(vault.clone(), folders, window, cx)
-            }
-            Request::Dropped => {
-                let files = self.engine.take_dropped_files();
-                change(&vault, cx, |store| store.import(&files));
             }
             Request::CopyProfile(id) => self.copy_vault_of(id, &vault, cx),
             Request::Memo { id, memo } => change(&vault, cx, |store| store.set_memo(&id, &memo)),
@@ -175,10 +192,6 @@ impl BrowserWindow {
             Request::Stop => change(&vault, cx, |store| store.cancel_activity()),
             Request::DismissReport => change(&vault, cx, |store| store.dismiss_report()),
             Request::DismissNotice => change(&vault, cx, |store| store.dismiss_notice()),
-        }
-        // The page waits for its request to be taken before it sends the next.
-        if let Some(watch) = &mut self.vault {
-            watch.taken.push((page, number));
         }
         vault.update(cx, |_, cx| cx.notify());
     }
@@ -258,25 +271,6 @@ impl BrowserWindow {
             })
             .collect()
     }
-
-    fn tell_vault_pages(&self, detail: &Value) {
-        let script = format!(
-            "if (location.protocol === 'sid:' && location.hostname === 'settings') window.dispatchEvent(new CustomEvent('sid-vault', {{ detail: {detail} }}));"
-        );
-        for tab in self.tabs.iter().filter(|tab| shows_vault(&tab.address)) {
-            self.engine.run_page_script(tab.id, &script);
-        }
-    }
-}
-
-fn shows_vault(address: &str) -> bool {
-    ["sid://settings/memory", "sid://settings/vault"]
-        .iter()
-        .any(|page| {
-            address
-                .strip_prefix(page)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#']))
-        })
 }
 
 fn change(

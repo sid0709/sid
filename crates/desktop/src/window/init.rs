@@ -73,6 +73,20 @@ impl BrowserWindow {
             }),
             popup_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "")),
             bookmark_url: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Address")),
+            settings_search: cx.new(|cx| {
+                AddressBar::with_placeholder(cx, "", crate::locale::t("Search settings"))
+            }),
+            settings_scroll: gpui::ScrollHandle::new(),
+            settings_searched: String::new(),
+            run_history: None,
+            settings_opened: Vec::new(),
+            settings_dirty: std::cell::Cell::new(false),
+            downloads_page_active: false,
+            downloads_page_drawn: None,
+            settings_menu: None,
+            settings_fields: Default::default(),
+            settings_sheet: None,
+            settings_recorder: None,
             find_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Find in page")),
             find: Default::default(),
             translation: Default::default(),
@@ -95,6 +109,7 @@ impl BrowserWindow {
             kind,
             profile,
             popup: None,
+            workspace_edit: None,
             site_page: SitePage::default(),
             context_submenu: None,
             popup_anchor: None,
@@ -102,6 +117,8 @@ impl BrowserWindow {
             menu_panel: Default::default(),
             proxy_chip: Default::default(),
             popup_openers: Default::default(),
+            tab_search_folded: Default::default(),
+            command_scroll: Default::default(),
             page_had_keyboard: false,
             workspace_swipe: Default::default(),
             shield_counts: None,
@@ -220,11 +237,38 @@ impl BrowserWindow {
             },
         )
         .detach();
-        cx.observe(&browser.popup_input, |view, _, cx| {
-            if matches!(view.popup, Some(Popup::TabSearch | Popup::AddFolder(_))) {
+        // What is typed narrows the list of sections of Settings drawn in GPUI and shows what it
+        // found, from the top.
+        cx.observe(&browser.settings_search, |view, search, cx| {
+            if view.native_settings().is_some() {
+                let typed = search.read(cx).text().to_owned();
+                if typed != view.settings_searched {
+                    view.settings_scroll
+                        .set_offset(gpui::point(gpui::px(0.), gpui::px(0.)));
+                    view.settings_searched = typed;
+                }
                 cx.notify();
             }
         })
+        .detach();
+        cx.observe(&browser.popup_input, |view, _, cx| {
+            if matches!(
+                view.popup,
+                Some(Popup::TabSearch | Popup::AddFolder(_) | Popup::TaskManager)
+            ) {
+                cx.notify();
+            }
+        })
+        .detach();
+        // A name typed over a workspace's is kept when the keys go anywhere else, as they do when
+        // the window is left or the page is pressed.
+        cx.on_blur(
+            &browser.popup_input.read(cx).focus_handle(cx),
+            window,
+            |view, _, cx| {
+                view.settle_workspace_name(true, cx);
+            },
+        )
         .detach();
         #[cfg(target_os = "macos")]
         crate::icons::sync_dock_icon(window.appearance());
@@ -235,6 +279,7 @@ impl BrowserWindow {
             &browser.home_search,
             &browser.popup_input,
             &browser.bookmark_url,
+            &browser.settings_search,
             &browser.find_input,
             &browser.sidebar.input,
             browser.sidebar.model_search(),

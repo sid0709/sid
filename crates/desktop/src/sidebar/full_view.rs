@@ -7,14 +7,29 @@
 
 mod live;
 
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
-use agent_home::{LiveMission, LiveRequest};
-use browser_core::NEW_TAB;
-use gpui::{Context, RenderImage, Window};
+use agent_home::{LiveMission, LiveRequest, Participation, Pointer};
+use browser_core::{AgentSettings, NEW_TAB};
+use gpui::{Context, Window};
 use sid_harness::mission::{Intent, Line};
 
-use crate::{agent_settings::AgentHub, locale::t, window::BrowserWindow};
+use crate::{agent_settings::AgentHub, locale::t, sidebar::agent::Preview, window::BrowserWindow};
+
+/// How much the person takes part, as the app's agent settings have it: the panel's pill and the Full Agent's show the
+/// same.
+pub(crate) fn full_participation(cx: &gpui::App) -> Participation {
+    let settings = cx.global::<AgentHub>().settings();
+    if settings.read_only {
+        Participation::ReadOnly
+    } else if settings.decides {
+        Participation::Auto
+    } else if settings.steps {
+        Participation::Steps
+    } else {
+        Participation::AskFirst
+    }
+}
 
 /// The chats of the window that the Full Agent shows as its missions.
 #[derive(Default)]
@@ -22,15 +37,20 @@ pub(crate) struct FullMissions {
     /// Their numbers, the newest first.
     serials: Vec<u64>,
     /// Each mission's tab as its run last saw it, and which look that was, counted.
-    previews: HashMap<u64, (Arc<RenderImage>, u64)>,
+    previews: HashMap<u64, (Preview, u64)>,
+    /// Previews that left the list, for the window to take out of the GPU's atlas at its next turn.
+    gone: Vec<Preview>,
     looks: u64,
+    /// Where each mission's run last moved its cursor on its tab, and the moves, counted.
+    cursors: HashMap<u64, Pointer>,
+    moves: u64,
     live: live::Capture,
     /// What the view was last handed: each mission's number, how far its snapshot was and when it last changed,
-    /// and the look its preview was.
+    /// the look its preview was, and the move of its cursor.
     shown: Vec<Shown>,
 }
 
-type Shown = (u64, u64, u64, u64);
+type Shown = (u64, u64, u64, u64, u64);
 
 impl FullMissions {
     pub(super) fn has(&self, serial: u64) -> bool {
@@ -44,12 +64,49 @@ impl BrowserWindow {
         self.full.has(self.sidebar.serial())
     }
 
-    /// The tab of the chat on screen as its run's last look saw it, kept for its mission's card.
-    pub(super) fn keep_full_preview(&mut self, image: Arc<RenderImage>) {
+    /// The tab of the chat on screen as its run's last look saw it, kept for its mission's card and page. The one it
+    /// replaces leaves the GPU's atlas: the view is handed the new one before it draws again.
+    pub(super) fn keep_full_preview(&mut self, preview: Preview, window: &mut Window) {
         self.full.looks += 1;
-        self.full
+        if let Some((old, _)) = self
+            .full
             .previews
-            .insert(self.sidebar.serial(), (image, self.full.looks));
+            .insert(self.sidebar.serial(), (preview, self.full.looks))
+        {
+            for image in old.images() {
+                let _ = window.drop_image(image);
+            }
+        }
+    }
+
+    /// Where the run of the chat on screen moved its cursor on its tab, for its mission's page; none when it put the
+    /// cursor away.
+    pub(super) fn keep_full_cursor(&mut self, point: Option<(f64, f64, bool)>) {
+        let serial = self.sidebar.serial();
+        match point {
+            Some((x, y, click)) => {
+                self.full.moves += 1;
+                let pointer = Pointer {
+                    x: x as f32,
+                    y: y as f32,
+                    click,
+                    moved: self.full.moves,
+                };
+                self.full.cursors.insert(serial, pointer);
+            }
+            None => {
+                self.full.cursors.remove(&serial);
+            }
+        }
+    }
+
+    /// Takes the previews that left the list out of the GPU's atlas: the view was handed its missions without them.
+    pub(super) fn drop_gone_previews(&mut self, window: &mut Window) {
+        for preview in self.full.gone.drain(..) {
+            for image in preview.images() {
+                let _ = window.drop_image(image);
+            }
+        }
     }
 
     /// Hands the Full Agent its missions as they are now, when anything of them changed since it was last handed
@@ -66,14 +123,23 @@ impl BrowserWindow {
                 .is_some_and(|mission| !mission.lines.is_empty())
         };
         self.full.serials.retain(is_mission);
+        let gone = &mut self.full.gone;
+        self.full.previews.retain(|serial, (preview, _)| {
+            let running = sidebar.chat_running(*serial);
+            if !running {
+                gone.push(preview.clone());
+            }
+            running
+        });
         self.full
-            .previews
+            .cursors
             .retain(|serial, _| sidebar.chat_running(*serial));
-        let previews = &self.full.previews;
+        let (previews, cursors) = (&self.full.previews, &self.full.cursors);
         let stand = |serial: &u64| -> Option<Shown> {
             let mission = sidebar.snapshot_of(*serial)?;
             let look = previews.get(serial).map_or(0, |(_, look)| *look);
-            Some((*serial, mission.seq, mission.updated_ms, look))
+            let moved = cursors.get(serial).map_or(0, |pointer| pointer.moved);
+            Some((*serial, mission.seq, mission.updated_ms, look, moved))
         };
         if self
             .full
@@ -93,7 +159,14 @@ impl BrowserWindow {
                 Some(LiveMission {
                     key: *serial,
                     snapshot: sidebar.snapshot_of(*serial)?.clone(),
-                    preview: previews.get(serial).map(|(image, _)| image.clone()),
+                    preview: previews
+                        .get(serial)
+                        .map(|(preview, _)| preview.card.clone()),
+                    page: previews
+                        .get(serial)
+                        .map(|(preview, _)| preview.page.clone()),
+                    page_css: previews.get(serial).map(|(preview, _)| preview.css),
+                    pointer: cursors.get(serial).copied(),
                 })
             })
             .collect();
@@ -136,6 +209,16 @@ impl BrowserWindow {
                 self.today_request(source, *action, window, cx);
             }
             LiveRequest::Settings(page) => self.open_settings_page(*page, window, cx),
+            // The panel's setting, the same as its pill chooses (`composer/menus.rs`).
+            LiveRequest::Participation(choice) => {
+                let choice = *choice;
+                cx.global::<AgentHub>()
+                    .change(move |settings: &mut AgentSettings| {
+                        settings.read_only = choice == Participation::ReadOnly;
+                        settings.decides = choice == Participation::Auto;
+                        settings.steps = choice == Participation::Steps;
+                    });
+            }
         }
         // The view shows what came of it at once.
         self.sync_full_missions(cx);

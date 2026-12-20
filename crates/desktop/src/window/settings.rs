@@ -38,33 +38,15 @@ use gpui::{Context, Focusable as _, Window};
 use super::BrowserWindow;
 
 impl BrowserWindow {
+    /// What the sections of Settings draw changed: they are drawn again at the next tick.
     pub(super) fn refresh_settings_page(&self) {
-        if self.tabs.active().is_some_and(|tab| {
-            tab.address.starts_with("sid://settings")
-                && !tab.address.starts_with("sid://settings/apply/")
-        }) {
-            self.command(browser_core::NavigationCommand::Reload);
-        }
+        self.settings_dirty.set(true);
     }
 
     #[cfg(target_os = "macos")]
     pub(crate) fn refresh_capture_settings(&self, cx: &gpui::App) {
         self.publish_internal_pages(cx);
-        for tab in self
-            .tabs
-            .iter()
-            .filter(|tab| tab.address.starts_with("sid://settings/"))
-        {
-            if let Some(browser_core::Route::Page(url)) = browser_core::route(&tab.address)
-                && matches!(
-                    url.path.split('/').next(),
-                    Some("privacy" | "clearBrowserData")
-                )
-            {
-                self.engine
-                    .command(tab.id, browser_core::NavigationCommand::Reload);
-            }
-        }
+        self.refresh_settings_page();
     }
 
     pub(crate) fn publish_internal_pages(&self, cx: &gpui::App) {

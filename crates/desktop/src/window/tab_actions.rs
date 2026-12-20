@@ -393,7 +393,7 @@ impl BrowserWindow {
             .open_in_container(self.profile.new_tab_address(), container);
         self.engine.set_container(id, Some(container));
         self.selection_changed(window, cx);
-        self.focus_address(window, cx);
+        self.focus_new_tab(window, cx);
     }
 
     /// Loads a page again after its renderer exited.

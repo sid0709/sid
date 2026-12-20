@@ -53,7 +53,7 @@ impl BrowserWindow {
         self.prune_history_index(false, cx);
         self.close_ai_when_off(window, cx);
         self.watch_shield_counts(cx);
-        self.publish_tasks();
+        self.watch_settings_pages(window, cx);
         self.sync_annotations(window, cx);
         self.sync_web_app(window, cx);
         let extensions_changed = self.refresh_extensions(false);
@@ -303,7 +303,6 @@ impl BrowserWindow {
             return None;
         }
         self.poll_page_bridge(window, cx);
-        self.poll_download_drag(window, cx);
         self.poll_gestures(window, cx);
         self.close_panel_for_page_press(window, cx);
         self.check_private_lock(cx);
@@ -325,8 +324,12 @@ impl BrowserWindow {
             || self.full_agent
             || self.tab_overview.is_open()
             || self.private_lock.locked()
-            || self.shows_start_page()
+            || self.shows_native_page()
             || self.shows_renderer_exit_page();
+        // The corner each page of a split view gives up for its chip goes to the engine before the
+        // pages are placed, so that the page's cut and where it is drawn stay in step.
+        #[cfg(target_os = "macos")]
+        self.engine.set_notches(&self.viewport.notches());
         let shown = [
             if previewing {
                 self.link_preview_page().map(|(page, _)| page)

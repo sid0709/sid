@@ -4,6 +4,7 @@
 //! the harness's intent for that question, and the harness decides what it means; an answered question is one line.
 
 use crate::named::Named as _;
+use design_tokens::radius;
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px,
 };
@@ -21,29 +22,30 @@ use crate::{
     theme::SfTheme,
 };
 
-/// The card of an open question: ringed in the accent, since it is what waits on the person.
+/// The card of an open question: warm, with a line a little stronger than a card's, since it is what waits on the
+/// person.
 fn open_card(theme: SfTheme) -> Div {
-    bubble(theme)
-        .flex_1()
-        .gap(px(10.))
-        .px(px(16.))
-        .pt(px(14.))
-        .pb(px(16.))
-        .rounded_tr(px(20.))
-        .rounded_bl(px(20.))
-        .rounded_br(px(20.))
-        .border_color(theme.acc)
-        .shadow(vec![theme.ring(theme.acc, 0.5)])
+    let t = theme.t;
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .p(px(13.))
+        .rounded(radius::CARD)
+        .bg(t.panel)
+        .border_1()
+        .border_color(t.hairline_strong)
 }
 
 fn question_words(ask: &Ask, theme: SfTheme) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(3.))
+        .gap(px(4.))
         .child(
             div()
                 .text_size(px(16.))
+                .line_height(px(22.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(SharedString::from(ask.question.text.clone())),
         )
@@ -51,6 +53,7 @@ fn question_words(ask: &Ask, theme: SfTheme) -> Div {
             words.child(
                 div()
                     .text_size(px(13.))
+                    .line_height(px(19.))
                     .text_color(theme.ink2)
                     .child(SharedString::from(ask.question.why.clone())),
             )
@@ -81,7 +84,8 @@ pub(super) fn ask(
                 .when(skipped, |bubble| {
                     bubble.child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(px(12.))
+                            .line_height(px(16.))
                             .text_color(theme.ink3)
                             .child("Skipped"),
                     )
@@ -115,10 +119,11 @@ fn open(
             let colors = CardColors {
                 ink: theme.ink,
                 muted: theme.ink2,
-                accent: theme.act,
-                accent_soft: theme.accs,
-                line: theme.hair2,
-                hover: theme.raise,
+                accent: theme.ink,
+                accent_soft: theme.card,
+                line: theme.t.hairline_card,
+                hover: theme.t.hover_ghost,
+                surface: theme.card,
             };
             let content = choice_card(
                 ChoiceCard {
@@ -155,7 +160,7 @@ fn open(
                         id.leg, id.id
                     )))
                     .text_size(px(13.))
-                    .text_color(if typing { theme.act } else { theme.ink3 })
+                    .text_color(if typing { theme.ink } else { theme.ink3 })
                     .cursor_pointer()
                     .child("Type your answer below.")
                     .on_click(cx.listener(move |home, _, window, cx| {
@@ -211,7 +216,7 @@ fn open(
             ))
             .child(on_the_page(key, "ask", theme, cx)),
     };
-    sid_row(theme, card).into_any_element()
+    card.into_any_element()
 }
 
 /// The buttons for what the person does on the page themselves: go to the tab, and say when they are done. `of`
@@ -267,13 +272,18 @@ fn detail(
     let skip = ask.id.clone();
     card.child(
         div()
-            .h(px(44.))
+            .h(px(42.))
             .px(px(14.))
             .flex()
             .items_center()
-            .rounded(px(13.))
+            .rounded(radius::FIELD)
+            .bg(theme.card)
             .border_1()
-            .border_color(if focused { theme.acc } else { theme.hair2 })
+            .border_color(if focused {
+                theme.t.ink
+            } else {
+                theme.t.hairline_control
+            })
             .text_size(px(15.))
             .child(home.detail.clone()),
     )
@@ -313,13 +323,21 @@ fn detail(
                             .size(px(16.))
                             .rounded(px(5.))
                             .border(px(1.5))
-                            .border_color(if home.private { theme.acc } else { theme.hair2 })
-                            .bg(if home.private { theme.acc } else { theme.card })
+                            .border_color(if home.private {
+                                theme.t.primary
+                            } else {
+                                theme.hair2
+                            })
+                            .bg(if home.private {
+                                theme.t.primary
+                            } else {
+                                theme.card
+                            })
                             .flex()
                             .items_center()
                             .justify_center()
                             .when(home.private, |tick| {
-                                tick.child(sf_icon_w("check", 12., "2.8", theme.on))
+                                tick.child(sf_icon_w("check", 12., "2.8", theme.t.on_primary))
                             }),
                     )
                     .child("Keep it private")
@@ -330,17 +348,15 @@ fn detail(
 
 /// The run stopped for the person to act on the page.
 pub(super) fn handoff(key: u64, theme: SfTheme, cx: &Context<AgentHome>) -> Div {
-    sid_row(
-        theme,
-        open_card(theme)
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(theme.ink2)
-                    .child("When you are done on the page, Sid goes on from where it is."),
-            )
-            .child(on_the_page(key, "handoff", theme, cx)),
-    )
+    open_card(theme)
+        .child(
+            div()
+                .text_size(px(13.))
+                .line_height(px(19.))
+                .text_color(theme.ink2)
+                .child("When you are done on the page, Sid goes on from where it is."),
+        )
+        .child(on_the_page(key, "handoff", theme, cx))
 }
 
 /// An answer the run typed that the vault does not have: kept only if the person says so.
@@ -371,13 +387,14 @@ pub(super) fn offer(
         ),
         OfferState::Open => {
             let (keep, pass) = (offer.id.clone(), offer.id.clone());
-            bubble(theme)
+            open_card(theme)
                 .gap(px(8.))
                 .child(
                     div()
-                        .text_size(px(12.5))
+                        .text_size(px(12.))
+                        .line_height(px(16.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme.act)
+                        .text_color(theme.ink2)
                         .child("Keep this for next time?"),
                 )
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
@@ -413,30 +430,24 @@ pub(super) fn offer(
                 )
         }
     };
-    Some(sid_row(theme, row).into_any_element())
+    Some(if offer.state == OfferState::Open {
+        row.into_any_element()
+    } else {
+        sid_row(theme, row).into_any_element()
+    })
 }
 
 /// A yes-or-no about the person that a run stopped on: its card until it is answered, then Sid's words with what
 /// the vault kept of the answer (the answer itself is the person's line, after it).
 pub(super) fn fact(key: u64, fact: &Fact, theme: SfTheme, cx: &Context<AgentHome>) -> AnyElement {
     let question = SharedString::from(fact.question.clone());
-    let card = if fact.answered.is_some() {
-        bubble(theme)
-            .child(question)
-            .when(!fact.saved.is_empty(), |card| {
-                card.child(
-                    div()
-                        .text_size(px(12.5))
-                        .text_color(theme.ink3)
-                        .child(SharedString::from(fact.saved.clone())),
-                )
-            })
-    } else {
+    if fact.answered.is_none() {
         let (yes, no) = (fact.question.clone(), fact.question.clone());
-        open_card(theme)
+        return open_card(theme)
             .child(
                 div()
                     .text_size(px(16.))
+                    .line_height(px(22.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(question),
             )
@@ -459,6 +470,19 @@ pub(super) fn fact(key: u64, fact: &Fact, theme: SfTheme, cx: &Context<AgentHome
                         cx.listener(move |home, _, _, cx| home.fact(key, no.clone(), false, cx)),
                     )),
             )
+            .into_any_element();
+    }
+    let card = {
+        bubble(theme)
+            .child(question)
+            .when(!fact.saved.is_empty(), |card| {
+                card.child(
+                    div()
+                        .text_size(px(12.5))
+                        .text_color(theme.ink3)
+                        .child(SharedString::from(fact.saved.clone())),
+                )
+            })
     };
     sid_row(theme, card).into_any_element()
 }

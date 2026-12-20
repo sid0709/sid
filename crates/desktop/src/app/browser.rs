@@ -367,7 +367,11 @@ fn show_window_at(
                 .into(),
             ),
             appears_transparent: cfg!(target_os = "macos"),
-            traffic_light_position: super::window_buttons::position(),
+            // In the middle of the strip's row across the top (and about that of the sidebar's top
+            // row), where the canvas draws them, as far down as the title bar lets them go.
+            traffic_light_position: super::window_buttons::position_in(
+                crate::chrome::tabs::lights_row(),
+            ),
         }),
         window_min_size: Some(size(px(620.), px(420.))),
         app_id: super::linux_app_id(),

@@ -10,17 +10,17 @@ use rows::{model_row, typed_list};
 use std::{rc::Rc, time::Duration};
 
 use agent_home::frame::turning;
+use design_tokens::{Tokens, radius};
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Div, Entity, IntoElement, SharedString,
-    Stateful, UniformListScrollHandle, WeakEntity, Window, div, prelude::*, px, rgb, rgba,
-    uniform_list,
+    Stateful, UniformListScrollHandle, WeakEntity, Window, div, prelude::*, px, rgb, uniform_list,
 };
 
 use crate::{
     address_bar::AddressBar,
     agent_settings::{AgentHub, CatalogModel, Subscription},
     icons::icon,
-    lively::{ACCENT, MEDIUM, Palette},
+    lively::{MEDIUM, Palette},
     locale::{phrase, t},
     window::BrowserWindow,
 };
@@ -345,15 +345,15 @@ fn effort_row(
                 .px(px(8.))
                 .flex()
                 .items_center()
-                .rounded_full()
+                .rounded(radius::button(20.))
                 .cursor_pointer()
                 .when(effort == current, |chip| {
-                    chip.bg(palette.tint(0.12))
-                        .text_color(rgb(ACCENT))
+                    chip.bg(Tokens::of(palette.dark).fill_chip)
+                        .text_color(rgb(palette.ink))
                         .font_weight(MEDIUM)
                 })
                 .when(effort != current, |chip| {
-                    chip.hover(|style| style.bg(rgb(palette.hover())))
+                    chip.hover(move |style| style.bg(Tokens::of(palette.dark).hover_ghost))
                 })
                 .child(effort_label(effort))
                 .on_click(move |_, _, cx| {
@@ -376,7 +376,10 @@ fn pick(
 }
 
 fn line(palette: Palette) -> Div {
-    div().h(px(1.)).flex_none().bg(rgb(palette.hairline()))
+    div()
+        .h(px(1.))
+        .flex_none()
+        .bg(Tokens::of(palette.dark).hairline)
 }
 
 fn spinner(palette: Palette) -> Div {
@@ -400,9 +403,9 @@ fn refresh(palette: Palette) -> Stateful<Div> {
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(radius::button(24.))
         .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.hover())))
+        .hover(move |style| style.bg(Tokens::of(palette.dark).hover_ghost))
         .child(icon("refresh-list", 18., palette.muted))
         .tooltip(tip(t(REFRESH_HELP), palette))
         .on_click(|_, _, cx| cx.global::<AgentHub>().refresh_catalog(true))
@@ -416,12 +419,14 @@ fn check(on: bool, palette: Palette) -> Div {
         .items_center()
         .justify_center()
         .rounded(px(5.));
+    let tokens = Tokens::of(palette.dark);
     if on {
-        mark.bg(rgb(ACCENT)).child(icon("check", 20., 0xffffff))
+        mark.bg(tokens.primary)
+            .child(icon("check", 20., palette.surface))
     } else {
-        mark.bg(rgb(palette.surface))
+        mark.bg(tokens.card)
             .border(px(1.5))
-            .border_color(rgb(palette.control_line()))
+            .border_color(tokens.hairline_strong)
     }
 }
 

@@ -4,7 +4,7 @@ use super::*;
 
 /// What the page shows.
 #[derive(Clone, Default)]
-pub(in crate::pages) struct AgentView {
+pub(crate) struct AgentView {
     pub settings: AgentSettings,
     /// Whether this window has a run on, which holds the driving model.
     pub running: bool,
@@ -15,8 +15,6 @@ pub(in crate::pages) struct AgentView {
     /// The provider whose key the agent runs on.
     pub in_use: Option<KeyProvider>,
     pub key_result: Option<KeyResult>,
-    /// The folder the runs are kept in.
-    pub runs: Option<std::path::PathBuf>,
     /// The plan the person chose to run the agent on, in place of a key.
     pub subscription: Option<Subscription>,
     /// What the program of each plan said when it was last asked.
@@ -49,7 +47,6 @@ impl AgentView {
         let catalog = hub.catalog();
         let settings = hub.settings();
         Self {
-            runs: (!incognito).then(|| hub.runs_folder()),
             subscription: Subscription::from_key(&settings.subscription),
             plans: hub.plans(),
             server: !settings.local_server.trim().is_empty(),
@@ -76,12 +73,12 @@ impl AgentView {
             .map(|(_, masked)| masked.as_str())
     }
 
-    pub(in crate::pages) fn keeps(&self, provider: KeyProvider) -> bool {
+    pub(crate) fn keeps(&self, provider: KeyProvider) -> bool {
         self.masked(provider).is_some()
     }
 
     /// Which key the agent runs on, and the other one kept beside it.
-    pub(in crate::pages) fn key_status(&self) -> String {
+    pub(crate) fn key_status(&self) -> String {
         if let Some(plan) = self.subscription.filter(|_| !self.server) {
             // A key kept beside the plan checks the screen, and runs everything when the plan is stopped.
             if let Some((provider, masked)) = self
@@ -228,7 +225,7 @@ fn plan_state(status: &PlanStatus) -> &'static str {
 }
 
 /// What a plan's program said, as a sentence for the person.
-pub(in crate::pages) fn plan_detail(plan: Subscription, status: &PlanStatus) -> String {
+pub(crate) fn plan_detail(plan: Subscription, status: &PlanStatus) -> String {
     use crate::locale::phrase;
     let program = plan.program_title();
     match status {

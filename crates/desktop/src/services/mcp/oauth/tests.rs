@@ -222,12 +222,64 @@ fn the_page_of_the_sign_in_carries_pkce_the_state_the_resource_and_the_scope() {
 }
 
 #[test]
-fn sid_registers_by_its_document_then_dynamically_then_with_a_client_made_by_hand() {
+fn sid_registers_dynamically_then_by_its_document_then_with_a_client_made_by_hand() {
     let base = metadata(&json!({"authorization_endpoint": "https://a.example/authorize", "token_endpoint": "https://a.example/token", "code_challenge_methods_supported": ["S256"], "client_id_metadata_document_supported": true}), "r", "").unwrap();
-    let client = register(&base, "http://127.0.0.1:1/callback", None, || true).unwrap();
-    assert_eq!(client.id, CLIENT_ID_DOCUMENT);
+    // A server that registers clients registers Sid with the listener's exact address, before the document is looked at.
+    let server = signing_server();
+    let both = Metadata {
+        registration_endpoint: Some(format!("{}/register", server.address)),
+        ..base.clone()
+    };
     let mut asked = false;
+    let client = register(
+        &both,
+        "http://127.0.0.1:7/callback",
+        Some("by-hand"),
+        || {
+            asked = true;
+            true
+        },
+    )
+    .unwrap();
+    assert_eq!(client.id, "sid-client-1");
     assert!(
+        !asked,
+        "the document is not looked for when the server registers Sid"
+    );
+    let registration: serde_json::Value = serde_json::from_str(&server.sent()[0].body).unwrap();
+    assert_eq!(
+        registration["redirect_uris"],
+        json!(["http://127.0.0.1:7/callback"])
+    );
+    assert_eq!(registration["token_endpoint_auth_method"], "none");
+    // One that refuses Sid, or registers no client, gets the document when it takes one and the document is up.
+    let refusing = Fixture::start(|_, _| {
+        (
+            400,
+            Vec::new(),
+            r#"{"error":"invalid_client_metadata"}"#.to_owned(),
+        )
+    });
+    let refused = Metadata {
+        registration_endpoint: Some(format!("{}/register", refusing.address)),
+        ..base.clone()
+    };
+    assert_eq!(
+        register(&refused, "x", None, || true).unwrap().id,
+        CLIENT_ID_DOCUMENT
+    );
+    assert!(
+        register(&refused, "x", None, || false)
+            .unwrap_err()
+            .contains("would not register Sid"),
+        "the refusal is said"
+    );
+    assert_eq!(
+        register(&base, "x", None, || true).unwrap().id,
+        CLIENT_ID_DOCUMENT
+    );
+    // Then a client made by hand; with none of these, the server needs one.
+    assert_eq!(
         register(
             &Metadata {
                 id_documents: false,
@@ -235,22 +287,17 @@ fn sid_registers_by_its_document_then_dynamically_then_with_a_client_made_by_han
             },
             "x",
             Some("by-hand"),
-            || {
-                asked = true;
-                true
-            }
+            || true
         )
-        .is_ok_and(|client| client.id == "by-hand")
-    );
-    assert!(
-        !asked,
-        "the document is not looked for when the server takes none"
+        .unwrap()
+        .id,
+        "by-hand"
     );
     assert!(
         register(
             &Metadata {
                 id_documents: true,
-                ..base.clone()
+                ..base
             },
             "x",
             None,
@@ -259,29 +306,6 @@ fn sid_registers_by_its_document_then_dynamically_then_with_a_client_made_by_han
         .unwrap_err()
         .contains("by hand")
     );
-    let server = signing_server();
-    let dynamic = Metadata {
-        id_documents: false,
-        registration_endpoint: Some(format!("{}/register", server.address)),
-        ..base
-    };
-    assert_eq!(
-        register(
-            &dynamic,
-            "http://127.0.0.1:7/callback",
-            Some("by-hand"),
-            || false
-        )
-        .unwrap()
-        .id,
-        "sid-client-1"
-    );
-    let registration: serde_json::Value = serde_json::from_str(&server.sent()[0].body).unwrap();
-    assert_eq!(
-        registration["redirect_uris"],
-        json!(["http://127.0.0.1:7/callback"])
-    );
-    assert_eq!(registration["token_endpoint_auth_method"], "none");
 }
 
 #[test]

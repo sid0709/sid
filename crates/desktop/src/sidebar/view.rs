@@ -1,26 +1,34 @@
+use design_tokens::{Tokens, agent, radius, shadow};
 use gpui::{
-    Context, Div, Focusable as _, FontWeight, MouseButton, Window, div, prelude::*, px, rgb, rgba,
+    Context, Div, Focusable as _, FontWeight, MouseButton, Window, div, prelude::*, px, relative,
+    rgb,
 };
 
 use crate::{
-    chrome::drag_handle,
-    icons::{icon, mark},
-    lively::{ACCENT, DARK, LIGHT, Palette},
+    icons::site_tone,
+    lively::{DARK, LIGHT, Palette},
     window::BrowserWindow,
 };
 
 pub(super) mod choice;
+mod header;
 mod parts;
 
 use super::{
-    Entry, Sidebar,
+    Entry, Sidebar, ask,
     copy::copy_button,
     key_card::key_card,
     timer::{live_row, took_row},
     words::{CopyWords, SelectAllWords, Words},
 };
 pub(super) use parts::text_button;
-use parts::{activity, glyph_button};
+use parts::{activity, suggestion};
+
+/// The letter and the tone of the tile that stands for the site an address is of.
+fn site_letter(address: &str, dark: bool) -> (String, design_tokens::Tone) {
+    let (letter, tone) = site_tone(address, dark);
+    (letter.to_string(), tone)
+}
 
 /// What of the panel's width a card of the chat leaves to its margins, edges and padding.
 const CARD_INSET: f32 = 72.;
@@ -36,15 +44,18 @@ impl Sidebar {
         cx: &Context<BrowserWindow>,
     ) -> Div {
         let palette = if browser.is_light() { LIGHT } else { DARK };
-        let mut panel = palette
-            .card()
+        let tokens = Tokens::of(palette.dark);
+        let mut panel = div()
             .size_full()
             .relative()
             .flex()
             .flex_col()
-            .text_color(rgb(palette.ink))
-            .shadow(palette.panel_lift())
-            .child(self.header(palette, cx))
+            .overflow_hidden()
+            .rounded(agent::RADIUS)
+            .bg(tokens.card)
+            .text_color(tokens.ink)
+            .shadow(shadow(tokens.pane_edge))
+            .child(self.header(browser, palette, cx))
             .child(self.tools_row(palette, cx));
         panel = if self.tool == super::tools::SideTool::Chat {
             panel
@@ -55,8 +66,9 @@ impl Sidebar {
                         .min_h_0()
                         .overflow_y_scroll()
                         .track_scroll(&self.scroll)
-                        .px(px(16.))
-                        .py(px(10.))
+                        .px(agent::FLOW_PAD_X)
+                        .pt(agent::FLOW_PAD_TOP)
+                        .pb(agent::FLOW_PAD_BOTTOM)
                         .child(self.content(browser, expanded, palette, cx)),
                 )
                 .child(self.composer(browser, expanded, palette, window, cx))
@@ -67,18 +79,20 @@ impl Sidebar {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .px(px(12.))
-                    .py(px(6.))
+                    .px(agent::FLOW_PAD_X)
+                    .pt(agent::FLOW_PAD_TOP)
+                    .pb(agent::FLOW_PAD_BOTTOM)
                     .child(self.tool_list(browser, palette, cx)),
             )
         };
         if self.history_open {
             panel = panel.child(self.history_menu(palette, cx));
         }
+        // The box slides in with the panel's width; the card in it keeps its own, with the room
+        // round it that the box is kept as big as for its shadow.
         div()
             .flex_none()
             .w(px(width))
-            .h_full()
             .relative()
             .overflow_hidden()
             .child(
@@ -87,106 +101,10 @@ impl Sidebar {
                     .top_0()
                     .bottom_0()
                     .w(px(expanded))
-                    .when(left, |panel| panel.right_0().pr(px(2.)))
-                    .when(!left, |panel| panel.left_0().pl(px(2.)))
-                    .py(px(8.))
-                    .when(left, |panel| panel.pl(px(8.)))
-                    .when(!left, |panel| panel.pr(px(8.)))
+                    .when(left, |panel| panel.right_0())
+                    .when(!left, |panel| panel.left_0())
+                    .p(agent::ROOM)
                     .child(panel),
-            )
-    }
-
-    fn header(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
-        div()
-            .h(px(48.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .pl(px(16.))
-            .pr(px(8.))
-            // The panel's name, what it says of its run, and the room after them take the window
-            // by a press, as the title of a window does. Its buttons are not part of that.
-            .child(
-                drag_handle()
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(mark(16.))
-                    .child(
-                        div()
-                            .text_size(px(15.))
-                            .font_weight(FontWeight::BOLD)
-                            .child("Sid"),
-                    )
-                    .when(self.has_run(), |row| {
-                        // The count of the task, as it runs, beside "Working". The other two words
-                        // are long, and the count is at the end of the chat besides.
-                        let working = match self.count() {
-                            Some(count) => format!("{} · {count}", crate::locale::t("Working")),
-                            None => crate::locale::t("Working").to_owned(),
-                        };
-                        let (label, color) = if self.waiting {
-                            (
-                                crate::locale::t("Needs your input").to_owned(),
-                                palette.amber,
-                            )
-                        } else if let Some(status) = &self.status {
-                            (status.clone(), palette.amber)
-                        } else {
-                            (working, ACCENT)
-                        };
-                        row.child(
-                            div()
-                                .px(px(8.))
-                                .py(px(2.))
-                                .rounded_full()
-                                .bg(rgba((color << 8) | 0x18))
-                                .text_color(rgb(color))
-                                .text_size(px(11.5))
-                                .child(label),
-                        )
-                    }),
-            )
-            .child(drag_handle().h_full().flex_1())
-            // What went wrong is most often looked for while a run is on or just after it
-            // failed, so the logs can be taken at any time.
-            .child(
-                glyph_button("sid-download-logs", "download-circle", palette)
-                    .on_click(cx.listener(|browser, _, _, cx| browser.download_agent_logs(cx))),
-            )
-            .when(!self.has_run(), |row| {
-                row.child(
-                    glyph_button("sid-history", "history", palette).on_click(cx.listener(
-                        |browser, _, _, cx| {
-                            let open = !browser.sidebar.history_open;
-                            if open {
-                                browser.sidebar.refresh_history();
-                            }
-                            browser.sidebar.history_open = open;
-                            cx.notify();
-                        },
-                    )),
-                )
-                .child(
-                    glyph_button("sid-new-chat", "compose", palette).on_click(cx.listener(
-                        |browser, _, window, cx| {
-                            browser.sidebar.new_chat();
-                            browser
-                                .sidebar
-                                .input
-                                .update(cx, |input, cx| input.set_text("", cx));
-                            window.focus(&browser.sidebar.input.read(cx).focus_handle(cx));
-                            cx.notify();
-                        },
-                    )),
-                )
-            })
-            .child(
-                glyph_button("sid-hide", "close", palette).on_click(
-                    cx.listener(|browser, _, window, cx| browser.toggle_agent(window, cx)),
-                ),
             )
     }
 
@@ -206,7 +124,7 @@ impl Sidebar {
         let flow = div()
             .flex()
             .flex_col()
-            .gap(px(10.))
+            .gap(agent::FLOW_GAP)
             .key_context("SidWords")
             .track_focus(self.words.focus())
             .on_mouse_down(
@@ -237,158 +155,243 @@ impl Sidebar {
                     cx.notify();
                 }),
             );
+        let tokens = Tokens::of(palette.dark);
         if self.transcript.is_empty() {
-            return flow.pt(px(26.))
-                .child(div().text_center().text_size(px(18.)).font_weight(FontWeight::BOLD)
-                    .child(crate::locale::t("What should I do in this tab?")))
-                .child(div().text_center().text_color(rgb(palette.muted))
-                    .child(crate::locale::t("Watch Sid work on the page and stop it anytime.")))
-                .children([
-                    ("star", crate::locale::t("Find the best-reviewed option on this page and explain why.")),
-                    ("compose", crate::locale::t("Fill in this form with placeholder details and stop before submitting.")),
-                    ("document", crate::locale::t("Summarize the key facts on this page.")),
-                ].into_iter().enumerate().map(|(index, (glyph, goal))|
-                    palette.card().id(("sid-suggestion", index)).p(px(10.)).flex().items_center()
-                        .gap(px(10.)).cursor_pointer().hover(|style| style.bg(rgb(palette.wash)))
-                        .child(div().flex_none().child(icon(glyph, 16., ACCENT)))
-                        .child(goal)
-                        .on_click(cx.listener(move |browser, _, window, cx| {
-                            browser.sidebar.input.update(cx, |input, cx| input.set_text(goal, cx));
-                            window.focus(&browser.sidebar.input.read(cx).focus_handle(cx));
+            let goals = [
+                (
+                    "star",
+                    crate::locale::t("Find the best-reviewed option on this page and explain why."),
+                ),
+                (
+                    "compose",
+                    crate::locale::t(
+                        "Fill in this form with placeholder details and stop before submitting.",
+                    ),
+                ),
+                (
+                    "document",
+                    crate::locale::t("Summarize the key facts on this page."),
+                ),
+            ];
+            return flow
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .px(px(2.))
+                        .pt(px(6.))
+                        .pb(px(2.))
+                        .child(
+                            div()
+                                .text_size(px(20.))
+                                .line_height(px(28.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(crate::locale::t("What should I do in this tab?")),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .line_height(px(20.))
+                                .text_color(tokens.ink_secondary)
+                                .child(crate::locale::t(
+                                    "Watch Sid work on the page and stop it anytime.",
+                                )),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .children(goals.into_iter().enumerate().map(|(index, (glyph, goal))| {
+                            suggestion(("sid-suggestion", index).into(), glyph, goal, palette)
+                                .on_click(cx.listener(move |browser, _, window, cx| {
+                                    browser
+                                        .sidebar
+                                        .input
+                                        .update(cx, |input, cx| input.set_text(goal, cx));
+                                    window.focus(&browser.sidebar.input.read(cx).focus_handle(cx));
+                                }))
                         }))
-                ))
-                // The browsing history is asked with `@history`, as the History page asks it.
-                .when(!browser.kind.is_private(), |flow| flow.child(
-                    palette.card().id("sid-suggestion-history").p(px(10.)).flex().items_center()
-                        .gap(px(10.)).cursor_pointer().hover(|style| style.bg(rgb(palette.wash)))
-                        .child(div().flex_none().child(icon("history", 16., ACCENT)))
-                        .child(crate::locale::t("Find a page you visited before: start with @history"))
-                        .on_click(cx.listener(|browser, _, window, cx| {
-                            browser.sidebar.input.update(cx, |input, cx| input.set_text("@history ", cx));
-                            window.focus(&browser.sidebar.input.read(cx).focus_handle(cx));
-                        }))
-                ));
+                        // The browsing history is asked with `@history`, as the History page asks it.
+                        .when(!browser.kind.is_private(), |list| {
+                            list.child(
+                                suggestion(
+                                    "sid-suggestion-history".into(),
+                                    "history",
+                                    crate::locale::t(
+                                        "Find a page you visited before: start with @history",
+                                    ),
+                                    palette,
+                                )
+                                .on_click(cx.listener(
+                                    |browser, _, window, cx| {
+                                        browser.sidebar.input.update(cx, |input, cx| {
+                                            input.set_text("@history ", cx)
+                                        });
+                                        window.focus(
+                                            &browser.sidebar.input.read(cx).focus_handle(cx),
+                                        );
+                                    },
+                                )),
+                            )
+                        }),
+                );
         }
 
-        let mut flow = flow.children(self.transcript.iter().enumerate().map(|(index, entry)| {
-            let text = div().text_size(px(13.5)).line_height(px(20.));
-            match entry {
-                Entry::User(message) => div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.))
-                    .child(
-                        text.ml(px(26.))
-                            .p(px(10.))
-                            .rounded(px(13.))
-                            .bg(rgb(palette.wash))
-                            .child(self.words.text(message.clone())),
-                    )
-                    .child(div().flex().justify_end().child(copy_button(
-                        index,
-                        self.copied(index),
-                        palette,
-                        cx,
-                    ))),
-                Entry::Reply(message) => div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .child(self.words.answer(message, palette, Words::opener(cx)))
-                    .child(
+        let mut flow =
+            flow.children(self.transcript.iter().enumerate().map(|(index, entry)| {
+                match entry {
+                    // What the person said: a bubble at the right, which takes as much of the width as
+                    // its words need, up to most of it.
+                    Entry::User(message) => div()
+                        .flex()
+                        .flex_col()
+                        .items_end()
+                        .gap(px(2.))
+                        .child(
+                            div()
+                                .max_w(relative(agent::BUBBLE_MAX))
+                                .px(px(14.))
+                                .py(px(9.))
+                                .rounded(agent::BUBBLE_RADIUS)
+                                .bg(tokens.fill_track)
+                                .text_size(px(14.))
+                                .line_height(px(20.))
+                                .child(self.words.text(message.clone())),
+                        )
+                        .child(copy_button(index, self.copied(index), palette, cx)),
+                    // What the agent said: its mark, and the words as it wrote them.
+                    Entry::Reply(message) => div()
+                        .flex()
+                        .gap(agent::REPLY_GAP)
+                        .child(
+                            div()
+                                .flex_none()
+                                .mt(px(1.))
+                                .child(design_ui::agent_mark(agent::REPLY_MARK)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap(px(4.))
+                                .child(self.words.answer(message, palette, Words::opener(cx)))
+                                .child(div().flex().child(copy_button(
+                                    index,
+                                    self.copied(index),
+                                    palette,
+                                    cx,
+                                ))),
+                        ),
+                    Entry::Took { millis, how } => {
+                        took_row(palette, std::time::Duration::from_millis(*millis), *how)
+                    }
+                    // The pages an answer drew on, as small buttons with the first letter of each site.
+                    Entry::Sources(sources) => div().flex().flex_wrap().gap(px(6.)).children(
+                        sources.iter().enumerate().map(|(index, (label, address))| {
+                            let (letter, tile) = site_letter(address, palette.dark);
+                            let address = address.clone();
+                            div()
+                                .id(("answer-source", index))
+                                .max_w_full()
+                                .h(px(26.))
+                                .pl(px(5.))
+                                .pr(px(10.))
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .rounded(radius::button(26.))
+                                .border_1()
+                                .border_color(tokens.hairline_control)
+                                .text_size(px(12.))
+                                .line_height(px(16.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .cursor_pointer()
+                                .hover(move |style| style.bg(tokens.hover_ghost))
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .size(px(15.))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px(4.))
+                                        .bg(tile.tray)
+                                        .text_color(tile.ink)
+                                        .text_size(px(9.))
+                                        .line_height(px(9.))
+                                        .font_weight(FontWeight::BOLD)
+                                        .child(letter),
+                                )
+                                .child(div().min_w_0().truncate().child(label.clone()))
+                                .on_click(cx.listener(move |view, _, window, cx| {
+                                    view.open_url(address.clone(), true, window, cx)
+                                }))
+                        }),
+                    ),
+                    Entry::Picture(picture) => {
+                        let address = url::Url::from_file_path(&picture.path).ok();
+                        div().child(
+                            div()
+                                .id(gpui::SharedString::from(picture.path.display().to_string()))
+                                .child(
+                                    gpui::img(picture.image.clone())
+                                        .w_full()
+                                        .max_h(px(300.))
+                                        .object_fit(gpui::ObjectFit::Contain),
+                                )
+                                .when_some(address, |image, address| {
+                                    image
+                                        .cursor_pointer()
+                                        .on_click(move |_, _, cx| cx.open_url(address.as_str()))
+                                }),
+                        )
+                    }
+                    Entry::Activity(message) => activity(palette, self.words.text(message.clone())),
+                    Entry::Note { text, detail } => {
                         div()
                             .flex()
-                            .child(copy_button(index, self.copied(index), palette, cx)),
+                            .flex_col()
+                            .gap(px(2.))
+                            .child(activity(palette, self.words.text(text.clone())))
+                            .when(!detail.is_empty(), |note| {
+                                note.child(
+                                    div()
+                                        .pl(px(14.))
+                                        .text_size(px(12.))
+                                        .line_height(px(17.))
+                                        .text_color(rgb(palette.muted))
+                                        .children(detail.lines().map(|line| {
+                                            div().child(self.words.text(line.to_owned()))
+                                        })),
+                                )
+                            })
+                    }
+                    Entry::Draft(draft) => draft.card(
+                        index,
+                        palette,
+                        !self.has_run(),
+                        &self.words,
+                        self.copied(index),
+                        cx,
                     ),
-                Entry::Took { millis, how } => {
-                    took_row(palette, std::time::Duration::from_millis(*millis), *how)
+                    Entry::NeedsKey { task } => {
+                        key_card(index, task, self.has_key, self.has_run(), palette, cx)
+                    }
+                    Entry::Ask(ask) => ask.render(palette, vault, self.run.is_some(), inner, cx),
+                    Entry::Offer(offer) => offer.render(palette, cx),
+                    Entry::Fact(fact) => fact.render(palette, vault, self.working(), cx),
+                    Entry::Remembered(memories) => {
+                        super::ask::remembered(memories, index, palette, cx)
+                    }
                 }
-                Entry::Sources(sources) => div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.))
-                    .text_size(px(12.))
-                    .text_color(rgb(palette.muted))
-                    .child(crate::locale::t("Sources"))
-                    .children(sources.iter().enumerate().map(|(index, (label, address))| {
-                        let address = address.clone();
-                        div()
-                            .id(("answer-source", index))
-                            .text_color(rgb(crate::lively::ACCENT))
-                            .cursor_pointer()
-                            .truncate()
-                            .child(format!("{}. {label}", index + 1))
-                            .on_click(cx.listener(move |view, _, window, cx| {
-                                view.open_url(address.clone(), true, window, cx)
-                            }))
-                    })),
-                Entry::Picture(picture) => {
-                    let address = url::Url::from_file_path(&picture.path).ok();
-                    div().child(
-                        div()
-                            .id(gpui::SharedString::from(picture.path.display().to_string()))
-                            .child(
-                                gpui::img(picture.image.clone())
-                                    .w_full()
-                                    .max_h(px(300.))
-                                    .object_fit(gpui::ObjectFit::Contain),
-                            )
-                            .when_some(address, |image, address| {
-                                image
-                                    .cursor_pointer()
-                                    .on_click(move |_, _, cx| cx.open_url(address.as_str()))
-                            }),
-                    )
-                }
-                Entry::Activity(message) => activity(palette, self.words.text(message.clone())),
-                Entry::Note { text, detail } => div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.))
-                    .child(activity(palette, self.words.text(text.clone())))
-                    .when(!detail.is_empty(), |note| {
-                        note.child(
-                            div()
-                                .pl(px(14.))
-                                .text_size(px(12.))
-                                .line_height(px(17.))
-                                .text_color(rgb(palette.muted))
-                                .children(
-                                    detail
-                                        .lines()
-                                        .map(|line| div().child(self.words.text(line.to_owned()))),
-                                ),
-                        )
-                    }),
-                Entry::Draft(draft) => draft.card(
-                    index,
-                    palette,
-                    !self.has_run(),
-                    &self.words,
-                    self.copied(index),
-                    cx,
-                ),
-                Entry::NeedsKey { task } => {
-                    key_card(index, task, self.has_key, self.has_run(), palette, cx)
-                }
-                Entry::Ask(ask) => ask.render(palette, vault, self.run.is_some(), inner, cx),
-                Entry::Offer(offer) => offer.render(palette, cx),
-                Entry::Fact(fact) => fact.render(palette, vault, self.working(), cx),
-                Entry::Remembered(memories) => {
-                    super::ask::remembered(memories, index, palette, cx)
-                }
-            }
-        }));
+            }));
         for question in &self.questions {
             let id = &question.id;
-            let mut card = palette
-                .card()
-                .px(px(10.))
-                .py(px(8.))
-                .flex()
-                .flex_col()
-                .gap(px(8.))
-                .child(question.text.clone());
             if question.needs_decision() {
                 let controls = [
                     (
@@ -407,30 +410,39 @@ impl Sidebar {
                         Some(false),
                     ),
                 ];
-                card = card.child(div().flex().gap(px(6.)).children(controls.into_iter().map(
-                    |(key, answer, allow)| {
-                        let id = id.clone();
-                        let text = answer.clone();
-                        text_button(key, answer, palette).on_click(cx.listener(
-                            move |browser, _, _, cx| {
-                                browser.answer_agent(&id, text.clone(), allow, cx);
-                            },
-                        ))
-                    },
-                )));
+                flow = flow.child(
+                    ask::card(palette, true)
+                        .child(ask::kind("shield", crate::locale::t("Permission"), palette))
+                        .child(ask::question(question.text.clone(), palette.ink))
+                        .child(div().flex().flex_wrap().gap(px(8.)).children(
+                            controls.into_iter().map(|(key, answer, allow)| {
+                                let id = id.clone();
+                                let text = answer.clone();
+                                ask::pill(
+                                    gpui::SharedString::from(key),
+                                    answer,
+                                    allow == Some(true),
+                                    36.,
+                                    None,
+                                    true,
+                                    palette,
+                                )
+                                .on_click(cx.listener(
+                                    move |browser, _, _, cx| {
+                                        browser.answer_agent(&id, text.clone(), allow, cx);
+                                    },
+                                ))
+                            }),
+                        )),
+                );
             } else {
-                // The card both views draw: the run's answers, the one it recommends first, and the person's own words.
+                // The card both views draw: the run's answers, the one it recommends first, and
+                // the person's own words.
                 let typing = self.answering.as_deref() == Some(id.as_str());
                 flow = flow.child(
-                    palette
-                        .card()
-                        .px(px(10.))
-                        .py(px(8.))
-                        .child(choice::card(question, typing, palette, cx)),
+                    ask::card(palette, true).child(choice::card(question, typing, palette, cx)),
                 );
-                continue;
             }
-            flow = flow.child(card);
         }
         if let Some(length) = self.timer.elapsed().filter(|_| self.timer.running()) {
             flow = flow.child(live_row(palette, length));

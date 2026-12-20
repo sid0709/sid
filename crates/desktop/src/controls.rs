@@ -1,6 +1,7 @@
-//! Lively's controls as the blocker's and the proxy's cards use them: the switch, the pill
+//! Lively's controls as the blocker's and the proxy's cards use them: the switch, the
 //! button, a row to press, a field, a choice among a few, and the tones they are drawn in.
 
+use design_tokens::radius;
 use std::sync::Arc;
 
 use gpui::{
@@ -162,7 +163,7 @@ pub(crate) fn switch(
         .when(!enabled, |track| track.opacity(0.45))
 }
 
-/// The pill: white with the control line, or blue on its own shadow for the one button to
+/// The button: white with the control line, or blue on its own shadow for the one button to
 /// press (`primary`). The caller says what a press does, and only while it is enabled.
 pub(crate) fn pill(
     id: impl Into<ElementId>,
@@ -179,7 +180,7 @@ pub(crate) fn pill(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(radius::button(32.))
         .whitespace_nowrap()
         .text_size(px(13.))
         .line_height(px(16.))
@@ -313,11 +314,11 @@ pub(crate) fn segments(tones: Tones) -> Div {
         .flex_none()
         .gap(px(2.))
         .p(px(3.))
-        .rounded_full()
+        .rounded(radius::FIELD)
         .bg(rgb(tones.track))
 }
 
-/// One of a few: the one in force a white pill lifted off the track.
+/// One of a few: the one in force a white tile lifted off the track.
 pub(crate) fn segment(
     id: impl Into<ElementId>,
     title: &'static str,
@@ -332,7 +333,7 @@ pub(crate) fn segment(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(radius::FIELD - px(3.))
         .whitespace_nowrap()
         .text_size(px(13.))
         .line_height(px(16.))

@@ -10,7 +10,9 @@ use gpui::{App, AsyncApp, Timer, Window};
 use super::{Profiles, command_line::Launch, directory, open_browser};
 use crate::{agent_settings::AgentHub, window::BrowserWindow};
 
+#[track_caller]
 pub(crate) fn request_quit(cx: &App) {
+    crate::panic_log::quitting();
     if let Some(profiles) = cx.try_global::<Profiles>() {
         profiles.runtime.request_quit();
     } else {
@@ -97,6 +99,7 @@ pub(super) async fn poll_engine(
             store.stop_history_capture();
         }
     });
+    let _ = cx.update(super::updates::before_quit);
     let _ = cx.update(close_windows);
     let _ = cx.update(|cx| cx.global::<AgentHub>().flush());
     let deadline = Instant::now() + Duration::from_secs(4);
@@ -109,6 +112,8 @@ pub(super) async fn poll_engine(
     }
     // Chromium has let go of its files.
     let _ = cx.update(|cx| super::clear_on_exit::clear(cx));
+    // An update fetched in the background goes in place once this process is gone.
+    crate::update::apply_on_exit();
     let _ = cx.update(|cx| cx.quit());
 }
 

@@ -1,9 +1,4 @@
-use gpui::{
-    AnyElement, FontWeight, ImageSource, Img, Resource, Styled, div, img, prelude::*, px, rgb,
-};
-use url::Url;
-
-use super::icon;
+use gpui::{ImageSource, Img, Resource, img};
 
 pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
@@ -62,20 +57,6 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
         (
             1.,
             r#"<path d="M.5 11.5C5 11.5 7.5 1 12 1S19 11.5 23.5 11.5"/>"#,
-        ),
-    ),
-    (
-        "popover-tip-down",
-        (
-            0.,
-            r#"<path fill="black" d="M0 12.5C5 12.5 7.5 23 12 23S19 12.5 24 12.5V9H0Z"/>"#,
-        ),
-    ),
-    (
-        "popover-tip-down-outline",
-        (
-            1.,
-            r#"<path d="M.5 12.5C5 12.5 7.5 23 12 23S19 12.5 23.5 12.5"/>"#,
         ),
     ),
     (
@@ -292,7 +273,7 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
         "star-fill",
         (
             0.,
-            r#"<path fill="black" d="M12 3.6l2.55 5.2 5.75.84-4.16 4.05.98 5.72L12 16.72 6.88 19.4l.98-5.72L3.7 9.64l5.75-.84z"/>"#,
+            r#"<path fill="black" stroke-width="2" d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>"#,
         ),
     ),
     (
@@ -342,6 +323,15 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/>"#,
         ),
     ),
+    // The split view's button in the toolbar, as Chrome draws it: the page in front a solid half,
+    // the one beside it an outline, and a line between that stands a little over both.
+    (
+        "split-view",
+        (
+            1.8,
+            r#"<path stroke="none" fill="black" d="M4.3 5H11.2V19H4.3a1.8 1.8 0 0 1-1.8-1.8V6.8A1.8 1.8 0 0 1 4.3 5z"/><path stroke-width="1.2" d="M11.6 3.5v17"/><path d="M16.6 5.9h2.2a1.8 1.8 0 0 1 1.8 1.8v8.6a1.8 1.8 0 0 1-1.8 1.8h-2.2"/>"#,
+        ),
+    ),
     // What a site can ask a person for, as the panel of a site lists it.
     (
         "camera",
@@ -375,109 +365,4 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
 
 pub(crate) fn embedded(asset: &'static str) -> Img {
     img(ImageSource::Resource(Resource::Embedded(asset.into())))
-}
-
-pub(crate) fn site_icon(address: &str, size: f32, ink: u32, dark: bool) -> AnyElement {
-    if let Some(route) = browser_core::route(address)
-        && let browser_core::Route::Page(page) = route
-    {
-        let glyph = match (page.host.as_str(), page.path.as_str()) {
-            ("settings", "extensions") => "extension",
-            ("settings", "bookmarks") | ("bookmarks", _) => "bookmark",
-            ("settings", "history") | ("history", _) => "history",
-            ("settings", "downloads/history") | ("downloads", _) => "download-circle",
-            ("settings", _) => "gear",
-            _ => "globe",
-        };
-        return icon(glyph, size, ink).into_any_element();
-    }
-    // A page of the app itself that has no glyph of its own above (`chrome://extensions`, which
-    // Chromium makes and Sid shows as `sid://extensions`) wears Sid's mark, never a globe.
-    if is_internal_address(address) {
-        return icon("sid-mark", size, ink).flex_none().into_any_element();
-    }
-    let host = Url::parse(address)
-        .ok()
-        .and_then(|url| url.host_str().map(str::to_owned));
-    let host = host.as_deref().unwrap_or("").trim_start_matches("www.");
-    let artwork = match host {
-        "github.com" if !dark => Some("github-light.svg"),
-        "github.com" => Some("github.svg"),
-        "linear.app" => Some("linear.svg"),
-        "youtube.com" | "youtu.be" => Some("youtube.svg"),
-        "figma.com" => Some("figma.svg"),
-        _ => None,
-    };
-    if let Some(asset) = artwork {
-        return embedded(asset)
-            .size(px(size))
-            .flex_none()
-            .into_any_element();
-    }
-    match host {
-        "en.wikipedia.org" | "wikipedia.org" => letter("W", size, 0xffffff, 0x111111),
-        "news.ycombinator.com" => letter("Y", size, 0xff6600, 0xffffff),
-        "developer.mozilla.org" => letter("M", size, 0x1b1b22, 0x8cb4ff),
-        _ => icon("globe", size, ink).flex_none().into_any_element(),
-    }
-}
-
-/// Whether `address` is one of the app's own pages: `sid://` and the `chrome://` names that
-/// Sid shows as its own, but not the start page or `about:blank`.
-fn is_internal_address(address: &str) -> bool {
-    let Some((scheme, rest)) = address.split_once(':') else {
-        return false;
-    };
-    match scheme.to_ascii_lowercase().as_str() {
-        "sid" | "chrome" | "chrome-untrusted" | "devtools" => {
-            !rest.trim_start_matches('/').is_empty()
-        }
-        _ => false,
-    }
-}
-
-fn letter(label: &'static str, size: f32, fill: u32, color: u32) -> AnyElement {
-    let letter = div()
-        .size(px(size))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px((size * 0.28).round()))
-        .bg(rgb(fill))
-        .text_color(rgb(color))
-        .text_size(px((size * 0.66).round()))
-        .line_height(px(size))
-        .font_weight(FontWeight::BOLD)
-        .child(label);
-    if label == "W" {
-        letter.font_family("Georgia")
-    } else {
-        letter
-    }
-    .into_any_element()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::is_internal_address;
-
-    #[test]
-    fn the_apps_own_pages_are_told_from_the_web() {
-        for address in [
-            "chrome://extensions/",
-            "sid://extensions",
-            "chrome://extensions/?id=a",
-        ] {
-            assert!(is_internal_address(address), "{address}");
-        }
-        for address in [
-            "https://chromewebstore.google.com/",
-            "about:blank",
-            "sid://",
-            "",
-        ] {
-            assert!(!is_internal_address(address), "{address}");
-        }
-    }
 }

@@ -1,14 +1,15 @@
 use browser_core::Tab;
+use design_tokens::{Tokens, radius};
 use gpui::{Context, Div, FontWeight, Stateful, div, img, prelude::*, px, rgb};
 
 use crate::{
     icons::icon,
-    lively::{ACCENT, MEDIUM, Palette},
+    lively::{MEDIUM, Palette},
     locale::{phrase, t},
     window::BrowserWindow,
 };
 
-use super::{HELD, site_name, tip};
+use super::{site_name, tip};
 
 /// Stop: ink, apart from Sid's blue, so that it is never pressed for Send beside it.
 pub(super) fn stop_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
@@ -19,9 +20,8 @@ pub(super) fn stop_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stat
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(radius::button(32.))
         .bg(rgb(palette.ink))
-        .shadow(palette.button_lift(0x000000, 0.18))
         .cursor_pointer()
         .child(
             div()
@@ -33,14 +33,14 @@ pub(super) fn stop_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stat
         .on_click(cx.listener(|browser, _, _, cx| browser.stop_agent(t("Stopped."), cx)))
 }
 
-/// Send: Sid's blue on its own shadow when there is a task to send; flat grey until then, so it
-/// never looks pressable.
+/// Send: ink when there is a task to send; pale until then, so that it never looks pressable.
 pub(super) fn send_button(
     palette: Palette,
     ready: bool,
     working: bool,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
+    let tokens = Tokens::of(palette.dark);
     let help = if working {
         t("Send to Sid while it works")
     } else {
@@ -53,22 +53,19 @@ pub(super) fn send_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(radius::button(32.))
+        .child(icon("send", 15., palette.surface))
         .map(|button| {
             if ready {
                 button
-                    .bg(rgb(ACCENT))
-                    .shadow(palette.button_lift(ACCENT, 0.30))
+                    .bg(tokens.primary)
                     .cursor_pointer()
-                    .child(icon("send", 15., 0xffffff))
+                    .hover(move |style| style.bg(tokens.primary_hover))
                     .on_click(
                         cx.listener(|browser, _, window, cx| browser.submit_agent(window, cx)),
                     )
             } else {
-                button
-                    .bg(rgb(palette.hover()))
-                    .opacity(HELD)
-                    .child(icon("send", 15., palette.tertiary()).opacity(0.7))
+                button.bg(tokens.primary_disabled)
             }
         })
         .tooltip(tip(help, palette))
@@ -128,11 +125,11 @@ pub(super) fn tab_chip(
                 .gap(px(6.))
                 .pl(px(6.))
                 .pr(px(9.))
-                .rounded_full()
+                .rounded(radius::button(24.))
                 .bg(if working {
-                    palette.tint(0.10)
+                    Tokens::of(palette.dark).link_wash
                 } else {
-                    rgb(palette.wash)
+                    Tokens::of(palette.dark).fill_chip
                 })
                 .child(mark)
                 .child(

@@ -194,7 +194,8 @@ impl Tabs {
                 tab.group.clone_from(&from.group);
                 tab.group_color = from.group_color;
             }
-            self.pages.insert(index + 1, tab);
+            let at = self.after_split(index);
+            self.pages.insert(at + 1, tab);
         }
         id
     }

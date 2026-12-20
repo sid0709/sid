@@ -8,6 +8,7 @@ mod bookmarks;
 mod collections;
 mod extension_items;
 mod extension_menu;
+mod glyphs;
 mod page;
 mod send_tabs;
 mod tab_groups;
@@ -21,6 +22,19 @@ use gpui::{Context, Window};
 use crate::window::BrowserWindow;
 
 use super::Popup;
+
+/// Says in the diagnostics log that a menu opened, and how it ended, for the first few menus of a
+/// run: what a right click led to is told by whether these lines are there, and how long the menu
+/// was open.
+#[cfg(target_os = "macos")]
+fn note(what: &str) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static LINES: AtomicUsize = AtomicUsize::new(0);
+    if LINES.fetch_add(1, Ordering::Relaxed) < 200 {
+        engine_cef::diagnostic("menu", what);
+    }
+}
 
 type Action = Box<dyn FnOnce(&mut BrowserWindow, &mut Window, &mut Context<BrowserWindow>)>;
 
@@ -36,6 +50,10 @@ struct Item {
     shortcut: Shortcut,
     enabled: bool,
     checked: bool,
+    /// What the row shows in its column of icons when the window draws the menu itself, and
+    /// whether it is drawn in red: the system's menus have neither.
+    icon: Option<&'static str>,
+    danger: bool,
 }
 
 #[derive(Default)]
@@ -59,12 +77,16 @@ impl Entry {
     }
 
     fn new(title: impl Into<Cow<'static, str>>, action: Option<Action>) -> Self {
+        let title = title.into();
+        let (icon, danger) = (glyphs::of(&title), glyphs::is_destructive(&title));
         Self::Item(Item {
-            title: crate::locale::menu_title(title.into()),
+            title: crate::locale::menu_title(title),
             enabled: action.is_some(),
             action,
             shortcut: Shortcut::default(),
             checked: false,
+            icon,
+            danger,
         })
     }
 
@@ -111,6 +133,7 @@ fn entries(
 ) -> Option<Vec<Entry>> {
     Some(match popup {
         Popup::Tab(id) => tabs::tab(browser, id, window),
+        Popup::SplitView(id) => tabs::split_view(browser, id),
         Popup::GroupMenu(id) => tab_groups::group_menu(browser, id),
         Popup::TabBar => tabs::bar(browser, window),
         Popup::BookmarkItem(index, child) => bookmarks::item(browser, index, child, cx),
@@ -133,12 +156,26 @@ pub(crate) fn show(
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> bool {
+    // The menus of the tabs and of the strip are drawn by the window, as the canvas draws them,
+    // not by the system.
+    if popup.drawn_by_window() {
+        return false;
+    }
     let Some(entries) = entries(browser, popup, window, cx) else {
         return false;
     };
     let Some(anchor) = appkit::Anchor::new(window, position) else {
+        note(&format!(
+            "{popup:?}: the window gave no view to hang the menu from"
+        ));
         return false;
     };
+    note(&format!(
+        "{popup:?}: a menu of {} entries opens at {:.0}, {:.0}",
+        entries.len(),
+        position.x.to_f64(),
+        position.y.to_f64()
+    ));
     if !entries.is_empty() {
         let bookmark = if let Popup::BookmarkItem(index, _) = popup {
             browser
@@ -155,16 +192,11 @@ pub(crate) fn show(
         cx.spawn_in(window, async move |view, cx| {
             let shown = std::time::Instant::now();
             let chosen = anchor.show(entries);
-            if page_menu {
-                engine_cef::diagnostic(
-                    "menu",
-                    &format!(
-                        "the page menu closed after {} ms, an entry was chosen: {}",
-                        shown.elapsed().as_millis(),
-                        chosen.is_some()
-                    ),
-                );
-            }
+            note(&format!(
+                "{popup:?}: the menu closed after {} ms, an entry was chosen: {}",
+                shown.elapsed().as_millis(),
+                chosen.is_some()
+            ));
             if let Some(action) = chosen {
                 let _ = view.update_in(cx, |browser, window, cx| {
                     if browser.full_agent {

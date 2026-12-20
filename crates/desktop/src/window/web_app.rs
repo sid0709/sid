@@ -173,7 +173,7 @@ impl BrowserWindow {
             .text_color(rgb(palette.ink))
             .text_size(px(13.))
             .line_height(px(17.))
-            .font_family(".SystemUIFont")
+            .font_family(design_tokens::text::FAMILY)
             .child(bar)
             .children(self.find_bar(palette, cx))
             .children(self.https_fallback_bar(palette, cx))

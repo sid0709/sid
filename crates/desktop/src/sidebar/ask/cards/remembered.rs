@@ -44,5 +44,5 @@ pub(in crate::sidebar) fn remembered(
             })),
         )
     });
-    card(palette, false).gap(px(8.)).children(rows)
+    card(palette, false).gap(px(10.)).children(rows)
 }

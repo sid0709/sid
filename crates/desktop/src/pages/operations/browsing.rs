@@ -65,7 +65,7 @@ impl PageSnapshot {
             }
             "startup-remove" if !self.guest => prefs.startup_pages.retain(|url| url != value),
             "theme-preset" => {
-                let Some((_, _, colors)) = crate::pages::settings::theme::PRESETS
+                let Some((_, _, colors)) = crate::pages::PRESETS
                     .iter()
                     .find(|(key, _, _)| *key == value)
                 else {
@@ -128,7 +128,7 @@ impl PageSnapshot {
                 let Some(enabled) = toggle(value) else {
                     return false;
                 };
-                prefs.auto_check_updates = enabled;
+                prefs.updates_off = !enabled;
             }
             "ask-anywhere" => {
                 let Some(keys) = browser_core::AskAnywhere::from_key(value) else {
@@ -182,27 +182,27 @@ mod tests {
     }
 
     #[test]
-    fn the_background_update_check_follows_its_switch_and_starts_off() {
+    fn automatic_updates_follow_their_switch_and_start_on() {
         let mut snap = snapshot(false);
-        assert!(!snap.preferences.auto_check_updates);
-        assert!(press(&mut snap, "on"));
-        assert!(snap.preferences.auto_check_updates);
+        assert!(snap.preferences.auto_updates());
         assert!(press(&mut snap, "off"));
-        assert!(!snap.preferences.auto_check_updates);
+        assert!(!snap.preferences.auto_updates());
+        assert!(press(&mut snap, "on"));
+        assert!(snap.preferences.auto_updates());
     }
 
     #[test]
     fn a_value_that_is_not_on_or_off_changes_nothing() {
         let mut snap = snapshot(false);
         assert!(!press(&mut snap, "maybe"));
-        assert!(!snap.preferences.auto_check_updates);
+        assert!(snap.preferences.auto_updates());
     }
 
     #[test]
-    fn a_guest_window_cannot_turn_it_on() {
+    fn a_guest_window_cannot_change_it() {
         let mut snap = snapshot(true);
-        assert!(!press(&mut snap, "on"));
-        assert!(!snap.preferences.auto_check_updates);
+        assert!(!press(&mut snap, "off"));
+        assert!(snap.preferences.auto_updates());
     }
 
     #[test]

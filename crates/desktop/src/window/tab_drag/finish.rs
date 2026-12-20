@@ -89,8 +89,10 @@ impl BrowserWindow {
     /// window's strip. For a window that tabs are dragged into from another.
     pub(in crate::window) fn drop_target(&self, local: Point<Pixels>) -> Option<Option<DropAt>> {
         let strip = self.tab_drag.rects.strip.get()?;
-        maths::over_strip(strip, local)
-            .then(|| maths::slot(&self.tab_drag.rects.placed(), &[], local))
+        maths::over_strip(strip, local).then(|| {
+            maths::slot(&self.tab_drag.rects.placed(), &[], local)
+                .map(|at| self.tabs.outside_split(at))
+        })
     }
 }
 

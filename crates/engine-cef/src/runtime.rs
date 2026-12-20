@@ -29,6 +29,9 @@ mod session;
 mod shutdown;
 mod split;
 mod startup;
+mod task_info;
+mod task_notes;
+mod task_watch;
 mod transfer;
 mod web_app;
 
@@ -39,6 +42,7 @@ pub use network::ProxyRoute;
 pub use page_tools::BrowserTask;
 pub use security::{MixedContent, PageCertificate};
 pub use startup::Startup;
+pub use task_info::TaskKind;
 
 use std::{
     cell::{Cell, RefCell},
@@ -278,6 +282,22 @@ impl Engine {
     pub fn set_overlay(&mut self, overlay: Option<crate::OverlayRect>) {
         if let Some(page) = self.active.and_then(|id| self.pages.get_mut(&id)) {
             page.set_overlay(overlay);
+        }
+    }
+
+    /// The pages of `notches` give up their bottom right corner from where each is told, and no
+    /// other page gives up any: the chip of a split view's pane stands in it (a Mac cuts the
+    /// page's window so). Said again each time the window is laid out; what has not changed costs
+    /// nothing.
+    #[cfg(target_os = "macos")]
+    pub fn set_notches(&mut self, notches: &[(TabId, crate::Notch)]) {
+        for (id, page) in &mut self.pages {
+            page.set_notch(
+                notches
+                    .iter()
+                    .find(|(tab, _)| tab == id)
+                    .map(|(_, notch)| *notch),
+            );
         }
     }
 

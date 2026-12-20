@@ -35,6 +35,24 @@ pub struct Download {
 }
 
 impl Download {
+    /// A download with only what a list of them needs to draw it: for the pages that draw one.
+    pub fn new(id: u32, name: &str, path: &str, url: &str, state: DownloadState) -> Self {
+        Self {
+            id,
+            name: name.to_owned(),
+            path: path.to_owned(),
+            url: url.to_owned(),
+            state,
+            paused: false,
+            warning: None,
+            received: 0,
+            total: 0,
+            speed: 0,
+            started_at: None,
+            finished_at: None,
+        }
+    }
+
     /// When it ended (finished, canceled or stopped), in seconds since 1970.
     pub fn finished_at(&self) -> Option<u64> {
         self.finished_at

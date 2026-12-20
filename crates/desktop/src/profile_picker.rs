@@ -4,6 +4,7 @@ mod form;
 pub(crate) mod import;
 mod list;
 
+use design_tokens::radius;
 use std::io;
 
 use gpui::{
@@ -227,7 +228,7 @@ fn action(
         .flex()
         .items_center()
         .gap(px(8.))
-        .rounded_full()
+        .rounded(radius::button(34.))
         .when(primary, |button| {
             button
                 .border_1()

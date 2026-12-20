@@ -1,13 +1,17 @@
-//! Self-update for packaged builds. A newer GitHub release is downloaded for this platform,
-//! checked against the release's SHA256SUMS, unpacked, and swapped in once Sid has quit. The
-//! checksums must carry a signature from the release key built into the app (`signature`), and
-//! the copy an update replaces is kept beside the new one so Sid can go back to it (`rollback`).
+//! Self-update for packaged builds. A newer release published on Sid's download server
+//! (`helpmesid.com/downloads/`, whose `latest.json` names the newest version) is downloaded for
+//! this platform, checked against the release's SHA256SUMS, unpacked, and swapped in once Sid has
+//! quit. The checksums must carry a signature from the release key built into the app
+//! (`signature`), and the copy an update replaces is kept beside the new one so Sid can go back
+//! to it (`rollback`). A profile that keeps updates automatic (the default) has all of this done
+//! in the background and the swap made when Sid quits, without a window or a question (`stage`).
 //! Development builds carry no package marker, so they are never replaced.
 
 mod helper;
 mod record;
 mod rollback;
 mod signature;
+mod stage;
 #[cfg(test)]
 mod tests;
 
@@ -16,13 +20,15 @@ mod release;
 
 pub(crate) use install::updates_dir;
 use install::{
-    Swap, bundle_string, extract, installed_copy, only_entry, swap_on_exit, verify_root,
+    Swap, bundle_string, extract, installed_copy, only_entry, probe_writable, swap_on_exit,
+    swap_scheduled, verify_root,
 };
 pub(crate) use record::{Notice, Record};
 #[cfg(test)]
 use release::{archive_name, asset, get};
 use release::{checksum_for, download_to, latest_release, package_for, read_bytes, sha256_file};
 pub(crate) use rollback::{previous_copy, roll_back_on_exit};
+pub(crate) use stage::{Refreshed, allow_quiet_swap, apply_on_exit, ready_version, refresh};
 
 use std::{
     env, fs,
@@ -36,12 +42,14 @@ use ring::digest::{Context, SHA256};
 use semver::Version;
 use serde_json::Value;
 
-// Releases are published to their own public repository, `sid0709/sid-releases`, not to the
-// source repository: that one is private, and an app that asks GitHub without signing in gets a
-// 404 for a private repository's releases, which would read as "no release yet" forever.
-pub(crate) const RELEASES_PAGE: &str = "https://github.com/sid0709/sid-releases/releases";
-const LATEST_RELEASE: &str = "https://api.github.com/repos/sid0709/sid-releases/releases/latest";
-const DOWNLOAD_PREFIX: &str = "https://github.com/sid0709/sid-releases/releases/download/";
+// Releases are published on Sid's own site: `latest.json` names the newest version, and the files
+// of a release (the archive for each platform, `SHA256SUMS` and `SHA256SUMS.sig`) sit beside it
+// under their fixed names, so nothing the feed says picks an address. The checksums are believed
+// only once the release key has signed them, so the server is trusted to name a version and to
+// serve files, not for what the files hold.
+pub(crate) const RELEASES_PAGE: &str = "https://helpmesid.com/";
+const LATEST_RELEASE: &str = "https://helpmesid.com/downloads/latest.json";
+const DOWNLOAD_PREFIX: &str = "https://helpmesid.com/downloads/";
 const CHECKSUMS: &str = "SHA256SUMS";
 const PACKAGE_MARKER: &str = ".sid-package";
 const BUNDLE_ID: &str = "org.sid.browser";
@@ -52,8 +60,9 @@ const MAX_ARCHIVE_BYTES: u64 = 1 << 30;
 const REDIRECTS: u32 = 5;
 /// How long the small files of a release (its checksums and their signature) may take to arrive.
 const SMALL_FILE_TIME: Duration = Duration::from_secs(30);
-/// How long a release's archive may take to arrive.
-const ARCHIVE_TIME: Duration = Duration::from_secs(900);
+/// How long a release's archive may take to arrive: a background update is no one's wait, and a
+/// slow line should still get there.
+const ARCHIVE_TIME: Duration = Duration::from_secs(3_600);
 
 /// A newer release. `package` is set only when this running copy can be replaced in place.
 pub(crate) struct Available {
@@ -79,7 +88,9 @@ pub(crate) fn signatures_checked() -> bool {
 }
 
 /// A verified copy, unpacked and ready to replace the installed one.
+#[derive(Clone)]
 pub(crate) struct Staged {
+    version: Version,
     root: PathBuf,
     installed: PathBuf,
     executable: PathBuf,
@@ -108,17 +119,13 @@ pub(crate) fn check_with(agent: &ureq::Agent) -> Result<Option<Available>, Strin
     let Some(release) = latest_release(agent)? else {
         return Ok(None);
     };
-    let tag = release["tag_name"]
-        .as_str()
-        .ok_or("GitHub did not return a release version.")?;
-    let version = Version::parse(tag.strip_prefix('v').unwrap_or(tag))
-        .map_err(|_| "The published release has an invalid version.")?;
+    let version = release::feed_version(&release)?;
     if version <= current {
         return Ok(None);
     }
     Ok(Some(Available {
         version,
-        package: package_for(&release),
+        package: package_for(),
     }))
 }
 
@@ -130,6 +137,10 @@ pub(crate) fn download(update: &Available, agent: &ureq::Agent) -> Result<Staged
         .package
         .as_ref()
         .ok_or("This copy of Sid cannot be updated in place.")?;
+    // A background update may have fetched it already.
+    if let Some(staged) = stage::staged_version(&update.version) {
+        return Ok(staged);
+    }
     // The checksums are believed only once the release key has signed them.
     let sums = signed_checksums(agent, package, signature::embedded_key())?;
     let expected = checksum_for(&sums, &package.archive.name)?;
@@ -161,6 +172,7 @@ pub(crate) fn download(update: &Available, agent: &ureq::Agent) -> Result<Staged
         root: staged,
         installed: package.installed.clone(),
         executable: package.executable.clone(),
+        version: update.version.clone(),
     })
 }
 

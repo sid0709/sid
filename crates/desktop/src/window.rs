@@ -28,12 +28,16 @@ mod find;
 mod history_text;
 mod lasso;
 mod menu;
+mod native_settings;
+mod settings_fields;
+mod shortcut_recorder;
 mod tab_actions;
 pub(crate) mod tab_drag;
 mod tab_overview;
 mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
+mod task_manager;
 mod tasks;
 mod web_app;
 
@@ -67,6 +71,7 @@ mod profile;
 mod profile_state;
 mod recently_closed;
 mod routines;
+pub(crate) mod run_history;
 pub(crate) mod runs;
 mod scheduled;
 mod screen;
@@ -80,7 +85,9 @@ mod tab_context;
 pub(crate) mod tor;
 mod translation;
 mod view;
+pub(crate) mod workspace_name;
 pub(crate) mod workspace_swipe;
+mod workspaces;
 
 pub(crate) use annotations::AnnotationEdit;
 pub(crate) use app_list::WebAppEdit;
@@ -91,6 +98,8 @@ pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
 pub(crate) use scheduled::StartError;
 pub(crate) use settings::AliasView;
 pub(crate) use settings::PasswordAction;
+pub(crate) use settings_fields::SettingsForm;
+pub(crate) use shortcut_recorder::{Heard, ShortcutRecorder};
 use state::visible_address;
 pub(crate) use state::{local_now, set_local_offset};
 
@@ -127,6 +136,29 @@ pub(crate) struct BrowserWindow {
     pub(crate) home_search: Entity<AddressBar>,
     pub(crate) popup_input: Entity<AddressBar>,
     pub(crate) bookmark_url: Entity<AddressBar>,
+    /// The search over the list of sections of Settings drawn in GPUI.
+    pub(crate) settings_search: Entity<AddressBar>,
+    /// Where the section of Settings drawn in GPUI is scrolled to, and the search it was last
+    /// scrolled back to the top for.
+    pub(crate) settings_scroll: gpui::ScrollHandle,
+    pub(crate) settings_searched: String,
+    /// What the page of the agent's runs read from the runs folder (`run_history.rs`).
+    run_history: Option<run_history::History>,
+    /// The address each tab showed when its section of Settings was last opened, which is when
+    /// that section does what its page did when it was asked for (`window/native_settings.rs`).
+    settings_opened: Vec<(TabId, String)>,
+    /// Whether something the sections of Settings draw changed, so that they are drawn again.
+    settings_dirty: std::cell::Cell<bool>,
+    /// Whether a download was under way when the page of downloads was last drawn, and when.
+    downloads_page_active: bool,
+    downloads_page_drawn: Option<std::time::Instant>,
+    /// The menu of choices open in Settings drawn in GPUI, by its id.
+    pub(crate) settings_menu: Option<SharedString>,
+    /// The fields typed in, and the sheet open, in Settings drawn in GPUI.
+    pub(crate) settings_fields: settings_fields::SettingsFields,
+    pub(crate) settings_sheet: Option<SharedString>,
+    /// The keyboard shortcut being recorded in Settings drawn in GPUI.
+    pub(crate) settings_recorder: Option<ShortcutRecorder>,
     find_input: Entity<AddressBar>,
     find: find::FindState,
     translation: translation::Translations,
@@ -144,6 +176,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) tabs: Tabs,
     pub(crate) profile: Profile,
     pub(crate) popup: Option<Popup>,
+    /// The name of a workspace that is being typed over where it is drawn, and where.
+    pub(crate) workspace_edit: Option<workspace_name::NameEdit>,
     /// The page of the site's panel that is shown, while that popup is open.
     pub(crate) site_page: SitePage,
     pub(crate) context_submenu: Option<&'static str>,
@@ -155,6 +189,11 @@ pub(crate) struct BrowserWindow {
     pub(crate) proxy_chip: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
     /// Where the buttons that open the panels that close on a press outside them were drawn.
     pub(crate) popup_openers: crate::chrome::popup::Openers,
+    /// Which parts of the search of tabs are folded away: the open tabs (bit 0), the closed ones
+    /// (bit 1).
+    pub(crate) tab_search_folded: std::cell::Cell<u8>,
+    /// The scroll of the command bar's list, which the highlight keeps in view.
+    pub(crate) command_scroll: gpui::ScrollHandle,
     /// Whether the page's own window had the keyboard at the last poll, to tell a press on it.
     page_had_keyboard: bool,
     /// The swipe of two fingers across the sidebar that switches workspace.

@@ -7,6 +7,7 @@ mod import;
 mod reading;
 mod theme;
 mod transfer;
+mod workspaces;
 
 pub use bookmark_html::bookmarks_html;
 pub use collections::{Clip, ClipKind};
@@ -90,6 +91,13 @@ pub struct Profile {
     pub shortcuts: Vec<Link>,
     /// The workspaces after the built-in Main, which is always there, in order.
     pub workspaces: Vec<String>,
+    /// What the person named Main, which is not in `workspaces`. Empty is its own name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub main_name: String,
+    /// The icon of each workspace, Main's first, by its place: an emoji, or the name of one of
+    /// Sid's glyphs. An empty one, or none for a place past the list's end, is the default.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workspace_icons: Vec<String>,
     pub horizontal_tabs: bool,
     pub show_full_urls: bool,
     pub hide_tabs: bool,
@@ -138,6 +146,8 @@ impl Default for Profile {
             reading_list: Vec::new(),
             shortcuts: Vec::new(),
             workspaces: Vec::new(),
+            main_name: String::new(),
+            workspace_icons: Vec::new(),
             horizontal_tabs: true,
             show_full_urls: false,
             hide_tabs: false,

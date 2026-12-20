@@ -1,98 +1,28 @@
 //! The conversation (docs/full-agent-harness.md §12.4): the lines of the mission picked, as the harness keeps them
-//! in its snapshot. The person's words, Sid's, each question (its card while it is open, Sid's words once it is
-//! not), an answer offered to keep, a yes-or-no, a picture, the answer a search drafted, the pages an answer drew
-//! on. The lines of a run's work are on its mission's card, not here.
+//! in its snapshot, as the panel draws them. The person's words in a bubble, Sid's beside his mark, each question
+//! (its card while it is open, Sid's words once it is not), an answer offered to keep, a yes-or-no, a picture, the
+//! answer a search drafted, the pages an answer drew on. The lines of a run's work are on its card (`run.rs`),
+//! which comes after the person's first words.
 
 use std::{collections::HashMap, rc::Rc};
 
+use crate::named::Named as _;
+use design_tokens::radius;
 use gpui::{
     AnyElement, ClipboardItem, Context, Div, FontWeight, IntoElement, ObjectFit, SharedString,
-    Window, div, img, prelude::*, px,
+    Window, div, img, prelude::*, px, relative,
 };
-use sid_harness::mission::{Draft, DraftState, How, Line, Source, board::Standing};
+use sid_harness::mission::{Draft, DraftState, How, Line, Source};
 
 use super::{
     asks,
-    parts::{button, link, panel, pill, sid},
+    parts::{link, sid},
+    run,
 };
 use crate::{AgentHome, home::Shown, markdown, theme::SfTheme};
 
-/// How wide what is said gets.
-const WIDE: f32 = 560.0;
-
-/// The conversation of the mission shown; none while the person begins a new one.
-pub(super) fn render(
-    home: &AgentHome,
-    theme: SfTheme,
-    window: &Window,
-    cx: &Context<AgentHome>,
-) -> Option<Div> {
-    let mission = home.shown()?;
-    let key = mission.key;
-    Some(
-        panel(theme)
-            .flex_shrink()
-            .min_h(px(120.))
-            .child(
-                div()
-                    .flex_none()
-                    .h(px(48.))
-                    .px(px(18.))
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .border_b_1()
-                    .border_color(theme.hair)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(SharedString::from(mission.snapshot.title.clone())),
-                    )
-                    .child(standing(mission.card.standing, theme))
-                    .child(button(
-                        "fa-new-mission",
-                        "New mission",
-                        false,
-                        theme,
-                        cx.listener(|home, _, window, cx| home.new_mission(window, cx)),
-                    )),
-            )
-            .child(
-                div()
-                    .id(("fa-chat", key))
-                    .track_scroll(&home.chat_scroll)
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .px(px(18.))
-                    .pt(px(16.))
-                    .pb(px(14.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(12.))
-                    .children(entries(home, mission, theme, window, cx)),
-            ),
-    )
-}
-
-/// How a mission stands, in a pill.
-pub(super) fn standing(standing: Standing, theme: SfTheme) -> Div {
-    let (words, bg, ink) = match standing {
-        Standing::Idle => ("New", theme.raise, theme.ink2),
-        Standing::Working => ("Working", theme.accs, theme.act),
-        Standing::NeedsYou => ("Needs you", theme.acc, theme.on),
-        Standing::Taken => ("You’re driving", theme.warn_soft, theme.warn),
-        Standing::Done => ("Done", theme.ok_soft, theme.ok),
-        Standing::Failed => ("Could not finish", theme.raise, theme.ink2),
-        Standing::Stopped => ("Stopped", theme.raise, theme.ink2),
-    };
-    pill(words, bg, ink)
-}
-
-fn entries(
+/// The lines of the mission, drawn.
+pub(super) fn entries(
     home: &AgentHome,
     mission: &Shown,
     theme: SfTheme,
@@ -104,9 +34,17 @@ fn entries(
     let mut out: Vec<AnyElement> = Vec::new();
     // The same yes-or-no asked again is another one: each of its lines shows its own.
     let mut asked_before: HashMap<&str, usize> = HashMap::new();
+    // The run's card comes after the person's first words.
+    let mut ran = false;
     for (at, line) in lines.iter().enumerate() {
         match line {
-            Line::Person { text } => out.push(person(text, theme).into_any_element()),
+            Line::Person { text } => {
+                out.push(person(text, theme).into_any_element());
+                if !ran && run::wanted(mission) {
+                    ran = true;
+                    out.push(run::render(home, mission, theme, cx).into_any_element());
+                }
+            }
             Line::Sid { text } => {
                 // The last words of a run say how it ended, unless the mission is words alone.
                 let ended = lines[at + 1..]
@@ -155,10 +93,9 @@ fn entries(
                             .pl(px(32.))
                             .child(
                                 img(picture.clone())
-                                    .max_w(px(460.))
                                     .w_full()
-                                    .max_h(px(345.))
-                                    .rounded(px(14.))
+                                    .max_h(px(260.))
+                                    .rounded(radius::FIELD)
                                     .object_fit(ObjectFit::Contain),
                             )
                             .into_any_element(),
@@ -179,57 +116,44 @@ fn entries(
             Line::Step { .. } | Line::Note { .. } | Line::Resource { .. } | Line::Took { .. } => {}
         }
     }
+    if !ran && run::wanted(mission) {
+        out.insert(0, run::render(home, mission, theme, cx).into_any_element());
+    }
     if mission.card.can_continue {
         out.push(asks::handoff(key, theme, cx).into_any_element());
     }
     out
 }
 
-/// What the person said.
+/// What the person said: a bubble at the right.
 fn person(text: &str, theme: SfTheme) -> Div {
     div().w_full().flex().justify_end().child(
         div()
-            .max_w_4_5()
+            .max_w(relative(0.88))
             .px(px(14.))
             .py(px(9.))
-            .rounded_tl(px(18.))
-            .rounded_tr(px(18.))
-            .rounded_bl(px(18.))
-            .rounded_br(px(6.))
-            .bg(theme.acc)
-            .text_color(theme.on)
+            .rounded(px(18.))
+            .bg(theme.t.fill_track)
+            .text_size(px(14.))
+            .line_height(px(20.))
             .child(SharedString::from(text.to_owned())),
     )
 }
 
 /// Sid's mark beside what he says or asks.
-pub(super) fn sid_row(theme: SfTheme, content: Div) -> Div {
+pub(super) fn sid_row(_: SfTheme, content: Div) -> Div {
     div()
         .w_full()
         .flex()
         .items_start()
         .gap(px(10.))
-        .child(sid(22., theme))
-        .child(content)
+        .child(sid(22.))
+        .child(content.flex_1())
 }
 
-/// The surface of what Sid says.
-pub(super) fn bubble(theme: SfTheme) -> Div {
-    div()
-        .min_w_0()
-        .max_w(px(WIDE))
-        .flex()
-        .flex_col()
-        .gap(px(3.))
-        .px(px(14.))
-        .py(px(9.))
-        .rounded_tl(px(6.))
-        .rounded_tr(px(18.))
-        .rounded_bl(px(18.))
-        .rounded_br(px(18.))
-        .bg(theme.card)
-        .border_1()
-        .border_color(theme.hair)
+/// What Sid says: words in a column, with no surface of their own.
+pub(super) fn bubble(_: SfTheme) -> Div {
+    div().min_w_0().flex().flex_col().gap(px(6.))
 }
 
 /// The words that put an answer on the clipboard.
@@ -240,7 +164,7 @@ fn copy(
     cx: &Context<AgentHome>,
 ) -> impl IntoElement + use<> {
     let text = text.to_owned();
-    div().flex().justify_end().child(
+    div().flex().child(
         link(
             SharedString::from(format!("fa-copy-{}-{}", at.0, at.1)),
             "Copy",
@@ -258,12 +182,12 @@ fn copy(
 /// link in them opens in the browser.
 fn written(text: &str, links: &markdown::Links, theme: SfTheme, cx: &Context<AgentHome>) -> Div {
     let look = markdown::Look {
-        muted: theme.ink3.into(),
-        link: theme.act.into(),
-        code: theme.raise.into(),
+        muted: theme.ink2.into(),
+        link: theme.t.link.into(),
+        code: theme.t.fill_chip.into(),
         rule: theme.hair.into(),
         size: 14.,
-        line: 20.,
+        line: 22.,
     };
     let open: markdown::Open =
         Rc::new(cx.listener(|home, address: &str, _, cx| home.open_link(address.to_owned(), cx)));
@@ -292,7 +216,8 @@ fn said(
         bubble(theme)
             .children(tag.map(|(words, ink)| {
                 div()
-                    .text_size(px(12.5))
+                    .text_size(px(12.))
+                    .line_height(px(16.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(ink)
                     .child(words)
@@ -322,7 +247,8 @@ fn drafted(
         bubble(theme)
             .child(
                 div()
-                    .text_size(px(12.5))
+                    .text_size(px(12.))
+                    .line_height(px(16.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(if settled { theme.ok } else { theme.ink3 })
                     .child(note),
@@ -340,21 +266,14 @@ fn drafted(
     ))
 }
 
-/// The pages an answer drew on; each opens in the browser.
+/// The pages an answer drew on, as small buttons; each opens in the browser.
 fn drew_on(at: (u64, usize), sources: &[Source], theme: SfTheme, cx: &Context<AgentHome>) -> Div {
+    let t = theme.t;
     div()
         .pl(px(32.))
-        .max_w(px(WIDE + 32.0))
         .flex()
-        .flex_col()
-        .items_start()
-        .child(
-            div()
-                .text_size(px(12.5))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.ink3)
-                .child("Sources"),
-        )
+        .flex_wrap()
+        .gap(px(6.))
         .children(sources.iter().enumerate().map(|(nth, source)| {
             let address = source.url.clone();
             let label = if source.label.is_empty() {
@@ -362,14 +281,31 @@ fn drew_on(at: (u64, usize), sources: &[Source], theme: SfTheme, cx: &Context<Ag
             } else {
                 &source.label
             };
-            link(
-                SharedString::from(format!("fa-source-{}-{}-{nth}", at.0, at.1)),
-                SharedString::from(format!("{}. {label}", nth + 1)),
-                theme,
-                cx.listener(move |home, _, _, cx| home.open_link(address.clone(), cx)),
-            )
-            .max_w_full()
-            .truncate()
-            .font_weight(FontWeight::MEDIUM)
+            div()
+                .id(SharedString::from(format!(
+                    "fa-source-{}-{}-{nth}",
+                    at.0, at.1
+                )))
+                .named(move || format!("fa-source-{}-{}-{nth}", at.0, at.1))
+                .max_w_full()
+                .h(px(26.))
+                .px(px(10.))
+                .flex()
+                .items_center()
+                .rounded(radius::button(26.))
+                .border_1()
+                .border_color(t.hairline_control)
+                .text_size(px(12.))
+                .line_height(px(16.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(theme.ink2)
+                .cursor_pointer()
+                .hover(move |style| style.bg(t.hover_ghost))
+                .child(
+                    div()
+                        .truncate()
+                        .child(SharedString::from(format!("{}. {label}", nth + 1))),
+                )
+                .on_click(cx.listener(move |home, _, _, cx| home.open_link(address.clone(), cx)))
         }))
 }

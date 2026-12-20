@@ -19,7 +19,7 @@ mod change;
 mod view;
 
 use change::{catalog_json, change};
-pub(super) use view::{AgentView, plan_detail};
+pub(crate) use view::{AgentView, plan_detail};
 
 /// The most a typed model id or text may be.
 const MAX_TEXT: usize = 200;
@@ -63,6 +63,36 @@ impl Pages {
 
     pub(crate) fn take_agent_requests(&self) -> Vec<AgentRequest> {
         std::mem::take(&mut self.lock().agent_requests)
+    }
+
+    /// What Settings drawn in GPUI shows of the agent now, given whether a run is on in the window
+    /// and whether its panel is open. It is read while the page is drawn, with the lock of the
+    /// pages held, so it does not ask for it (`locked.rs`).
+    pub(crate) fn agent_now(&self, running: bool, show_panel: bool) -> AgentView {
+        if self.incognito {
+            return AgentView {
+                incognito: true,
+                ..AgentView::default()
+            };
+        }
+        AgentView::read(&self.hub, running, show_panel, self.incognito)
+    }
+
+    /// A change from Settings drawn in GPUI, as the page posts it to
+    /// `sid://settings/apply/agent/<name>`: what was refused, when it was.
+    pub(crate) fn change_agent(&self, name: &str, fields: &[(&str, &str)]) -> Result<(), String> {
+        let mut form = url::form_urlencoded::Serializer::new(String::new());
+        for (field, value) in fields {
+            form.append_pair(field, value);
+        }
+        let page = self.apply_agent(name, Some(&form.finish()));
+        if page.status == 200 {
+            return Ok(());
+        }
+        Err(serde_json::from_slice::<Value>(&page.body)
+            .ok()
+            .and_then(|answer| answer["error"].as_str().map(str::to_owned))
+            .unwrap_or_default())
     }
 
     /// A change posted to `sid://settings/apply/agent/<name>`.

@@ -3,6 +3,7 @@
 mod account;
 mod account_google;
 mod account_microsoft;
+mod agent;
 mod aliases;
 mod ask_anywhere;
 mod chrome_along;
@@ -12,23 +13,30 @@ mod devtools;
 mod downloads;
 mod extension_menu;
 mod fingerprint;
+mod forms;
 mod gestures;
 mod history_text;
+mod hutchpet;
 mod ip_protection;
 mod panel;
+mod palette;
 mod parallel_runs;
 mod passkeys;
 mod platform;
+mod puzzle_menu;
 mod run_history;
 mod script;
 mod send_tab_fill;
 mod settings;
 mod small_gaps;
 mod start;
+mod strip;
 mod tabs;
+mod task_manager;
 mod voice;
 mod web_risk;
 mod webdriver;
+mod workspaces;
 
 /// The Korean for an English menu or bar word.
 pub(super) fn word(english: &str) -> Option<&'static str> {
@@ -103,28 +111,6 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Task Manager" => "작업 관리자",
         // Context menus.
         "Add Folder..." => "폴더 추가...",
-        // The puzzle piece's menu, as Chrome's.
-        "Full access" => "전체 액세스",
-        "These extensions can see and change information on this site." => {
-            "이 사이트의 정보를 보고 변경할 수 있는 확장 프로그램입니다."
-        }
-        "Access requested" => "액세스 요청됨",
-        "To give an extension access to this site, click it." => {
-            "확장 프로그램을 클릭하면 이 사이트에 액세스할 수 있게 됩니다."
-        }
-        "No access needed" => "액세스 필요 없음",
-        "These extensions don't need to see and change information on this site." => {
-            "이 사이트의 정보를 보거나 변경하지 않는 확장 프로그램입니다."
-        }
-        "Turned off" => "사용 중지됨",
-        "Turn them on in Manage Extensions." => "확장 프로그램 관리에서 다시 켤 수 있습니다.",
-        "{} was added" => "{} 추가됨",
-        "Pin it to keep its button on the toolbar." => "고정하면 버튼이 툴바에 표시됩니다.",
-        "It works on the pages you open now." => "지금부터 여는 페이지에서 작동합니다.",
-        "Pin to Toolbar" => "툴바에 고정",
-        "Unpin from Toolbar" => "툴바에서 고정 해제",
-        "Options" => "옵션",
-        "Manage Extension" => "확장 프로그램 관리",
         // The dialog that makes a bookmark folder.
         "Inside “{}”" => "“{}” 폴더 안에",
         "At the top of your bookmarks" => "북마크 맨 위에",
@@ -172,7 +158,6 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Move Tab to New Window" => "탭을 새 창으로 이동",
         "Move to Folder..." => "폴더로 이동...",
         "Move to Workspace" => "작업 공간으로 이동",
-        "Rename Workspace" => "작업 공간 이름 바꾸기",
         "Mute Site" => "사이트 음소거",
         "Mute Tab" => "탭 음소거",
         "Name Window..." => "창 이름 지정...",
@@ -339,10 +324,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         _ => {
             return settings::word(english)
                 .or_else(|| panel::word(english))
+                .or_else(|| palette::word(english))
                 .or_else(|| parallel_runs::word(english))
                 .or_else(|| start::word(english))
                 .or_else(|| script::word(english))
                 .or_else(|| history_text::word(english))
+                .or_else(|| hutchpet::word(english))
                 .or_else(|| web_risk::word(english))
                 .or_else(|| webdriver::word(english))
                 .or_else(|| devtools::word(english))
@@ -357,6 +344,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| platform::word(english))
                 .or_else(|| fingerprint::word(english))
                 .or_else(|| extension_menu::word(english))
+                .or_else(|| puzzle_menu::word(english))
                 .or_else(|| send_tab_fill::word(english))
                 .or_else(|| copy_and_time::word(english))
                 .or_else(|| downloads::word(english))
@@ -364,7 +352,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| run_history::word(english))
                 .or_else(|| ask_anywhere::word(english))
                 .or_else(|| passkeys::word(english))
-                .or_else(|| chrome_along::word(english));
+                .or_else(|| chrome_along::word(english))
+                .or_else(|| strip::word(english))
+                .or_else(|| forms::word(english))
+                .or_else(|| agent::word(english))
+                .or_else(|| task_manager::word(english))
+                .or_else(|| workspaces::word(english));
         }
     })
 }

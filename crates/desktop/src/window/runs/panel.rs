@@ -1,6 +1,7 @@
 use std::sync::atomic::Ordering;
 
-use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb, rgba};
+use design_tokens::{Tokens, radius};
+use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
 
 use super::{BackgroundRun, BrowserWindow, FinishedRun, MAX_ACTIVE, elapsed};
 use crate::{
@@ -26,23 +27,20 @@ impl BrowserWindow {
             },
         );
         let ready = self.uses_ai() && self.run_slot_available() && site.is_some();
-        let start = action("background-run-start", t("Start run"), palette)
+        let start = primary("background-run-start", t("Start run"), palette)
             .when(ready, |button| {
                 button.on_click(cx.listener(|browser, _, _, cx| browser.start_parallel_run(cx)))
             })
             .when(!ready, |button| button.cursor_default().opacity(0.5));
-        let composer = palette
-            .card()
-            .p(px(10.))
-            .flex()
-            .flex_col()
-            .gap(px(8.))
+        let tokens = Tokens::of(palette.dark);
+        let composer = card_frame(palette)
             .child(div().text_color(rgb(palette.muted)).child(detail))
             .child(
                 div()
-                    .rounded(px(7.))
-                    .bg(rgb(palette.wash))
-                    .p(px(8.))
+                    .rounded(radius::FIELD)
+                    .bg(tokens.fill_chip)
+                    .px(px(12.))
+                    .py(px(9.))
                     .child(self.runs.input.clone()),
             )
             .children(
@@ -66,8 +64,9 @@ impl BrowserWindow {
         div()
             .flex()
             .flex_col()
-            .gap(px(10.))
-            .text_size(px(12.))
+            .gap(px(12.))
+            .text_size(px(13.))
+            .line_height(px(18.))
             .child(
                 div()
                     .flex()
@@ -76,7 +75,8 @@ impl BrowserWindow {
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(15.))
+                            .text_size(px(18.))
+                            .line_height(px(24.))
                             .child(t("Agent runs")),
                     )
                     .child(
@@ -172,9 +172,9 @@ fn active(run: &BackgroundRun, palette: Palette, cx: &Context<BrowserWindow>) ->
     if let Some(question) = &run.approval {
         let approval_id = question.id;
         let approval = div()
-            .p(px(8.))
-            .rounded(px(7.))
-            .bg(rgba((palette.amber << 8) | 0x20))
+            .p(px(10.))
+            .rounded(radius::FIELD)
+            .bg(Tokens::of(palette.dark).waiting_wash)
             .children(
                 browser_core::web_host(&question.address)
                     .map(|host| div().text_color(rgb(palette.muted)).child(host)),
@@ -189,7 +189,7 @@ fn active(run: &BackgroundRun, palette: Palette, cx: &Context<BrowserWindow>) ->
                     .flex()
                     .gap(px(5.))
                     .child(
-                        action(
+                        primary(
                             id(&format!("allow-{approval_id}")),
                             t("Allow once"),
                             palette,
@@ -277,14 +277,29 @@ fn finished(
         )
 }
 
-fn card(title: String, status: &'static str, seconds: u64, palette: Palette) -> Div {
-    palette
-        .card()
-        .p(px(10.))
+/// A card of the runs, as the canvas draws one: warm, with a hairline.
+fn card_frame(palette: Palette) -> Div {
+    let tokens = Tokens::of(palette.dark);
+    div()
         .flex()
         .flex_col()
-        .gap(px(6.))
-        .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+        .gap(px(12.))
+        .p(px(13.))
+        .rounded(radius::CARD)
+        .bg(tokens.panel)
+        .border_1()
+        .border_color(tokens.hairline_card)
+}
+
+fn card(title: String, status: &'static str, seconds: u64, palette: Palette) -> Div {
+    card_frame(palette)
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(15.))
+                .line_height(px(20.))
+                .child(title),
+        )
         .child(
             div()
                 .flex()
@@ -296,15 +311,41 @@ fn card(title: String, status: &'static str, seconds: u64, palette: Palette) -> 
         )
 }
 
+/// A button with a control line, for what a run can be told to do.
 fn action(id: impl Into<SharedString>, label: &'static str, palette: Palette) -> Stateful<Div> {
+    let tokens = Tokens::of(palette.dark);
     div()
         .id(id.into())
-        .rounded(px(6.))
-        .px(px(8.))
-        .py(px(4.))
-        .bg(rgb(palette.canvas))
-        .text_color(rgb(palette.ink))
+        .h(px(28.))
+        .px(px(12.))
+        .flex()
+        .items_center()
+        .rounded(radius::button(28.))
+        .border_1()
+        .border_color(tokens.hairline_strong)
+        .text_size(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(tokens.ink)
         .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.wash)))
+        .hover(move |style| style.bg(tokens.hover_ghost))
+        .child(label)
+}
+
+/// The button of the one thing to press: ink.
+fn primary(id: impl Into<SharedString>, label: &'static str, palette: Palette) -> Stateful<Div> {
+    let tokens = Tokens::of(palette.dark);
+    div()
+        .id(id.into())
+        .h(px(28.))
+        .px(px(14.))
+        .flex()
+        .items_center()
+        .rounded(radius::button(28.))
+        .bg(tokens.primary)
+        .text_size(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(tokens.on_primary)
+        .cursor_pointer()
+        .hover(move |style| style.bg(tokens.primary_hover))
         .child(label)
 }

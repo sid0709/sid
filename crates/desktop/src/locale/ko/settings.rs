@@ -1,12 +1,11 @@
-//! Korean for the Settings pages and the pages inside them (history, bookmarks, downloads, the
-//! system pages), in the words Chrome, Edge and Whale use in their Settings.
+//! Korean for Settings and the pages inside it (history, bookmarks, downloads, the system pages),
+//! in the words Chrome, Edge and Whale use in their Settings.
 //!
 //! A text is looked up by its English as the source writes it, exactly, so a changed English
-//! sentence has no Korean until its entry here changes with it. The tests
-//! `locale::coverage::every_text_has_its_korean` (reads the source) and
-//! `pages::settings::korean::korean_settings_pages_have_a_korean_for_every_word` (draws the pages)
-//! say which are missing. Names of products and technologies stay as they are, and their entries
-//! say so (`"Chromium" => "Chromium"`). `more.rs` holds what drawing the pages once does not reach
+//! sentence has no Korean until its entry here changes with it. The test
+//! `locale::coverage::every_text_has_its_korean` (reads the source) says which are missing. Names
+//! of products and technologies stay as they are, and their entries say so
+//! (`"Chromium" => "Chromium"`). `more.rs` holds what the source does not show as a text of its own
 //! and the messages of the status line.
 
 mod annotations;
@@ -17,6 +16,7 @@ mod collections;
 mod common;
 mod connect;
 mod extensions;
+mod gpui;
 mod limits;
 mod more;
 mod privacy;
@@ -29,6 +29,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
     common::word(english)
         .or_else(|| connect::word(english))
         .or_else(|| more::word(english))
+        .or_else(|| gpui::word(english))
         .or_else(|| you::word(english))
         .or_else(|| browsing::word(english))
         .or_else(|| privacy::word(english))

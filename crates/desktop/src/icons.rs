@@ -1,5 +1,8 @@
 mod chrome;
+mod menu;
 mod privacy;
+mod site;
+mod strip;
 
 #[cfg(target_os = "macos")]
 mod dock;
@@ -10,7 +13,8 @@ use std::borrow::Cow;
 
 use gpui::{AssetSource, Result, SharedString, Styled, Svg, px, rgb, svg};
 
-pub(crate) use chrome::{embedded, site_icon};
+pub(crate) use chrome::embedded;
+pub(crate) use site::{site_icon, site_tone};
 
 pub(crate) struct Icons;
 
@@ -27,10 +31,28 @@ impl AssetSource for Icons {
         if let Some((_, asset)) = chrome::ASSETS.iter().find(|(name, _)| *name == path) {
             return Ok(Some(Cow::Borrowed(asset)));
         }
+        // The icons the parts of `design_ui` draw, which come with them.
+        if let Some(svg) = path.strip_prefix("ui/").and_then(design_ui::glyph) {
+            return Ok(Some(Cow::Owned(svg.into_bytes())));
+        }
+        // The icons of Settings drawn in GPUI: the canvas's own where it draws one, else the
+        // page's.
+        if let Some(name) = path.strip_prefix("settings/") {
+            let svg = crate::viewport::native_settings::glyph(name).unwrap_or_else(|| {
+                crate::viewport::native_settings::icon(name, 24, 1.9).replacen(
+                    "<svg ",
+                    r#"<svg xmlns="http://www.w3.org/2000/svg" "#,
+                    1,
+                )
+            });
+            return Ok(Some(Cow::Owned(svg.into_bytes())));
+        }
         let Some((_, (stroke, artwork))) = SHAPES
             .iter()
             .chain(chrome::SHAPES)
             .chain(privacy::SHAPES)
+            .chain(strip::SHAPES)
+            .chain(menu::SHAPES)
             .find(|(name, _)| *name == path)
         else {
             return Ok(None);
@@ -46,6 +68,8 @@ impl AssetSource for Icons {
             .iter()
             .chain(chrome::SHAPES)
             .chain(privacy::SHAPES)
+            .chain(strip::SHAPES)
+            .chain(menu::SHAPES)
             .map(|(name, _)| *name)
             .chain(chrome::ASSETS.iter().map(|(name, _)| *name))
             .chain(["sid-mark"])
@@ -207,36 +231,35 @@ const SHAPES: &[(&str, (f32, &str))] = &[
         ),
     ),
     ("plus", (2.2, r#"<path d="M12 5v14M5 12h14"/>"#)),
-    ("back", (2.1, r#"<path d="M15 18l-6-6 6-6"/>"#)),
-    ("forward", (2.1, r#"<path d="M9 18l6-6-6-6"/>"#)),
+    // The canvas's own artwork for the buttons of the toolbar.
+    ("back", (2., r#"<path d="M15 5l-7 7 7 7"/>"#)),
+    ("forward", (2., r#"<path d="M9 5l7 7-7 7"/>"#)),
     (
         "reload",
         (
-            2.1,
-            r#"<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6M20.5 3.5V9H15"/>"#,
+            2.,
+            r#"<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>"#,
         ),
     ),
     (
         "link",
         (
-            1.9,
-            r#"<path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1.4 1.4M14 10.5a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.4-1.4"/>"#,
+            2.,
+            r#"<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>"#,
         ),
     ),
     (
         "star",
         (
-            1.9,
-            r#"<path d="M12 3.6l2.55 5.2 5.75.84-4.16 4.05.98 5.72L12 16.72 6.88 19.4l.98-5.72L3.7 9.64l5.75-.84z"/>"#,
+            2.,
+            r#"<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>"#,
         ),
     ),
     (
         "extension",
         (
             1.9,
-            // A rounded piece with two round knobs on slim necks (top and right), centred on the grid:
-            // it reads as a puzzle piece at 16 px, where the four-knob shape blurred.
-            r#"<path d="M6 8.3H8.3a2.5 2.5 0 1 1 3.6 0H13.8a2 2 0 0 1 2 2V11.9a2.5 2.5 0 1 1 0 3.6V17.9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10.3a2 2 0 0 1 2-2Z"/>"#,
+            r#"<path d="M9 4.5a2 2 0 1 1 4 0V6h3.5a1.5 1.5 0 0 1 1.5 1.5V11h1.5a2 2 0 1 1 0 4H18v3.5a1.5 1.5 0 0 1-1.5 1.5H13v-1.5a2 2 0 1 0-4 0V20H5.5A1.5 1.5 0 0 1 4 18.5V15h1.5a2 2 0 1 0 0-4H4V7.5A1.5 1.5 0 0 1 5.5 6H9z"/>"#,
         ),
     ),
     (

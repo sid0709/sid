@@ -67,6 +67,7 @@ impl State {
             }
             "home-button" if toggle => snap.show_home_button = enabled,
             "toolbar-forward" if toggle => snap.preferences.toolbar.forward = enabled,
+            "toolbar-split-view" if toggle => snap.preferences.toolbar.split_view = enabled,
             "toolbar-bookmarks" if toggle => snap.preferences.toolbar.bookmarks = enabled,
             "toolbar-history" if toggle => snap.preferences.toolbar.history = enabled,
             "toolbar-reading-list" if toggle => snap.preferences.toolbar.reading_list = enabled,

@@ -188,7 +188,7 @@ impl AddressBar {
         if position.y > bounds.bottom() {
             return self.content.len();
         }
-        self.content_offset(line.closest_index_for_x(position.x - bounds.left()))
+        self.content_offset(line.closest_index_for_x(position.x - bounds.left() + self.slid))
     }
 
     pub(super) fn previous_boundary(&self, offset: usize) -> usize {

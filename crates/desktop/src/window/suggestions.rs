@@ -1,19 +1,25 @@
+//! What the command bar lists: the dialog the address opens (`chrome/popup/palette.rs`). With the
+//! page's own address in its field it lists the tabs of the workspace and what can be done; once
+//! something is typed it lists where that goes and what matches it: the tabs, the bookmarks, the
+//! pages visited, what the search engine suggests and the commands.
+
 use std::{collections::HashSet, time::Duration};
 
 use browser_core::{
     Bookmark, Link, NEW_TAB, SearchEngine, TabId, instant_answer, resolve_address_with_search,
     search_address,
 };
-use gpui::{
-    AppContext as _, ClipboardItem, Context, Focusable as _, Task, Timer, Window, point, px,
-};
+use gpui::{AppContext as _, ClipboardItem, Context, Focusable as _, Task, Timer, Window};
 
 use super::{BrowserWindow, address_actions, visible_address};
 use crate::chrome::popup::Popup;
 
+mod items;
 mod local;
 mod open;
 mod request;
+
+pub(crate) use items::{Action, Group, Row, Tile};
 
 /// How many matches of each kind a plain query lists.
 const LIMIT: usize = 3;
@@ -33,6 +39,10 @@ pub(super) struct Suggestions {
     web: Vec<Suggestion>,
     values: Vec<Suggestion>,
     pub(super) selected: Option<usize>,
+    /// The list is the one of an address nobody has changed: the tabs and the actions.
+    idle: bool,
+    /// The person moved the highlight, with the keys or the pointer, since the list was made.
+    moved: bool,
 }
 
 #[derive(Clone)]
@@ -44,6 +54,7 @@ pub(crate) enum Suggestion {
         id: TabId,
         title: String,
         address: String,
+        workspace: usize,
     },
     Answer {
         question: String,
@@ -51,43 +62,14 @@ pub(crate) enum Suggestion {
     },
     Command(usize),
     Ask(String),
-}
-
-impl Suggestion {
-    pub(crate) fn label(&self) -> String {
-        match self {
-            Self::Search(query) => query.clone(),
-            Self::Bookmark(link) | Self::History(link) => {
-                if link.title.is_empty() {
-                    link.url.clone()
-                } else {
-                    link.title.clone()
-                }
-            }
-            Self::Tab { title, address, .. } => {
-                if title.is_empty() {
-                    address.clone()
-                } else {
-                    title.clone()
-                }
-            }
-            Self::Answer { question, answer } => format!("{question} = {answer}"),
-            Self::Command(index) => address_actions::COMMANDS[*index].label.to_owned(),
-            Self::Ask(text) => format!("Ask Sid: {text}"),
-        }
-    }
-
-    pub(crate) fn glyph(&self) -> &'static str {
-        match self {
-            Self::Search(_) => "search",
-            Self::Bookmark(_) => "bookmark",
-            Self::History(_) => "history",
-            Self::Tab { .. } => "globe",
-            Self::Answer { .. } => "sliders",
-            Self::Command(_) => "gear-fill",
-            Self::Ask(_) => "sid-mark",
-        }
-    }
+    /// Where what was typed goes: opened if it is an address, searched for if it is not, in this
+    /// tab or in a new one.
+    Go {
+        text: String,
+        new_tab: bool,
+    },
+    /// Something to do that no text says.
+    Do(Action),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

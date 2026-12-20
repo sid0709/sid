@@ -68,8 +68,12 @@ impl BrowserWindow {
         self.engine
             .set_download_preferences(&profile.preferences.downloads);
         let mute_changed = self.profile.muted_sites != profile.muted_sites;
+        // The workspaces as this window knew them, by name, the first's included.
+        let workspaces: Vec<String> = self.workspace_names().map(str::to_owned).collect();
         self.profile_baseline = Some((revision, profile.clone()));
         self.profile = profile;
+        // Another window may have taken a workspace away, or this one is the first to read it.
+        self.follow_workspaces(&workspaces);
         if mute_changed {
             for tab in self.tabs.iter() {
                 self.apply_tab_mute(tab.id);

@@ -1,8 +1,9 @@
-use browser_core::{NEW_TAB, TabId};
+mod pane;
+
+use browser_core::TabId;
 use engine_cef::Viewport;
 use gpui::{
-    AnyElement, Context, CursorStyle, Div, DragMoveEvent, Window, canvas, div, prelude::*, px,
-    relative, rgb,
+    AnyElement, Context, CursorStyle, Div, DragMoveEvent, Window, div, prelude::*, px, rgb,
 };
 
 use crate::{lively::Palette, window::BrowserWindow};
@@ -11,6 +12,10 @@ use super::ViewportState;
 
 /// The narrowest a page of a split view is dragged to, as a share of the width.
 const NARROWEST: f32 = 0.2;
+
+/// How wide the bar between the two panes of a split view is: the room the ring of each pane
+/// leaves, which is where the bar is dragged by.
+const DIVIDER_WIDTH: f32 = 8.;
 
 /// What a drag of the divider between the two pages of a split view carries; it draws nothing.
 pub(crate) struct SplitDivider;
@@ -67,12 +72,20 @@ impl ViewportState {
         }
     }
 
+    /// The two pages traded sides: each keeps the width it had, now on the other side.
+    pub(crate) fn flip_split_ratio(&self) {
+        self.set_split_ratio(1. - self.split_ratio());
+    }
+
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn render_split(
         &self,
         browser: &BrowserWindow,
         left: TabId,
         right: TabId,
+        page_width: f32,
         palette: Palette,
+        window: &Window,
         cx: &Context<BrowserWindow>,
     ) -> Div {
         let active = browser.tabs.active().map(|tab| tab.id);
@@ -82,81 +95,16 @@ impl ViewportState {
             .enumerate()
             .filter_map(|(index, id)| {
                 let tab = browser.tabs.iter().find(|tab| tab.id == id)?;
-                let selected = active == Some(id);
-                let layout = self.split_bounds.clone();
-                #[cfg(target_os = "linux")]
-                let frames = if index == 0 {
-                    self.frames.clone()
-                } else {
-                    self.split_frames.clone()
-                };
-                let surface = canvas(
-                    move |bounds, window, _| {
-                        let mut panes = layout.get();
-                        panes[index] = (
-                            Some(id),
-                            Some(Viewport {
-                                x: bounds.origin.x.to_f64().round() as i32,
-                                y: bounds.origin.y.to_f64().round() as i32,
-                                width: bounds.size.width.to_f64().round().max(1.) as i32,
-                                height: bounds.size.height.to_f64().round().max(1.) as i32,
-                                scale: window.scale_factor(),
-                            }),
-                        );
-                        layout.set(panes);
-                    },
-                    move |_bounds, _, _window, _| {
-                        #[cfg(target_os = "linux")]
-                        frames.paint(_bounds, _window);
-                    },
-                )
-                .absolute()
-                .size_full();
-                let pane = if index == 0 {
-                    div().flex_none().w(relative(ratio))
-                } else {
-                    div().flex_1()
-                };
-                let pane = pane
-                    .min_w_0()
-                    .relative()
-                    .overflow_hidden()
-                    .rounded(px(14.))
-                    .border_1()
-                    .border_color(rgb(if selected {
-                        palette.accent.unwrap_or(crate::lively::ACCENT)
-                    } else {
-                        palette.line
-                    }))
-                    .bg(rgb(palette.plate))
-                    .child(surface);
-                if let Some(reason) = tab.renderer_exit {
-                    Some(
-                        pane.child(super::renderer_exit_page(id, reason, palette, cx))
-                            .into_any_element(),
-                    )
-                } else if tab.address == NEW_TAB {
-                    Some(
-                        pane.items_center()
-                            .justify_center()
-                            .flex()
-                            .child(
-                                div()
-                                    .id(("split-address", id.value()))
-                                    .cursor_pointer()
-                                    .child(crate::locale::t("Enter an address"))
-                                    .on_click(cx.listener(move |view, _, window, cx| {
-                                        view.activate(id, window, cx);
-                                        view.focus_address(window, cx);
-                                    })),
-                            )
-                            .into_any_element(),
-                    )
-                } else {
-                    #[cfg(target_os = "linux")]
-                    let pane = self.bind_input(pane, Some(id), cx);
-                    Some(pane.into_any_element())
-                }
+                Some(self.pane(
+                    index,
+                    browser,
+                    tab,
+                    active == Some(id),
+                    (ratio, page_width),
+                    palette,
+                    window,
+                    cx,
+                ))
             })
             .collect();
         if panes.len() == 2 {
@@ -182,16 +130,19 @@ impl ViewportState {
     }
 }
 
-/// The bar between the two pages of a split view, which drags to share the width otherwise.
+/// The bar between the two panes of a split view, which drags to share the width otherwise. It
+/// stands as high as the panes' frames, with the feet under them left out (where they have any), and
+/// shows its handle where it is held.
 fn divider(palette: Palette) -> impl IntoElement {
     div()
         .id("split-divider")
-        .w(px(5.))
+        .w(px(DIVIDER_WIDTH))
         .h_full()
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
+        .pb(px(pane::foot_height()))
         .cursor(CursorStyle::ResizeLeftRight)
         .on_drag(SplitDivider, |_, _, _, cx| cx.new(|_| SplitDivider))
         .child(
@@ -219,5 +170,17 @@ mod tests {
         assert_eq!(viewport.split_ratio(), 1. - NARROWEST);
         viewport.set_split_ratio(f32::NAN);
         assert_eq!(viewport.split_ratio(), 1. - NARROWEST);
+    }
+
+    #[test]
+    fn trading_sides_keeps_the_width_of_each_page() {
+        let viewport = ViewportState::default();
+        viewport.flip_split_ratio();
+        assert_eq!(viewport.split_ratio(), 0.5);
+        viewport.set_split_ratio(0.7);
+        viewport.flip_split_ratio();
+        assert!((viewport.split_ratio() - 0.3).abs() < 1e-6);
+        viewport.flip_split_ratio();
+        assert!((viewport.split_ratio() - 0.7).abs() < 1e-6);
     }
 }

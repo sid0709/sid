@@ -1,16 +1,17 @@
 //! The collapsed sidebar: a narrow column of icons under the toolbar.
 //!
-//! From the top: the button that widens it, Tab groups and Tab search, a line, the pinned tabs
-//! as tiles, each tab as a tile with its icon, and the button that opens a tab. The tiles are the
-//! sizes of the rows the flyout opens with, so each icon stays where it is as the sidebar widens.
+//! From the top: the button that widens it, Tab search, a line, the pinned tabs as tiles, each
+//! tab as a tile with its icon, and the button that opens a tab. The tiles are the sizes of the
+//! rows the flyout opens with, so each icon stays where it is as the sidebar widens.
 
 use std::collections::HashSet;
 
 use browser_core::{GroupColor, Tab};
+use design_tokens::{Fills, Tokens, shadow};
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{COLLAPSED_WIDTH, GUTTER, RAIL_PAD, popup::Popup},
+    chrome::{COLLAPSED_WIDTH, GUTTER, RAIL_PAD, popup::Popup, space_ink},
     icons::icon,
     lively::Palette,
     locale::t,
@@ -19,9 +20,8 @@ use crate::{
 };
 
 use super::{
-    super::{VisualTab, audio_button, group_tone, tab_control, tab_icon, workspace_badge},
-    Along, STRIP_ROW, TAB_ROW, TILE, controls, divider, expand_button, half, list_over_footer,
-    list_then_button,
+    super::{Skin, VisualTab, audio_button, hue, list_spaces, tab_control, tab_icon},
+    STRIP_ROW, TAB_ROW, TILE, controls, divider, expand_button, list_over_footer, list_then_button,
 };
 
 pub(crate) fn collapsed(
@@ -55,20 +55,9 @@ pub(crate) fn collapsed(
         )
         .child(controls(
             expand_button(palette, cx),
-            half(
-                strip_tile("tile-groups", "tab-groups", "Tab groups", palette),
-                Along::Column,
-                false,
-            )
-            .on_click(
-                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::TabGroups, window, cx)),
-            ),
-            half(
-                strip_tile("tile-search", "tab-search", "Search tabs", palette),
-                Along::Column,
-                true,
-            )
-            .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx))),
+            strip_tile("tile-search", "tab-search", "Search tabs", palette)
+                .child(browser.popup_openers.mark(Popup::TabSearch))
+                .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx))),
         ))
         .child(divider(palette))
         .child(
@@ -111,13 +100,14 @@ pub(crate) fn collapsed(
         )
 }
 
-/// Tab groups and Tab search: a tile each, still to be rounded as the half of a pair.
+/// Tab search: a tile, which is a row in the flyout.
 pub(super) fn strip_tile(
     id: &'static str,
     glyph: &'static str,
     help: &'static str,
     palette: Palette,
 ) -> Stateful<Div> {
+    let fills = Fills::of(palette.dark);
     div()
         .id(id)
         .w(px(TILE))
@@ -126,10 +116,10 @@ pub(super) fn strip_tile(
         .flex()
         .items_center()
         .justify_center()
-        .bg(rgb(palette.surface))
+        .rounded(px(10.))
         .cursor_pointer()
-        .hover(move |style| style.bg(rgb(palette.wash)))
-        .child(icon(glyph, 16., palette.ink))
+        .hover(move |style| style.bg(fills.ghost))
+        .child(icon(glyph, 16., palette.icon))
         .tooltip(tip(t(help), palette))
 }
 
@@ -141,12 +131,13 @@ fn pin_tile(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
+    let selected = Some(tab.id) == active;
     tab_control(
         tab,
-        Some(tab.id) == active,
+        selected,
         false,
         browser.tab_look(tab.id, Axis::Down),
-        12.,
+        Skin::tile(12., palette),
         palette,
         cx,
     )
@@ -154,8 +145,9 @@ fn pin_tile(
     .h(px(TILE))
     .flex_none()
     .justify_center()
-    .bg(rgb(palette.surface))
-    .shadow(palette.tab_lift())
+    .when(selected, |tile| {
+        tile.shadow(shadow(Tokens::of(palette.dark).row_edge))
+    })
     .child(tab_icon(tab, browser, 20., palette.ink, palette, false))
 }
 
@@ -201,7 +193,7 @@ fn tile(
         selected,
         slot.closing,
         browser.tab_look(tab.id, Axis::Down),
-        10.,
+        Skin::card(10., palette),
         palette,
         cx,
     )
@@ -209,7 +201,9 @@ fn tile(
     .h(px(TAB_ROW))
     .flex_none()
     .justify_center()
-    .when(selected, |tile| tile.shadow(palette.tab_lift()))
+    .when(selected, |tile| {
+        tile.shadow(shadow(Tokens::of(palette.dark).row_edge))
+    })
     .child(tab_icon(
         tab,
         browser,
@@ -227,7 +221,9 @@ fn tile(
                 .bottom(px(9.))
                 .w(px(3.))
                 .rounded_full()
-                .bg(rgb(group_tone(tab.group_color))),
+                .bg(rgb(crate::chrome::plain(
+                    hue(tab.group_color).tone(palette.dark).icon,
+                ))),
         )
     })
     .when(tab.audible || tab.muted, |tile| {
@@ -268,6 +264,7 @@ fn group_tile(
     let count = members().filter(|slot| !slot.closing).count();
     let label = SharedString::from(name.to_owned());
     let toggled = name.to_owned();
+    let (tokens, fills) = (Tokens::of(palette.dark), Fills::of(palette.dark));
     div()
         .id(label.clone())
         .w(px(TILE))
@@ -279,16 +276,18 @@ fn group_tile(
         .rounded(px(10.))
         .cursor_pointer()
         .when(selected, |tile| {
-            tile.bg(rgb(palette.surface)).shadow(palette.tab_lift())
+            tile.bg(tokens.card).shadow(shadow(tokens.row_edge))
         })
         .when(!selected, |tile| {
-            tile.hover(move |style| style.bg(rgb(palette.wash)))
+            tile.hover(move |style| style.bg(fills.tab_wash))
         })
         .child(
             div()
                 .size(px(14.))
                 .rounded_full()
-                .bg(rgb(group_tone(color))),
+                .bg(rgb(crate::chrome::plain(
+                    hue(color).tone(palette.dark).icon,
+                ))),
         )
         .tooltip(tip(format!("{label} · {count}"), palette))
         .on_click(cx.listener(move |view, _, _, cx| {
@@ -299,8 +298,9 @@ fn group_tile(
 
 /// The button that opens a tab.
 fn new_tab_tile(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+    let fills = Fills::of(palette.dark);
     div()
-        .id("rail-new-tab")
+        .id("collapsed-new-tab")
         .mt(px(2.))
         .w(px(TILE))
         .h(px(TAB_ROW))
@@ -309,10 +309,9 @@ fn new_tab_tile(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> 
         .items_center()
         .justify_center()
         .rounded(px(10.))
-        .bg(rgb(palette.surface))
         .cursor_pointer()
-        .hover(move |style| style.bg(rgb(palette.wash)))
-        .child(icon("plus", 15., palette.ink))
+        .hover(move |style| style.bg(fills.tab_wash))
+        .child(icon("plus", 16., palette.muted))
         .tooltip(tip(t("New Tab"), palette))
         .on_click(cx.listener(|view, _, window, cx| view.request_new_tab(window, cx)))
 }
@@ -330,6 +329,8 @@ fn workspace_tile(
         .nth(workspace)
         .unwrap_or("Main")
         .to_owned();
+    let ink = space_ink(workspace, palette.dark);
+    let fills = Fills::of(palette.dark);
     div()
         .id("rail-workspace")
         .w(px(TILE))
@@ -340,10 +341,11 @@ fn workspace_tile(
         .justify_center()
         .rounded(px(10.))
         .cursor_pointer()
-        .hover(move |style| style.bg(rgb(palette.wash)))
-        .child(workspace_badge(workspace, 26.))
+        .hover(move |style| style.bg(fills.ghost))
+        .child(browser.workspace_mark(workspace).element(16., ink))
         .child(browser.popup_openers.mark(Popup::Workspaces))
         .tooltip(tip(name, palette))
+        .on_mouse_down(gpui::MouseButton::Right, list_spaces(cx))
         .on_click(
             cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Workspaces, window, cx)),
         )

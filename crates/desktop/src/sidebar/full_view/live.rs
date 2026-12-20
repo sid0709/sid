@@ -42,6 +42,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.drop_gone_previews(window);
         if !visible || !window.is_window_active() {
             if self.full.live.last.is_some() {
                 self.full.live = Capture::default();
@@ -56,6 +57,8 @@ impl BrowserWindow {
             return;
         }
         let previous = self.full.previews.get(&serial).map(|(_, look)| *look);
+        // The window's picture of the tab is the screen's pixels: the page's CSS pixels are that many fewer.
+        let scale = window.scale_factor();
         let (tx, rx) = mpsc::channel();
         self.engine
             .page_request(tab, engine_cef::PageRequest::Screenshot, tx);
@@ -66,7 +69,7 @@ impl BrowserWindow {
                         break cx
                             .background_spawn(async move {
                                 let data = value["data"].as_str()?;
-                                preview(&format!("data:image/jpeg;base64,{data}"))
+                                preview(&format!("data:image/jpeg;base64,{data}"), scale)
                             })
                             .await;
                     }
@@ -95,7 +98,9 @@ impl BrowserWindow {
                         .previews
                         .insert(serial, (image, browser.full.looks))
                     {
-                        let _ = window.drop_image(old);
+                        for image in old.images() {
+                            let _ = window.drop_image(image);
+                        }
                     }
                     browser.sync_full_missions(cx);
                     cx.notify();

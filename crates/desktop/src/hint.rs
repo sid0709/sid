@@ -6,7 +6,7 @@ use std::{cell::Cell, rc::Rc};
 use engine_cef::OverlayRect;
 use gpui::{
     AnyView, App, AppContext as _, Context, IntoElement, Render, SharedString, Window, div,
-    prelude::*, px, rgb, rgba,
+    prelude::*, px,
 };
 
 use crate::viewport;
@@ -19,22 +19,23 @@ struct Hint {
 
 impl Render for Hint {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        // Below the pointer, clear of it.
+        let tokens = design_tokens::Tokens::of(self.dark);
+        // Below the pointer, clear of it. The hint is a pill of ink with the page's own colour as
+        // its text, as the canvas draws its tips.
         div().pt(px(18.)).child(
             div()
                 .relative()
                 .max_w(px(320.))
-                .px(px(6.))
-                .py(px(3.))
-                .rounded(px(5.))
-                .border_1()
-                .border_color(rgba(if self.dark { 0xffff_ff24 } else { 0x0000_0029 }))
-                .bg(rgb(if self.dark { 0x2c2c2e } else { 0xf6f6f6 }))
-                .font_family(".SystemUIFont")
-                .text_size(px(11.))
-                .line_height(px(14.))
-                .text_color(rgb(if self.dark { 0xf5f5f7 } else { 0x1d1d1f }))
-                .child(viewport::capture(self.opening.clone(), 5))
+                .px(px(10.))
+                .py(px(2.))
+                .rounded_full()
+                .bg(tokens.primary)
+                .font_family(design_tokens::text::FAMILY)
+                .text_size(px(12.))
+                .line_height(px(20.))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(tokens.on_primary)
+                .child(viewport::capture(self.opening.clone(), 10))
                 .child(self.text.clone()),
         )
     }

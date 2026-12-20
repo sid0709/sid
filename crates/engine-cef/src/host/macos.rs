@@ -20,7 +20,7 @@ use cocoa::{
 use objc::{class, msg_send, sel, sel_impl};
 use raw_window_handle::{RawWindowHandle, WindowHandle};
 
-use super::{OverlayRect, Viewport};
+use super::{Notch, OverlayRect, Viewport};
 
 pub(crate) use application::{install_application_methods, load_framework};
 pub(crate) use inspector::InspectorHost;
@@ -50,21 +50,25 @@ pub(crate) struct PageHost {
     container: id,
     viewport: Viewport,
     overlay: Option<OverlayRect>,
+    /// The corner the page gives up, when it gives one.
+    notch: Option<Notch>,
     /// The page's window when it is of Chrome style: kept over the container, which stays
     /// hidden and measures where the page is.
     chrome: Option<chrome::ChromeWindow>,
 }
 
-impl PageHost {
-    pub(crate) fn begin_download_drag(&self, path: &std::path::Path) -> bool {
-        if let Some(chrome) = &self.chrome {
-            // SAFETY: The page's native window is live on the AppKit thread.
-            let view: id = unsafe { msg_send![chrome.native(), contentView] };
-            return !view.is_null() && download_drag::begin(view, path);
-        }
-        download_drag::begin(self.container, path)
-    }
+/// Starts the drag of the file at `path` from the window whose view `parent` is, as a finished
+/// download is dragged out of the list Settings draws itself. False when the left button is not
+/// down or the application is not the active one.
+pub(crate) fn begin_file_drag(parent: WindowHandle<'_>, path: &std::path::Path) -> bool {
+    let RawWindowHandle::AppKit(parent) = parent.as_raw() else {
+        return false;
+    };
+    let view: id = parent.ns_view.as_ptr().cast();
+    download_drag::begin(view, path)
+}
 
+impl PageHost {
     pub(crate) fn new(parent: WindowHandle<'_>, viewport: Viewport) -> io::Result<Self> {
         let RawWindowHandle::AppKit(parent) = parent.as_raw() else {
             return Err(io::Error::other("CEF requires an AppKit view"));
@@ -82,7 +86,7 @@ impl PageHost {
             let _: () = msg_send![container, setAutoresizingMask: 0usize];
             let _: () = msg_send![container, setWantsLayer: YES];
             let layer: id = msg_send![container, layer];
-            let _: () = msg_send![layer, setCornerRadius: 14.0f64];
+            let _: () = msg_send![layer, setCornerRadius: 16.0f64];
             let _: () = msg_send![layer, setMasksToBounds: YES];
             let _: () = msg_send![container, setHidden: YES];
             let _: () = msg_send![parent, addSubview: container];
@@ -90,6 +94,7 @@ impl PageHost {
                 container,
                 viewport,
                 overlay: None,
+                notch: None,
                 chrome: None,
             })
         }
@@ -301,7 +306,7 @@ impl PageHost {
         }
         if let Some(chrome) = &self.chrome {
             self.sync_chrome();
-            chrome.set_cutout(self.viewport, self.overlay);
+            chrome.set_cutout(self.viewport, self.overlay, self.notch);
         }
         true
     }
@@ -310,7 +315,17 @@ impl PageHost {
             self.overlay = rect;
             overlay::apply(self.container, self.viewport, self.overlay);
             if let Some(chrome) = &self.chrome {
-                chrome.set_cutout(self.viewport, self.overlay);
+                chrome.set_cutout(self.viewport, self.overlay, self.notch);
+            }
+        }
+    }
+
+    /// The page gives up its bottom right corner from `notch` (or no longer does).
+    pub(crate) fn set_notch(&mut self, notch: Option<Notch>) {
+        if self.notch != notch {
+            self.notch = notch;
+            if let Some(chrome) = &self.chrome {
+                chrome.set_cutout(self.viewport, self.overlay, self.notch);
             }
         }
     }

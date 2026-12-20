@@ -1,183 +1,115 @@
-//! Full Agent's screen (docs/full-agent-harness.md §12.4): the top bar; Today, which folds away, on the left; the
-//! board, the conversation and the composer in the middle; Missions, which folds away, on the right. The first
-//! state shows the board and the composer alone.
+//! Full Agent's screen (docs/full-agent-harness.md §12.4), as the canvas draws the browser in Full Agent mode: the
+//! rail of the day at the left, the agent's panel at the right, and between them, from the top, the mission shown and
+//! what may be done with it, the wires of what it uses, the page, and the row of missions. A window too narrow for
+//! the rail has none; the button back to the tabs is then at the left of the header.
 
 mod asks;
 mod chat;
 mod composer;
-mod mission_card;
-mod missions;
+mod dock;
+mod header;
+mod page;
+mod panel;
+mod participation;
 mod parts;
+pub(crate) mod pointer;
+mod rail;
 mod remembered;
-mod stage;
-mod today;
-mod top_bar;
+mod run;
+mod wires;
 
-use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, StyleRefinement, Window, div, prelude::*,
-    px, relative,
-};
+pub use participation::Participation;
+pub use pointer::Pointer;
 
-use crate::{AgentHome, paint, part::Part, prompt::PromptSubmit, theme::SfTheme};
+use design_tokens::{full, text};
+use gpui::{Context, Div, FontWeight, IntoElement, Window, div, prelude::*, px};
 
-#[cfg(test)]
-thread_local! {
-    /// How often the content was drawn, for the tests.
-    pub(crate) static CONTENT_DRAWN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    pub(crate) static BACKDROP_DRAWN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
+use crate::{AgentHome, prompt::PromptSubmit, theme::SfTheme};
 
-/// The widths of the side panels, and the room round the columns.
-const LEFT: f32 = 320.0;
-const RIGHT: f32 = 340.0;
-const PAD: f32 = 24.0;
-
-/// The screen: the backdrop that moves (the ground, the board and Sid on it) behind the rest, which is a part kept
-/// from the frame before while only the backdrop moves (docs/ui-cpu.md, step 4).
+/// The screen.
 pub(crate) fn render(
     home: &mut AgentHome,
     window: &mut Window,
     cx: &mut Context<AgentHome>,
 ) -> impl IntoElement {
+    #[cfg(test)]
+    crate::named::begin();
     let width = window.viewport_size().width.to_f64() as f32;
-    home.settle(width, cx);
-    home.follow_motion();
-    if home.sliding() {
-        window.request_animation_frame();
-    }
+    home.settle(cx);
     home.breathe(cx);
     let theme = home.theme();
+    let with_rail = width >= full::RAIL_FROM;
     div()
         .relative()
         .size_full()
         .overflow_hidden()
+        .flex()
         .bg(theme.bg)
         .text_color(theme.ink)
-        .font_family(".SystemUIFont")
+        .font_family(text::FAMILY)
         .text_size(px(14.))
-        .line_height(relative(1.45))
+        .line_height(px(20.))
         .on_action(cx.listener(|home, _: &PromptSubmit, window, cx| home.submit(window, cx)))
-        .child(home.backdrop.clone())
-        .child(Part::view(
-            &home.content,
-            StyleRefinement::default().size_full(),
-        ))
-}
-
-/// What moves by itself: the ground's wash, and the board with Sid on it where the stage left room for it.
-pub(crate) fn draw_backdrop(
-    home: &mut AgentHome,
-    _: &mut Window,
-    _: &mut Context<AgentHome>,
-) -> AnyElement {
-    #[cfg(test)]
-    BACKDROP_DRAWN.with(|drawn| drawn.set(drawn.get() + 1));
-    let theme = home.theme();
-    div()
-        .absolute()
-        .inset_0()
-        .child(paint::ground(home.motion_ms(), home.calm, theme))
-        .children(stage::backdrop(home, theme))
-        .into_any_element()
-}
-
-/// The rest of the screen: the top bar, the side panels, the stage's nodes and line, the conversation and the
-/// composer.
-pub(crate) fn draw_content(
-    home: &mut AgentHome,
-    window: &mut Window,
-    cx: &mut Context<AgentHome>,
-) -> AnyElement {
-    #[cfg(test)]
-    {
-        crate::named::begin();
-        CONTENT_DRAWN.with(|drawn| drawn.set(drawn.get() + 1));
-    }
-    let width = window.viewport_size().width.to_f64() as f32;
-    let theme = home.theme();
-    let (left, right) = (home.panel_shown(&home.left), home.panel_shown(&home.right));
-    let today = (left > 0.001).then(|| today::render(home, theme, cx).into_any_element());
-    let missions = (right > 0.001).then(|| missions::render(home, theme, cx).into_any_element());
-    div()
-        .relative()
-        .size_full()
-        .flex()
-        .flex_col()
-        .child(top_bar::render(home, width, theme, window, cx))
-        .child(
-            div()
-                .relative()
-                .flex_1()
-                .min_h_0()
-                .flex()
-                .px(px(PAD))
-                .pb(px(PAD))
-                .child(side(LEFT, true, left, today))
-                .child(center(home, theme, window, cx))
-                .child(side(RIGHT, false, right, missions)),
-        )
+        .when(with_rail, |screen| {
+            screen.child(rail::render(home, theme, window, cx))
+        })
+        .child(middle(home, width, with_rail, theme, window, cx))
+        .child(right(home, width, theme, window, cx))
         .children(note(home, theme))
-        .into_any_element()
 }
 
-/// A side panel's place: as wide as the panel is open, with the panel itself at its full width inside, so that it
-/// slides in from its edge and its lines do not move while it does.
-fn side(width: f32, left: bool, shown: f32, panel: Option<AnyElement>) -> Div {
-    let place = div()
-        .relative()
-        .flex_none()
-        .h_full()
-        .w(px((width + paint::GAP) * shown))
-        .overflow_hidden()
-        .opacity(shown);
-    let Some(panel) = panel else {
-        return place;
-    };
-    let inner = div().absolute().top_0().bottom_0().w(px(width));
-    place.child(
-        if left {
-            inner.right(px(paint::GAP))
-        } else {
-            inner.left(px(paint::GAP))
-        }
-        .child(panel),
-    )
-}
-
-/// The middle: the board with its bar, the conversation and the composer. Alone on the screen, in the first state,
-/// the board and the composer sit together in the middle of it.
-fn center(home: &AgentHome, theme: SfTheme, window: &Window, cx: &Context<AgentHome>) -> Div {
-    let quiet = home.quiet();
-    let column = div()
-        .relative()
+/// The middle: the header, the wires, the page and the missions.
+fn middle(
+    home: &AgentHome,
+    width: f32,
+    with_rail: bool,
+    theme: SfTheme,
+    window: &Window,
+    cx: &Context<AgentHome>,
+) -> Div {
+    div()
         .flex_1()
         .min_w_0()
         .h_full()
         .flex()
         .flex_col()
-        .gap(px(14.));
-    if quiet {
-        return column
-            .justify_center()
-            .pb(px(64.))
-            .child(stage::render(home, true, theme, cx))
-            .child(composer::render(home, true, theme, window, cx))
-            .child(composer::starters(theme, cx));
-    }
-    column
-        .child(stage::bar(home, theme, cx))
-        .child(if home.folded {
-            stage::strip(home, theme)
-        } else {
-            stage::render(home, false, theme, cx)
-        })
-        .children(chat::render(home, theme, window, cx))
-        .child(composer::render(home, false, theme, window, cx))
+        .pt(full::MARGIN)
+        .pb(full::MARGIN)
+        .when(!with_rail, |column| column.pl(full::MARGIN))
+        .pr(full::MARGIN)
+        .child(header::render(home, !with_rail, theme, window, cx))
+        .child(wires::render(home, width, theme).mt(px(2.)))
+        .child(page::render(home, theme, cx))
+        .child(div().flex_none().h(full::MARGIN))
+        .child(dock::render(home, theme, window, cx))
+}
+
+/// The right: the person above the agent's panel.
+fn right(
+    home: &AgentHome,
+    width: f32,
+    theme: SfTheme,
+    window: &Window,
+    cx: &Context<AgentHome>,
+) -> Div {
+    div()
+        .flex_none()
+        .w(full::PANEL_WIDTH + full::MARGIN)
+        .h_full()
+        .pt(full::MARGIN)
+        .pb(full::MARGIN)
+        .pr(full::MARGIN)
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .child(header::person(home, width, theme, window, cx))
+        .child(panel::render(home, theme, window, cx))
 }
 
 /// A note for the person, for a moment, over the bottom of the screen.
 fn note(home: &AgentHome, theme: SfTheme) -> Option<Div> {
     let (text, _) = home.note.as_ref()?;
+    let t = theme.t;
     Some(
         div()
             .absolute()
@@ -192,10 +124,10 @@ fn note(home: &AgentHome, theme: SfTheme) -> Option<Div> {
                     .px(px(18.))
                     .py(px(10.))
                     .rounded_full()
-                    .bg(theme.ink)
-                    .text_color(theme.bg)
+                    .bg(t.primary)
+                    .text_color(t.on_primary)
                     .font_weight(FontWeight::MEDIUM)
-                    .shadow(theme.panel_shadow())
+                    .shadow(design_tokens::shadow(t.shadow_pop))
                     .child(text.clone()),
             ),
     )

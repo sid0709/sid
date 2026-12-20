@@ -1,12 +1,13 @@
-//! The side panel's tools beside the chat: recent history and the runs, shown in place of the
-//! chat while one is chosen and the chat again when it is chosen once more. The chat has no
-//! tab of its own, and bookmarks and the reading list have their own places in Sid.
+//! The side panel's tools: the chat, recent history and the runs, as the row of tabs under the
+//! header shows them, the one that is shown underlined. Bookmarks and the reading list have
+//! their own places in Sid.
 
 use browser_core::Link;
+use design_tokens::{Tokens, agent, radius};
 use gpui::{Context, Div, FontWeight, div, prelude::*, px, rgb};
 
-use super::{Sidebar, view::text_button};
-use crate::{lively::Palette, locale::t, window::BrowserWindow};
+use super::Sidebar;
+use crate::{icons::icon, lively::Palette, locale::t, window::BrowserWindow};
 
 /// What the side panel shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -17,7 +18,11 @@ pub(crate) enum SideTool {
     Runs,
 }
 
-const TOOLS: [(SideTool, &str); 2] = [(SideTool::History, "History"), (SideTool::Runs, "Runs")];
+const TOOLS: [(SideTool, &str, &str); 3] = [
+    (SideTool::Chat, "Chat", "tab-chat"),
+    (SideTool::History, "History", "history"),
+    (SideTool::Runs, "Runs", "tab-runs"),
+];
 
 /// Pages of history the panel lists.
 const HISTORY: usize = 100;
@@ -28,30 +33,98 @@ impl Sidebar {
     }
 
     pub(super) fn tools_row(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+        let tokens = Tokens::of(palette.dark);
+        // What waits on the person is counted on the chat's tab, in amber.
+        let waiting = self.questions.len();
         div()
+            .relative()
             .flex_none()
+            .h(agent::TABS_HEIGHT)
             .flex()
-            .flex_wrap()
-            .gap(px(4.))
-            .px(px(12.))
-            .pb(px(6.))
-            .text_size(px(12.))
-            .children(TOOLS.into_iter().map(|(tool, label)| {
-                let chosen = self.tool == tool;
-                text_button(format!("side-tool-{label}"), t(label).into(), palette)
-                    .when(chosen, |button| {
-                        button
-                            .bg(rgb(palette.wash))
-                            .font_weight(FontWeight::SEMIBOLD)
-                    })
-                    .on_click(cx.listener(move |browser, _, _, cx| {
-                        browser.sidebar.composer.cancel_voice();
-                        browser.sidebar.tool = next_tool(browser.sidebar.tool, tool);
-                        cx.notify();
-                    }))
-            }))
-            // The room after the tools takes the window by a press, as the panel's header does.
-            .child(crate::chrome::drag_handle().flex_1())
+            .gap(agent::TABS_GAP)
+            .px(agent::TABS_PAD)
+            // The line under the tools; the one that is shown has its own over it.
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .h(px(1.))
+                    .bg(tokens.hairline),
+            )
+            .children(
+                TOOLS
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, (tool, label, glyph))| {
+                        let on = self.tool == tool;
+                        let color = if on { tokens.ink } else { tokens.ink_tertiary };
+                        div()
+                            .id(("side-tool", index))
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(5.))
+                            .px(px(6.))
+                            .text_size(px(13.))
+                            .line_height(px(18.))
+                            .font_weight(if on {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
+                            .text_color(color)
+                            .cursor_pointer()
+                            .when(!on, |tab| {
+                                tab.hover(move |style| style.text_color(tokens.ink))
+                            })
+                            .child(icon(
+                                glyph,
+                                14.,
+                                if on { palette.ink } else { palette.subtle },
+                            ))
+                            .child(div().truncate().child(t(label)))
+                            .when(tool == SideTool::Chat && waiting > 0, |tab| {
+                                tab.child(
+                                    div()
+                                        .flex_none()
+                                        .min_w(px(18.))
+                                        .h(px(18.))
+                                        .px(px(5.))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded_full()
+                                        .bg(tokens.waiting_dot)
+                                        .text_color(tokens.card)
+                                        .text_size(px(11.))
+                                        .line_height(px(11.))
+                                        .font_weight(FontWeight::BOLD)
+                                        .child(waiting.to_string()),
+                                )
+                            })
+                            .when(on, |tab| {
+                                tab.child(
+                                    div()
+                                        .absolute()
+                                        .left_0()
+                                        .right_0()
+                                        .bottom_0()
+                                        .h(agent::TAB_UNDERLINE)
+                                        .bg(tokens.ink),
+                                )
+                            })
+                            .on_click(cx.listener(move |browser, _, _, cx| {
+                                browser.sidebar.composer.cancel_voice();
+                                browser.sidebar.tool = tool;
+                                cx.notify();
+                            }))
+                    }),
+            )
     }
 
     pub(super) fn tool_list(
@@ -61,6 +134,7 @@ impl Sidebar {
         cx: &Context<BrowserWindow>,
     ) -> Div {
         let mut list = div().flex().flex_col().gap(px(2.));
+        let hover = Tokens::of(palette.dark).hover_ghost;
         let pages: Vec<(Option<String>, Link)> = match self.tool {
             SideTool::Runs => return browser.render_runs(palette, cx),
             SideTool::Chat => Vec::new(),
@@ -78,6 +152,7 @@ impl Sidebar {
                 div()
                     .py(px(12.))
                     .text_size(px(13.))
+                    .line_height(px(20.))
                     .text_color(rgb(palette.muted))
                     .child(t("Nothing here yet.")),
             );
@@ -90,7 +165,8 @@ impl Sidebar {
                         div()
                             .pt(px(8.))
                             .pb(px(2.))
-                            .text_size(px(11.5))
+                            .text_size(px(12.))
+                            .line_height(px(16.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(palette.muted))
                             .child(title.clone()),
@@ -107,17 +183,21 @@ impl Sidebar {
             list = list.child(
                 div()
                     .id(("side-page", index))
-                    .px(px(8.))
-                    .py(px(5.))
-                    .rounded(px(7.))
+                    .px(px(10.))
+                    .py(px(7.))
+                    .rounded(radius::ROW)
                     .cursor_pointer()
-                    .hover(|style| style.bg(rgb(palette.wash)))
-                    .text_size(px(13.))
+                    .hover(move |style| style.bg(hover))
+                    .text_size(px(14.))
+                    .line_height(px(20.))
+                    .font_weight(FontWeight::MEDIUM)
                     .child(div().truncate().child(title))
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
+                            .line_height(px(16.))
+                            .font_weight(FontWeight::NORMAL)
                             .text_color(rgb(palette.muted))
                             .child(page.url.clone()),
                     )
@@ -127,33 +207,5 @@ impl Sidebar {
             );
         }
         list
-    }
-}
-
-/// What the panel shows after `chosen` is pressed: that tool, or the chat when it is the one on
-/// show already.
-fn next_tool(current: SideTool, chosen: SideTool) -> SideTool {
-    if current == chosen {
-        SideTool::Chat
-    } else {
-        chosen
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_tool_pressed_twice_gives_the_panel_back_to_the_chat() {
-        assert_eq!(next_tool(SideTool::Chat, SideTool::Runs), SideTool::Runs);
-        assert_eq!(
-            next_tool(SideTool::Runs, SideTool::History),
-            SideTool::History
-        );
-        assert_eq!(
-            next_tool(SideTool::History, SideTool::History),
-            SideTool::Chat
-        );
     }
 }

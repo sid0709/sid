@@ -17,6 +17,7 @@ use hints::{model_help, model_warning};
 use std::{cell::Cell, rc::Rc};
 
 use browser_core::AgentViewMode;
+use design_tokens::{Tokens, agent, radius, shadow};
 use gpui::{
     AnyView, App, AppContext as _, Bounds, Context, Div, Focusable as _, FontWeight, IntoElement,
     Pixels, Render, SharedString, Stateful, TextRun, Window, canvas, div, prelude::*, px, rgb,
@@ -39,6 +40,7 @@ const BLIND: &str = "This model does not read images, and the agent sends it a s
 const ASKS: &str = "Ask first: the agent asks before it agrees, certifies, submits or signs up for you, and remembers a yes for that site.";
 const DECIDES: &str = "Auto: you hand the agent every decision; what you write is the only limit.";
 const READS: &str = "Read only: the agent reads, scrolls, opens and searches pages, but never clicks, types or sends anything.";
+const CHECKS: &str = "Step by step: the agent checks with you before each important step, and every time before it agrees, submits or signs up for you.";
 
 /// What the composer keeps between frames.
 pub(super) struct Composer {
@@ -159,73 +161,61 @@ impl Sidebar {
             .child(self.options_button(row, browser.popup, warning, cx))
             .child(self.model_chip(row, name, model_help(described.as_ref(), plan), cx))
             .child(div().flex_1())
-            .child(self.autonomy_pill(row, (settings.read_only, settings.decides), cx))
+            .child(self.autonomy_pill(
+                row,
+                (settings.read_only, settings.decides, settings.steps),
+                cx,
+            ))
             .when(locked, |controls| controls.child(stop_button(palette, cx)))
             .when(voice, |controls| {
                 controls.child(self.composer.voice.button(palette, cx))
             })
             .child(send_button(palette, can_send, working, cx));
-        let halo = gpui::BoxShadow {
-            color: palette.faded(palette.accent_ink(), 0.18).into(),
-            offset: gpui::point(px(0.), px(0.)),
-            blur_radius: px(0.),
-            spread_radius: px(3.),
-        };
-        let lift = if focused {
-            let mut lift = palette.raised_lift();
-            lift.insert(0, halo);
-            lift
-        } else {
-            palette.address_lift()
-        };
-        div().flex_none().px(px(12.)).pb(px(12.)).child(
-            div()
-                .id("sid-composer")
-                .flex()
-                .flex_col()
-                .gap(px(8.))
-                .rounded(px(18.))
-                .bg(rgb(palette.plate))
-                // The line is drawn inside the plane, so the padding gives it its room.
-                .map(|plane| {
-                    if focused {
-                        plane
-                            .border(px(1.5))
-                            .border_color(rgb(palette.accent_ink()))
-                            .pt(px(8.5))
-                            .pb(px(8.5))
-                            .pl(px(10.5))
-                            .pr(px(8.5))
+        let tokens = Tokens::of(palette.dark);
+        div()
+            .flex_none()
+            .px(agent::COMPOSER_PAD_X)
+            .pt(agent::COMPOSER_PAD_TOP)
+            .pb(agent::COMPOSER_PAD_BOTTOM)
+            .child(
+                div()
+                    .id("sid-composer")
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .rounded(px(22.))
+                    .bg(tokens.card)
+                    // The line is drawn inside the plane, so the padding gives it its room; the
+                    // focus makes it ink, as it does for the fields of Settings.
+                    .border_1()
+                    .border_color(if focused {
+                        tokens.ink
                     } else {
-                        plane
-                            .border_1()
-                            .border_color(rgb(palette.outline))
-                            .pt(px(9.))
-                            .pb(px(9.))
-                            .pl(px(11.))
-                            .pr(px(9.))
-                            .hover(|style| style.shadow(palette.raised_lift()))
-                    }
-                })
-                .shadow(lift)
-                .children(tab.and_then(|tab| tab_chip(browser, tab, working, palette)))
-                .child(
-                    div()
-                        .id("sid-composer-field")
-                        .flex()
-                        .px(px(2.))
-                        .text_size(px(14.))
-                        .line_height(px(17.))
-                        .text_color(rgb(palette.ink))
-                        .tooltip(tip(
-                            t("Return sends. Shift+Return starts a new line."),
-                            palette,
-                        ))
-                        .child(self.input.clone()),
-                )
-                .child(controls)
-                .children(self.composer.voice.status(palette)),
-        )
+                        tokens.hairline_control
+                    })
+                    .pt(px(9.))
+                    .pb(px(9.))
+                    .pl(px(13.))
+                    .pr(px(9.))
+                    .shadow(shadow(tokens.shadow_field))
+                    .children(tab.and_then(|tab| tab_chip(browser, tab, working, palette)))
+                    .child(
+                        div()
+                            .id("sid-composer-field")
+                            .flex()
+                            .px(px(2.))
+                            .text_size(px(14.))
+                            .line_height(px(18.))
+                            .text_color(tokens.ink)
+                            .tooltip(tip(
+                                t("Return sends. Shift+Return starts a new line."),
+                                palette,
+                            ))
+                            .child(self.input.clone()),
+                    )
+                    .child(controls)
+                    .children(self.composer.voice.status(palette)),
+            )
     }
 
     fn options_button(
@@ -236,10 +226,11 @@ impl Sidebar {
         cx: &Context<BrowserWindow>,
     ) -> Stateful<Div> {
         let palette = row.palette;
+        let tokens = Tokens::of(palette.dark);
         let color = if warning.is_some() {
             palette.amber
         } else {
-            palette.muted
+            palette.icon
         };
         div()
             .id("sid-options")
@@ -249,10 +240,11 @@ impl Sidebar {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full()
+            .rounded(px(9.))
             .cursor_pointer()
+            .hover(move |style| style.bg(tokens.hover_ghost))
             .when(open == Some(Popup::SidOptions), |button| {
-                button.bg(rgb(palette.pressed()))
+                button.bg(tokens.fill_hover)
             })
             .child(self.composer.anchors.mark(Popup::SidOptions))
             .child(icon("sliders", 15., color))
@@ -285,8 +277,8 @@ impl Sidebar {
             .gap(px(5.))
             .pl(px(8.))
             .pr(px(9.))
-            .rounded_full()
-            .bg(rgb(palette.wash))
+            .rounded(radius::button(28.))
+            .bg(Tokens::of(palette.dark).fill_chip)
             .text_color(rgb(color))
             .when(row.locked, |chip| chip.opacity(HELD))
             .child(self.composer.anchors.mark(Popup::SidModel))
@@ -314,7 +306,7 @@ impl Sidebar {
     fn autonomy_pill(
         &self,
         row: Row,
-        (read_only, decides): (bool, bool),
+        (read_only, decides, steps): (bool, bool, bool),
         cx: &Context<BrowserWindow>,
     ) -> Stateful<Div> {
         let palette = row.palette;
@@ -322,15 +314,19 @@ impl Sidebar {
             ("shield-check-fill", palette.muted, READS)
         } else if decides {
             ("bolt-fill", palette.amber, DECIDES)
+        } else if steps {
+            ("shield-check-fill", palette.mint(), CHECKS)
         } else {
             ("shield-check-fill", palette.mint(), ASKS)
         };
-        let label = match (read_only, decides, row.compact) {
-            (true, _, true) => t("Read"),
-            (true, _, false) => t("Read only"),
-            (false, true, _) => t("Auto"),
-            (false, false, true) => t("Ask"),
-            (false, false, false) => t("Ask first"),
+        let label = match (read_only, decides, steps, row.compact) {
+            (true, _, _, true) => t("Read"),
+            (true, _, _, false) => t("Read only"),
+            (false, true, _, _) => t("Auto"),
+            (false, false, true, true) => t("Steps"),
+            (false, false, true, false) => t("Step by step"),
+            (false, false, false, true) => t("Ask"),
+            (false, false, false, false) => t("Ask first"),
         };
         let (tone, ink, line) = if row.locked {
             (palette.tertiary(), palette.tertiary(), palette.line)
@@ -347,10 +343,10 @@ impl Sidebar {
             .gap(px(5.))
             .pl(px(7.))
             .pr(px(8.))
-            .rounded_full()
+            .rounded(radius::button(28.))
             .border_1()
             .border_color(rgb(line))
-            .bg(rgb(palette.plate))
+            .bg(Tokens::of(palette.dark).card)
             .text_color(rgb(ink))
             .text_size(px(12.))
             .font_weight(MEDIUM)

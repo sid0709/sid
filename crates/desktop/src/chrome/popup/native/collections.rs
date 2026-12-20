@@ -70,6 +70,8 @@ fn named(
         shortcut: Shortcut::default(),
         enabled: true,
         checked: false,
+        icon: None,
+        danger: false,
     })
 }
 

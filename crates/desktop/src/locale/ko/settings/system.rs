@@ -206,9 +206,13 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Version {}" => "버전 {}",
         "Check for the latest published Sid release." => "게시된 최신 Sid 릴리스를 확인합니다.",
         "Check for updates" => "업데이트 확인",
-        "Check for updates automatically" => "업데이트 자동 확인",
-        "Looks for a newer release at most once a day, through the profile’s proxy if it has one, and only tells you here. It never downloads or installs anything by itself." => {
-            "하루에 최대 한 번, 프로필에 프록시가 있으면 해당 프록시를 통해 새 릴리스를 확인하고 여기에서만 알려 줍니다. 스스로 아무것도 다운로드하거나 설치하지 않습니다."
+        "Update Sid automatically" => "Sid 자동 업데이트",
+        "Looks for a newer release every few hours, through the profile’s proxy if it has one, downloads and checks it, and puts it in place when you quit Sid. Nothing is asked." => {
+            "몇 시간마다, 프로필에 프록시가 있으면 해당 프록시를 통해 새 릴리스를 확인하고 내려받아 검증한 뒤 Sid를 종료할 때 적용합니다. 아무것도 묻지 않습니다."
+        }
+        "Sid {} is ready" => "Sid {} 준비됨",
+        "It is downloaded and checked. Sid puts it in place when you quit, and opens as the new version the next time." => {
+            "내려받고 검증을 마쳤습니다. Sid를 종료할 때 적용되며, 다음에 열면 새 버전으로 실행됩니다."
         }
         "This build has no release key built in, so update signatures are not checked. An update is compared only with the checksums published beside it." => {
             "이 빌드에는 릴리스 키가 내장되어 있지 않아 업데이트 서명을 확인하지 않습니다. 업데이트는 함께 게시된 체크섬과만 비교됩니다."

@@ -26,6 +26,8 @@ pub enum LiveRequest {
     },
     /// A page of Settings, from the rail: where tasks are scheduled, or a calendar connected.
     Settings(SettingsPage),
+    /// How much the person takes part in the missions to come, chosen under the composer: the app's setting.
+    Participation(crate::Participation),
 }
 
 impl EventEmitter<LiveRequest> for AgentHome {}
@@ -210,52 +212,6 @@ impl AgentHome {
         } else {
             Some(mission)
         };
-        cx.notify();
-    }
-
-    pub(crate) fn toggle_left(&mut self, cx: &mut Context<Self>) {
-        let now = self.now_ms();
-        self.left.toggle(now);
-        cx.notify();
-    }
-
-    pub(crate) fn toggle_right(&mut self, cx: &mut Context<Self>) {
-        let now = self.now_ms();
-        self.right.toggle(now);
-        cx.notify();
-    }
-
-    pub(crate) fn toggle_fold(&mut self, cx: &mut Context<Self>) {
-        self.folded = !self.folded;
-        cx.notify();
-    }
-
-    pub(crate) fn toggle_calm(&mut self, cx: &mut Context<Self>) {
-        self.calm = !self.calm;
-        cx.notify();
-    }
-
-    pub(crate) fn toggle_dark(&mut self, cx: &mut Context<Self>) {
-        self.dark = !self.dark;
-        self.sync_prompt_colors(cx);
-        cx.notify();
-    }
-
-    pub(crate) fn hover_node(&mut self, node: usize, hovered: bool, cx: &mut Context<Self>) {
-        if hovered {
-            self.hover_node = Some(node);
-        } else if self.hover_node == Some(node) {
-            self.hover_node = None;
-        }
-        cx.notify();
-    }
-
-    pub(crate) fn hover_card(&mut self, mission: u64, hovered: bool, cx: &mut Context<Self>) {
-        if hovered {
-            self.hover_card = Some(mission);
-        } else if self.hover_card == Some(mission) {
-            self.hover_card = None;
-        }
         cx.notify();
     }
 }

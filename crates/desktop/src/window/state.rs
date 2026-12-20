@@ -1,8 +1,12 @@
 use super::*;
 
 impl BrowserWindow {
+    /// The names of the workspaces, Main's first: the one the person gave it, or its own.
     pub(crate) fn workspace_names(&self) -> impl Iterator<Item = &str> {
-        std::iter::once(MAIN_WORKSPACE).chain(self.profile.workspaces.iter().map(String::as_str))
+        let main = Some(self.profile.main_name.as_str())
+            .filter(|name| !name.is_empty())
+            .unwrap_or(MAIN_WORKSPACE);
+        std::iter::once(main).chain(self.profile.workspaces.iter().map(String::as_str))
     }
 
     pub(crate) fn favicon(
@@ -147,6 +151,18 @@ impl BrowserWindow {
     }
 
     pub(crate) fn dismiss_popup(&mut self) {
+        // The command bar's list goes with it, and the answer of the search engine that may be
+        // coming for it.
+        if self.popup == Some(Popup::CommandBar) {
+            self.forget_suggestions();
+        }
+        // A name typed in the list of workspaces goes with the list.
+        if self
+            .workspace_edit
+            .is_some_and(|edit| edit.place == workspace_name::NamePlace::Manager)
+        {
+            self.workspace_edit = None;
+        }
         self.popup = None;
         self.site_page = SitePage::default();
         self.lasso_selection = None;

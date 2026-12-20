@@ -39,24 +39,37 @@ fn hashes_the_archive_bytes() {
 }
 
 #[test]
-fn only_takes_assets_from_this_repository() {
-    let release = serde_json::json!({ "assets": [
-        { "name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS" },
-        { "name": "SHA256SUMS", "browser_download_url":
-            "https://github.com/sid0709/sid-releases/releases/download/v9.0.0/SHA256SUMS" },
-    ]});
-    let found = asset(&release, "SHA256SUMS").expect("release asset");
-    assert!(found.url.starts_with(DOWNLOAD_PREFIX));
-    // The source repository is private and publishes nothing the app may install.
-    let source = serde_json::json!({ "assets": [
-        { "name": "SHA256SUMS", "browser_download_url":
-            "https://github.com/sid0709/sid/releases/download/v9.0.0/SHA256SUMS" },
-    ]});
-    assert!(asset(&source, "SHA256SUMS").is_none());
-    let foreign = serde_json::json!({ "assets": [
-        { "name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS" },
-    ]});
-    assert!(asset(&foreign, "SHA256SUMS").is_none());
+fn the_feed_names_a_version_and_nothing_else_is_read_from_it() {
+    use release::feed_version;
+    let feed = serde_json::json!({
+        "version": "1.152.2", "file": "https://example.com/evil.zip", "sha256": "0".repeat(64),
+    });
+    assert_eq!(feed_version(&feed).unwrap(), Version::new(1, 152, 2));
+    assert_eq!(
+        feed_version(&serde_json::json!({ "version": "v2.0.0" })).unwrap(),
+        Version::new(2, 0, 0)
+    );
+    assert!(feed_version(&serde_json::json!({})).is_err());
+    assert!(feed_version(&serde_json::json!({ "version": 3 })).is_err());
+    assert!(feed_version(&serde_json::json!({ "version": "soon" })).is_err());
+}
+
+#[test]
+fn the_files_of_a_release_come_only_from_the_download_folder() {
+    let sums = asset(CHECKSUMS);
+    assert_eq!(sums.url, "https://helpmesid.com/downloads/SHA256SUMS");
+    assert!(sums.url.starts_with(DOWNLOAD_PREFIX));
+    let archive = asset(&archive_name("macos", "aarch64").unwrap());
+    assert_eq!(
+        archive.url,
+        "https://helpmesid.com/downloads/SID-macos-arm64.zip"
+    );
+    // Nothing the feed says picks an address: the version is all that is read from it.
+    assert_eq!(
+        LATEST_RELEASE,
+        "https://helpmesid.com/downloads/latest.json"
+    );
+    assert!(DOWNLOAD_PREFIX.starts_with("https://"));
 }
 
 mod release_trust {
@@ -131,16 +144,12 @@ mod release_trust {
     }
 
     #[test]
-    fn the_signature_is_one_of_the_releases_own_assets() {
-        let release = serde_json::json!({ "assets": [
-            { "name": "SHA256SUMS.sig", "browser_download_url": "https://example.com/SHA256SUMS.sig" },
-        ]});
-        assert!(asset(&release, signature::SIGNATURE_ASSET).is_none());
-        let release = serde_json::json!({ "assets": [
-            { "name": "SHA256SUMS.sig", "browser_download_url":
-                "https://github.com/sid0709/sid-releases/releases/download/v9.0.0/SHA256SUMS.sig" },
-        ]});
-        assert!(asset(&release, signature::SIGNATURE_ASSET).is_some());
+    fn the_signature_is_one_of_the_releases_own_files() {
+        let signature = asset(signature::SIGNATURE_ASSET);
+        assert_eq!(
+            signature.url,
+            "https://helpmesid.com/downloads/SHA256SUMS.sig"
+        );
     }
 }
 

@@ -23,6 +23,8 @@ impl Profile {
             muted_sites,
             shortcuts,
             workspaces,
+            main_name,
+            workspace_icons,
             horizontal_tabs,
             show_full_urls,
             hide_tabs,
@@ -59,6 +61,7 @@ impl Profile {
             preferences.start_agent,
             preferences.theme_tint,
             preferences.tab_previews.images,
+            preferences.hutchpet,
             preferences.tab_previews.memory,
             preferences.downloads.directory,
             preferences.downloads.prompt,
@@ -108,7 +111,7 @@ impl Profile {
             preferences.warn_on_quit,
             preferences.quit_at_once,
             preferences.ask_anywhere,
-            preferences.auto_check_updates,
+            preferences.updates_off,
             preferences.default_browser_dismissed,
             preferences.autofill.logins,
             preferences.autofill.cards,
@@ -374,19 +377,19 @@ mod tests {
     }
 
     #[test]
-    fn the_background_update_check_is_off_until_turned_on_and_is_committed() {
+    fn automatic_updates_are_on_until_turned_off_and_the_choice_is_committed() {
         let previous = Profile::default();
-        assert!(!previous.preferences.auto_check_updates);
+        assert!(previous.preferences.auto_updates());
         let mut edited = previous.clone();
-        edited.preferences.auto_check_updates = true;
+        edited.preferences.updates_off = true;
         let mut stored = previous.clone();
         assert!(stored.apply_changes(&previous, &edited));
-        assert!(stored.preferences.auto_check_updates);
+        assert!(!stored.preferences.auto_updates());
         // A window that never touched it leaves another window's choice alone.
         let mut other = stored.clone();
         other.preferences.warn_on_quit = !other.preferences.warn_on_quit;
         assert!(stored.apply_changes(&edited, &other));
-        assert!(stored.preferences.auto_check_updates);
+        assert!(!stored.preferences.auto_updates());
     }
 
     #[test]

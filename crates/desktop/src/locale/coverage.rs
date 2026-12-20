@@ -1,9 +1,7 @@
 //! Reads Sid's source for the English texts it writes out for a person, and says which have no
-//! Korean: the texts given to `t`, `phrase`, `join` and `Text::Words`, those given as titles,
-//! details, labels and placeholders to the parts of the Settings pages (`row`, `switch`, ...), and
-//! the messages of the status line of Settings. A text Sid writes some other way (a table, a
-//! constant, a text chosen at run time) is not seen here; the drawing tests of the pages see
-//! those that are shown in the pages they draw.
+//! Korean: the texts given to `t` and `phrase`, and the messages of the status line of Settings. A
+//! text Sid writes some other way (a table, a constant, a text chosen at run time) is not seen
+//! here; the drawing tests that run a part in Korean see those it shows.
 
 mod args;
 mod tokens;
@@ -16,7 +14,7 @@ use std::{
 
 use super::ko;
 
-use args::{all_texts, arguments, formatted, labels, texts};
+use args::{arguments, texts};
 use tokens::{Tok, Token, tokenize};
 use written::written;
 
@@ -56,16 +54,10 @@ fn missing() -> Vec<String> {
         if relative.starts_with("locale/") || relative == "locale.rs" {
             continue;
         }
-        let settings = relative.starts_with("pages/settings/")
-            && !relative.ends_with("controls.rs")
-            && !relative.ends_with("text.rs")
-            && !relative.ends_with("korean.rs")
-            && !relative.ends_with("baseline.rs");
         let source = fs::read_to_string(&file).unwrap();
-        for (line, text) in written(&source, settings) {
+        for (line, text) in written(&source) {
             let wanted = text.chars().any(|letter| letter.is_ascii_alphabetic());
-            let made = text.starts_with("format!(") && text.ends_with("tell it with phrase");
-            if (made || wanted && ko::word(&text).is_none()) && !PENDING.contains(&text.as_str()) {
+            if wanted && ko::word(&text).is_none() && !PENDING.contains(&text.as_str()) {
                 missing.push(format!("{relative}:{line}: {text:?}"));
             }
         }
@@ -89,37 +81,11 @@ fn the_source_is_read_for_the_texts_it_writes() {
     let source = r##"
         let a = t("One");
         let b = phrase(if n == 1 { "Two {}" } else { "Twos {}" }, &[&n]);
-        let c = row("Three", &format!("{x}%"), &switch("key", "back", "Four", on));
-        let h = row("Flag", &format!("{} bookmarks", n), "");
-        let d = segment("k", "b", "Five", &[("x", "Six"), ("y", "Seven")], s, false);
-        let e = join(&["Eight.", "Nine."]);
-        let f = Text::Words("Ten");
-        pages.status("Eleven", false);
-        let g = r#"Twelve"#; // t("not this")
+        pages.status("Three", false);
+        let c = r#"Four"#; // t("not this")
         #[cfg(test)]
         mod tests { fn x() { t("nor this"); } }
     "##;
-    let found: Vec<String> = written(source, true)
-        .into_iter()
-        .map(|(_, text)| text)
-        .collect();
-    assert_eq!(
-        found,
-        [
-            "One",
-            "Two {}",
-            "Twos {}",
-            "Three",
-            "Four",
-            "Flag",
-            "format!(\"{} bookmarks\"): tell it with phrase",
-            "Five",
-            "Six",
-            "Seven",
-            "Eight.",
-            "Nine.",
-            "Ten",
-            "Eleven"
-        ]
-    );
+    let found: Vec<String> = written(source).into_iter().map(|(_, text)| text).collect();
+    assert_eq!(found, ["One", "Two {}", "Twos {}", "Three"]);
 }

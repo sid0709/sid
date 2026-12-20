@@ -1,4 +1,4 @@
-use super::first_line;
+use super::{box_width, first_line};
 
 #[test]
 fn a_task_of_many_lines_shows_its_first_where_one_fits() {
@@ -7,4 +7,17 @@ fn a_task_of_many_lines_shows_its_first_where_one_fits() {
         first_line("Open the docs \nthen sum them up"),
         "Open the docs…"
     );
+}
+
+#[test]
+fn the_panel_is_the_canvas_card_with_the_room_round_it_while_the_window_has_the_room() {
+    // 400 px for the card and 8 px each side for its box.
+    let card = f32::from(design_tokens::agent::WIDTH);
+    let room = 2. * f32::from(design_tokens::agent::ROOM);
+    // The canvas's own window is wide: the card is as big as it gets.
+    assert_eq!(box_width(1440.), card + room);
+    // A narrower window gives it less.
+    assert_eq!(box_width(700.), 380. + room);
+    // And never most of a small one.
+    assert_eq!(box_width(400.), 400. * 0.65 + room);
 }

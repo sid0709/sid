@@ -1,6 +1,7 @@
 //! The pieces the box is drawn from: the chip for the page the question goes to, key caps, the
 //! suggestions shown before anything is asked, the working line and the buttons under an answer.
 
+use design_tokens::radius;
 use std::{sync::Arc, time::Duration};
 
 use agent_home::frame::turning;
@@ -234,7 +235,7 @@ pub(super) fn primary(
         .flex()
         .items_center()
         .gap(px(6.))
-        .rounded_full()
+        .rounded(radius::button(30.))
         .bg(rgb(accent))
         .shadow(palette.button_lift(accent, 0.3))
         .hover(|button| button.opacity(0.9))
@@ -260,7 +261,7 @@ pub(super) fn quiet(
         .flex()
         .items_center()
         .gap(px(6.))
-        .rounded_full()
+        .rounded(radius::button(30.))
         .border_1()
         .border_color(hairline(palette))
         .hover(|button| button.bg(rgb(palette.wash)))

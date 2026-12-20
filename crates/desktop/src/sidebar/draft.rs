@@ -154,12 +154,16 @@ impl Draft {
             title => title.to_owned(),
         };
         let url = self.url.clone();
-        palette
-            .card()
-            .p(px(10.))
+        let tokens = design_tokens::Tokens::of(palette.dark);
+        div()
+            .p(px(13.))
             .flex()
             .flex_col()
-            .gap(px(6.))
+            .gap(px(8.))
+            .rounded(design_tokens::radius::CARD)
+            .bg(tokens.panel)
+            .border_1()
+            .border_color(tokens.hairline_card)
             .child(words.answer(&self.answer, palette, Words::opener(cx)))
             .when(!url.is_empty(), |card| {
                 card.child(

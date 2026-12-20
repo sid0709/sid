@@ -122,3 +122,12 @@ Two things learned on the way:
   owner (`BrowserWindow::new`, `AgentHome::new`).
 - With nothing drawn while nothing moves, text that tells time ("5 min ago") no longer refreshed itself through
   the idle frames. Full Agent draws its content again once a minute for it.
+
+## Update 2026-12-18 (1.130.0): Full Agent no longer moves
+
+Full Agent was drawn again as the Astryx canvas draws it (`docs/full-agent-harness.md` §13). Nothing in
+it turns, drifts, flows or slides now: its ring and its wires stand still. So the pieces above that
+served the board are gone: the backdrop part, the content part, the board's strokes (`paint/strokes.rs`),
+the sliding panels and Calm. The view is drawn when something changes, when a note's time is over and
+once a minute for "how long ago" (`home/motion.rs`). A mission at work costs Full Agent no frames of its
+own. Not yet checked in the running app.

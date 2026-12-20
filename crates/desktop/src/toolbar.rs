@@ -1,42 +1,69 @@
 mod address;
 mod download_ring;
 mod proxy;
+mod split;
 mod trailing;
 
-pub(crate) use trailing::downloads_offset;
+pub(crate) use address::Look;
+pub(crate) use split::{Press, press as split_press};
+pub(crate) use trailing::{downloads_offset, profile_line};
 
 use browser_core::NavigationCommand;
-use gpui::{Context, Div, Stateful, Window, div, prelude::*, px, rgb};
+use design_tokens::Fills;
+use gpui::{
+    Context, Div, InteractiveElement, MouseButton, MouseDownEvent, Stateful,
+    StatefulInteractiveElement, Window, div, prelude::*, px,
+};
 
-use crate::{chrome, icons::icon, lively::Palette, window::BrowserWindow};
+use crate::{
+    chrome::{self, BarLayout},
+    icons::icon,
+    lively::Palette,
+    window::BrowserWindow,
+};
 
-pub(crate) const HEIGHT: f32 = 56.;
-pub(crate) const CLOSE_BUTTON_SIZE: f32 = 24.;
-pub(crate) const MENU_BUTTON_SIZE: f32 = 34.;
+/// The toolbar's height, and the size of its buttons: the canvas's (`design_tokens::toolbar`).
+pub(crate) const HEIGHT: f32 = 48.;
+pub(crate) const MENU_BUTTON_SIZE: f32 = 32.;
 pub(crate) const MENU_BUTTON_GAP: f32 = 2.;
+/// Between the navigation buttons, and between the parts of the row.
+const NAV_GAP: f32 = 4.;
+/// Round the address, which fills the row.
+const ADDRESS_MARGIN: f32 = 6.;
 
-pub(crate) fn trailing_inset(horizontal: bool) -> f32 {
-    if horizontal { 14. } else { 8. }
-}
-
+/// A button without a ground that takes a wash under the pointer, as the canvas draws its buttons:
+/// a rounded square, its corners a little under a third of its side.
 pub(crate) fn round_button(
     id: &'static str,
-    diameter: f32,
+    size: f32,
     palette: Palette,
     enabled: bool,
 ) -> Stateful<Div> {
+    round_button_with(id, size, (size * 0.3).round(), palette, enabled)
+}
+
+/// A button like `round_button` with the corners the canvas gives it: 8 for the ones that go back,
+/// on and again, 10 for the ones at the row's end, 7 for those inside the address.
+pub(crate) fn round_button_with(
+    id: &'static str,
+    size: f32,
+    radius: f32,
+    palette: Palette,
+    enabled: bool,
+) -> Stateful<Div> {
+    let fills = Fills::of(palette.dark);
     let base = div()
         .id(id)
         .flex_none()
-        .size(px(diameter))
+        .size(px(size))
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full();
+        .rounded(px(radius));
     if enabled {
         base.cursor_pointer()
-            .hover(move |style| style.bg(rgb(palette.wash)))
-            .active(move |style| style.bg(rgb(palette.line)))
+            .hover(move |style| style.bg(fills.ghost))
+            .active(move |style| style.bg(fills.actions_hover))
     } else {
         base
     }
@@ -50,41 +77,71 @@ pub(crate) fn chrome_button(
 ) -> Stateful<Div> {
     round_button(glyph, size, palette, enabled).child(icon(
         glyph,
-        15.,
-        if enabled { palette.ink } else { palette.subtle },
+        (size * 0.53).round(),
+        if enabled {
+            palette.icon
+        } else {
+            palette.disabled
+        },
+    ))
+}
+
+/// A button of the row's start (back, on, again, home) as the canvas draws it: 32 px with 8 px
+/// corners, and its glyph `glyph_size` across (18 for the arrows, 17 for the rest).
+pub(crate) fn nav_button(
+    glyph: &'static str,
+    glyph_size: f32,
+    palette: Palette,
+    enabled: bool,
+) -> Stateful<Div> {
+    round_button_with(
+        glyph,
+        MENU_BUTTON_SIZE,
+        design_tokens::toolbar::NAV_RADIUS.into(),
+        palette,
+        enabled,
+    )
+    .child(icon(
+        glyph,
+        glyph_size,
+        if enabled {
+            palette.icon
+        } else {
+            palette.disabled
+        },
     ))
 }
 
 pub(crate) fn render(
     browser: &BrowserWindow,
     page_width: f32,
-    horizontal: bool,
+    layout: BarLayout,
     rail_width: f32,
     palette: Palette,
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    // Whoever has the window's buttons has the room for them. The sidebar does, unless it is
-    // hidden, or collapsed under a toolbar that runs over it: then this row does. Only with the
-    // sidebar hidden is there a button here to bring it back.
-    let hidden_tabs = !horizontal && browser.profile.hide_tabs;
-    let leading =
-        hidden_tabs || chrome::RailMode::of(&browser.profile, horizontal).toolbar_on_top();
+    // Whoever has the window's buttons has the room for them: the strip across the top does, and
+    // so does the expanded sidebar. Only where neither is there does this row carry them.
+    let hidden_tabs = layout == BarLayout::Row && browser.profile.hide_tabs;
+    let leading = layout.has_window_buttons();
     let inset = if leading {
         chrome::window_inset(window)
     } else {
         0.
     };
-    let padding = if horizontal { 12. } else { 4. };
-    let trailing_inset = trailing_inset(horizontal);
+    let strip = layout == BarLayout::Strip;
+    let padding = if strip { 12. } else { 4. };
+    let fills = layout.address_fills();
+    let trailing_inset = layout.inset();
     let nav_buttons = 2
         + u8::from(browser.profile.preferences.toolbar.forward)
         + u8::from(hidden_tabs)
-        + u8::from(browser.profile.show_home_button);
-    let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP)
-        - MENU_BUTTON_GAP
+        + u8::from(browser.profile.show_home_button)
+        + u8::from(browser.profile.preferences.toolbar.split_view);
+    let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + NAV_GAP) - NAV_GAP
         + if leading && browser.kind.is_private() {
-            chrome::PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP
+            chrome::PRIVATE_BADGE_WIDTH + NAV_GAP
         } else {
             0.
         };
@@ -92,16 +149,65 @@ pub(crate) fn render(
     // The proxy's chip sits just after the address, and takes its room from it.
     let beside = chip.as_ref().map_or(0., |chip| chip.width + 8.);
     let compact_agent = page_width < navigation_width + 412. + beside;
-    let trailing_width = trailing::width(browser, compact_agent, horizontal);
+    let trailing_width = trailing::width(browser, compact_agent, layout);
     let inner = page_width - padding - trailing_inset - 16.;
+    let nav = navigation(browser, hidden_tabs, leading, inset, palette, cx);
+    let trailing = trailing::render(browser, compact_agent, layout, palette, cx);
+    if fills {
+        // Under the strip the address fills what the buttons leave, as the canvas draws it, and so
+        // it does beside the expanded sidebar: the same gap from the navigation and from the
+        // buttons at the end, whatever the window's width. The row is laid out by flex; the width
+        // is what the address needs for knowing what fits in it.
+        let address_width = (page_width
+            - padding
+            - trailing_inset
+            - navigation_width
+            - trailing_width
+            - beside
+            - 2. * (NAV_GAP + ADDRESS_MARGIN))
+            .max(50.);
+        let look = if strip { Look::Strip } else { Look::Side };
+        let address = address::render(browser, address_width, look, palette, window, cx);
+        let address = match chip {
+            Some(chip) => div()
+                .w_full()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(address.flex_1().min_w_0())
+                .child(chip.element)
+                .into_any_element(),
+            None => address.w_full().into_any_element(),
+        };
+        return div()
+            .id("page-bar")
+            .w_full()
+            .h(px(HEIGHT))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(NAV_GAP))
+            .pl(px(padding))
+            .pr(px(trailing_inset))
+            .child(nav)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .mx(px(ADDRESS_MARGIN))
+                    .flex()
+                    .items_center()
+                    .child(address),
+            )
+            .child(trailing);
+    }
+    // As the window's top row, the toolbar's empty parts move the window, as a title bar does, and
+    // the address is in the middle with room to either side for that.
     let available = (inner - navigation_width - trailing_width).max(50.);
     let centered = inner - 2. * navigation_width.max(trailing_width);
     let address_width = (centered - beside)
         .clamp(320., 640.)
         .min((available - beside).max(50.));
-    let nav = navigation(browser, hidden_tabs, leading, inset, palette, cx);
-    let trailing = trailing::render(browser, compact_agent, horizontal, palette, cx);
-    // As the window's top row, the toolbar's empty parts move the window, as a title bar does.
     let drag = || chrome::drag_handle().h(px(HEIGHT)).flex_1();
     div()
         .id("page-bar")
@@ -111,7 +217,7 @@ pub(crate) fn render(
         .flex()
         .items_center()
         .gap(px(8.))
-        .pl(px(if rail_width > 0. { 4. } else { padding }))
+        .pl(px(if rail_width > 0. { 4. } else { 12. }))
         .pr(px(trailing_inset))
         .child(
             div()
@@ -123,7 +229,7 @@ pub(crate) fn render(
                 .child(drag()),
         )
         .child({
-            let address = address::render(browser, address_width, palette, window, cx);
+            let address = address::render(browser, address_width, Look::Row, palette, window, cx);
             match chip {
                 Some(chip) => div()
                     .flex_none()
@@ -164,12 +270,12 @@ fn navigation(
     div()
         .flex()
         .items_center()
-        .gap(px(2.))
+        .gap(px(NAV_GAP))
         .when(leading, |row| {
             row.child(chrome::drag_region(inset))
                 .when(hidden, |row| {
                     row.child(
-                        chrome_button("rail", 34., palette, true)
+                        nav_button("rail", 17., palette, true)
                             .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
                     )
                 })
@@ -181,20 +287,15 @@ fn navigation(
         .when(browser.profile.preferences.toolbar.forward, |row| {
             row.child(navigation_button(false, nav.can_go_forward, palette, cx))
         })
-        .child(
-            chrome_button(
-                if nav.loading { "close" } else { "reload" },
-                34.,
-                palette,
-                true,
-            )
-            .on_click(cx.listener(|view, _, _, _| view.reload(true))),
-        )
+        .child(reload_button(nav.loading, palette, cx))
         .when(browser.profile.show_home_button, |row| {
             row.child(
-                chrome_button("home", MENU_BUTTON_SIZE, palette, true)
+                nav_button("home", 17., palette, true)
                     .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
             )
+        })
+        .when(browser.profile.preferences.toolbar.split_view, |row| {
+            row.child(split::button(browser, palette, cx))
         })
 }
 
@@ -207,7 +308,17 @@ fn navigation_button(
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let glyph = if back { "back" } else { "forward" };
-    chrome_button(glyph, 34., palette, enabled).when(enabled, |button| {
+    go_on(nav_button(glyph, 18., palette, enabled), back, enabled, cx)
+}
+
+/// What a press on Back or Forward does.
+fn go_on(
+    button: Stateful<Div>,
+    back: bool,
+    enabled: bool,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    button.when(enabled, |button| {
         button
             .on_click(cx.listener(move |view, _, _, _| {
                 if !view.take_held_navigation() {
@@ -219,28 +330,32 @@ fn navigation_button(
                 }
             }))
             .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
+                MouseButton::Left,
+                cx.listener(move |view, event: &MouseDownEvent, window, cx| {
                     view.press_navigation(back, event.position, window, cx)
                 }),
             )
             .on_mouse_up(
-                gpui::MouseButton::Left,
+                MouseButton::Left,
                 cx.listener(|view, _, _, _| view.release_navigation()),
             )
             .on_mouse_down(
-                gpui::MouseButton::Right,
-                cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
+                MouseButton::Right,
+                cx.listener(move |view, event: &MouseDownEvent, window, cx| {
                     view.show_navigation_list(back, event.position, window, cx)
                 }),
             )
     })
 }
 
-pub(crate) fn close_button(palette: Palette) -> Stateful<Div> {
-    round_button("close-tab", CLOSE_BUTTON_SIZE, palette, true).child(icon(
-        "close",
-        11.,
-        palette.muted,
-    ))
+/// Reload, which is Stop while the page loads.
+fn reload_button(loading: bool, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+    reload_on(
+        nav_button(if loading { "close" } else { "reload" }, 17., palette, true),
+        cx,
+    )
+}
+
+fn reload_on(button: Stateful<Div>, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+    button.on_click(cx.listener(|view, _, _, _| view.reload(true)))
 }

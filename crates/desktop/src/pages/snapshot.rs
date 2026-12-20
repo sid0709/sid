@@ -4,90 +4,107 @@ use browser_core::{
 
 #[derive(Clone)]
 pub(crate) struct PageSnapshot {
-    pub(super) theme: Theme,
-    pub(super) agent_panel_left: bool,
-    pub(super) show_download_button: bool,
-    pub(super) show_home_button: bool,
-    pub(super) accent: Option<u32>,
-    pub(super) guest: bool,
-    pub(super) system_light: bool,
-    pub(super) search_engine: SearchEngine,
-    pub(super) restore_session: bool,
-    pub(super) site: SitePreferences,
-    pub(super) preferences: BrowserPreferences,
-    pub(super) status: Option<(String, bool)>,
+    pub(crate) theme: Theme,
+    pub(crate) agent_panel_left: bool,
+    pub(crate) show_download_button: bool,
+    pub(crate) show_home_button: bool,
+    pub(crate) accent: Option<u32>,
+    pub(crate) guest: bool,
+    pub(crate) system_light: bool,
+    pub(crate) search_engine: SearchEngine,
+    pub(crate) restore_session: bool,
+    pub(crate) site: SitePreferences,
+    pub(crate) preferences: BrowserPreferences,
+    pub(crate) status: Option<(String, bool)>,
     /// The folder of the window's profile, whose diary and Memory Vault the pages read; none in a window that keeps
     /// nothing.
-    pub(super) folder: Option<std::path::PathBuf>,
+    pub(crate) folder: Option<std::path::PathBuf>,
     /// What the last check of the person's sign-ins found, for Settings > Connected Apps
     /// (`sid_harness::connect`); none before the first.
-    pub(super) connect_found: Option<std::sync::Arc<sid_harness::connect::Found>>,
-    /// What You and the Agent shows, read as a settings page is drawn; none in the search's
-    /// index of the rows.
-    pub(super) agent: Option<super::agent::AgentView>,
-    pub(super) default_browser: Option<bool>,
-    pub(super) account: Option<crate::app::account::View>,
-    pub(super) web_risk: Option<engine_cef::threats::WebRisk>,
-    pub(super) exclude_from_capture: bool,
-    pub(super) background_apps: bool,
+    pub(crate) connect_found: Option<std::sync::Arc<sid_harness::connect::Found>>,
+    pub(crate) default_browser: Option<bool>,
+    pub(crate) account: Option<crate::app::account::View>,
+    pub(crate) web_risk: Option<engine_cef::threats::WebRisk>,
+    pub(crate) exclude_from_capture: bool,
+    pub(crate) background_apps: bool,
     /// The language of Sid's menus and bars, as chosen.
-    pub(super) ui_language: browser_core::UiLanguage,
+    pub(crate) ui_language: browser_core::UiLanguage,
     /// Whether media waits for a gesture, from the next launch.
-    pub(super) block_autoplay: bool,
+    pub(crate) block_autoplay: bool,
     /// The cap on the memory of page scripts in megabytes, from the next launch; zero is none.
-    pub(super) js_heap_limit_mb: u32,
+    pub(crate) js_heap_limit_mb: u32,
     /// How Chromium makes pages, from the next launch: Chrome style runs extensions.
-    pub(super) runtime_style: browser_core::RuntimeStyle,
-    pub(super) reduce_motion: bool,
+    pub(crate) runtime_style: browser_core::RuntimeStyle,
+    pub(crate) reduce_motion: bool,
     /// The enterprise policy in force, shown on the Policy page and locking the settings it sets.
-    pub(super) policy: crate::app::policy::PolicySource,
-    pub(super) private_rows: Vec<crate::private_data::Summary>,
+    pub(crate) policy: crate::app::policy::PolicySource,
+    pub(crate) private_rows: Vec<crate::private_data::Summary>,
     /// The memory vault as its page draws it.
-    pub(super) vault: Option<std::sync::Arc<str>>,
-    pub(super) energy_saver: Option<engine_cef::EnergySaver>,
-    pub(super) secure_dns: Option<browser_core::SecureDns>,
-    pub(super) graphics: (bool, bool),
-    pub(super) bookmark_bar: BookmarkBar,
-    pub(super) show_full_urls: bool,
-    pub(super) horizontal_tabs: bool,
-    pub(super) hide_tabs: bool,
-    pub(super) start_color: usize,
-    pub(super) start_clock: bool,
-    pub(super) start_greeting: bool,
-    pub(super) start_shortcuts: bool,
-    pub(super) agent_open: bool,
-    pub(super) shields: crate::app::shields::View,
+    pub(crate) vault: Option<std::sync::Arc<str>>,
+    pub(crate) energy_saver: Option<engine_cef::EnergySaver>,
+    pub(crate) secure_dns: Option<browser_core::SecureDns>,
+    pub(crate) graphics: (bool, bool),
+    pub(crate) bookmark_bar: BookmarkBar,
+    pub(crate) show_full_urls: bool,
+    pub(crate) horizontal_tabs: bool,
+    pub(crate) hide_tabs: bool,
+    pub(crate) start_color: usize,
+    pub(crate) start_clock: bool,
+    pub(crate) start_greeting: bool,
+    pub(crate) start_shortcuts: bool,
+    pub(crate) agent_open: bool,
+    pub(crate) shields: crate::app::shields::View,
     /// What the profile's blocker stopped, by day; empty in a private window.
-    pub(super) shield_report: browser_core::ShieldReport,
-    pub(super) profile_name: String,
-    pub(super) profile_path: String,
-    pub(super) profiles: Vec<browser_core::ProfileIdentity>,
-    pub(super) profile_id: Option<u64>,
+    pub(crate) shield_report: browser_core::ShieldReport,
+    pub(crate) profile_name: String,
+    pub(crate) profile_path: String,
+    pub(crate) profiles: Vec<browser_core::ProfileIdentity>,
+    pub(crate) profile_id: Option<u64>,
     pub(super) history: Vec<Visit>,
-    pub(super) history_index_bytes: u64,
-    pub(super) bookmarks: Vec<(String, String)>,
+    pub(crate) history_index_bytes: u64,
+    pub(crate) bookmarks: Vec<(String, String)>,
     /// The bookmarks as they are kept, folders inside folders, for the bookmark manager.
-    pub(super) bookmark_tree: Vec<browser_core::Bookmark>,
-    pub(super) control: super::ControlView,
+    pub(crate) bookmark_tree: Vec<browser_core::Bookmark>,
+    pub(crate) control: super::ControlView,
     /// What Settings > About says of updates: a newer release that was found, the last check,
     /// and the earlier copy an update kept.
-    pub(super) update: crate::update::Notice,
-    pub(super) crash_reports: crate::app::crash_reports::View,
-    pub(super) aliases: crate::window::AliasView,
-    pub(super) ip_protection: crate::app::ip_protection::View,
-    pub(super) tabs: Vec<(String, String)>,
+    pub(crate) update: crate::update::Notice,
+    pub(crate) crash_reports: crate::app::crash_reports::View,
+    pub(crate) aliases: crate::window::AliasView,
+    pub(crate) ip_protection: crate::app::ip_protection::View,
+    pub(crate) tabs: Vec<(String, String)>,
     /// What Chromium's task manager lists, as it was read last, for `sid://tasks`; and when.
-    pub(super) tasks: Vec<engine_cef::BrowserTask>,
-    pub(super) tasks_at: Option<std::time::Instant>,
+    pub(crate) tasks: Vec<engine_cef::BrowserTask>,
+    pub(crate) tasks_at: Option<std::time::Instant>,
     /// What was highlighted on pages, for the Highlights page; none in a private window.
-    pub(super) annotations: browser_core::Annotations,
+    pub(crate) annotations: browser_core::Annotations,
     /// The sites the profile opens as apps.
-    pub(super) web_apps: Vec<browser_core::WebApp>,
+    pub(crate) web_apps: Vec<browser_core::WebApp>,
 }
 
 impl PageSnapshot {
-    pub(super) fn is_light(&self) -> bool {
+    pub(crate) fn is_light(&self) -> bool {
         self.theme.is_light(self.system_light)
+    }
+}
+
+impl PageSnapshot {
+    /// How many pages the profile remembers.
+    pub(crate) fn history_len(&self) -> usize {
+        self.history.len()
+    }
+
+    /// The addresses of the pages the profile remembers.
+    pub(crate) fn visited_addresses(&self) -> impl Iterator<Item = &str> {
+        self.history.iter().map(|visit| visit.address.as_str())
+    }
+
+    /// The pages the profile remembers, the latest first: each one's title, address, and when it
+    /// was last visited (seconds since 1970; none for an imported page).
+    pub(crate) fn visits(&self) -> impl Iterator<Item = (&str, &str, Option<u64>)> {
+        self.history
+            .iter()
+            .map(|visit| (visit.title.as_str(), visit.address.as_str(), visit.at))
     }
 }
 
@@ -114,7 +131,6 @@ pub(super) fn snapshot(
         status: None,
         folder: None,
         connect_found: None,
-        agent: None,
         default_browser: None,
         account: None,
         web_risk: None,
@@ -166,10 +182,10 @@ pub(super) fn snapshot(
 /// A page in history, for the history page.
 #[derive(Clone)]
 pub(super) struct Visit {
-    pub(super) title: String,
-    pub(super) address: String,
+    pub(crate) title: String,
+    pub(crate) address: String,
     /// When it was last visited, in seconds since 1970; none for an imported page.
-    pub(super) at: Option<u64>,
+    pub(crate) at: Option<u64>,
 }
 
 fn visits(links: &[Link]) -> Vec<Visit> {

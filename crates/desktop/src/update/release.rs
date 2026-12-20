@@ -1,15 +1,15 @@
-//! What the update asks of GitHub: the latest release, the files of a release, and their checksums.
+//! What the update asks of Sid's download server: the feed that names the latest release, the files
+//! of a release, and their checksums.
 
 use super::*;
 
+/// `latest.json`: what the server says the newest release is (`{"version": "1.2.3", ...}`), or
+/// none when nothing has been published yet.
 pub(super) fn latest_release(agent: &ureq::Agent) -> Result<Option<Value>, String> {
-    let mut response = match get(agent, LATEST_RELEASE, None)
-        .header("Accept", "application/vnd.github+json")
-        .call()
-    {
+    let mut response = match get(agent, LATEST_RELEASE, Some(SMALL_FILE_TIME)).call() {
         Ok(response) => response,
         Err(ureq::Error::StatusCode(404)) => return Ok(None),
-        Err(_) => return Err("Could not check GitHub for a Sid update.".into()),
+        Err(_) => return Err("Could not check the download server for a Sid update.".into()),
     };
     serde_json::from_reader::<_, Value>(
         response
@@ -19,11 +19,20 @@ pub(super) fn latest_release(agent: &ureq::Agent) -> Result<Option<Value>, Strin
             .reader(),
     )
     .map(Some)
-    .map_err(|_| "GitHub returned an invalid release.".into())
+    .map_err(|_| "The download server returned an invalid release.".into())
+}
+
+/// The version `latest.json` names.
+pub(super) fn feed_version(feed: &Value) -> Result<Version, String> {
+    let tag = feed["version"]
+        .as_str()
+        .ok_or("The download server did not name a release version.")?;
+    Version::parse(tag.strip_prefix('v').unwrap_or(tag))
+        .map_err(|_| "The published release has an invalid version.".into())
 }
 
 /// A request for `url` as Sid, over `agent`. The agent of a route follows no redirect
-/// (`AppRoute::agent`) and GitHub answers the address of a release's file with one, so up to
+/// (`AppRoute::agent`) and a server may answer the address of a file with one, so up to
 /// `REDIRECTS` are followed for this request alone; `limit` is how long it may take, or the
 /// agent's own time when there is none.
 pub(super) fn get(
@@ -38,32 +47,24 @@ pub(super) fn get(
     config.build().header("User-Agent", "Sid")
 }
 
-pub(super) fn package_for(release: &Value) -> Option<Package> {
+/// This platform's package of the newest release, when this copy can be replaced in place.
+pub(super) fn package_for() -> Option<Package> {
     let (installed, executable) = installed_copy().ok()?;
-    let archive = asset(release, &archive_name(env::consts::OS, env::consts::ARCH)?)?;
-    let checksums = asset(release, CHECKSUMS)?;
     Some(Package {
-        archive,
-        checksums,
-        signature: asset(release, signature::SIGNATURE_ASSET),
+        archive: asset(&archive_name(env::consts::OS, env::consts::ARCH)?),
+        checksums: asset(CHECKSUMS),
+        signature: Some(asset(signature::SIGNATURE_ASSET)),
         installed,
         executable,
     })
 }
 
-/// The release asset called `name`, if it is served from this repository's releases.
-pub(super) fn asset(release: &Value, name: &str) -> Option<Asset> {
-    release["assets"]
-        .as_array()?
-        .iter()
-        .filter(|asset| asset["name"].as_str() == Some(name))
-        .find_map(|found| {
-            let url = found["browser_download_url"].as_str()?;
-            url.starts_with(DOWNLOAD_PREFIX).then(|| Asset {
-                name: name.to_owned(),
-                url: url.to_owned(),
-            })
-        })
+/// The release file called `name`, which is only ever served from the download folder.
+pub(super) fn asset(name: &str) -> Asset {
+    Asset {
+        name: name.to_owned(),
+        url: format!("{DOWNLOAD_PREFIX}{name}"),
+    }
 }
 
 /// Archive names produced by `packaging/build.py`.

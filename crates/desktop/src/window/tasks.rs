@@ -1,8 +1,12 @@
 //! The rows of the task manager page. Chromium's task manager may only be read on the thread
-//! that owns the browser, which is this one, while the page is served from another: so while a tab
-//! of this window shows the page, the rows are read here about once a second and handed to it.
+//! that owns the browser, which is this one: so while the page is in front in this window, the
+//! rows are read here about once a second and handed to the page, which the window draws again.
+//! Reading is also what keeps Chromium measuring (`engine_cef::Engine::watch_tasks`), so a page
+//! left in the background is not read.
 
 use std::time::Duration;
+
+use gpui::Context;
 
 use super::BrowserWindow;
 
@@ -11,15 +15,19 @@ const PAGE: &str = "sid://settings/system/tasks";
 const EVERY: Duration = Duration::from_millis(900);
 
 impl BrowserWindow {
-    pub(super) fn publish_tasks(&self) {
+    pub(super) fn publish_tasks(&self, cx: &mut Context<Self>) {
         // A private window shows nothing of it, since the list covers every window.
         if self.kind.is_private()
-            || !self.tabs.iter().any(|tab| tab.address.starts_with(PAGE))
+            || !self
+                .tabs
+                .active()
+                .is_some_and(|tab| tab.address.starts_with(PAGE))
             || !self.internal_pages.tasks_older_than(EVERY)
         {
             return;
         }
         self.internal_pages
             .set_tasks(engine_cef::Engine::browser_tasks());
+        cx.notify();
     }
 }

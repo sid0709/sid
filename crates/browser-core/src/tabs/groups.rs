@@ -127,7 +127,8 @@ impl Tabs {
     /// Puts the tabs into a group with this title and color. Pinned tabs stay out of groups.
     pub fn group_tabs(&mut self, ids: &[TabId], title: &str, color: GroupColor) -> bool {
         let mut changed = false;
-        for id in ids {
+        // The halves of a split view are grouped together.
+        for id in &self.with_split_partners(ids) {
             if let Some(tab) = self
                 .pages
                 .iter_mut()
@@ -233,17 +234,20 @@ impl Tabs {
             let color = self.group_color(&name).unwrap_or(color);
             (name, color)
         });
-        if let Some(tab) = self
-            .pages
-            .iter_mut()
-            .find(|tab| tab.id == id && !tab.pinned)
-        {
-            match group {
-                Some((name, color)) => {
-                    tab.group = Some(name);
-                    tab.group_color = color;
+        // The halves of a split view are in one group, or in none.
+        for id in self.with_split_partners(&[id]) {
+            if let Some(tab) = self
+                .pages
+                .iter_mut()
+                .find(|tab| tab.id == id && !tab.pinned)
+            {
+                match group.clone() {
+                    Some((name, color)) => {
+                        tab.group = Some(name);
+                        tab.group_color = color;
+                    }
+                    None => tab.group = None,
                 }
-                None => tab.group = None,
             }
         }
     }

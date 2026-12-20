@@ -1,6 +1,6 @@
 use gpui::{AnyElement, Bounds, Pixels, Render, TestAppContext, VisualTestContext};
 
-use crate::chrome;
+use crate::chrome::{self, TABS_WIDTH};
 
 use super::*;
 
@@ -105,16 +105,10 @@ fn the_controls_keep_their_places_as_the_sidebar_widens() {
     for width in [COLLAPSED_WIDTH, TABS_WIDTH] {
         let mut app = TestAppContext::single();
         let cx = drawn(&mut app, move || {
-            let (groups, search) = if width == COLLAPSED_WIDTH {
-                (
-                    collapsed::strip_tile("tile-groups", "tab-groups", "Tab groups", palette),
-                    collapsed::strip_tile("tile-search", "tab-search", "Search tabs", palette),
-                )
+            let search = if width == COLLAPSED_WIDTH {
+                collapsed::strip_tile("tile-search", "tab-search", "Search tabs", palette)
             } else {
-                (
-                    flyout::named("flyout-groups", "tab-groups", "Tab groups", palette),
-                    flyout::named("flyout-search", "tab-search", "Tab search", palette),
-                )
+                flyout::named("flyout-search", "tab-search", "Search tabs", palette)
             };
             div()
                 .w(px(width))
@@ -122,7 +116,6 @@ fn the_controls_keep_their_places_as_the_sidebar_widens() {
                 .flex_col()
                 .child(controls(
                     expand_tile(palette).debug_selector(|| "expand".into()),
-                    groups.debug_selector(|| "groups".into()),
                     search.debug_selector(|| "search".into()),
                 ))
                 .child(divider(palette).debug_selector(|| "divider".into()))
@@ -132,24 +125,22 @@ fn the_controls_keep_their_places_as_the_sidebar_widens() {
         let expand = bounds(cx, "expand");
         assert!(near(expand.left(), RAIL_PAD) && near(expand.top(), RAIL_PAD));
         assert!(near(expand.size.width, TILE) && near(expand.size.height, TILE));
-        for (name, top) in [
-            ("groups", RAIL_PAD + TILE + STRIP_GAP),
-            ("search", RAIL_PAD + TILE + STRIP_GAP + STRIP_ROW + PAIR_GAP),
-        ] {
-            let control = bounds(cx, name);
-            assert!(
-                near(control.left(), RAIL_PAD),
-                "{name} at {width}: {control:?}"
-            );
-            assert!(near(control.top(), top), "{name} at {width}: {control:?}");
-            assert!(near(control.size.height, STRIP_ROW), "{name} at {width}");
-            // A tile is as wide as the tile; a row is as wide as the sidebar has room for.
-            let expected = if width == COLLAPSED_WIDTH { TILE } else { room };
-            assert!(
-                near(control.size.width, expected),
-                "{name} at {width}: {control:?}"
-            );
-        }
+        let search = bounds(cx, "search");
+        assert!(
+            near(search.left(), RAIL_PAD),
+            "search at {width}: {search:?}"
+        );
+        assert!(
+            near(search.top(), RAIL_PAD + TILE + STRIP_GAP),
+            "search at {width}: {search:?}"
+        );
+        assert!(near(search.size.height, STRIP_ROW), "search at {width}");
+        // A tile is as wide as the tile; a row is as wide as the sidebar has room for.
+        let expected = if width == COLLAPSED_WIDTH { TILE } else { room };
+        assert!(
+            near(search.size.width, expected),
+            "search at {width}: {search:?}"
+        );
         let divider = bounds(cx, "divider");
         assert!(near(divider.top(), CONTROLS_HEIGHT), "{divider:?}");
         assert!(near(divider.left(), RAIL_PAD) && near(divider.size.width, room));
@@ -157,60 +148,109 @@ fn the_controls_keep_their_places_as_the_sidebar_widens() {
 }
 
 #[test]
-fn panels_hang_from_what_opens_them_and_those_from_the_footer_sit_above_it() {
-    let line = toolbar::HEIGHT;
-    let rows = Rows {
-        workspace: true,
+fn panels_hang_from_what_opens_them_and_those_from_the_foot_sit_above_it() {
+    let tile = f32::from(rail::FAVORITE_HEIGHT);
+    let between = f32::from(rail::FAVORITE_GAP);
+    let hang = Hang {
+        favorites_start: 100.,
         favorite_lines: 1,
+        from_foot: false,
     };
     assert_eq!(
-        panel_top(Popup::Workspaces, line, rows),
-        Some(line + 1. + BODY_PAD + WORKSPACE_ROW + PANEL_GAP),
-        "under the row that has the button, and not at the foot of the sidebar"
+        panel_top(Popup::AddFavorite, hang),
+        Some(100. + tile + PANEL_GAP),
+        "under the favorites: one line of tiles"
     );
     assert_eq!(
-        panel_top(Popup::AddFavorite, line, rows),
-        Some(line + 1. + BODY_PAD + WORKSPACE_ROW + BODY_GAP + FAVORITE_ROW + PANEL_GAP),
-        "under the favorites: the workspace row, the gap after it, one line of tiles"
+        panel_top(Popup::Workspaces, hang),
+        Some(100. + tile + f32::from(rail::GAP) + 2. + f32::from(rail::SPACE_HEIGHT) + PANEL_GAP),
+        "under the row with the space's name, which is after the favorites, the room between the \
+         parts and the list's own padding"
     );
-    // Each line of favorites pushes it down by the tile and the gap between lines.
-    let two = Rows {
+    // Each line of favorites pushes them down by the tile and the gap between lines.
+    let two = Hang {
         favorite_lines: 2,
-        ..rows
+        ..hang
     };
-    assert_eq!(
-        panel_top(Popup::AddFavorite, line, two),
-        panel_top(Popup::AddFavorite, line, rows).map(|top| top + FAVORITE_ROW + FAVORITE_GAP)
-    );
-    // With one workspace there is no row above the favorites.
-    let alone = Rows {
-        workspace: false,
-        ..rows
+    for popup in [Popup::AddFavorite, Popup::Workspaces] {
+        assert_eq!(
+            panel_top(popup, two),
+            panel_top(popup, hang).map(|top| top + tile + between)
+        );
+    }
+    // The search of tabs hangs from its own button, in the window, and not from the sidebar.
+    assert_eq!(panel_top(Popup::TabSearch, hang), None);
+    // What opens from the foot sits above it.
+    assert_eq!(panel_top(Popup::History, hang), None);
+    assert_eq!(panel_top(Popup::Bookmarks, hang), None);
+    assert_eq!(panel_top(Popup::AddWorkspace, hang), None);
+}
+
+#[test]
+fn the_spaces_hang_from_the_foot_when_the_foot_opened_them() {
+    let top = Hang {
+        favorites_start: 100.,
+        favorite_lines: 1,
+        from_foot: false,
     };
+    let foot = Hang {
+        from_foot: true,
+        ..top
+    };
+    // Opened from the row with the space's name, they hang under it, and so does the choice of an
+    // icon; opened from the foot, they sit above it with the rest of what the foot opens.
+    for popup in [Popup::Workspaces, Popup::WorkspaceIcon(1)] {
+        assert!(panel_top(popup, top).is_some(), "{popup:?} from the top");
+        assert_eq!(panel_top(popup, foot), None, "{popup:?} from the foot");
+    }
+    // What hangs from the favorites does so wherever the press was.
     assert_eq!(
-        panel_top(Popup::AddFavorite, line, alone),
-        Some(line + 1. + BODY_PAD + FAVORITE_ROW + PANEL_GAP)
+        panel_top(Popup::AddFavorite, foot),
+        panel_top(Popup::AddFavorite, top)
     );
-    assert_eq!(
-        panel_top(Popup::TabSearch, line, rows),
-        Some(line + PANEL_GAP)
-    );
-    assert_eq!(
-        panel_top(Popup::TabGroups, line, rows),
-        Some(line + PANEL_GAP)
-    );
-    // What opens from the footer sits above it.
-    assert_eq!(panel_top(Popup::History, line, rows), None);
-    assert_eq!(panel_top(Popup::Bookmarks, line, rows), None);
-    assert_eq!(panel_top(Popup::AddWorkspace, line, rows), None);
+}
+
+#[test]
+fn a_press_in_the_lower_half_of_the_window_is_the_foots() {
+    use gpui::{point, px};
+    // A window 800 tall: the row with the space's name is near its top, the foot near its bottom.
+    assert!(!opened_from_foot(Some(point(px(80.), px(130.))), 800.));
+    assert!(opened_from_foot(Some(point(px(80.), px(760.))), 800.));
+    // Right at the middle is still the top's, and a panel opened with no pointer hangs from it.
+    assert!(!opened_from_foot(Some(point(px(80.), px(400.))), 800.));
+    assert!(!opened_from_foot(None, 800.));
 }
 
 #[test]
 fn a_tab_has_its_icon_in_one_place_in_a_tile_a_row_and_a_control() {
     // The middle of a tile, which is the middle of the collapsed sidebar...
     let middle = COLLAPSED_WIDTH / 2.;
-    // ...is where a row of the expanded sidebar and of the flyout has its 16 px icon, and a
-    // named control too.
+    // ...is where a row of the flyout has its 16 px icon, and a named control too.
     assert_eq!(RAIL_PAD + ICON_INSET + 16. / 2., middle);
-    assert_eq!(CONTROLS_HEIGHT, 126.);
+    assert_eq!(CONTROLS_HEIGHT, 92.);
+}
+
+#[test]
+fn the_expanded_sidebar_is_the_canvases_width_with_room_for_four_favorites() {
+    assert_eq!(TABS_WIDTH, f32::from(rail::WIDTH));
+    let room = TABS_WIDTH - f32::from(rail::PAD_LEFT) - f32::from(rail::PAD_RIGHT);
+    assert_eq!(room, 242.);
+    // A favorite is wide enough for its 22 px icon with a good margin.
+    let tile = (room - 3. * f32::from(rail::FAVORITE_GAP)) / 4.;
+    assert!(tile > 40.);
+    // A row has room for its icon, a gap, a title and the room the × keeps.
+    assert!(room - f32::from(rail::ROW_INSET) - f32::from(rail::CLOSE_ROOM) - 16. - 10. > 120.);
+}
+
+/// The first row of the sidebar stands where the canvas puts it (the vertical board at 1440 × 900):
+/// 36 px under 8 of padding, which ends 44 px down, and the favorites begin 10 px further down, at
+/// 54. The address and the navigation are no longer in the sidebar to push them down.
+#[test]
+fn the_first_row_of_the_sidebar_stands_where_the_canvas_puts_it() {
+    assert_eq!(top::title_height(), 44.);
+    assert_eq!(top::body_start(), 54.);
+    assert_eq!(
+        top::body_start(),
+        top::title_height() + f32::from(rail::GAP)
+    );
 }

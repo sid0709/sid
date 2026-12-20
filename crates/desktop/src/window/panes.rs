@@ -59,6 +59,15 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    /// Puts the tabs down the side if they are across the top, and across the top if they are
+    /// down the side.
+    pub(crate) fn toggle_tab_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.profile.horizontal_tabs = !self.profile.horizontal_tabs;
+        self.profile.hide_tabs = false;
+        self.save_profile();
+        self.close_popup(window, cx);
+    }
+
     /// Takes the sidebar away, or brings it back as it was (wide or collapsed). From tabs across
     /// the top it brings the sidebar in.
     pub(crate) fn toggle_rail(&mut self, cx: &mut Context<Self>) {

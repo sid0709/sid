@@ -7,6 +7,13 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
     Some(match english {
         // Accessibility.
         "{} (default {})" => "{} (기본값: {})",
+        // The search over the rows of Settings.
+        "No settings match “{}”." => "“{}”에 해당하는 설정이 없습니다.",
+        "1 section matches “{}”" => "1개 섹션 일치: “{}”",
+        "{} sections match “{}”" => "{}개 섹션 일치: “{}”",
+        "Go to {}" => "이동: {}",
+        // History and Bookmarks, a part of a long list at a time.
+        "Show more" => "더 보기",
         // You and the Agent.
         "Beside the page in this window (Ctrl+K)." => "이 창에서 페이지 옆에 표시됩니다(Ctrl+K).",
         "Off: the agent panel, the Full Agent, Lasso, Group Tabs with AI and Ask in the address bar are hidden, and no model is called." => {
@@ -214,6 +221,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "That folder is not one of Sid's." => "해당 폴더는 Sid의 폴더가 아닙니다.",
         "Choose on or off." => "켜기 또는 끄기를 선택하세요.",
         "Score 0" => "점수 0",
+        // The pages under System, drawn in GPUI.
+        "Unavailable" => "사용할 수 없음",
+        "Available" => "사용 가능",
+        "Embedded Chromium page" => "내장 Chromium 페이지",
+        "Score {}" => "점수 {}",
+        "Score {} · click to try again" => "점수 {} · 클릭하면 다시 시도합니다",
         // Profile transfer, updates and the warning about dangerous sites (second pass: the texts
         // the other work had written when this was done; those that are built with parts in them
         // are told where they are made).

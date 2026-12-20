@@ -151,9 +151,12 @@ wrap_window_delegate! {
 }
 
 mod geometry;
+mod mask;
+mod notch;
 mod window;
 
 pub(crate) use geometry::is_parked;
+pub(crate) use notch::poll as poll_notches;
 pub(crate) use window::{ChromeWindow, hide_all};
 
 #[cfg(test)]

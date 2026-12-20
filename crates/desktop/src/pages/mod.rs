@@ -1,18 +1,36 @@
 mod agent;
 mod data_range;
+pub(crate) use data_range::OPTIONS as DATA_RANGES;
 mod mutations;
+mod opened;
 mod operations;
+mod presets;
 
-pub(crate) use agent::AgentRequest;
-pub(crate) use operations::{ControlAction, Operation, RoutineAction, ScheduleAction, Transfer};
+pub(crate) use agent::{AgentRequest, AgentView, plan_detail};
+pub(crate) use operations::{
+    ControlAction, Operation, RoutineAction, ScheduleAction, Transfer, date_text, time_text,
+};
 mod context_documents;
 mod frame;
+mod locked;
+mod probe;
 mod response;
 mod settings;
 mod snapshot;
 mod warning;
 
-use snapshot::{PageSnapshot, snapshot};
+pub(crate) use presets::PRESETS;
+pub(crate) use probe::{
+    Answer as ProbeAnswer, FORMATS as PROBED_FORMATS, RENDERING as PROBED_RENDERING,
+};
+pub(crate) use snapshot::PageSnapshot;
+use snapshot::snapshot;
+
+/// The settings of a profile, as the tests of the pages drawn in GPUI read them.
+#[cfg(test)]
+pub(crate) fn snapshot_for_tests(profile: &browser_core::Profile) -> PageSnapshot {
+    snapshot(profile, false, "", "", false, true)
+}
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -23,10 +41,10 @@ use engine_cef::Engine;
 
 use crate::agent_settings::AgentHub;
 
-const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub(crate) const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
 // Match the Chromium and CEF runtime in third_party/cef/manifest.toml.
-const CHROMIUM_VERSION: &str = "158.0.8127.108";
-const CEF_VERSION: &str = "158.0.7";
+pub(crate) const CHROMIUM_VERSION: &str = "158.0.8127.108";
+pub(crate) const CEF_VERSION: &str = "158.0.7";
 
 /// What Settings > Command Line shows of other programs using Sid.
 #[derive(Clone, Debug, Default)]
@@ -77,12 +95,10 @@ struct State {
     /// Whether this window has a run on.
     agent_running: bool,
     agent_requests: Vec<AgentRequest>,
-    vault_requests: Vec<crate::vault::Asked>,
     /// The Diary page was asked for since the window last looked: today's summary is due.
     diary_opened: bool,
     /// Connected Apps was asked for since the window last looked: the sign-ins are checked.
     connect_opened: bool,
-    download_drag: Option<(u32, std::time::Instant)>,
     /// When the snapshot was last taken, and whether a render of the window put one off since.
     published_at: Option<std::time::Instant>,
     publish_put_off: bool,
@@ -94,8 +110,18 @@ struct State {
 /// does not need it more often. The changes the pages act on publish at once themselves.
 const RENDER_SNAPSHOT_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
 
+/// The pages of a window: their state, and what Settings drawn in GPUI reads while it is drawn.
+/// That is drawn with the state locked (`with_snapshot`), so it is kept apart from it, each in a
+/// hold of its own (`locked.rs`).
 #[derive(Clone)]
-pub(crate) struct Pages(Arc<Mutex<State>>);
+pub(crate) struct Pages {
+    state: Arc<Mutex<State>>,
+    /// The agent's settings, which every window shares, and whether this window is a private one.
+    hub: AgentHub,
+    incognito: bool,
+    /// What the page behind Graphics and Media codecs told of the engine.
+    probes: Arc<Mutex<probe::Answers>>,
+}
 
 pub(crate) struct ProfileInfo<'a> {
     pub name: &'a str,
@@ -113,7 +139,22 @@ impl Pages {
         incognito: bool,
         system_light: bool,
     ) -> Self {
-        let pages = Self(Arc::new(Mutex::new(State {
+        let pages = Self::stand(hub, profile, guest, incognito, system_light);
+        pages.lock().snapshot.web_risk = engine.web_risk();
+        let provider = pages.clone();
+        engine.set_internal_pages(move |request| provider.respond(request));
+        pages
+    }
+
+    /// The pages of a window, before the engine is told to ask them.
+    fn stand(
+        hub: AgentHub,
+        profile: &Profile,
+        guest: bool,
+        incognito: bool,
+        system_light: bool,
+    ) -> Self {
+        let state = State {
             snapshot: snapshot(
                 profile,
                 false,
@@ -127,21 +168,21 @@ impl Pages {
             open_profiles: false,
             operations: Vec::new(),
             private_requested: false,
-            hub,
+            hub: hub.clone(),
             incognito,
             agent_running: false,
             agent_requests: Vec::new(),
-            vault_requests: Vec::new(),
             diary_opened: false,
             connect_opened: false,
-            download_drag: None,
             published_at: None,
             publish_put_off: false,
-        })));
-        pages.lock().snapshot.web_risk = engine.web_risk();
-        let provider = pages.clone();
-        engine.set_internal_pages(move |request| provider.respond(request));
-        pages
+        };
+        Self {
+            state: Arc::new(Mutex::new(state)),
+            hub,
+            incognito,
+            probes: Arc::default(),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -226,6 +267,22 @@ impl Pages {
         state.snapshot.tasks_at = Some(std::time::Instant::now());
     }
 
+    /// What the engine told of one thing it was asked (`probe.rs`): none until it did.
+    pub(crate) fn probe(&self, name: &str) -> Option<ProbeAnswer> {
+        self.probes().get(name)
+    }
+
+    /// Whether an answer came since this was last called.
+    pub(crate) fn take_probed(&self) -> bool {
+        self.probes().take_fresh()
+    }
+
+    fn probes(&self) -> MutexGuard<'_, probe::Answers> {
+        self.probes
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
     /// Whether the task manager page's rows are older than `age`, or were never read.
     pub(crate) fn tasks_older_than(&self, age: std::time::Duration) -> bool {
         self.lock()
@@ -262,6 +319,25 @@ impl Pages {
     pub(crate) fn set_ip_protection(&self, view: crate::app::ip_protection::View) {
         self.lock().snapshot.ip_protection = view;
     }
+    /// Changes a setting as a form of the Settings page sends it, with these fields: for Settings
+    /// drawn in GPUI. The window applies it as it applies the page's (`take_update`).
+    pub(crate) fn change(&self, key: &str, fields: &[(&str, &str)]) -> bool {
+        let mut form = url::form_urlencoded::Serializer::new(String::new());
+        for (name, value) in fields {
+            form.append_pair(name, value);
+        }
+        let form = form.finish();
+        let mut state = self.lock();
+        state.snapshot.status = None;
+        state.mutate(key, &form)
+    }
+
+    /// Reads the settings as the pages draw them: Settings drawn in GPUI draws from the same
+    /// snapshot.
+    pub(crate) fn with_snapshot<R>(&self, read: impl FnOnce(&PageSnapshot) -> R) -> R {
+        read(&self.lock().snapshot)
+    }
+
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();
         if !std::mem::take(&mut state.pending) {
@@ -318,16 +394,6 @@ impl Pages {
         self.lock().snapshot.connect_found = Some(Arc::new(found));
     }
 
-    /// What the Memory Vault pages have asked since this was last called.
-    pub(crate) fn take_vault_requests(&self) -> Vec<crate::vault::Asked> {
-        std::mem::take(&mut self.lock().vault_requests)
-    }
-
-    pub(crate) fn take_download_drag(&self) -> Option<u32> {
-        let (id, when) = self.lock().download_drag.take()?;
-        (when.elapsed() < std::time::Duration::from_millis(400)).then_some(id)
-    }
-
     pub(crate) fn status(&self, message: impl Into<String>, error: bool) {
         // The line of Settings says it in the language of Sid's screens when it is a sentence of
         // Sid's; what the system said (an error) stays as it came.
@@ -364,9 +430,5 @@ impl Pages {
             && state
                 .published_at
                 .is_none_or(|at| at.elapsed() >= RENDER_SNAPSHOT_EVERY)
-    }
-
-    fn lock(&self) -> MutexGuard<'_, State> {
-        self.0.lock().unwrap_or_else(|error| error.into_inner())
     }
 }

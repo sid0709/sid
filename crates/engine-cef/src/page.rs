@@ -86,11 +86,6 @@ impl Page {
         })
     }
 
-    #[cfg(target_os = "macos")]
-    pub(crate) fn begin_download_drag(&self, path: &std::path::Path) -> bool {
-        self.platform.begin_download_drag(path)
-    }
-
     pub(crate) fn agent_request(
         &mut self,
         request: crate::PageRequest,
@@ -324,6 +319,12 @@ impl Page {
             self.platform.set_overlay(&host, overlay);
         }
         self.docked.set_overlay(overlay);
+    }
+
+    /// The page gives up its bottom right corner from `notch`, or no longer does.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn set_notch(&mut self, notch: Option<crate::Notch>) {
+        self.platform.set_notch(notch);
     }
 
     #[cfg(target_os = "linux")]

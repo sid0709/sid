@@ -7,7 +7,6 @@ mod diagnostics;
 mod downloads;
 mod extensions;
 mod host;
-mod key_record;
 mod page;
 mod page_bridge;
 mod page_styles;
@@ -43,13 +42,12 @@ pub use extensions::{
 pub use host::capture::CapturePolicy;
 #[cfg(target_os = "macos")]
 pub use host::macos::capture::set_window_capture_excluded;
-pub use host::{OverlayRect, Viewport};
-pub use key_record::record_next_shortcut;
+pub use host::{Notch, OverlayRect, Viewport};
 pub use page_bridge::{FillField, PageEvent};
 pub use policy::{allows_sync, set_managed_policy};
 pub use runtime::{
     BrowserTask, EnergySaver, Engine, ExtensionRequest, ExtensionsPage, MessagePump, MixedContent,
-    PageCertificate, ProxyRoute, Runtime, Startup, Storage,
+    PageCertificate, ProxyRoute, Runtime, Startup, Storage, TaskKind,
 };
 pub use runtime_style::chrome_style_active;
 pub use scheme::{Extension, InternalPage, InternalRequest};

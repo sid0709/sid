@@ -132,6 +132,58 @@ impl BrowserWindow {
         self.show_context(popup, position, window, cx);
     }
 
+    /// Opens the menu of a tab from the row "Tab" of the browser menu, which goes. The menu hangs
+    /// from the ⋮ button, its right edge at the button's, where the browser menu hung: a menu
+    /// that opens from a row has no pointer of its own to stand at, and the pointer is on a row
+    /// of the menu that has just gone.
+    pub(crate) fn show_tab_menu_from_browser_menu(
+        &mut self,
+        id: browser_core::TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let pointer =
+            super::screen::pointer_in_window(window).unwrap_or_else(|| window.mouse_position());
+        let anchor = self
+            .popup_openers
+            .bounds_at(Popup::More, pointer)
+            .map(|button| {
+                gpui::point(
+                    button.right() - gpui::px(design_tokens::popup::MENU_WIDTH),
+                    button.bottom() + gpui::px(design_tokens::popup::GAP),
+                )
+            });
+        self.dismiss_popup();
+        cx.notify();
+        self.show_context(Popup::Tab(id), anchor.unwrap_or(pointer), window, cx);
+    }
+
+    /// Opens the menu of a split view from the split view's button in the toolbar, or closes it
+    /// if it is open. The menu hangs under the button, its left edge at the button's.
+    pub(crate) fn toggle_split_menu(
+        &mut self,
+        id: browser_core::TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let popup = Popup::SplitView(id);
+        if self.popup == Some(popup) {
+            self.close_popup(window, cx);
+            return;
+        }
+        let pointer =
+            super::screen::pointer_in_window(window).unwrap_or_else(|| window.mouse_position());
+        let anchor = self.popup_openers.bounds_at(popup, pointer).map(|button| {
+            gpui::point(
+                button.left(),
+                button.bottom() + gpui::px(design_tokens::popup::GAP),
+            )
+        });
+        self.dismiss_popup();
+        cx.notify();
+        self.show_context(popup, anchor.unwrap_or(pointer), window, cx);
+    }
+
     pub(crate) fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
         // A page menu that is closed without an extension's entry having run leaves nothing
@@ -148,7 +200,23 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The field is the one a name over a workspace's is typed in: that name is kept first.
+        self.settle_workspace_name(true, cx);
         self.popup = Some(popup);
+        if popup == Popup::TabSearch {
+            // The search of tabs hangs from the button that opens it: 6 under it, as the canvas
+            // puts its popovers. Opened by a key, it is under the first such button drawn.
+            self.tab_search_folded.set(0);
+            if let Some(button) = self
+                .popup_openers
+                .bounds_at(Popup::TabSearch, window.mouse_position())
+            {
+                self.popup_anchor = Some(gpui::point(
+                    button.left(),
+                    button.bottom() + gpui::px(design_tokens::popup::GAP),
+                ));
+            }
+        }
         self.engine.focus(false);
         // The one field serves every popup that asks for a line of text; only this one says what
         // it is for.
@@ -175,6 +243,10 @@ impl BrowserWindow {
     }
 
     pub(crate) fn submit_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.workspace_edit.is_some() {
+            self.finish_workspace_rename(true, window, cx);
+            return;
+        }
         let input = self.popup_input.read(cx).text().trim().to_owned();
         if self.popup == Some(Popup::TabSearch) {
             let query = input.to_lowercase();
@@ -227,16 +299,6 @@ impl BrowserWindow {
                 let workspace = self.workspace_names().count();
                 self.profile.workspaces.push(input);
                 self.switch_workspace(workspace, window, cx);
-            }
-            Some(Popup::RenameWorkspace(index)) => {
-                // Main is the built-in one: the workspaces after it are the person's own.
-                let Some(name) = index
-                    .checked_sub(1)
-                    .and_then(|place| self.profile.workspaces.get_mut(place))
-                else {
-                    return;
-                };
-                *name = input;
             }
             Some(Popup::GroupTab(id)) => self.group_targets(id, &input),
             Some(Popup::RenameGroup(id)) => self.rename_group_of(id, &input),

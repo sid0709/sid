@@ -26,6 +26,7 @@ impl BrowserWindow {
                         .take(LIMIT)
                         .map(Suggestion::Command),
                 );
+                out.extend(self.matching_actions(&needle));
             }
         }
         if scope.is_none() || scope == Some(Scope::Tabs) {
@@ -38,11 +39,7 @@ impl BrowserWindow {
                     })
                     .filter(|tab| matches(&tab.title, &tab.address))
                     .take(limit(LIMIT))
-                    .map(|tab| Suggestion::Tab {
-                        id: tab.id,
-                        title: tab.title.clone(),
-                        address: tab.address.clone(),
-                    }),
+                    .map(Suggestion::tab),
             );
         }
         // An open tab is offered as a tab, not again as a bookmark or a visit.

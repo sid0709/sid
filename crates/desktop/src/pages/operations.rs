@@ -5,6 +5,7 @@ mod clear;
 mod connect;
 mod fingerprint;
 mod gestures;
+mod hutchpet;
 mod keys;
 mod lasso;
 mod limits;

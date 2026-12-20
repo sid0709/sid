@@ -7,6 +7,7 @@ mod answers;
 mod asks;
 mod board;
 mod drop;
+mod layout;
 mod missions;
 mod top_bar;
 
@@ -81,8 +82,6 @@ impl<'a> Stage<'a> {
             })
             .detach();
         });
-        // Nothing slides or drifts: what is drawn is where it stays.
-        home.update(cx, |home, cx| home.toggle_calm(cx));
         cx.run_until_parked();
         Self {
             cx,
@@ -112,6 +111,9 @@ impl<'a> Stage<'a> {
                 key: *key,
                 snapshot: self.host.snapshot(id).expect("held").clone(),
                 preview: None,
+                page: None,
+                page_css: None,
+                pointer: None,
             })
             .collect();
         self.home.update(self.cx, |home, cx| {

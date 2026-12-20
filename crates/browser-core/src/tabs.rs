@@ -6,6 +6,7 @@ mod organization;
 mod popups;
 mod selection;
 mod split;
+mod workspaces;
 
 use std::collections::BTreeMap;
 

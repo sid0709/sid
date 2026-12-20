@@ -2,7 +2,8 @@
 
 use engine_cef::RunOutcome;
 use gpui::{
-    AnyElement, Context, FontWeight, MouseButton, Window, div, img, prelude::*, px, rgb, rgba,
+    AnyElement, BoxShadow, Context, FontWeight, MouseButton, Window, div, img, point, prelude::*,
+    px, rgb, rgba,
 };
 use raw_window_handle::HasWindowHandle;
 
@@ -39,12 +40,13 @@ pub(crate) fn button(
                 .as_deref()
                 .and_then(|path| browser.extension_bar.icon(path))
         }) {
+        // The canvas puts an extension on a tile 20 across and 6 round.
         Some(image) => img(image)
-            .size(px(18.))
+            .size(px(20.))
             .flex_none()
-            .rounded(px(3.))
+            .rounded(px(6.))
             .into_any_element(),
-        None => icon("extension", 17., palette.ink).into_any_element(),
+        None => icon("menu-puzzle", 17., palette.icon).into_any_element(),
     };
     // The hint the extension set for this page, else its name.
     let title = action
@@ -70,12 +72,14 @@ pub(crate) fn button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(px(10.))
         .cursor_pointer()
         .when(!usable, |button| button.opacity(0.4))
-        .when(open, |button| button.bg(rgb(palette.wash)))
-        .hover(move |style| style.bg(rgb(palette.wash)))
-        .active(move |style| style.bg(rgb(palette.line)))
+        .when(open, |button| {
+            button.bg(design_tokens::Fills::of(palette.dark).ghost)
+        })
+        .hover(move |style| style.bg(design_tokens::Fills::of(palette.dark).ghost))
+        .active(move |style| style.bg(design_tokens::Fills::of(palette.dark).actions_hover))
         .tooltip(hint(
             title,
             browser.viewport.overlay_cell(),
@@ -84,19 +88,30 @@ pub(crate) fn button(
         .child(picture)
         .when_some(badge, |button, (text, background, foreground)| {
             button.child(
+                // As the canvas draws a badge: 14 high and at least as wide, on a ring of the
+                // toolbar's own colour that cuts it out of the button.
                 div()
                     .absolute()
-                    .right(px(0.))
+                    .right(px(1.))
                     .bottom(px(2.))
-                    .h(px(11.))
+                    .min_w(px(14.))
+                    .h(px(14.))
                     .px(px(3.))
                     .flex()
                     .items_center()
-                    .rounded(px(5.5))
+                    .justify_center()
+                    .rounded(px(7.))
                     .bg(rgba(background))
                     .text_color(rgba(foreground))
-                    .text_size(px(8.))
+                    .text_size(px(9.))
+                    .line_height(px(9.))
                     .font_weight(FontWeight::BOLD)
+                    .shadow(vec![BoxShadow {
+                        color: rgb(palette.canvas).into(),
+                        offset: point(px(0.), px(0.)),
+                        blur_radius: px(0.),
+                        spread_radius: px(1.5),
+                    }])
                     .child(text),
             )
         })

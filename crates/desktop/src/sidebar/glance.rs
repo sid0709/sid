@@ -17,7 +17,34 @@ pub(crate) enum Glance {
     Ended,
 }
 
+/// What the agent's button on the toolbar says of the agent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Pulse {
+    Idle,
+    /// A run is on.
+    Working,
+    /// A run waits for the person.
+    NeedsYou,
+}
+
 impl Sidebar {
+    /// What the agent is doing, in the one word the toolbar's button gives it.
+    pub(crate) fn pulse(&self) -> Pulse {
+        match (
+            self.has_run(),
+            self.waiting || self.awaiting || !self.questions.is_empty(),
+        ) {
+            (false, _) => Pulse::Idle,
+            (true, true) => Pulse::NeedsYou,
+            (true, false) => Pulse::Working,
+        }
+    }
+
+    /// What a run that is on says of itself in a line: what holds it up, or how long it has gone on.
+    pub(crate) fn pulse_detail(&self) -> Option<String> {
+        self.status.clone().or_else(|| self.count())
+    }
+
     /// Where the chat on screen is now, for `glance` to read on from.
     pub(crate) fn mark(&self) -> usize {
         self.transcript.len()

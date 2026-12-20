@@ -1,6 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub(super) const OPTIONS: [(&str, &str); 5] = [
+pub(crate) const OPTIONS: [(&str, &str); 5] = [
     ("1", "Last hour"),
     ("24", "Last 24 hours"),
     ("168", "Last 7 days"),

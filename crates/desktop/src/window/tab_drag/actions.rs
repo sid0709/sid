@@ -70,7 +70,8 @@ impl BrowserWindow {
     pub(crate) fn begin_tab_drag(&mut self, grab: TabId, cx: &mut Context<Self>) -> usize {
         // A window an earlier drag carried stays where it went.
         self.let_carried_stay(cx);
-        let carried = self.tabs.targets(grab);
+        // The two halves of a split view are dragged as one.
+        let carried = self.tabs.with_split_partners(&self.tabs.targets(grab));
         super::drag::note(&format!("{} tab(s) are being dragged", carried.len()));
         let press = self.tab_drag.press.take();
         let started = press.as_ref().map_or(Point::default(), |press| press.at);
