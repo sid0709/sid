@@ -60,9 +60,10 @@ fn favorites(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWind
                     let i = line * 4 + column;
                     // A tile keeps its press; the place of one that is not there moves the window.
                     if let Some(tab) = pinned.get(i) {
-                        favorite(tab, active, browser, palette, cx)
-                            .keeps_press()
-                            .into_any_element()
+                        browser.flip.part(
+                            crate::chrome::flip::Key::Tab(tab.id),
+                            favorite(tab, active, browser, palette, cx).keeps_press(),
+                        )
                     } else if i == pinned.len() {
                         add_favorite(palette, cx).keeps_press().into_any_element()
                     } else {
@@ -93,7 +94,8 @@ fn tab_list(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
                 .id("vertical-tabs")
                 .flex_initial()
                 .min_h_0()
-                .overflow_y_scroll()
+                // While the tabs move in from the strip, the list shows them on their way.
+                .when(!browser.flip.moving(), |list| list.overflow_y_scroll())
                 .track_scroll(&browser.tab_drag.rail_scroll)
                 .flex()
                 .flex_col()

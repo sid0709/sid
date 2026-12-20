@@ -83,7 +83,7 @@ pub(crate) fn vertical(
         .h_full()
         .relative()
         .flex_none()
-        .overflow_hidden()
+        .when(!browser.flip.moving(), |rail| rail.overflow_hidden())
         .on_mouse_down(
             gpui::MouseButton::Right,
             cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {

@@ -14,7 +14,7 @@ use gpui::{
 };
 
 use crate::{
-    chrome::{self, BarLayout},
+    chrome::{self, BarLayout, flip::Key},
     icons::icon,
     lively::Palette,
     window::BrowserWindow,
@@ -170,10 +170,10 @@ pub(crate) fn render(
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .child(address.flex_1().min_w_0())
+                .child(browser.flip.part(Key::Address, address.flex_1().min_w_0()))
                 .child(chip.element)
                 .into_any_element(),
-            None => address.w_full().into_any_element(),
+            None => browser.flip.part(Key::Address, address.w_full()),
         };
         return div()
             .id("page-bar")
@@ -226,6 +226,7 @@ pub(crate) fn render(
         )
         .child({
             let address = address::render(browser, address_width, Look::Row, palette, window, cx);
+            let address = browser.flip.part(Key::Address, address);
             match chip {
                 Some(chip) => div()
                     .flex_none()
@@ -235,7 +236,7 @@ pub(crate) fn render(
                     .child(address)
                     .child(chip.element)
                     .into_any_element(),
-                None => address.into_any_element(),
+                None => address,
             }
         })
         .child(
@@ -279,11 +280,21 @@ fn navigation(
                     row.child(chrome::private_badge(browser.kind, palette))
                 })
         })
-        .child(navigation_button(true, nav.can_go_back, palette, cx))
+        .child(browser.flip.part(
+            Key::Back,
+            navigation_button(true, nav.can_go_back, palette, cx),
+        ))
         .when(browser.profile.preferences.toolbar.forward, |row| {
-            row.child(navigation_button(false, nav.can_go_forward, palette, cx))
+            row.child(browser.flip.part(
+                Key::Forward,
+                navigation_button(false, nav.can_go_forward, palette, cx),
+            ))
         })
-        .child(reload_button(nav.loading, palette, cx))
+        .child(
+            browser
+                .flip
+                .part(Key::Reload, reload_button(nav.loading, palette, cx)),
+        )
         .when(browser.profile.show_home_button, |row| {
             row.child(
                 nav_button("home", 17., palette, true)

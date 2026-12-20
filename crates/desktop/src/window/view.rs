@@ -118,6 +118,8 @@ impl BrowserWindow {
         let sidebar_width = sidebar_expanded * sidebar_progress;
         let palette = self.chrome_palette();
         let horizontal = self.uses_horizontal_tabs(width);
+        // Where the layout changed since the part was last drawn, its tabs move to their new places.
+        self.flip.see(horizontal);
         let mode = RailMode::of(&self.profile, horizontal);
         let layout = BarLayout::of(horizontal, mode);
         let (rail_width, moving) = if horizontal {
