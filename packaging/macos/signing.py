@@ -27,6 +27,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -333,21 +334,32 @@ def parse_notary_output(text: str) -> Tuple[str, str]:
     return (identifier.group(1) if identifier else ""), (status.group(1).strip() if status else "")
 
 
+NOTARY_TRIES = 3
+NOTARY_PAUSE = 60
+
+
 def notarize(path: Path, settings: Settings, run: Run = default_run, say: Callable[[str], None] = print,
-             env: Optional[Mapping[str, str]] = None) -> str:
+             env: Optional[Mapping[str, str]] = None, sleep: Callable[[float], None] = time.sleep) -> str:
     """Sends `path` (a .zip, .dmg or .pkg) to Apple's notary service, waits, and stops with Apple's log when it is
-    not accepted. Returns the submission id."""
+    not accepted. Returns the submission id. An upload that fails before Apple names a submission (the slow link of a
+    long upload times out) is tried again, NOTARY_TRIES times in all; an answer from Apple is never tried again."""
     notary = settings.notary
     if notary is None:
         raise SigningError("No notarization credentials are set up.")
     say(f"notarizing {path.name}: Apple's service usually answers within a few minutes")
     command = notarytool_submit_command(path, notary)
-    try:
-        output = run(command)
-    except SigningError as error:
-        # notarytool exits non-zero for an Invalid result as well, with the JSON in its output.
-        output = str(error)
-    identifier, status = parse_notary_output(output)
+    for attempt in range(1, NOTARY_TRIES + 1):
+        try:
+            output = run(command)
+        except SigningError as error:
+            # notarytool exits non-zero for an Invalid result as well, with the JSON in its output.
+            output = str(error)
+        identifier, status = parse_notary_output(output)
+        if identifier or status or attempt == NOTARY_TRIES:
+            break
+        say(f"the upload of {path.name} failed before Apple named a submission (try {attempt} of {NOTARY_TRIES}); "
+            f"trying again in {NOTARY_PAUSE} s")
+        sleep(NOTARY_PAUSE)
     if status != "Accepted":
         detail = ""
         if identifier:

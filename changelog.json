@@ -1,0 +1,4 @@
+{
+  "$schema": "./packaging/changelog.schema.json",
+  "releases": []
+}

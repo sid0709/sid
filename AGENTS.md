@@ -60,6 +60,24 @@
     `CURRENT_PROJECT_VERSION` (increase the build number).
 - Skip the bump only for commits that touch docs, comments or tooling
   config alone, and say so in the commit message.
+- A version that is released also gets its entry in `changelog.json` (see
+  Changelog below), written in the same change that sets that version.
+
+## Changelog
+
+- `changelog.json` (repository root) holds Sid's release notes: one entry per
+  released version, newest first, written for the people who use Sid. People
+  write it, or an AI agent a person asks; nothing generates it from commits.
+- Read `docs/changelog.md` before you add or change an entry. It says what to
+  write, the fields, the three kinds (`new`, `improved`, `fix`) and the
+  markdown the website draws. `packaging/changelog.schema.json` is the shape.
+- Never write a `date`: the release tool takes it from the release tag.
+- Check every edit with `python3 packaging/changelog.py check`. A release runs
+  `check --release <version>`: the top entry must be the version in
+  `Cargo.toml`, and every entry below it a released version (a `vX.Y.Z` tag).
+- A commit that changes only `changelog.json` is a docs change: no version bump.
+- Releasing is `packaging/release-mac.sh` on the owner's Mac (`docs/release.md`).
+  Never run it, or push its tags, unless the owner asks for that release.
 
 ## Running the app
 
