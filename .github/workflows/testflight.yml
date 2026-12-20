@@ -1,6 +1,6 @@
 name: TestFlight
 
-# The iPhone app goes to TestFlight from the maintainer's own Mac (the self-hosted runner release.yml uses) after a merge
+# The iPhone app goes to TestFlight from the maintainer's own Mac (the self-hosted runner, docs/release-runner.md) after a merge
 # to main that changes it. The owner decided on 2026-12-13 that their yes to the merge into main is the yes to this
 # upload; submitting a build to App Store review stays a step in App Store Connect, done by hand.
 #

@@ -1,5 +1,5 @@
 #!/bin/sh
-# A launch check for CI (.github/workflows/platform.yml): starts the packaged Sid with an empty data
+# A launch check for a CI job (platform.yml ran it until 2026-12-20) or a Linux machine: starts the packaged Sid with an empty data
 # folder, waits, and passes only if the process is still running and no Rust panic was printed.
 # It needs a display: run it under xvfb-run on a machine without one. It is the first real test of
 # "does the Linux build start at all", which nothing else can answer without a Linux machine.
