@@ -1,6 +1,6 @@
 //! What Settings > Appearance asks of the HutchPet: every change is to the profile's preferences.
 
-use browser_core::PetCharacter;
+use browser_core::{PetCharacter, PetSize};
 
 use crate::pages::PageSnapshot;
 
@@ -20,6 +20,12 @@ impl PageSnapshot {
                 };
                 pet.character = character;
             }
+            "hutchpet-size" => {
+                let Some(size) = PetSize::from_key(value) else {
+                    return false;
+                };
+                pet.size = size;
+            }
             _ => return false,
         }
         true
@@ -28,7 +34,7 @@ impl PageSnapshot {
 
 #[cfg(test)]
 mod tests {
-    use browser_core::{PetCharacter, Profile};
+    use browser_core::{PetCharacter, PetSize, Profile};
 
     use crate::pages::PageSnapshot;
 
@@ -37,7 +43,7 @@ mod tests {
     }
 
     #[test]
-    fn the_sloth_is_shown_until_turned_off_and_either_character_can_play_it() {
+    fn the_sloth_shows_until_turned_off_in_either_character_and_three_sizes() {
         let mut snap = snapshot();
         assert!(snap.preferences.hutchpet.shown);
         assert!(snap.change_hutchpet("hutchpet", "off"));
@@ -47,6 +53,11 @@ mod tests {
         assert_eq!(snap.preferences.hutchpet.character, PetCharacter::Male);
         assert!(snap.change_hutchpet("hutchpet-character", "female"));
         assert_eq!(snap.preferences.hutchpet.character, PetCharacter::Female);
+        assert_eq!(snap.preferences.hutchpet.size, PetSize::Medium);
+        assert!(snap.change_hutchpet("hutchpet-size", "large"));
+        assert_eq!(snap.preferences.hutchpet.size, PetSize::Large);
+        assert!(snap.change_hutchpet("hutchpet-size", "small"));
+        assert_eq!(snap.preferences.hutchpet.size, PetSize::Small);
     }
 
     #[test]

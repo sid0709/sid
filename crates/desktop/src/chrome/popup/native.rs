@@ -9,6 +9,9 @@ mod collections;
 mod extension_items;
 mod extension_menu;
 mod glyphs;
+// The sloth's menu is the system's (macOS); its entries are tested on every host.
+#[cfg(any(target_os = "macos", test))]
+mod hutchpet;
 mod page;
 mod send_tabs;
 mod tab_groups;
@@ -226,5 +229,40 @@ pub(crate) fn show(
         })
         .detach();
     }
+    true
+}
+
+/// The HutchPet's menu (`hutchpet.rs`), drawn by the system at `position` in the sloth's own window, which is too
+/// small to hold one; what is chosen runs on `target`, the browser window the sloth speaks for. False when it could
+/// not open.
+#[cfg(target_os = "macos")]
+pub(crate) fn show_pet_menu<V: 'static>(
+    target: gpui::WindowHandle<BrowserWindow>,
+    position: gpui::Point<gpui::Pixels>,
+    window: &Window,
+    cx: &mut Context<V>,
+) -> bool {
+    let Some(pet) = target
+        .read(cx)
+        .ok()
+        .map(|browser| browser.profile.preferences.hutchpet)
+    else {
+        return false;
+    };
+    let Some(anchor) = appkit::Anchor::new(window, position) else {
+        note("HutchPet: the sloth's window gave no view to hang the menu from");
+        return false;
+    };
+    let entries = hutchpet::entries(pet);
+    // AppKit tracks menus in a nested event loop. Release GPUI's window borrow first.
+    cx.spawn_in(window, async move |_, cx| {
+        if let Some(action) = anchor.show(entries) {
+            let _ = target.update(cx, |browser, window, cx| {
+                browser.refresh_shared_profile(cx);
+                action(browser, window, cx);
+            });
+        }
+    })
+    .detach();
     true
 }

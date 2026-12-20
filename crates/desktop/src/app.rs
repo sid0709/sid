@@ -12,7 +12,7 @@ pub(crate) mod default_browser;
 #[cfg(any(target_os = "macos", test))]
 mod dock_menu;
 pub(crate) mod hold_quit;
-mod hutchpet;
+pub(crate) mod hutchpet;
 pub(crate) mod media;
 pub(crate) mod notifications;
 pub(crate) mod passkeys;

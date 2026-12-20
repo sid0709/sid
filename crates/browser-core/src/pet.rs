@@ -1,4 +1,4 @@
-//! The HutchPet's preferences: whether Sid's sloth floats over the desktop, and who plays it.
+//! The HutchPet's preferences: whether Sid's sloth floats over the desktop, who plays it, and how big it stands.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,6 +9,7 @@ pub struct HutchPetPreferences {
     /// Shown unless turned off.
     pub shown: bool,
     pub character: PetCharacter,
+    pub size: PetSize,
 }
 
 impl Default for HutchPetPreferences {
@@ -16,6 +17,7 @@ impl Default for HutchPetPreferences {
         Self {
             shown: true,
             character: PetCharacter::Male,
+            size: PetSize::Medium,
         }
     }
 }
@@ -51,6 +53,39 @@ impl PetCharacter {
     }
 }
 
+/// How big the sloth stands on the screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PetSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl PetSize {
+    /// Each one, with the key Settings sends and its name.
+    pub const OPTIONS: [(Self, &'static str, &'static str); 3] = [
+        (Self::Small, "small", "Small"),
+        (Self::Medium, "medium", "Medium"),
+        (Self::Large, "large", "Large"),
+    ];
+
+    pub fn key(self) -> &'static str {
+        Self::OPTIONS
+            .iter()
+            .find(|(size, _, _)| *size == self)
+            .map_or("medium", |(_, key, _)| *key)
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::OPTIONS
+            .iter()
+            .find(|(_, name, _)| *name == key)
+            .map(|(size, _, _)| *size)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,7 +96,8 @@ mod tests {
             HutchPetPreferences::default(),
             HutchPetPreferences {
                 shown: true,
-                character: PetCharacter::Male
+                character: PetCharacter::Male,
+                size: PetSize::Medium,
             }
         );
         let read: HutchPetPreferences = serde_json::from_str("{}").unwrap();
@@ -70,6 +106,7 @@ mod tests {
             serde_json::from_str(r#"{"shown":false,"character":"female"}"#).unwrap();
         assert!(!female.shown);
         assert_eq!(female.character, PetCharacter::Female);
+        assert_eq!(female.size, PetSize::Medium);
     }
 
     #[test]
@@ -79,5 +116,10 @@ mod tests {
             assert_eq!(PetCharacter::from_key(key), Some(character));
         }
         assert_eq!(PetCharacter::from_key("robot"), None);
+        for (size, key, _) in PetSize::OPTIONS {
+            assert_eq!(size.key(), key);
+            assert_eq!(PetSize::from_key(key), Some(size));
+        }
+        assert_eq!(PetSize::from_key("huge"), None);
     }
 }

@@ -34,6 +34,7 @@ pub(super) fn read(cx: &App) -> Reading {
         return Reading {
             shown: false,
             character: PetCharacter::default(),
+            size: Default::default(),
             want: Want::Idle,
             target: None,
         };
@@ -70,6 +71,7 @@ pub(super) fn read(cx: &App) -> Reading {
     Reading {
         shown: preferences.shown,
         character: preferences.character,
+        size: preferences.size,
         want,
         target,
     }
