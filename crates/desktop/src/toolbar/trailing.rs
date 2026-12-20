@@ -1,32 +1,23 @@
-use design_tokens::{Fills, Tokens, shadow};
-use gpui::{AnyElement, Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
+use design_tokens::Fills;
+use gpui::{AnyElement, Context, Div, div, prelude::*, px, rgb};
 
 use crate::{
     chrome::popup::{Popup, toolbar},
-    chrome::{BarLayout, PRIVATE_BADGE_WIDTH, private_badge, text_width},
+    chrome::{BarLayout, PRIVATE_BADGE_WIDTH, private_badge},
     hint::hint,
     icons::icon,
     lively::{ACCENT, Palette},
-    locale::t,
-    sidebar::Pulse,
     window::BrowserWindow,
 };
 
 use super::{MENU_BUTTON_GAP, MENU_BUTTON_SIZE, chrome_button, round_button};
 
-/// The line between the agent's button and the buttons after it, and the one before the profile's
-/// button, with 4 px each side.
+/// The line before the profile's button, with 4 px each side.
 const DIVIDER_ROOM: f32 = 9.;
-/// The profile's mark in its button, and the letters on it. With the ring the canvas puts round
-/// it, the mark and its ring fill the button, which is as tall as the buttons beside it.
-const PROFILE_MARK: f32 = toolbar::mark_in(MENU_BUTTON_SIZE);
-const PROFILE_TEXT: f32 = 10.;
-/// The agent's mark in the button, and what the button has round it: 5 px before the mark, 8 px
-/// between the mark and the word, 12 px after.
-const MARK: f32 = 22.;
-const MARK_INSET: f32 = 5.;
-const MARK_GAP: f32 = 8.;
-const WORD_INSET: f32 = 12.;
+/// The profile's mark in its button, and the letters on it: a disc of the profile's colour with no
+/// ring round it, 2 px in from each side of the button, which is as tall as the buttons beside it.
+const PROFILE_MARK: f32 = MENU_BUTTON_SIZE - 4.;
+const PROFILE_TEXT: f32 = 11.;
 
 /// A round button the person chose for the toolbar.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -84,7 +75,7 @@ fn buttons(browser: &BrowserWindow, layout: BarLayout) -> Vec<Button> {
 
 /// Whether a line stands before the profile's button, which is the last of `buttons`: it sets the
 /// person's own button apart from the tools before it. Where the profile's is the first button,
-/// there is nothing to set it apart from (the agent's line, if any, stands before it).
+/// there is nothing to set it apart from.
 fn profile_divided(buttons: &[Button]) -> bool {
     buttons
         .iter()
@@ -126,33 +117,9 @@ pub(crate) fn downloads_offset(browser: &BrowserWindow, layout: BarLayout) -> Op
     Some((buttons.len() - at) as f32 * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP) + badge + line)
 }
 
-/// Whether the row has the agent's button: the sidebar, where there is one, has the agent's own.
-fn shows_agent(browser: &BrowserWindow, layout: BarLayout) -> bool {
-    layout != BarLayout::Side && browser.uses_ai() && browser.profile.preferences.toolbar.agent
-}
-
-/// The word on the agent's button: its name while it is idle, what it is doing when it is not.
-fn agent_word(browser: &BrowserWindow) -> String {
-    t(match browser.sidebar.pulse() {
-        Pulse::Idle => "Agent",
-        Pulse::Working => "Working",
-        Pulse::NeedsYou => "Needs you",
-    })
-    .to_owned()
-}
-
-/// How wide the agent's button is: the mark alone when the toolbar is short of room, else the
-/// mark and the word.
-fn agent_width(browser: &BrowserWindow, compact: bool) -> f32 {
-    if compact {
-        MENU_BUTTON_SIZE
-    } else {
-        // A little more than the word's estimate, in the weight the button gives it.
-        MARK_INSET + MARK + MARK_GAP + text_width(&agent_word(browser), 14.) * 1.08 + WORD_INSET
-    }
-}
-
-pub(super) fn width(browser: &BrowserWindow, compact: bool, layout: BarLayout) -> f32 {
+/// How wide the buttons at the row's end are. The agent is not among them: its chip stands inside
+/// the address (`address::agent_chip`), and the sidebar has its card.
+pub(super) fn width(browser: &BrowserWindow, layout: BarLayout) -> f32 {
     let stride = MENU_BUTTON_SIZE + MENU_BUTTON_GAP;
     // The chosen buttons and the menu.
     let chosen = buttons(browser, layout);
@@ -163,15 +130,11 @@ pub(super) fn width(browser: &BrowserWindow, compact: bool, layout: BarLayout) -
     if browser.kind.is_private() && layout.badge_after() {
         width += PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP;
     }
-    if shows_agent(browser, layout) {
-        width += 2. * MENU_BUTTON_GAP + DIVIDER_ROOM + agent_width(browser, compact);
-    }
     width
 }
 
 pub(super) fn render(
     browser: &BrowserWindow,
-    compact: bool,
     layout: BarLayout,
     palette: Palette,
     cx: &Context<BrowserWindow>,
@@ -187,10 +150,6 @@ pub(super) fn render(
         .flex()
         .items_center()
         .gap(px(MENU_BUTTON_GAP))
-        .when(shows_agent(browser, layout), |row| {
-            row.child(agent_button(browser, compact, palette, cx))
-                .child(divider(fills))
-        })
         .children(tools.iter().copied().map(&button))
         .when(divided, |row| row.child(divider(fills)))
         .children(profile.iter().copied().map(&button))
@@ -262,7 +221,7 @@ fn menu_button(
             button.bg(fills.ghost)
         })
         .child(if shields {
-            shield_tile(blocking).into_any_element()
+            shield_glyph(blocking, palette).into_any_element()
         } else {
             icon(glyph, 17., palette.icon).into_any_element()
         })
@@ -286,8 +245,8 @@ fn shield_hint(blocking: bool) -> &'static str {
     }
 }
 
-/// The profile's button. The canvas gives it no wash of its own: its mark has a ring that says
-/// enough. The mark with its ring is as tall as the buttons beside it.
+/// The profile's button. It has no wash of its own: its mark, a disc of the profile's colour,
+/// says enough.
 fn profile_button(
     browser: &BrowserWindow,
     palette: Palette,
@@ -298,7 +257,7 @@ fn profile_button(
     round_button("profile", MENU_BUTTON_SIZE, palette, false)
         .rounded_full()
         .cursor_pointer()
-        .child(toolbar::ringed(mark, browser.profile_id, cx))
+        .child(mark)
         .when(browser.received_tab_count() > 0, |button| {
             button.relative().child(
                 div()
@@ -314,49 +273,6 @@ fn profile_button(
         .into_any_element()
 }
 
-/// The agent's button, as the canvas draws it: a field with the agent's mark and a word. A press
-/// opens the agent's panel, or sends what is typed in the address to the agent.
-fn agent_button(
-    browser: &BrowserWindow,
-    compact: bool,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Stateful<Div> {
-    let (fills, tokens) = (Fills::of(palette.dark), Tokens::of(palette.dark));
-    let open = browser.sidebar.open;
-    div()
-        .id("agent-mode")
-        .h(px(MENU_BUTTON_SIZE))
-        .w(px(agent_width(browser, compact)))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(MARK_GAP))
-        .pl(px(MARK_INSET))
-        .rounded(design_tokens::toolbar::AGENT_RADIUS)
-        .when(open, |button| {
-            button.bg(tokens.card).shadow(shadow(tokens.chosen_edge))
-        })
-        .when(!open, |button| button.bg(fills.field))
-        .text_color(rgb(palette.ink))
-        .text_size(px(14.))
-        .line_height(px(20.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .cursor_pointer()
-        .child(design_ui::agent_mark(px(MARK)))
-        .when(!compact, |button| button.child(agent_word(browser)))
-        .tooltip(hint(
-            t(if open {
-                "Hide the agent"
-            } else {
-                "Open the agent"
-            }),
-            browser.viewport.overlay_cell(),
-            palette.dark,
-        ))
-        .on_click(cx.listener(|view, _, window, cx| view.ask_from_toolbar(window, cx)))
-}
-
 /// A line of the row, with 4 px each side: it sets one part of the row apart from the next.
 fn divider(fills: Fills) -> Div {
     div()
@@ -368,19 +284,15 @@ fn divider(fills: Fills) -> Div {
         .child(div().w(px(1.)).h(px(18.)).bg(fills.divider_toolbar))
 }
 
-/// The shields' button as the canvas draws an extension that blocks what tracks: a tile of ink, 20
-/// across and 6 round, with a shield on it, and fainter where nothing is blocked.
-fn shield_tile(blocking: bool) -> Div {
-    div()
-        .flex_none()
-        .size(px(20.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(6.))
-        .bg(rgb(0x15110C))
-        .when(!blocking, |tile| tile.opacity(0.45))
-        .child(icon("menu-shield", 14., 0xFFFFFF))
+/// The shields' glyph: an outline guard like the extensions' puzzle beside it, 17 across in the
+/// ink of the row's icons, with its check while it blocks on the site and struck through, in the
+/// second ink, while nothing is blocked there.
+fn shield_glyph(blocking: bool, palette: Palette) -> gpui::Svg {
+    if blocking {
+        icon("guard", 17., palette.icon)
+    } else {
+        icon("guard-off", 17., palette.muted)
+    }
 }
 
 #[cfg(test)]
@@ -388,8 +300,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_profiles_mark_leaves_its_button_room_for_the_ring() {
-        assert_eq!(PROFILE_MARK, 24.);
+    fn the_profiles_mark_is_a_disc_two_points_in_from_its_button() {
+        assert_eq!(PROFILE_MARK, 28.);
+        assert_eq!(MENU_BUTTON_SIZE - PROFILE_MARK, 4.);
     }
 
     #[test]
@@ -401,8 +314,7 @@ mod tests {
         let mut all = tools.to_vec();
         all.push(Button::Menu(Popup::Profile));
         assert!(profile_divided(&all));
-        // Without a profile button there is nothing to set apart, and where it stands alone the
-        // agent's line, if there is one, is the one before it.
+        // Without a profile button there is nothing to set apart, nor where it stands alone.
         assert!(!profile_divided(&tools));
         assert!(!profile_divided(&[Button::Menu(Popup::Profile)]));
         assert!(!profile_divided(&[]));

@@ -6,7 +6,9 @@
 //!
 //! The page is a view of the system's own, which nothing of the window's can be drawn over unless
 //! the view is cut open there, and so the canvas's dimming of everything behind the dialog is not
-//! drawn: the dialog stands on its own ring and shadow, over the toolbar and the page alike.
+//! drawn: the dialog stands on its own shadows and on a line drawn just inside its edge
+//! (`look::page_edge`), over the toolbar and the page alike. Outside the cut the page's view covers
+//! what the window draws, so a ring and shadows round the dialog would not be seen over the page.
 
 use design_tokens::{Tokens, command, motion, shadow};
 use gpui::{
@@ -14,7 +16,7 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, SharedString, Stateful, div, prelude::*, px, rgb,
 };
 
-use super::Popup;
+use super::{Popup, look};
 use crate::{
     chrome::space_ink,
     icons::{icon, site_icon},
@@ -85,7 +87,9 @@ fn card(
         .text_color(tokens.ink)
         .text_size(px(14.))
         .line_height(px(20.))
-        .shadow(shadow(&command::edge(&tokens)))
+        // Over the page the ring is under the page's view, with the shadows that fall on it: what
+        // the canvas's edge keeps here is the shadows, and the line is drawn inside the cut.
+        .shadow(shadow(&command::edge(&tokens)[1..]))
         // A press anywhere else closes it, except on the address that opened it, whose click only
         // takes the keys back into the field.
         .on_mouse_down_out(cx.listener(|view, event: &MouseDownEvent, window, cx| {
@@ -99,6 +103,7 @@ fn card(
         .child(head(browser, palette, cx))
         .child(list(browser, height, palette, cx))
         .child(foot(palette))
+        .child(look::page_edge(command::RADIUS, palette))
 }
 
 /// The field, with a magnifier before it and the key that closes the bar after it.

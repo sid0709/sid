@@ -80,6 +80,9 @@ pub(super) async fn poll_engine(
         // What the person chose in the notification-area icon's menu.
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         let _ = cx.update(super::tray::poll);
+        // What the person chose in the Dock's menu of Sid's icon, and that menu's lines.
+        #[cfg(target_os = "macos")]
+        let _ = cx.update(super::dock_menu::poll);
         // The taskbar button's jump list follows the last-used profile's closed tabs.
         #[cfg(target_os = "windows")]
         let _ = cx.update(super::jump_list::poll);

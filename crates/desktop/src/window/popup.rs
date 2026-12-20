@@ -158,32 +158,6 @@ impl BrowserWindow {
         self.show_context(Popup::Tab(id), anchor.unwrap_or(pointer), window, cx);
     }
 
-    /// Opens the menu of a split view from the split view's button in the toolbar, or closes it
-    /// if it is open. The menu hangs under the button, its left edge at the button's.
-    pub(crate) fn toggle_split_menu(
-        &mut self,
-        id: browser_core::TabId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let popup = Popup::SplitView(id);
-        if self.popup == Some(popup) {
-            self.close_popup(window, cx);
-            return;
-        }
-        let pointer =
-            super::screen::pointer_in_window(window).unwrap_or_else(|| window.mouse_position());
-        let anchor = self.popup_openers.bounds_at(popup, pointer).map(|button| {
-            gpui::point(
-                button.left(),
-                button.bottom() + gpui::px(design_tokens::popup::GAP),
-            )
-        });
-        self.dismiss_popup();
-        cx.notify();
-        self.show_context(popup, anchor.unwrap_or(pointer), window, cx);
-    }
-
     pub(crate) fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
         // A page menu that is closed without an extension's entry having run leaves nothing

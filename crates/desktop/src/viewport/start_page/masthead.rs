@@ -1,112 +1,86 @@
-use std::{f32::consts::PI, time::Duration};
+//! The top of the start page, as the canvas draws it: the date in small capitals, a big thin clock
+//! and the greeting under it, all in the middle. Without the clock the greeting grows and thins.
 
-use gpui::{
-    Animation, AnimationExt as _, App, Div, FontWeight, SharedString, Transformation, div,
-    prelude::*, px, radians, rgb, size,
-};
+use gpui::{AnyElement, App, FontWeight, SharedString, div, prelude::*, px};
 use time::{OffsetDateTime, Weekday};
 
+use super::{Look, opening};
 use crate::{
-    chrome::shadow,
     locale::{is_korean, phrase, t},
     window::BrowserWindow,
 };
 
-use super::StartPalette;
-
 pub(super) fn render(
     browser: &BrowserWindow,
-    width: f32,
-    height: f32,
-    palette: StartPalette,
+    look: Look,
+    motion: Option<opening::Motion>,
+    take: usize,
     cx: &App,
-) -> Div {
+) -> Option<AnyElement> {
+    let clock = browser.profile.start_clock;
+    let greets = browser.profile.start_greeting;
+    if !(clock || greets) {
+        return None;
+    }
     let now = browser.clock;
-    let hour = now.hour();
-    let greeting = SharedString::from(greeting_for(
-        hour,
-        browser
-            .kind
-            .source_id()
-            .and_then(|id| crate::app::directory(cx).get(id))
-            .map(|profile| profile.name.as_str()),
-    ));
-    let time = format!(
-        "{}:{:02}",
-        if hour.is_multiple_of(12) {
-            12
-        } else {
-            hour % 12
-        },
-        now.minute()
-    );
-    let date = date_label(now);
-    let gutter = if width < 480. { 24. } else { 40. };
-    div()
-        .absolute()
-        .top(px((height * 0.06).clamp(20., 64.)))
-        .left(px(gutter))
-        .right(px(gutter))
+    let name = browser
+        .kind
+        .source_id()
+        .and_then(|id| crate::app::directory(cx).get(id))
+        .and_then(|profile| profile.name.split_whitespace().next().map(str::to_owned));
+    let greeting = SharedString::from(sentence(greeting_for(now.hour(), name.as_deref())));
+    let hero = div()
         .flex()
-        .items_start()
-        .justify_between()
-        .gap(px(12.))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .font_weight(FontWeight::BOLD)
-                .line_height(px(43.))
-                .text_size(px((height * 0.038).clamp(24., 38.).min(width * 0.085)))
-                .when(browser.profile.start_greeting, |label| {
-                    label.child(greeting)
-                }),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .items_end()
-                .gap(px(6.))
-                .flex_none()
-                .when(browser.profile.start_clock, |column| {
-                    column.child(
-                        div()
-                            .flex()
-                            // Korean says 오전/오후 before the time, not after it.
-                            .when(is_korean(), |row| row.flex_row_reverse())
-                            .items_end()
-                            .gap(px(8.))
-                            .child(
-                                div()
-                                    .text_size(px((height * 0.042).clamp(28., 42.)))
-                                    .line_height(px((height * 0.042).clamp(28., 42.)))
-                                    .font_weight(FontWeight::LIGHT)
-                                    .child(SharedString::from(time)),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.5))
-                                    .text_color(rgb(palette.muted))
-                                    .pb(px(3.))
-                                    .child(if hour < 12 { t("AM") } else { t("PM") }),
-                            ),
-                    )
-                })
-                .when(browser.profile.start_greeting, |column| {
-                    column.child(
-                        div()
-                            .text_size(px(12.5))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(rgb(palette.muted))
-                            .child(SharedString::from(date)),
-                    )
-                }),
-        )
+        .flex_col()
+        .items_center()
+        .text_center()
+        .when(greets, |hero| {
+            hero.child(
+                div()
+                    .text_size(px(12.))
+                    .line_height(px(16.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(look.tk.ink_secondary)
+                    .child(SharedString::from(date_label(now))),
+            )
+        })
+        .when(clock, |hero| {
+            hero.child(
+                div()
+                    .mt(px(8.))
+                    .text_size(px(112.))
+                    .line_height(px(108.))
+                    .font_weight(FontWeight::LIGHT)
+                    .text_color(look.tk.ink)
+                    .child(SharedString::from(time_label(now))),
+            )
+        })
+        .when(greets, |hero| {
+            hero.child(
+                div()
+                    .mt(px(10.))
+                    .text_size(px(if clock { 30. } else { 52. }))
+                    .line_height(px(if clock { 38. } else { 60. }))
+                    .font_weight(if clock {
+                        FontWeight::MEDIUM
+                    } else {
+                        FontWeight::LIGHT
+                    })
+                    .text_color(look.greet)
+                    .child(greeting),
+            )
+        });
+    Some(opening::rise(hero, motion, take, 0))
 }
 
-/// The greeting for the hour, said to the profile's name when it has one.
+/// The time on a twelve-hour clock, as the canvas shows it: `11:20`, the greeting saying which half
+/// of the day it is.
+fn time_label(now: OffsetDateTime) -> String {
+    let hour = now.hour() % 12;
+    format!("{}:{:02}", if hour == 0 { 12 } else { hour }, now.minute())
+}
+
+/// The greeting for the hour, said to the profile's first name when it has one.
 fn greeting_for(hour: u8, name: Option<&str>) -> String {
     match (hour, name) {
         (5..12, None) => t("Good morning").to_owned(),
@@ -118,7 +92,17 @@ fn greeting_for(hour: u8, name: Option<&str>) -> String {
     }
 }
 
-/// The date under the clock: `SAT · DEC 5`, and in Korean `12월 5일 토요일`.
+/// The greeting as the canvas writes it, a sentence with its full stop; Korean's own greeting ends
+/// as it is.
+fn sentence(greeting: String) -> String {
+    if is_korean() {
+        greeting
+    } else {
+        greeting + "."
+    }
+}
+
+/// The date over the clock: `THURSDAY, DECEMBER 17`, and in Korean `12월 17일 목요일`.
 fn date_label(now: OffsetDateTime) -> String {
     if is_korean() {
         // The month's number, the day and the weekday; the English template only names the
@@ -137,98 +121,14 @@ fn date_label(now: OffsetDateTime) -> String {
             &[&u8::from(now.month()), &now.day(), &weekday],
         );
     }
-    format!(
-        "{} · {} {}",
-        &now.weekday().to_string()[..3],
-        &now.month().to_string()[..3],
-        now.day()
-    )
-    .to_uppercase()
-}
-
-pub(super) fn mark(
-    height: f32,
-    color: u32,
-    window_height: f32,
-    spin: usize,
-    focused: bool,
-    motion: browser_core::StartMotion,
-) -> impl IntoElement {
-    div()
-        .relative()
-        .size(px(height))
-        .flex_none()
-        .mt(px(if window_height < 600. { 8. } else { 42. }))
-        .mb(px(if window_height < 600. { 20. } else { 46. }))
-        .when(focused, |mark| {
-            mark.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded_full()
-                    .shadow(vec![shadow(0., height * 0.5, (color << 8) | 0x43)]),
-            )
-        })
-        .children(mark_layers(height, color, spin, motion))
-}
-
-fn mark_layers(
-    mark_size: f32,
-    color: u32,
-    spin: usize,
-    motion: browser_core::StartMotion,
-) -> [gpui::AnyElement; 2] {
-    use browser_core::StartMotion;
-
-    let motion = if crate::chrome::motion::reduced() {
-        StartMotion::Still
-    } else {
-        motion
-    };
-
-    let glow = gpui::svg()
-        .path("sid-glow.svg")
-        .absolute()
-        .left(px(-mark_size * 0.32))
-        .top(px(-mark_size * 0.32))
-        .size(px(mark_size * 1.64))
-        .text_color(rgb(color));
-    let logo = gpui::svg()
-        .path("sid-mark")
-        .size(px(mark_size))
-        .text_color(rgb(color));
-    let (duration, rotation) = match motion {
-        StartMotion::Cinematic => (900, PI),
-        StartMotion::Quick => (280, 0.),
-        StartMotion::Still => {
-            return [
-                glow.opacity(0.42).into_any_element(),
-                logo.into_any_element(),
-            ];
-        }
-    };
-    let animation =
-        || Animation::new(Duration::from_millis(duration)).with_easing(|t| 1. - (1. - t).powi(4));
-    [
-        glow.with_animation(("start-glow", spin), animation(), |glow, t| {
-            glow.opacity(0.42 * t)
-        })
-        .into_any_element(),
-        logo.with_animation(("start-mark", spin), animation(), move |logo, t| {
-            logo.opacity(t).with_transformation(
-                Transformation::rotate(radians(-rotation * (1. - t)))
-                    .with_scaling(size(0.55 + 0.45 * t, 0.55 + 0.45 * t)),
-            )
-        })
-        .into_any_element(),
-    ]
+    format!("{}, {} {}", now.weekday(), now.month(), now.day()).to_uppercase()
 }
 
 #[cfg(test)]
 mod tests {
     use time::{Date, Month, OffsetDateTime};
 
-    use super::{date_label, greeting_for};
+    use super::{date_label, greeting_for, sentence, time_label};
     use crate::locale::testing::drawn_in;
 
     /// Dec `day`, 2026 (the 5th is a Saturday) at `hour`:30.
@@ -241,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn english_greetings_and_dates_read_as_before() {
+    fn english_dates_are_spelled_out_in_capitals_and_greetings_end_with_a_stop() {
         let (dates, missing) = drawn_in(false, || {
             (5..=11)
                 .map(|day| date_label(at(day, 9)))
@@ -250,13 +150,13 @@ mod tests {
         assert_eq!(
             dates,
             [
-                "SAT · DEC 5",
-                "SUN · DEC 6",
-                "MON · DEC 7",
-                "TUE · DEC 8",
-                "WED · DEC 9",
-                "THU · DEC 10",
-                "FRI · DEC 11"
+                "SATURDAY, DECEMBER 5",
+                "SUNDAY, DECEMBER 6",
+                "MONDAY, DECEMBER 7",
+                "TUESDAY, DECEMBER 8",
+                "WEDNESDAY, DECEMBER 9",
+                "THURSDAY, DECEMBER 10",
+                "FRIDAY, DECEMBER 11"
             ]
         );
         assert!(missing.is_empty());
@@ -267,18 +167,42 @@ mod tests {
                 _ => "Good evening",
             };
             let (said, _) = drawn_in(false, || {
-                (greeting_for(hour, None), greeting_for(hour, Some("Robin")))
+                (
+                    sentence(greeting_for(hour, None)),
+                    sentence(greeting_for(hour, Some("Robin"))),
+                )
             });
-            assert_eq!(said, (hello.to_owned(), format!("{hello}, Robin")));
+            assert_eq!(said, (format!("{hello}."), format!("{hello}, Robin.")));
         }
+    }
+
+    #[test]
+    fn the_clock_reads_twelve_hours_without_a_marker() {
+        let time = |hour: u8, minute: u8| {
+            time_label(
+                at(5, 0)
+                    .replace_hour(hour)
+                    .unwrap()
+                    .replace_minute(minute)
+                    .unwrap(),
+            )
+        };
+        assert_eq!(time(11, 20), "11:20");
+        assert_eq!(time(0, 5), "12:05");
+        assert_eq!(time(12, 0), "12:00");
+        assert_eq!(time(23, 59), "11:59");
     }
 
     #[test]
     fn korean_greetings_and_dates_have_their_words() {
         let (said, missing) = drawn_in(true, || {
             let dates: Vec<_> = (5..=11).map(|day| date_label(at(day, 9))).collect();
-            let hello = [4, 9, 15, 21]
-                .map(|hour| (greeting_for(hour, None), greeting_for(hour, Some("Robin"))));
+            let hello = [4, 9, 15, 21].map(|hour| {
+                (
+                    sentence(greeting_for(hour, None)),
+                    sentence(greeting_for(hour, Some("Robin"))),
+                )
+            });
             (dates, hello)
         });
         assert!(missing.is_empty(), "no Korean for {missing:?}");
@@ -308,12 +232,5 @@ mod tests {
                 ("좋은 저녁입니다", "Robin님, 좋은 저녁입니다"),
             ]
         );
-    }
-
-    #[test]
-    fn the_clock_marker_has_its_korean() {
-        let (said, missing) = drawn_in(true, || [crate::locale::t("AM"), crate::locale::t("PM")]);
-        assert!(missing.is_empty(), "no Korean for {missing:?}");
-        assert_eq!(said, ["오전", "오후"]);
     }
 }

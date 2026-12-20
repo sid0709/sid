@@ -45,7 +45,7 @@ pub(super) fn account_card(
         .rounded(px(14.))
         .text_center()
         .bg(ground(current, palette, cx))
-        .child(mark(current, &name, palette, cx))
+        .child(mark(current, &name, cx))
         .child(
             div()
                 .w_full()
@@ -119,14 +119,8 @@ fn paler(colour: u32) -> u32 {
     (part(16) << 16) | (part(8) << 8) | part(0)
 }
 
-/// The mark of the profile, 64 across: a ring of the card's white round it, and a soft shadow
-/// under. The ring is painted last, as a list of shadows has its first on top.
-fn mark(id: Option<u64>, name: &str, palette: Palette, cx: &gpui::App) -> Div {
-    let around = if palette.dark {
-        Tokens::of(true).card
-    } else {
-        rgba(0xFFFFFFE6)
-    };
+/// The mark of the profile, 64 across, with a soft shadow under it and no ring round it.
+fn mark(id: Option<u64>, name: &str, cx: &gpui::App) -> Div {
     // The canvas's numbers (`0 6px 16px`), so the blur goes in as the deviation GPUI takes.
     let shadow = |color: gpui::Rgba, y: f32, blur: f32, spread: f32| BoxShadow {
         color: color.into(),
@@ -136,10 +130,7 @@ fn mark(id: Option<u64>, name: &str, palette: Palette, cx: &gpui::App) -> Div {
     };
     profile_avatar(64., 22., id, name, cx)
         .mb(px(6.))
-        .shadow(vec![
-            shadow(rgba(0x15110C24), 6., 16., 0.),
-            shadow(around, 0., 0., 4.),
-        ])
+        .shadow(vec![shadow(rgba(0x15110C24), 6., 16., 0.)])
 }
 
 /// A line under the name: 13 on 18, in the second ink.

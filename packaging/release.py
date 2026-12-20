@@ -7,7 +7,9 @@
     python3 packaging/release.py publish [--yes]          put it on sid-releases (without --yes: only say what it would do)
     python3 packaging/release.py all     [--yes]          the four, in this order
 
-Settings come from the environment (the self-hosted runner's .env file, or your shell), never from the repository:
+Settings come from the environment (your shell), never from the repository; a SID_* name the environment leaves out is
+read from the release runner's settings file, ~/actions-runner-sid/.env (docs/release-runner.md), which a release by
+hand and packaging/release-mac.sh share. Only the names that came from it are printed, never a value:
 
     SID_SIGN_IDENTITY             "Developer ID Application: Name (TEAMID)"
     SID_NOTARY_PROFILE            the notarytool keychain profile (xcrun notarytool store-credentials)
@@ -45,6 +47,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
 sys.path.insert(0, str(ROOT / "packaging/macos"))
 import passkeys  # noqa: E402
+import sign_in_settings  # noqa: E402
 import sign_release  # noqa: E402
 import third_party  # noqa: E402
 from release_files import (  # noqa: E402
@@ -113,6 +116,21 @@ class Config:
     def team_id(self):
         found = re.search(r"\(([A-Z0-9]{10})\)\s*$", self.identity)
         return found.group(1) if found else ""
+
+
+def settings_from_runner(environ=None, path=None, client_json=None):
+    """Fills each SID_* setting `environ` (default: this process's) leaves out from the runner's settings file, and Google's
+    sign-in client as packaging/build.py takes it; returns the names filled. The environment wins; no value is printed."""
+    environ = os.environ if environ is None else environ
+    path = sign_in_settings.RUNNER_ENV if path is None else path
+    filled = []
+    for name, value in sign_in_settings.read_env_file(path).items():
+        if name.startswith("SID_") and value.strip() and not environ.get(name, "").strip():
+            environ[name] = value
+            filled.append(name)
+    added, _ = sign_in_settings.fill(environ, path, sign_in_settings.GOOGLE_CLIENT if client_json is None else client_json)
+    environ.update(added)
+    return sorted(set(filled) | set(added))
 
 
 def config_from_env(env=None):
@@ -208,12 +226,16 @@ def tool_problems(config):
 
 
 def client_problems(config):
-    """Each Google client is built in whole or not at all; says which are."""
+    """Each client is built in whole or not at all, and a release needs Google's: Continue with Google is the only way
+    into a Sid account (no email sign-in) until Microsoft and Apple are done. Says which clients are built in."""
     problems = []
     if bool(config.signin_id) != bool(config.signin_secret):
         problems.append("set both SID_SIGNIN_GOOGLE_CLIENT_ID and SID_SIGNIN_GOOGLE_CLIENT_SECRET, or neither")
+    elif not config.signin_id:
+        problems.append("no Google sign-in client (the SID_SIGNIN_GOOGLE_CLIENT_* pair, or sid-server/secrets/"
+                        "client_secret_desktop.json): a release without Continue with Google has no way to sign in")
     else:
-        say("Google sign-in client: " + ("built in" if config.signin_id else "not set, so this build signs in with a password only"))
+        say("Google sign-in client: built in")
     say("Microsoft sign-in client: " + ("built in" if config.microsoft_id else "not set, so this build has no Continue with Microsoft"))
     return problems
 
@@ -453,6 +475,9 @@ def main(argv=None):
     parser.add_argument("--notes", help="a file with the release notes; default: made from the commit subjects")
     parser.add_argument("--allow-dirty", action="store_true", help="release a tree that differs from its commit (not for CI)")
     args = parser.parse_args(argv)
+    filled = settings_from_runner()
+    if filled:
+        say(f"settings from {sign_in_settings.RUNNER_ENV} and the sign-in client JSON: {', '.join(filled)}")
     try:
         config = config_from_env()
         if args.command in ("check", "all"):

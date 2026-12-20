@@ -1,108 +1,160 @@
+//! Customize, at the start page's bottom right, as the canvas draws it: a button of glass, and the
+//! card it opens with what the page shows (the time, the date and greeting, the shortcuts, Ask the
+//! agent), the colorway of the light, and Replay the opening.
+
 use std::time::Duration;
 
 use browser_core::Profile;
-use gpui::{Animation, AnimationExt as _, Context, FontWeight, div, prelude::*, px, rgb, rgba};
+use design_tokens::text;
+use design_ui::{Switch, Ui};
+use gpui::{
+    Animation, AnimationExt as _, Context, FontWeight, Rgba, Stateful, div, prelude::*, px, rgb,
+};
 
-use super::StartPalette;
-use crate::{chrome::shadow, locale::t, window::BrowserWindow};
+use super::{Look, css_shadow, ring};
+use crate::{chrome::plain, icons::icon, locale::t, window::BrowserWindow};
 
-const COLORS: [u32; 4] = [0xfbaf58, 0x5685fb, 0x58fb9c, 0xfb58fb];
+/// Where a row of the card keeps what it turns on or off in the profile.
+type Setting = fn(&mut Profile) -> &mut bool;
 
-pub(super) fn color(index: usize) -> u32 {
-    COLORS.get(index).copied().unwrap_or(COLORS[1])
+/// The colorways' light, by the number the profile keeps: orange, blue, green and pink.
+const COLORS: [u32; 4] = [0xFBAF58, 0x5685FB, 0x58FB9C, 0xFB58FB];
+/// The colorway with no light of its own.
+pub(super) const NO_LIGHT: usize = 4;
+/// The colorways as the card lists them, with the number the profile keeps for each.
+const COLORWAYS: [(usize, &str); 5] = [
+    (NO_LIGHT, "None"),
+    (0, "Orange"),
+    (1, "Blue"),
+    (2, "Green"),
+    (3, "Pink"),
+];
+
+/// The light of the colorway the profile keeps as `index`: none for None, blue for a number Sid
+/// does not know.
+pub(super) fn colorway(index: usize) -> Option<u32> {
+    if index == NO_LIGHT {
+        return None;
+    }
+    Some(COLORS.get(index).copied().unwrap_or(COLORS[1]))
 }
 
+/// The button: glass, 34 pt tall, 20 pt in from the corner.
+pub(super) fn button(look: Look, cx: &Context<BrowserWindow>) -> Stateful<gpui::Div> {
+    div()
+        .id("customize-start")
+        .absolute()
+        .right(px(20.))
+        .bottom(px(20.))
+        .h(px(34.))
+        .pl(px(10.))
+        .pr(px(12.))
+        .flex()
+        .items_center()
+        .gap(px(7.))
+        .rounded(px(10.))
+        .bg(look.glass)
+        .border_1()
+        .border_color(look.rim_small)
+        .shadow(look.small_lift())
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(look.tk.ink_secondary)
+        .cursor_pointer()
+        .child(icon("controls", 15., plain(look.tk.ink_secondary)))
+        .child(t("Customize"))
+        .on_click(cx.listener(|view, _, _, cx| {
+            view.start_customize = !view.start_customize;
+            cx.notify();
+        }))
+}
+
+/// The card over the button: 300 wide, 18 round, with its rows.
 pub(super) fn panel(
     browser: &BrowserWindow,
-    palette: StartPalette,
+    look: Look,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
+    let tk = look.tk;
+    let ui = Ui::new(tk, text::FAMILY);
+    let profile = &browser.profile;
+    let toggles: [(&'static str, bool, Setting); 4] = [
+        ("Time", profile.start_clock, |p| &mut p.start_clock),
+        ("Date and greeting", profile.start_greeting, |p| {
+            &mut p.start_greeting
+        }),
+        ("Shortcuts", profile.start_shortcuts, |p| {
+            &mut p.start_shortcuts
+        }),
+        ("Ask the agent", profile.preferences.start_agent, |p| {
+            &mut p.preferences.start_agent
+        }),
+    ];
     div()
         .id("start-options")
         .absolute()
-        .right(px(16.))
+        .right(px(20.))
         .bottom(px(64.))
-        .w(px(280.))
-        .p(px(16.))
+        .w(px(300.))
+        .p(px(8.))
         .flex()
         .flex_col()
-        .gap(px(10.))
         .occlude()
-        .rounded(px(20.))
-        .border_1()
-        .border_color(rgba(palette.line))
-        .bg(rgb(if palette.dark { 0x0d101d } else { 0xffffff }))
-        .shadow(vec![shadow(24., 60., 0x00000080)])
+        .rounded(px(18.))
+        .bg(tk.card)
+        .shadow(vec![
+            ring(tk.hairline, 1.),
+            css_shadow(look.panel_near, 2., 2., 0.),
+            css_shadow(look.panel_far, 18., 44., 0.),
+        ])
+        .text_color(tk.ink)
         .child(
             div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(t("Start Page")),
-        )
-        .child(toggle(
-            "Time",
-            browser.profile.start_clock,
-            |profile| &mut profile.start_clock,
-            cx,
-        ))
-        .child(toggle(
-            "Date and greeting",
-            browser.profile.start_greeting,
-            |profile| &mut profile.start_greeting,
-            cx,
-        ))
-        .child(toggle(
-            "Shortcuts",
-            browser.profile.start_shortcuts,
-            |profile| &mut profile.start_shortcuts,
-            cx,
-        ))
-        .child(toggle(
-            "Ask the agent",
-            browser.profile.preferences.start_agent,
-            |profile| &mut profile.preferences.start_agent,
-            cx,
-        ))
-        .child(div().h(px(1.)).bg(rgba(palette.line)))
-        .child(
-            div()
+                .px(px(10.))
+                .pt(px(8.))
+                .pb(px(6.))
                 .text_size(px(13.))
-                .text_color(rgb(palette.muted))
+                .line_height(px(18.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(t("Start page")),
+        )
+        .children(
+            toggles
+                .into_iter()
+                .enumerate()
+                .map(|(index, (label, on, setting))| {
+                    toggle(ui, index, label, on, setting, look, cx)
+                }),
+        )
+        .child(separator(look, 6., 6.))
+        .child(
+            div()
+                .px(px(10.))
+                .pt(px(4.))
+                .pb(px(2.))
+                .text_size(px(12.))
+                .line_height(px(16.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tk.ink_secondary)
                 .child(t("Colorway")),
         )
         .child(
             div()
                 .flex()
-                .gap(px(10.))
-                .children(COLORS.into_iter().enumerate().map(|(index, color)| {
-                    div()
-                        .id(("start-color", index))
-                        .size(px(32.))
-                        .rounded_full()
-                        .cursor_pointer()
-                        .bg(gpui::linear_gradient(
-                            145.,
-                            gpui::linear_color_stop(rgb(0xf2eaff), 0.),
-                            gpui::linear_color_stop(rgb(color), 0.66),
-                        ))
-                        .when(index == browser.profile.start_color, |swatch| {
-                            swatch.border_2().border_color(rgb(palette.ink))
-                        })
-                        .on_click(cx.listener(move |view, _, _, cx| {
-                            view.profile.start_color = index;
-                            view.save_profile();
-                            cx.notify();
-                        }))
-                })),
+                .gap(px(2.))
+                .px(px(4.))
+                .pt(px(2.))
+                .pb(px(4.))
+                .children(
+                    COLORWAYS
+                        .into_iter()
+                        .map(|(index, name)| swatch(browser, index, name, look, cx)),
+                ),
         )
-        .child(div().h(px(1.)).bg(rgba(palette.line)))
+        .child(separator(look, 4., 6.))
         .child(
-            div()
-                .id("replay-start")
-                .text_size(px(13.))
-                .text_color(rgb(palette.muted))
-                .cursor_pointer()
-                .hover(move |s| s.text_color(rgb(palette.ink)))
+            row("replay-start", look)
+                .child(icon("replay", 16., plain(tk.ink)))
                 .child(t("Replay the opening"))
                 .on_click(cx.listener(|view, _, _, cx| {
                     view.start_customize = false;
@@ -117,33 +169,36 @@ pub(super) fn panel(
         )
 }
 
-fn toggle(
-    label: &'static str,
-    checked: bool,
-    setting: fn(&mut Profile) -> &mut bool,
-    cx: &Context<BrowserWindow>,
-) -> impl IntoElement {
+/// A row of the card: 40 tall, 10 in from its sides, with the cool wash under the pointer.
+fn row(id: impl Into<gpui::ElementId>, look: Look) -> Stateful<gpui::Div> {
+    let hover = look.tk.hover_ghost;
     div()
-        .id(label)
-        .h(px(28.))
+        .id(id)
+        .h(px(40.))
+        .px(px(10.))
         .flex()
         .items_center()
-        .justify_between()
+        .gap(px(10.))
+        .rounded(px(10.))
+        .text_size(px(14.))
+        .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
-        .text_size(px(13.))
-        .child(t(label))
-        .child(
-            div()
-                .w(px(32.))
-                .h(px(18.))
-                .rounded_full()
-                .flex()
-                .items_center()
-                .px(px(2.))
-                .bg(rgb(if checked { 0x3d6cf5 } else { 0x525565 }))
-                .when(checked, |toggle| toggle.justify_end())
-                .child(div().size(px(14.)).rounded_full().bg(rgb(0xffffff))),
-        )
+        .hover(move |style| style.bg(hover))
+}
+
+/// A row that turns something on or off, its switch at its end. The whole row is the switch.
+fn toggle(
+    ui: Ui,
+    index: usize,
+    label: &'static str,
+    on: bool,
+    setting: Setting,
+    look: Look,
+    cx: &Context<BrowserWindow>,
+) -> impl IntoElement {
+    row(("start-toggle", index), look)
+        .child(div().flex_1().child(t(label)))
+        .child(Switch::new(ui, ("start-switch", index), on))
         .on_click(cx.listener(move |view, _, _, cx| {
             let field = setting(&mut view.profile);
             *field = !*field;
@@ -152,38 +207,92 @@ fn toggle(
         }))
 }
 
+/// A colorway: a disc 26 across in its light (white for None) in a round place 40 across. The chosen
+/// one has a white ring and an ink ring round it; the others a faint rim.
+fn swatch(
+    browser: &BrowserWindow,
+    index: usize,
+    name: &'static str,
+    look: Look,
+    cx: &Context<BrowserWindow>,
+) -> impl IntoElement {
+    let chosen = index == browser.profile.start_color;
+    let fill: Rgba = colorway(index).map_or(look.tk.card, rgb);
+    let disc = div().size(px(26.)).rounded_full().bg(fill);
+    let disc = if chosen {
+        disc.shadow(vec![ring(look.tk.card, 2.), ring(look.tk.ink, 4.)])
+    } else {
+        disc.border_1().border_color(look.swatch_rim)
+    };
+    div()
+        .id(("start-color", index))
+        .size(px(40.))
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .child(disc)
+        .tooltip(crate::hint::hint(
+            t(name),
+            browser.viewport.overlay_cell(),
+            look.dark,
+        ))
+        .on_click(cx.listener(move |view, _, _, cx| {
+            view.profile.start_color = index;
+            view.save_profile();
+            cx.notify();
+        }))
+}
+
+/// A line across the card, 10 in from its sides.
+fn separator(look: Look, above: f32, below: f32) -> gpui::Div {
+    div()
+        .h(px(1.))
+        .mx(px(10.))
+        .mt(px(above))
+        .mb(px(below))
+        .bg(look.tk.hairline_card)
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::locale::{t, testing::drawn_in};
+    use super::*;
+    use crate::locale::testing::drawn_in;
 
-    /// The toggles' labels, as the calls of `toggle` write them: `t(label)` shows them, so no
-    /// literal `t("..")` names them.
-    fn toggle_labels() -> Vec<&'static str> {
-        let source = include_str!("customize.rs");
-        let panel = source.split("#[cfg(test)]").next().unwrap_or(source);
-        panel
-            .match_indices("toggle(")
-            .filter_map(|(at, _)| {
-                let rest = panel[at + "toggle(".len()..].trim_start();
-                rest.strip_prefix('"')?
-                    .split_once('"')
-                    .map(|(label, _)| label)
-            })
-            .collect()
+    #[test]
+    fn none_has_no_light_and_an_unknown_number_is_blue() {
+        assert_eq!(colorway(NO_LIGHT), None);
+        assert_eq!(colorway(0), Some(0xFBAF58));
+        assert_eq!(colorway(1), Some(0x5685FB));
+        assert_eq!(colorway(9), Some(0x5685FB));
+        // The card lists None first, then the four lights the profile has always kept by number.
+        assert_eq!(COLORWAYS.map(|(index, _)| index), [NO_LIGHT, 0, 1, 2, 3]);
     }
 
     #[test]
-    fn every_toggle_label_has_its_korean() {
-        let labels = toggle_labels();
-        assert!(labels.contains(&"Time") && labels.contains(&"Ask the agent"));
-        let (said, missing) = drawn_in(true, || {
-            labels.iter().map(|label| t(label)).collect::<Vec<_>>()
-        });
+    fn the_cards_words_have_their_korean() {
+        let words = [
+            "Customize",
+            "Start page",
+            "Time",
+            "Date and greeting",
+            "Shortcuts",
+            "Ask the agent",
+            "Colorway",
+            "Replay the opening",
+            "None",
+            "Orange",
+            "Blue",
+            "Green",
+            "Pink",
+        ];
+        let (said, missing) = drawn_in(true, || words.map(t));
         assert!(missing.is_empty(), "no Korean for {missing:?}");
         assert!(
             said.iter()
-                .zip(&labels)
-                .all(|(korean, english)| korean != english)
+                .zip(words)
+                .all(|(korean, english)| *korean != english)
         );
     }
 }

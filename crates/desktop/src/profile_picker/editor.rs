@@ -1,6 +1,7 @@
 //! The editor of a profile, new or not: its name and color, whether the blocker works in
 //! it, and its proxy. A sheet over the cards.
 
+mod proxy;
 mod sheet;
 
 use browser_core::{ProfileIdentity, ProxyKind, ProxySettings};
@@ -42,11 +43,11 @@ impl Editor {
             field
         };
         let editor = Self {
-            host: input("Host", false),
-            port: input("Port", false),
-            user: input("User name", false),
-            password: input("Password", true),
-            paste: input("Or paste host:port:user:pass", false),
+            host: input("proxy.example.net", false),
+            port: input("1080", false),
+            user: input("", false),
+            password: input("", true),
+            paste: input("proxy.example.net:1080:user:password", false),
             blocks_ads: true,
             uses_proxy: false,
             kind: ProxyKind::default(),

@@ -1,5 +1,5 @@
-"""Tests for packaging/macos: signing, notarization, the disk image text, the CI keychain. No certificate is needed:
-what would run is recorded, not run."""
+"""Tests for packaging/macos: signing, notarization, the CI keychain. No certificate is needed: what would run is
+recorded, not run. The disk image has its own tests (test_macos_dmg.py)."""
 import base64
 import json
 import os
@@ -13,7 +13,6 @@ from support import ROOT, add_path
 add_path("packaging/macos")
 add_path("packaging")
 import ci_keychain  # noqa: E402
-import dmg  # noqa: E402
 import entitlements  # noqa: E402
 import signing  # noqa: E402
 
@@ -212,6 +211,31 @@ class NotarizeTests(unittest.TestCase):
         self.assertIn("not signed with a valid Developer ID", str(raised.exception))
         self.assertEqual(calls[1][2], "log")
 
+    def test_an_upload_that_fails_before_a_submission_is_tried_again(self):
+        answers = [signing.SigningError("Error: HTTPClientError.connectTimeout"), '{"id": "id-3", "status": "Accepted"}']
+        pauses = []
+
+        def run(command):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        identifier = signing.notarize(Path("/a.zip"), self.settings(), run=run, say=lambda text: None, sleep=pauses.append)
+        self.assertEqual((identifier, pauses), ("id-3", [signing.NOTARY_PAUSE]))
+
+    def test_uploads_that_keep_failing_stop_after_the_last_try(self):
+        calls = []
+
+        def run(command):
+            calls.append(command)
+            raise signing.SigningError("Error: HTTPClientError.connectTimeout")
+
+        with self.assertRaises(signing.SigningError) as raised:
+            signing.notarize(Path("/a.zip"), self.settings(), run=run, say=lambda text: None, sleep=lambda seconds: None)
+        self.assertEqual(len(calls), signing.NOTARY_TRIES)
+        self.assertIn("connectTimeout", str(raised.exception))
+
     def test_no_credentials_is_an_error(self):
         with self.assertRaises(signing.SigningError):
             signing.notarize(Path("/a.zip"), signing.Settings(identity=IDENTITY), run=lambda command: "", say=lambda text: None)
@@ -248,25 +272,6 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(commands, [])
         signing.sign_disk_image(Path("/a.dmg"), signing.Settings(identity=IDENTITY), run=lambda command: commands.append(command) or "")
         self.assertEqual(commands[0][:4], ["codesign", "--force", "--timestamp", "--sign"])
-
-
-class DiskImageTests(unittest.TestCase):
-    def test_the_unsigned_readme_has_every_way_in_and_korean(self):
-        text = dmg.readme_first("0.2.0", notarized=False)
-        for needle in ("xattr -dr com.apple.quarantine /Applications/SID.app", "Open Anyway", "Control-click", "shasum -a 256",
-                       "그래도 열기", "개인정보 보호 및 보안", "0.2.0"):
-            self.assertIn(needle, text)
-
-    def test_the_notarized_readme_is_short_and_does_not_say_to_strip_the_quarantine(self):
-        text = dmg.readme_first("0.2.0", notarized=True)
-        self.assertNotIn("xattr", text)
-        self.assertIn("열기", text)
-        self.assertLess(len(text), len(dmg.readme_first("0.2.0", notarized=False)))
-
-    def test_sizes_and_commands(self):
-        self.assertEqual(dmg.megabytes_for(10 * 1024 * 1024), 10 * 1024 + 1024 + 64)
-        self.assertEqual(dmg.hdiutil_create_command(Path("/w.dmg"), 500), ["hdiutil", "create", "-size", "500m", "-fs", "HFS+", "-volname", "Sid", "/w.dmg"])
-        self.assertEqual(dmg.hdiutil_convert_command(Path("/w.dmg"), Path("/o.dmg"))[-4:], ["-format", "UDZO", "-o", "/o.dmg"][-4:])
 
 
 class KeychainTests(unittest.TestCase):

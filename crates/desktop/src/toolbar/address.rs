@@ -5,10 +5,16 @@ use gpui::{Context, Div, FontWeight, SharedString, Stateful, Window, div, prelud
 use super::round_button_with;
 use crate::{
     chrome::{plain, popup::Popup},
+    hint::hint,
     icons::{icon, site_icon},
     lively::Palette,
+    locale::t,
+    sidebar::Pulse,
     window::BrowserWindow,
 };
+
+/// How wide the address must be for the agent's chip to say its word: narrower, it shows its mark.
+const CHIP_WORD_WIDTH: f32 = 320.;
 
 /// Where the address is, which decides how it is drawn.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -23,8 +29,9 @@ pub(crate) enum Look {
 }
 
 /// The address, as the canvas draws it: a pill 36 px tall on the toolbar, with the site's icon at
-/// its start, the domain and the path, and the star and the link at its end. It is not a field:
-/// pressed, it opens the command bar, which has the field (`chrome/popup/command_bar.rs`).
+/// its start, the domain and the path, and at its end the agent's chip (with the tabs along the
+/// top), the star and the link. It is not a field: pressed, it opens the command bar, which has the
+/// field (`chrome/popup/command_bar.rs`).
 pub(super) fn render(
     browser: &BrowserWindow,
     width: f32,
@@ -86,7 +93,11 @@ pub(super) fn render(
                 .on_click(cx.listener(|view, _, window, cx| view.focus_address(window, cx)))
                 .children(address_label(browser, palette)),
         );
-    if !start && width >= 215. {
+    let buttons = !start && width >= 215.;
+    if let Some(chip) = agent_chip(browser, look, width, palette, cx) {
+        pill = pill.child(chip.when(buttons, |chip| chip.mr(bar::CHIP_BEFORE_STAR - px(4.))));
+    }
+    if buttons {
         let bookmarked = browser
             .tabs
             .active()
@@ -117,9 +128,88 @@ pub(super) fn render(
     pill
 }
 
-/// A button inside the address, 28 px, with the corners of the canvas's (7).
+/// A button inside the address, 28 px, with the address's corners less the 4 it stands in (6).
 fn inner_button(id: &'static str, palette: Palette) -> Stateful<Div> {
-    round_button_with(id, 28., bar::INNER_RADIUS.into(), palette, true)
+    round_button_with(
+        id,
+        bar::INNER_BUTTON.into(),
+        bar::INNER_RADIUS.into(),
+        palette,
+        true,
+    )
+}
+
+/// The agent's chip, inside the address before the star, where the tabs run along the top (the
+/// sidebar has the agent's card at its foot instead): the agent's mark and, where the address has
+/// room, the word of what the agent does. Idle and Working stand on a wash of white; Needs you,
+/// Paused and Stuck carry their colour; with the agent's panel open the chip is white and lifted,
+/// as pressed. A press opens the agent's panel, or sends what is typed in the address to the agent.
+fn agent_chip(
+    browser: &BrowserWindow,
+    look: Look,
+    width: f32,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Option<Stateful<Div>> {
+    if look == Look::Side || !browser.uses_ai() || !browser.profile.preferences.toolbar.agent {
+        return None;
+    }
+    let (tokens, fills) = (Tokens::of(palette.dark), Fills::of(palette.dark));
+    let pulse = browser.sidebar.pulse();
+    let open = browser.sidebar.open;
+    let (ground, ink, toned) = match pulse {
+        Pulse::NeedsYou => (tokens.waiting_wash, tokens.waiting, true),
+        Pulse::Paused => (fills.actions, tokens.ink_secondary, true),
+        Pulse::Stuck => (tokens.error_wash, tokens.error, true),
+        Pulse::Idle | Pulse::Working => (
+            if open { tokens.card } else { fills.tab_wash },
+            tokens.ink,
+            false,
+        ),
+    };
+    let worded = width >= CHIP_WORD_WIDTH;
+    Some(
+        div()
+            .id("agent-chip")
+            .flex_none()
+            .h(bar::CHIP_HEIGHT)
+            .min_w(bar::CHIP_HEIGHT)
+            .flex()
+            .items_center()
+            .gap(bar::CHIP_GAP)
+            .pl(bar::CHIP_PAD_LEFT)
+            .pr(if worded {
+                bar::CHIP_PAD_RIGHT
+            } else {
+                bar::CHIP_PAD_LEFT
+            })
+            .rounded(bar::CHIP_RADIUS)
+            .bg(ground)
+            .when(open, |chip| chip.shadow(shadow(tokens.shadow_chip)))
+            .when(!toned, |chip| {
+                chip.hover(move |style| style.bg(fills.ghost))
+            })
+            .text_color(ink)
+            .text_size(bar::CHIP_TEXT)
+            .line_height(bar::CHIP_LINE)
+            .font_weight(FontWeight::SEMIBOLD)
+            .whitespace_nowrap()
+            .cursor_pointer()
+            .child(design_ui::agent_mark(bar::CHIP_MARK))
+            .when(worded, |chip| chip.child(t(pulse.word())))
+            .when(browser.popup.is_none(), |chip| {
+                chip.tooltip(hint(
+                    t(if open {
+                        "Hide the agent"
+                    } else {
+                        "Open the agent"
+                    }),
+                    browser.viewport.overlay_cell(),
+                    palette.dark,
+                ))
+            })
+            .on_click(cx.listener(|view, _, window, cx| view.ask_from_toolbar(window, cx))),
+    )
 }
 
 /// The start of the address: the site's icon, which opens what the site is allowed and what the

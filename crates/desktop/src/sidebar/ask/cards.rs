@@ -10,6 +10,7 @@ use gpui::{Context, Div, ElementId, FontWeight, SharedString, Stateful, div, pre
 
 use crate::{
     address_bar::Submit,
+    chrome::KeepsPress,
     icons::icon,
     lively::Palette,
     locale::{phrase, t},
@@ -26,11 +27,12 @@ const OPTION_WIDTH: f32 = 96.;
 const OPTION_GAP: f32 = 6.;
 
 /// A card of the chat, as the canvas draws one: warm, with a hairline, and a stronger one while
-/// it waits for the person.
+/// it waits for the person. A press on it is its own, and moves no window.
 pub(in crate::sidebar) fn card(palette: Palette, decides: bool) -> Div {
     let tokens = Tokens::of(palette.dark);
     // The line takes the 14th point of the padding.
     div()
+        .keeps_press()
         .flex()
         .flex_col()
         .gap(px(12.))

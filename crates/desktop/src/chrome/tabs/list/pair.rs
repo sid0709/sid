@@ -5,7 +5,7 @@
 use design_tokens::rail;
 use gpui::{AnyElement, Context, Div, div, prelude::*};
 
-use crate::{lively::Palette, window::BrowserWindow};
+use crate::{chrome::flip::Key, lively::Palette, window::BrowserWindow};
 
 use super::super::{VisualTab, row, transitions::partner_at};
 
@@ -40,23 +40,32 @@ pub(super) fn rows(
             Some(at) => {
                 // The split view is in front, or it is not: the two halves are alike in that.
                 let front = slot.selected || slots[at].selected;
-                rows_out.push(
+                rows_out.push(browser.flip.part_from(
+                    Key::Tab(slot.tab.id),
+                    slot.tab.group.as_deref().map(Key::group),
                     tray(
                         [slot, slots[at]].map(|half| {
                             row(&half.drawn(front), browser, show_ring, false, palette, cx)
                         }),
                         kid,
-                    )
-                    .into_any_element(),
-                );
+                    ),
+                ));
                 // A tab on its way out between the halves goes on as it was, after them.
                 rows_out.extend(slots[index + 1..at].iter().map(|gone| {
-                    row(gone, browser, show_ring, kid, palette, cx).into_any_element()
+                    browser.flip.part_from(
+                        Key::Tab(gone.tab.id),
+                        gone.tab.group.as_deref().map(Key::group),
+                        row(gone, browser, show_ring, kid, palette, cx),
+                    )
                 }));
                 index = at + 1;
             }
             None => {
-                rows_out.push(row(slot, browser, show_ring, kid, palette, cx).into_any_element());
+                rows_out.push(browser.flip.part_from(
+                    Key::Tab(slot.tab.id),
+                    slot.tab.group.as_deref().map(Key::group),
+                    row(slot, browser, show_ring, kid, palette, cx),
+                ));
                 index += 1;
             }
         }

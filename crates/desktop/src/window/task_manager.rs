@@ -114,7 +114,7 @@ pub(super) fn dialog(
         .left(px(left))
         .top(px(top))
         .w(px(width))
-        .child(look::lifted(
+        .child(look::lifted_over_page(
             Popup::TaskManager,
             palette,
             Some(room),

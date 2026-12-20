@@ -1,18 +1,16 @@
 //! The profile as the canvas draws it: a round mark with the profile's initials on its colour, or
-//! the picture of the account the profile signed in with. The ring beyond it is the profile's
-//! button's.
+//! the picture of the account the profile signed in with. No ring goes round it.
 
-use gpui::{App, BoxShadow, Div, FontWeight, Rgba, div, img, point, prelude::*, px, rgb, rgba};
+use gpui::{App, Div, FontWeight, div, img, prelude::*, px, rgb};
 
 use super::profile::{PROFILE_COLORS, picture_image};
 use crate::app;
 
-/// The colours of a profile's mark: its ground, the ink of its initials, and its ring.
+/// The colours of a profile's mark: its ground, and the ink of its initials.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Tint {
     ground: u32,
     ink: u32,
-    ring: u32,
 }
 
 /// The tint of the profile `id`, which a guest and a private window, with no profile, do not have:
@@ -30,13 +28,11 @@ fn tint(id: Option<u64>, cx: &App) -> Tint {
             Tint {
                 ground,
                 ink: 0xFFFFFF,
-                ring: ground,
             }
         }
         None => Tint {
             ground: 0xC3CAD2,
             ink: 0x15110C,
-            ring: 0xA4B0BC,
         },
     }
 }
@@ -89,42 +85,9 @@ pub(crate) fn profile_avatar(size: f32, text: f32, id: Option<u64>, name: &str, 
         .child(initials(name))
 }
 
-/// How wide the ring is that the profile's button puts round its mark, in the profile's colour, and
-/// how wide the pale one beyond it is.
-const RING: f32 = 2.;
-const HALO: f32 = 2.;
-
-/// How across the mark of a profile's button can be when the button is `button` across: what is
-/// left once the ring and the pale one round it have their room.
-pub(crate) const fn mark_in(button: f32) -> f32 {
-    button - 2. * (RING + HALO)
-}
-
-/// The ring the canvas puts round the mark of the profile's button: the profile's colour, `RING`
-/// wide, and a pale one `HALO` wider still. The pale one is painted first, as a list of shadows
-/// has its first on top.
-pub(crate) fn ringed(mark: Div, id: Option<u64>, cx: &App) -> Div {
-    let ring = |color: Rgba, spread: f32| BoxShadow {
-        color: color.into(),
-        offset: point(px(0.), px(0.)),
-        blur_radius: px(0.),
-        spread_radius: px(spread),
-    };
-    mark.shadow(vec![
-        ring(rgba(0xFFFFFFE6), RING + HALO),
-        ring(rgba((tint(id, cx).ring << 8) | 0xFF), RING),
-    ])
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{HALO, RING, initials, mark_in};
-
-    #[test]
-    fn the_ring_and_the_pale_one_beyond_it_take_their_width_from_both_sides_of_the_button() {
-        assert_eq!(mark_in(32.) + 2. * (RING + HALO), 32.);
-        assert_eq!(mark_in(32.), 24.);
-    }
+    use super::initials;
 
     #[test]
     fn a_mark_shows_the_first_and_the_last_letter_of_a_name() {

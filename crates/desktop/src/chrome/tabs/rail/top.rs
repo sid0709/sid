@@ -42,7 +42,7 @@ pub(super) fn row(
         .when(browser.kind.is_private(), |row| {
             row.child(crate::chrome::private_badge(browser.kind, palette))
         })
-        .child(super::super::actions::tab_actions(browser, palette, cx))
+        .child(super::super::actions::tab_actions(browser, palette, cx).keeps_press())
         // The row's empty part moves the window, as a title bar does.
         .child(drag_handle().h_full().flex_1())
         .child(collapse_button(palette, cx))
@@ -58,5 +58,6 @@ fn collapse_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Di
         true,
     )
     .tooltip(tip(t("Collapse Tabs"), palette))
+    .keeps_press()
     .on_click(cx.listener(|view, _, _, cx| view.toggle_rail_collapsed(cx)))
 }

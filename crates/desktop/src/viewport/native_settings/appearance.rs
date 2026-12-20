@@ -52,10 +52,15 @@ pub(super) fn render(
     cards
 }
 
-/// Sid's sloth floating over the desktop: shown or not, and who plays it.
+/// Sid's sloth floating over the desktop: shown or not, who plays it and how big it stands. Its own menu (a right
+/// click on it) changes the same preferences.
 fn hutchpet(snap: &PageSnapshot, look: &Look, cx: &Context<BrowserWindow>) -> AnyElement {
     let pet = snap.preferences.hutchpet;
     let characters: Vec<(&'static str, &'static str)> = browser_core::PetCharacter::OPTIONS
+        .iter()
+        .map(|(_, key, name)| (*key, *name))
+        .collect();
+    let sizes: Vec<(&'static str, &'static str)> = browser_core::PetSize::OPTIONS
         .iter()
         .map(|(_, key, name)| (*key, *name))
         .collect();
@@ -68,7 +73,7 @@ fn hutchpet(snap: &PageSnapshot, look: &Look, cx: &Context<BrowserWindow>) -> An
                 "hutchpet",
                 (
                     "HutchPet",
-                    Some(t("A small sloth floats over every app and acts out what the agent is doing, so you see when Sid works, waits for you or is done. Press it to open the agent, drag it to move it, right-click it to make it dance.").into()),
+                    Some(t("Your mini pet: a small sloth floats over every app and acts out what the agent is doing, so you see when Sid works, waits for you or is done. Press it to open the agent, drag it to move it, right-click it for its menu, where you can also hide it.").into()),
                 ),
                 pet.shown,
             ),
@@ -79,6 +84,15 @@ fn hutchpet(snap: &PageSnapshot, look: &Look, cx: &Context<BrowserWindow>) -> An
                 ("Character", None),
                 &characters,
                 pet.character.key(),
+                !pet.shown,
+            ),
+            chips_row(
+                look,
+                cx,
+                "hutchpet-size",
+                ("Size", None),
+                &sizes,
+                pet.size.key(),
                 !pet.shown,
             ),
         ],
@@ -121,12 +135,6 @@ fn toolbar(snap: &PageSnapshot, look: &Look, cx: &Context<BrowserWindow>) -> Any
             "Forward",
             "Next to Back.",
             buttons.forward,
-        ),
-        (
-            "toolbar-split-view",
-            "Split view",
-            "Before the address. A press opens a new tab beside the page.",
-            buttons.split_view,
         ),
         (
             "toolbar-bookmarks",

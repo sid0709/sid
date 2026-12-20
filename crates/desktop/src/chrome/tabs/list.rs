@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use gpui::{AnyElement, Context, Div, FontWeight, div, prelude::*, px, rgb};
 
-use crate::{lively::Palette, window::BrowserWindow};
+use crate::{chrome::flip::Key, lively::Palette, window::BrowserWindow};
 
 use super::{VisualTab, row, transitions::partner_at};
 
@@ -44,7 +44,7 @@ pub(super) fn sections(
     let mut children = vec![
         header::space(browser, palette, cx).into_any_element(),
         header::divider(browser, palette, cx).into_any_element(),
-        header::new_tab(palette, cx).into_any_element(),
+        browser.flip.part(Key::NewTab, header::new_tab(palette, cx)),
     ];
     // The order the tabs are shown in, which a range picked from one to another follows.
     let mut listed = Vec::new();
@@ -78,7 +78,10 @@ pub(super) fn sections(
             index = at + 1;
         } else {
             listed.extend((!tab.closing).then_some(tab.tab.id));
-            children.push(row(tab, browser, show_ring, false, palette, cx).into_any_element());
+            children.push(browser.flip.part(
+                Key::Tab(tab.tab.id),
+                row(tab, browser, show_ring, false, palette, cx),
+            ));
             index += 1;
         }
     }

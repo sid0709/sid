@@ -1,5 +1,5 @@
 //! The sloth's window: the frame of the clip playing, 12 times a second, and what a press, a drag or a right press
-//! does.
+//! (its menu) does.
 
 use std::{
     collections::HashMap,
@@ -169,15 +169,27 @@ impl PetView {
         let Some(target) = self.target else {
             return;
         };
-        cx.activate(true);
-        target
-            .update(cx, |view, window, cx| {
-                crate::app::front::bring_to_front(window);
-                if !view.sidebar.open {
-                    view.toggle_agent(window, cx);
-                }
-            })
-            .ok();
+        target.update(cx, super::open_agent).ok();
+    }
+
+    /// A dance, from now.
+    pub(super) fn dance(&mut self, cx: &mut Context<Self>) {
+        let now = self.now_ms();
+        self.director.dance(now);
+        cx.notify();
+    }
+
+    /// The sloth's menu at `position`, drawn by the system; a dance where there is none.
+    fn open_menu(&mut self, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        self.press = None;
+        #[cfg(target_os = "macos")]
+        if let Some(target) = self.target
+            && crate::chrome::popup::native::show_pet_menu(target, position, window, cx)
+        {
+            return;
+        }
+        let _ = (position, window);
+        self.dance(cx);
     }
 }
 
@@ -251,10 +263,8 @@ impl Render for PetView {
             )
             .on_mouse_down(
                 MouseButton::Right,
-                cx.listener(|view, _, _, cx| {
-                    let now = view.now_ms();
-                    view.director.dance(now);
-                    cx.notify();
+                cx.listener(|view, event: &MouseDownEvent, window, cx| {
+                    view.open_menu(event.position, window, cx);
                 }),
             )
     }

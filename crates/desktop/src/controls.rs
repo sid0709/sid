@@ -27,8 +27,6 @@ pub(crate) struct Tones {
     pub(crate) accent_fill: u32,
     pub(crate) mint: u32,
     pub(crate) amber: u32,
-    pub(crate) track: u32,
-    pub(crate) thumb: u32,
     pub(crate) dark: bool,
 }
 
@@ -51,8 +49,6 @@ impl Tones {
                 accent_fill,
                 mint: 0x86d1a4,
                 amber: 0xf2b866,
-                track: 0x2e2e33,
-                thumb: 0x46464d,
                 dark: true,
             }
         } else {
@@ -70,8 +66,6 @@ impl Tones {
                 accent_fill,
                 mint: 0x1f7a4c,
                 amber: 0x9a5b00,
-                track: 0xf2f2f2,
-                thumb: 0xffffff,
                 dark: false,
             }
         }
@@ -305,47 +299,4 @@ pub(crate) fn field(focused: bool, tones: Tones) -> Div {
                 field.border_1().border_color(rgb(tones.control_line))
             }
         })
-}
-
-/// The track of a choice among a few; its parts come from [`segment`].
-pub(crate) fn segments(tones: Tones) -> Div {
-    div()
-        .flex()
-        .flex_none()
-        .gap(px(2.))
-        .p(px(3.))
-        .rounded(radius::FIELD)
-        .bg(rgb(tones.track))
-}
-
-/// One of a few: the one in force a white tile lifted off the track.
-pub(crate) fn segment(
-    id: impl Into<ElementId>,
-    title: &'static str,
-    on: bool,
-    palette: Palette,
-) -> Stateful<Div> {
-    let tones = Tones::of(palette);
-    div()
-        .id(id)
-        .h(px(30.))
-        .px(px(14.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(radius::FIELD - px(3.))
-        .whitespace_nowrap()
-        .text_size(px(13.))
-        .line_height(px(16.))
-        .font_weight(if on {
-            FontWeight::SEMIBOLD
-        } else {
-            FontWeight::MEDIUM
-        })
-        .text_color(rgb(if on { tones.ink } else { tones.ink_secondary }))
-        .when(on, |segment| {
-            segment.bg(rgb(tones.thumb)).shadow(palette.tab_lift())
-        })
-        .cursor_pointer()
-        .child(title)
 }

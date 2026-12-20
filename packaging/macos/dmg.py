@@ -1,96 +1,44 @@
-"""The disk image people open to install Sid: SID.app, a link to /Applications, and README-FIRST.txt.
+"""The disk image people open to install Sid: SID.app and a link to /Applications, in a window laid out for dragging the
+one onto the other.
 
-`build_dmg` makes a writable image, copies the app into it with `ditto` (which keeps the signature, the symlinks and the
-extended attributes), adds the link after the image is mounted (hdiutil -srcfolder would follow it and copy all of
-/Applications), writes README-FIRST.txt, and converts the image to a compressed read-only one. Signing and notarizing the
-image is packaging/macos/signing.py's job and happens after.
+`build_dmg` makes a writable image and copies the app into it with `ditto` (which keeps the signature, the symlinks and
+the extended attributes). It adds the link after the image is mounted (hdiutil -srcfolder would follow it and copy all
+of /Applications), then dresses the window: the picture behind it (dmg/background.png and background@2x.png, joined
+into one Retina-ready TIFF), Sid's icon as the volume's icon, and a .DS_Store that sizes the window, hides its toolbar
+and sidebar, names the picture and puts each icon where dmg/layout.json says (packaging/macos/ds_store.py). Finder is
+not asked to do any of it. Then the image is converted to a compressed read-only one. Signing and notarizing the image
+is packaging/macos/signing.py's job and happens after.
 """
 from __future__ import annotations
 
+import json
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Callable, List, Sequence
 
+import ds_store
+import finder_alias
+
 VOLUME_NAME = "Sid"
-README_NAME = "README-FIRST.txt"
-
-ENGLISH_NOTARIZED = """Sid {version}
-
-Drag Sid onto the Applications folder, then open it from there.
-
-The first time, macOS says Sid was downloaded from the Internet: click Open. Sid is signed with the Developer ID of its
-publisher and checked by Apple, so nothing more is needed.
-
-To check the download itself, compare its checksum with SHA256SUMS on the release page:
-    shasum -a 256 SID-macos-arm64.dmg
-"""
-
-ENGLISH_UNSIGNED = """Sid {version}
-
-Drag Sid onto the Applications folder. Before you open it, read this: it takes a minute.
-
-This build of Sid is not signed with an Apple Developer ID yet, so Apple has not checked it, and macOS refuses to open it
-the first time ("Sid cannot be opened because Apple cannot check it for malicious software", or "Sid is damaged"). That
-is expected for this build. If you got it from Sid's official release page and its checksum matches, open it one of these
-ways, once. After that it opens like any other app.
-
-  macOS 15 and later:
-    1. Open Sid from Applications. macOS blocks it; click Done.
-    2. Open System Settings > Privacy & Security, scroll down to Security, and click "Open Anyway" next to Sid.
-    3. Confirm with your password or Touch ID.
-
-  macOS 14 and earlier:
-    Control-click (right-click) Sid in Applications, choose Open, and click Open in the box that appears.
-
-  Any macOS, from Terminal (this takes away the mark that makes macOS check the download):
-    xattr -dr com.apple.quarantine /Applications/SID.app
-
-To check the download first, compare its checksum with SHA256SUMS on the release page:
-    shasum -a 256 SID-macos-arm64.dmg
-"""
-
-KOREAN_NOTARIZED = """Sid {version}
-
-Sid를 응용 프로그램 폴더로 끌어다 놓은 뒤, 그곳에서 여세요.
-
-처음 열 때 macOS가 인터넷에서 받은 앱이라고 알려 주면 '열기'를 누르세요. Sid는 게시자의 Developer ID로 서명되어
-있고 Apple의 확인을 거쳤으므로 더 할 일은 없습니다.
-"""
-
-KOREAN_UNSIGNED = """Sid {version}
-
-Sid를 응용 프로그램 폴더로 끌어다 놓으세요. 열기 전에 아래를 읽어 주세요. 1분이면 됩니다.
-
-이 Sid는 아직 Apple Developer ID로 서명되지 않아 Apple의 확인을 받지 않았고, 그래서 macOS가 처음 열 때 막습니다
-("Apple에서 악성 코드가 있는지 확인할 수 없기 때문에 열 수 없습니다" 또는 "손상되었기 때문에 열 수 없습니다").
-이 빌드에서는 정상적인 동작입니다. Sid 공식 릴리스 페이지에서 받았고 체크섬이 일치한다면, 아래 방법 중 하나로
-한 번만 여세요. 그 뒤에는 다른 앱처럼 열립니다.
-
-  macOS 15 이상:
-    1. 응용 프로그램에서 Sid를 엽니다. macOS가 막으면 '완료'를 누릅니다.
-    2. 시스템 설정 > 개인정보 보호 및 보안에서 아래쪽 '보안' 항목의 Sid 옆 '그래도 열기'를 누릅니다.
-    3. 암호 또는 Touch ID로 확인합니다.
-
-  macOS 14 이하:
-    응용 프로그램에서 Sid를 Control 키를 누른 채 클릭(또는 오른쪽 클릭)하고 '열기'를 선택한 뒤, 나타나는 창에서
-    다시 '열기'를 누릅니다.
-
-  모든 macOS, 터미널에서 (macOS가 내려받은 파일을 확인하게 만드는 표시를 지웁니다):
-    xattr -dr com.apple.quarantine /Applications/SID.app
-"""
+ART = Path(__file__).resolve().parent / "dmg"
+BACKGROUND_NAME = ".background.tiff"
+VOLUME_ICON_NAME = ".VolumeIcon.icns"
+APPLICATIONS = "Applications"
+# Where the window first stands on the screen, in points; Finder keeps it on the screen.
+WINDOW_ORIGIN = (200, 120)
+# A folder's Finder information with only kHasCustomIcon set: the volume shows .VolumeIcon.icns.
+CUSTOM_ICON_FINDER_INFO = "0000000000000000" + "0400" + "00" * 22
 
 
-def readme_first(version: str, notarized: bool) -> str:
-    """The text of README-FIRST.txt: English, then Korean. A notarized build needs only a line; an unsigned one says how to
-    open an app macOS has not checked."""
-    english = ENGLISH_NOTARIZED if notarized else ENGLISH_UNSIGNED
-    korean = KOREAN_NOTARIZED if notarized else KOREAN_UNSIGNED
-    return english.format(version=version).rstrip() + "\n\n" + "-" * 70 + "\n\n" + korean.format(version=version).rstrip() + "\n"
+def layout() -> dict:
+    return json.loads((ART / "layout.json").read_text())
 
 
 def megabytes_for(bundle_kilobytes: int) -> int:
-    """The size of the writable image: the app, a tenth more for the file system, and a margin."""
+    """The size of the writable image: the app, a tenth more for the file system, and a margin (the picture and the
+    icon are a few megabytes)."""
     return bundle_kilobytes // 1024 + bundle_kilobytes // 10240 + 64
 
 
@@ -106,8 +54,82 @@ def hdiutil_convert_command(writable: Path, archive: Path) -> List[str]:
     return ["hdiutil", "convert", str(writable), "-format", "UDZO", "-o", str(archive)]
 
 
-def build_dmg(bundle: Path, archive: Path, version: str, notarized: bool,
+def background_command(destination: Path) -> List[str]:
+    """Joins the 1x and 2x pictures into one TIFF, so Finder draws the sharp one on a Retina screen."""
+    return ["tiffutil", "-cathidpicheck", str(ART / "background.png"), str(ART / "background@2x.png"),
+            "-out", str(destination)]
+
+
+def custom_icon_command(folder: Path) -> List[str]:
+    """Marks `folder` (the volume's top folder) as having its own icon, as `SetFile -a C` does."""
+    return ["xattr", "-wx", "com.apple.FinderInfo", CUSTOM_ICON_FINDER_INFO, str(folder)]
+
+
+def finder_records(app_name: str, background_alias: bytes) -> List[ds_store.Record]:
+    """What the image's .DS_Store says: the window's size and chrome, the icon view with the picture behind it, and
+    where the app and the Applications link stand."""
+    shape = layout()
+    window = shape["window"]
+    bounds = f"{{{{{WINDOW_ORIGIN[0]}, {WINDOW_ORIGIN[1]}}}, {{{window['width']}, {window['height']}}}}}"
+    browser_window = {
+        "ContainerShowSidebar": False,
+        "PreviewPaneVisibility": False,
+        "ShowPathbar": False,
+        "ShowSidebar": False,
+        "ShowStatusBar": False,
+        "ShowTabView": False,
+        "ShowToolbar": False,
+        "SidebarWidth": 180,
+        "WindowBounds": bounds,
+    }
+    icon_view = {
+        "viewOptionsVersion": 1,
+        "arrangeBy": "none",
+        "backgroundType": 2,
+        "backgroundImageAlias": background_alias,
+        # Finder ignores the view's settings without a colour, even when a picture is the background.
+        "backgroundColorRed": 1.0,
+        "backgroundColorGreen": 1.0,
+        "backgroundColorBlue": 1.0,
+        "gridOffsetX": 0.0,
+        "gridOffsetY": 0.0,
+        "gridSpacing": 100.0,
+        "iconSize": float(shape["icon_size"]),
+        "labelOnBottom": True,
+        "scrollPositionX": 0.0,
+        "scrollPositionY": 0.0,
+        "showIconPreview": False,
+        "showItemInfo": False,
+        "textSize": float(shape["text_size"]),
+    }
+    return [
+        ds_store.plist_record(".", b"bwsp", browser_window),
+        ds_store.plist_record(".", b"icvp", icon_view),
+        ds_store.Record(".", b"icvl", b"type", b"icnv"),
+        ds_store.Record(".", b"vSrn", b"long", 1),
+        ds_store.icon_location(app_name, shape["app"]["x"], shape["app"]["y"]),
+        ds_store.icon_location(APPLICATIONS, shape["applications"]["x"], shape["applications"]["y"]),
+    ]
+
+
+def dress(mount: Path, bundle: Path, run: Callable[[Sequence[str]], object]) -> None:
+    """Lays out the mounted image's window: the picture, the volume's icon, the .DS_Store."""
+    background = mount / BACKGROUND_NAME
+    run(background_command(background))
+    icon = bundle / "Contents/Resources/AppIcon.icns"
+    if icon.is_file():
+        shutil.copyfile(icon, mount / VOLUME_ICON_NAME)
+        run(custom_icon_command(mount))
+    alias = finder_alias.for_file(background, mount, VOLUME_NAME)
+    ds_store.write(mount / ".DS_Store", finder_records(bundle.name, alias))
+    # Left by the system while the image was mounted; nothing to show for them.
+    for leftover in (".Trashes", ".fseventsd"):
+        shutil.rmtree(mount / leftover, ignore_errors=True)
+
+
+def build_dmg(bundle: Path, archive: Path,
               run: Callable[[Sequence[str]], object] = lambda command: subprocess.run(list(command), check=True)) -> None:
+    """The disk image of `bundle` at `archive`, the same for every build: the picture says what to do."""
     usage = subprocess.run(["du", "-sk", str(bundle)], check=True, stdout=subprocess.PIPE, universal_newlines=True)
     megabytes = megabytes_for(int(usage.stdout.split()[0]))
     with tempfile.TemporaryDirectory() as temp:
@@ -119,8 +141,8 @@ def build_dmg(bundle: Path, archive: Path, version: str, notarized: bool,
         run(hdiutil_attach_command(writable, mount))
         try:
             run(["ditto", str(bundle), str(mount / bundle.name)])
-            (mount / "Applications").symlink_to("/Applications")
-            (mount / README_NAME).write_text(readme_first(version, notarized), encoding="utf-8")
+            (mount / APPLICATIONS).symlink_to("/Applications")
+            dress(mount, bundle, run)
         finally:
             subprocess.run(["sync"], check=False)
             detached = subprocess.run(["hdiutil", "detach", str(mount)])

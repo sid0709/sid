@@ -18,17 +18,22 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Friday" => "금요일",
         "Saturday" => "토요일",
         "Sunday" => "일요일",
-        // The search box, the Ask button and the shortcut tiles.
+        // The search box, Search | Ask the agent and the shortcut tiles.
         "Search or enter an address" => "검색하거나 주소 입력",
         "Ask the agent" => "에이전트에게 묻기",
+        "Ask the agent, or give it a task" => "에이전트에게 묻거나 작업을 맡기세요",
+        "Search" => "검색",
+        "Pick up where you left off" => "이어서 보기",
         "Add" => "추가",
         // Ready for the window's own address bar and the popup of the Add tile, which other
         // files draw.
         "Search or enter address" => "검색하거나 주소 입력",
         "Add a Shortcut" => "바로가기 추가",
         "Add Address" => "주소 추가",
-        // The panel that customizes the start page.
+        // The panel that customizes the start page, and its colorways.
         "Start Page" => "시작 페이지",
+        "Customize" => "맞춤 설정",
+        "Orange" => "주황색",
         "Time" => "시간",
         "Date and greeting" => "날짜 및 인사말",
         "Shortcuts" => "바로가기",

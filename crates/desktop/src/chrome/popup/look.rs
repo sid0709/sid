@@ -4,10 +4,14 @@
 //!
 //! Every popup takes its frame, its corners and its rows from here, so that a measure the canvas
 //! gives one it gives all.
+//!
+//! A card that stands over the page (`lifted_over_page`) cannot show its ring, nor the shadows that
+//! fall on the page: the page's view is above all that the window draws outside the cut where the
+//! card is. It draws a line just inside its own edge instead (`page_edge`).
 
 use std::time::Duration;
 
-use design_tokens::{Tokens, motion, popup as measure, shadow};
+use design_tokens::{Layer, Tokens, motion, popup as measure, shadow};
 use gpui::{
     Animation, AnimationExt as _, AnyElement, BoxShadow, Div, ElementId, FontWeight, Rgba,
     SharedString, Stateful, div, prelude::*, px, rgb, rgba,
@@ -34,10 +38,11 @@ pub(crate) fn corner(popup: Popup) -> f32 {
     }
 }
 
-/// The ring and the shadows round the card of `popup`: the canvas gives the cards that hang from
-/// the toolbar's buttons and the profile a deeper one than a list, and the tabs the deepest.
-pub(crate) fn edge(popup: Popup, tokens: Tokens) -> Vec<BoxShadow> {
-    shadow(match popup {
+/// The layers of the ring and the shadows round the card of `popup`, the ring first: the canvas
+/// gives the cards that hang from the toolbar's buttons and the profile a deeper shadow than a
+/// list, and the tabs the deepest.
+fn layers(popup: Popup, tokens: Tokens) -> &'static [Layer] {
+    match popup {
         Popup::TabSearch => tokens.dialog_edge,
         Popup::Profile
         | Popup::Extensions
@@ -47,7 +52,33 @@ pub(crate) fn edge(popup: Popup, tokens: Tokens) -> Vec<BoxShadow> {
         | Popup::Bookmarks
         | Popup::History => tokens.sheet_edge,
         _ => tokens.pop_edge,
-    })
+    }
+}
+
+/// The ring and the shadows round the card of `popup`.
+pub(crate) fn edge(popup: Popup, tokens: Tokens) -> Vec<BoxShadow> {
+    shadow(layers(popup, tokens))
+}
+
+/// The shadows round the card of `popup` without its ring, for a card that stands over the page:
+/// the ring is a line outside the card, which the page's view covers, and the card draws its own
+/// inside (`page_edge`).
+pub(crate) fn shadows_over_page(popup: Popup, tokens: Tokens) -> Vec<BoxShadow> {
+    shadow(&layers(popup, tokens)[1..])
+}
+
+/// The line a card that stands over the page draws just inside its own edge, `corner` round. The
+/// page's view is cut open where the card is, and covers all that the window draws beyond the cut,
+/// the card's ring and its shadows among it: a white card on a white page would have no boundary
+/// at all. The line takes no room and no press; it paints over the card's content.
+pub(crate) fn page_edge(corner: f32, palette: Palette) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .rounded(px(corner))
+        .border_1()
+        .border_color(Tokens::of(palette.dark).overlay_edge)
+        .debug_selector(|| "popup-edge".into())
 }
 
 /// What a key combination is called here: the Mac's, or the one a PC has.
@@ -241,12 +272,37 @@ pub(crate) fn lifted(
     room: Option<f32>,
     card: impl IntoIterator<Item = AnyElement>,
 ) -> Div {
+    lift(popup, palette, room, false, card)
+}
+
+/// A card on its shadow that stands over the page, whose view is cut open where `card` has the
+/// cut (`ViewportState::capture_overlay`). What the window draws outside the cut is under the
+/// page, so the card's ring and the shadows that fall on the page are not seen: the card draws
+/// its edge inside the cut instead (`page_edge`), on top, where the content that scrolls does not
+/// carry it off. Where the page does not cover them, the shadows are seen as they are.
+pub(crate) fn lifted_over_page(
+    popup: Popup,
+    palette: Palette,
+    room: Option<f32>,
+    card: impl IntoIterator<Item = AnyElement>,
+) -> Div {
+    lift(popup, palette, room, true, card)
+}
+
+fn lift(
+    popup: Popup,
+    palette: Palette,
+    room: Option<f32>,
+    over_page: bool,
+    card: impl IntoIterator<Item = AnyElement>,
+) -> Div {
     let tokens = Tokens::of(palette.dark);
     let enter = if crate::chrome::motion::reduced() {
         1
     } else {
         measure::ENTER_MS
     };
+    let arrive = move || Animation::new(Duration::from_millis(enter)).with_easing(motion::ease);
     div()
         .relative()
         .child(
@@ -254,12 +310,14 @@ pub(crate) fn lifted(
                 .absolute()
                 .inset_0()
                 .rounded(px(corner(popup)))
-                .shadow(edge(popup, tokens))
-                .with_animation(
-                    "popup-shadow-enter",
-                    Animation::new(Duration::from_millis(enter)).with_easing(motion::ease),
-                    |shadow, t| shadow.opacity(t),
-                ),
+                .shadow(if over_page {
+                    shadows_over_page(popup, tokens)
+                } else {
+                    edge(popup, tokens)
+                })
+                .with_animation("popup-shadow-enter", arrive(), |shadow, t| {
+                    shadow.opacity(t)
+                }),
         )
         .child(
             div()
@@ -270,4 +328,16 @@ pub(crate) fn lifted(
                 })
                 .children(card),
         )
+        // Last, so that it is painted over the card, and outside the box that scrolls, so that it
+        // stays at the card's edge.
+        .when(over_page, |lifted| {
+            lifted.child(page_edge(corner(popup), palette).with_animation(
+                "popup-edge-enter",
+                arrive(),
+                |line, t| line.opacity(t),
+            ))
+        })
 }
+
+#[cfg(test)]
+mod tests;

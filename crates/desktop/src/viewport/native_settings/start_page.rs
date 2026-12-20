@@ -28,6 +28,7 @@ pub(super) fn render(
     let prefs = &snap.preferences;
     let (tk, medium) = (look.tk, look.medium);
     let colors = [
+        ("4", "None"),
         ("0", "Solar"),
         ("1", "Lunar"),
         ("2", "Aurora"),
@@ -98,7 +99,7 @@ pub(super) fn render(
             tk,
             medium,
             t("Colorway"),
-            Some(t("The color of Sid’s mark and of the page’s accents. Lunar is the icon’s own blue.").into()),
+            Some(t("The color of the light on the start page. Lunar is the icon’s own blue.").into()),
             vec![
                 menu_for(
                     look,

@@ -229,12 +229,23 @@ fn label_width(name: &str, collapsed: bool, count: usize) -> f32 {
 
 /// The label of a group: a chip in the group's tray, and the start of the line under its tabs. The
 /// line is the strip's, so it is drawn by a part that is as tall as the strip.
-pub(super) fn render(label: &Label, dark: bool, cx: &Context<BrowserWindow>) -> Div {
+pub(super) fn render(
+    label: &Label,
+    rects: &crate::window::tab_drag::TabRects,
+    onto: bool,
+    dark: bool,
+    cx: &Context<BrowserWindow>,
+) -> Div {
     let (name, first) = (label.name.clone(), label.first);
     let tone = hue(label.color).tone(dark);
     let fills = Fills::of(dark);
     let chip = div()
         .id(SharedString::from(format!("tab-group-{}", first.value())))
+        .relative()
+        // Tabs dragged onto the label go into the group.
+        .child(rects.group(&label.name))
+        // Dragged tabs let go now would go into the group: its label is ringed in its colour.
+        .when(onto, |chip| chip.border_2().border_color(tone.icon))
         .flex_none()
         .h(strip::LABEL_HEIGHT)
         .px(px(9.))

@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" viewBox="0 0 240 180">
-<defs><radialGradient id="shade" cx="50%" cy="40%" r="100%" gradientTransform="translate(-.1 0) scale(1.2 1)">
-  <stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/>
-</radialGradient></defs>
-<path fill="url(#shade)" d="M0 0h240v180H0z"/>
-</svg>

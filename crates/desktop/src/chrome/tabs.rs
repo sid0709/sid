@@ -365,6 +365,8 @@ fn tab_control(
             row.child(picked_mark(selected, skin.radii, accent))
         })
         .when(look.carried, |row| row.opacity(0.4))
+        // Dragged tabs held over this one make a group with it: it is ringed while they wait.
+        .when(look.onto, |row| row.child(onto_ring(skin.radii, accent)))
         .when(!closing, |row| row.child(look.rects.tab(id, look.axis)))
         .children(
             look.edge
@@ -443,6 +445,22 @@ fn picked_mark(selected: bool, radii: [f32; 4], accent: u32) -> Div {
         .border_1()
         .border_color(rgba(accent << 8 | 0xb0))
         .when(!selected, |mark| mark.bg(rgba(accent << 8 | 0x2a)))
+}
+
+/// The ring of a tab that dragged tabs are held over, to make a group with it: the accent, 2 px,
+/// inside the tab's corners.
+fn onto_ring(radii: [f32; 4], accent: u32) -> Div {
+    let [top_left, top_right, bottom_right, bottom_left] = radii.map(px);
+    div()
+        .absolute()
+        .inset_0()
+        .rounded_tl(top_left)
+        .rounded_tr(top_right)
+        .rounded_br(bottom_right)
+        .rounded_bl(bottom_left)
+        .border_2()
+        .border_color(rgb(accent))
+        .bg(rgba(accent << 8 | 0x1f))
 }
 
 /// The line that shows where dragged tabs would land, along the edge of the tab they land beside:

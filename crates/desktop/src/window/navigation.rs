@@ -119,6 +119,22 @@ impl BrowserWindow {
         if !home && self.popup == Some(Popup::CommandBar) && self.command_enter(window, cx) {
             return;
         }
+        self.go_to_typed(home, window, cx);
+    }
+
+    /// What the start page's arrow does, as Return in its field does: asks the agent when the field
+    /// is set to ask, else searches or goes to what is typed.
+    pub(crate) fn submit_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.go_to_typed(true, window, cx);
+    }
+
+    /// Return in the start page's field (`home`) or in the address: the agent gets what the start
+    /// page's field asks, else what is typed is searched or gone to.
+    fn go_to_typed(&mut self, home: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if home && self.start_asks_agent() {
+            self.ask_from_start(window, cx);
+            return;
+        }
         let input = if home {
             &self.home_search
         } else {

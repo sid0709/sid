@@ -232,6 +232,10 @@ pub(crate) struct BrowserWindow {
     pub(crate) tab_drag: tab_drag::TabDrag,
     pub(crate) start_spin: usize,
     pub(crate) start_customize: bool,
+    /// The start page's field asks the agent rather than searching (Search | Ask the agent).
+    pub(crate) start_ask: bool,
+    /// Where the tabs and the toolbar's parts were drawn, for the move between the layouts.
+    pub(crate) flip: crate::chrome::flip::Flip,
     pub(crate) clock: time::OffsetDateTime,
     pub(crate) profile_id: Option<u64>,
     pub(crate) kind: app::WindowProfile,

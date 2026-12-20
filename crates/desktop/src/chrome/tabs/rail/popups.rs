@@ -76,7 +76,12 @@ pub(super) fn popup_in_rail(
     cx: &Context<BrowserWindow>,
 ) -> Option<Div> {
     browser.popup.filter(|popup| popup.in_rail()).map(|popup| {
-        let panel = div().absolute().left(px(left)).right(px(right));
+        // A panel over the sidebar is pressed for itself, and moves no window.
+        let panel = div()
+            .absolute()
+            .left(px(left))
+            .right(px(right))
+            .keeps_press();
         let panel = match panel_top(popup, hang) {
             Some(top) => panel.top(px(top)),
             None => panel.bottom(px(FOOT_ROOM)),

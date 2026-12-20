@@ -67,7 +67,6 @@ impl State {
             }
             "home-button" if toggle => snap.show_home_button = enabled,
             "toolbar-forward" if toggle => snap.preferences.toolbar.forward = enabled,
-            "toolbar-split-view" if toggle => snap.preferences.toolbar.split_view = enabled,
             "toolbar-bookmarks" if toggle => snap.preferences.toolbar.bookmarks = enabled,
             "toolbar-history" if toggle => snap.preferences.toolbar.history = enabled,
             "toolbar-reading-list" if toggle => snap.preferences.toolbar.reading_list = enabled,
@@ -145,7 +144,8 @@ impl State {
                 snap.preferences.history_text.set_exclusions(value);
             }
             "start-color" => {
-                let Ok(color @ 0..=3) = value.parse::<usize>() else {
+                // 0 to 3 are the four lights, 4 (`start_page::NO_LIGHT`) none.
+                let Ok(color @ 0..=4) = value.parse::<usize>() else {
                     return false;
                 };
                 snap.start_color = color;

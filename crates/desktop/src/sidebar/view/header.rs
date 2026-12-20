@@ -8,7 +8,12 @@ use gpui::{
 
 use super::super::Sidebar;
 use crate::{
-    chrome::drag_handle, hint::hint, icons::icon, lively::Palette, locale::t, window::BrowserWindow,
+    chrome::{KeepsPress, drag_handle},
+    hint::hint,
+    icons::icon,
+    lively::Palette,
+    locale::t,
+    window::BrowserWindow,
 };
 
 impl Sidebar {
@@ -19,7 +24,10 @@ impl Sidebar {
         cx: &Context<BrowserWindow>,
     ) -> Div {
         let (line, color) = self.says(browser, Tokens::of(palette.dark));
-        div()
+        // The header takes the window by a press, as the title bar of a window does: the mark, the
+        // name and what is said under it, and the room round them and between the buttons. The
+        // buttons keep their presses.
+        drag_handle()
             .h(agent::HEADER_HEIGHT)
             .flex_none()
             .flex()
@@ -27,10 +35,8 @@ impl Sidebar {
             .gap(agent::HEADER_GAP)
             .pl(agent::HEADER_PAD_LEFT)
             .pr(agent::HEADER_PAD_RIGHT)
-            // The mark, the name and what is said under it take the window by a press, as the title
-            // of a window does. The buttons are not part of that.
             .child(
-                drag_handle()
+                div()
                     .h_full()
                     .flex_1()
                     .min_w_0()
@@ -174,4 +180,5 @@ fn button(
         .when(browser.popup.is_none(), |button| {
             button.tooltip(hint(t(help), browser.viewport.overlay_cell(), palette.dark))
         })
+        .keeps_press()
 }

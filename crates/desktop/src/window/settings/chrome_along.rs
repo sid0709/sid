@@ -12,6 +12,7 @@ use gpui::{AppContext as _, Context, Window};
 use crate::{
     app::{
         account::chrome::{self, Brought, Found},
+        permission_guide::{self, Ask},
         system_pane::SystemPane,
     },
     private_data::{Change, Record, RecordKind, Store},
@@ -131,17 +132,27 @@ impl BrowserWindow {
             }
             Outcome::Blocked => {
                 // Chrome is here, but macOS keeps its data from Sid. The bringing stays due, so it
-                // happens at the first sync after Sid is given Full Disk Access and reopened.
+                // happens at the first sync after Sid is given Full Disk Access and reopened. System
+                // Settings opens at the list, with a card under it to drag Sid in with.
                 if self.profile_id.is_some_and(first_time_blocked) {
                     self.internal_pages.status(
                         crate::locale::t(
-                            "macOS keeps Chrome’s bookmarks, history and extensions from Sid. Turn Sid on in System Settings > Privacy & Security > Full Disk Access, then quit and reopen Sid: they come along at the next sync.",
+                            "macOS keeps Chrome’s bookmarks, history and extensions from Sid. Drag Sid into System Settings > Privacy & Security > Full Disk Access, as the card under System Settings shows, then quit and reopen Sid: they come along at the next sync.",
                         ),
                         true,
                     );
-                    if let Some(address) = SystemPane::FullDiskAccess.address() {
-                        cx.open_url(address);
-                    }
+                    permission_guide::show(
+                        Ask {
+                            pane: SystemPane::FullDiskAccess,
+                            why: crate::locale::t(
+                                "Sid needs it to bring Chrome’s bookmarks, history and extensions.",
+                            ),
+                            then: crate::locale::t(
+                                "Chrome’s data comes along when Sid opens again.",
+                            ),
+                        },
+                        cx,
+                    );
                     self.refresh_settings_page();
                 }
                 return;
@@ -198,7 +209,8 @@ impl BrowserWindow {
             message.push('\n');
             message.push_str(error);
         }
-        self.internal_pages.status(message, !brought.errors.is_empty());
+        self.internal_pages
+            .status(message, !brought.errors.is_empty());
         self.refresh_settings_page();
         cx.notify();
     }

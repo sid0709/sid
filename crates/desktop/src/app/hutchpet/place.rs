@@ -1,17 +1,25 @@
 //! Where the sloth's window stands, how big it is, how AppKit shows it (bare, over every app), and how it follows the
 //! pointer when dragged.
 
-use gpui::{App, Bounds, Pixels, Point, Window, point, px, size};
+use browser_core::PetSize;
+use gpui::{App, Bounds, Pixels, Point, Size, Window, point, px, size};
 
-/// The sloth's height on screen, in points. Its canvas is 256 px tall, so a Retina screen draws it pixel for pixel.
-const HEIGHT: f32 = 128.;
 /// Room between the sloth and the edges of the screen's free area.
 const MARGIN: f32 = 16.;
 
-/// The window's bounds: where the person left it, else at the bottom right of the main screen's free area. It is as
-/// wide as the wider of the two characters' canvases, so a change of character keeps it as it is (the narrower
-/// sloth stands in the middle, its feet on the same line).
-pub(super) fn bounds(origin: Option<Point<Pixels>>, cx: &App) -> Bounds<Pixels> {
+/// The sloth's height on screen, in points. Its canvas is 256 px tall, so a Retina screen draws the medium sloth
+/// pixel for pixel; the large one is drawn a quarter bigger than its pictures.
+pub(super) fn height(size: PetSize) -> f32 {
+    match size {
+        PetSize::Small => 96.,
+        PetSize::Medium => 128.,
+        PetSize::Large => 160.,
+    }
+}
+
+/// The window's size at `height`. It is as wide as the wider of the two characters' canvases, so a change of
+/// character keeps it as it is (the narrower sloth stands in the middle, its feet on the same line).
+fn size_at(height: f32) -> Size<Pixels> {
     let aspect = [hutchpet::Character::Male, hutchpet::Character::Female]
         .map(|character| {
             let (width, height) = character.canvas();
@@ -19,7 +27,13 @@ pub(super) fn bounds(origin: Option<Point<Pixels>>, cx: &App) -> Bounds<Pixels> 
         })
         .into_iter()
         .fold(1., f32::max);
-    let size = size(px(HEIGHT * aspect), px(HEIGHT));
+    size(px(height * aspect), px(height))
+}
+
+/// The window's bounds at `height`: where the person left it, else at the bottom right of the main screen's free
+/// area.
+pub(super) fn bounds(origin: Option<Point<Pixels>>, height: f32, cx: &App) -> Bounds<Pixels> {
+    let size = size_at(height);
     let origin = origin.unwrap_or_else(|| {
         let area = free_area(cx);
         point(
@@ -37,6 +51,34 @@ pub(super) fn origin(window: &Window) -> Point<Pixels> {
         return origin;
     }
     window.bounds().origin
+}
+
+/// The window's frame at `height`, its feet on the same line and its middle where it was: a sloth grows up and to
+/// both sides. False where Sid cannot change a window's frame (only macOS can).
+pub(super) fn resize(window: &Window, height: f32) -> bool {
+    let now = Bounds::new(origin(window), window.bounds().size);
+    set_bounds(window, grown(now, size_at(height)))
+}
+
+/// `now` at `size`, its bottom and its middle where they are.
+fn grown(now: Bounds<Pixels>, size: Size<Pixels>) -> Bounds<Pixels> {
+    let origin = point(
+        now.origin.x + (now.size.width - size.width) / 2.,
+        now.origin.y + now.size.height - size.height,
+    );
+    Bounds::new(origin, size)
+}
+
+/// Gives the window these bounds, from the primary screen's top left as GPUI opens windows. False where Sid cannot
+/// (only macOS can).
+#[cfg(target_os = "macos")]
+pub(super) fn set_bounds(window: &Window, bounds: Bounds<Pixels>) -> bool {
+    macos::set_frame(window, bounds)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) fn set_bounds(_window: &Window, _bounds: Bounds<Pixels>) -> bool {
+    false
 }
 
 /// Keeps the window up while another app is in front: AppKit hides a panel then, by default, and the sloth is there
@@ -120,8 +162,8 @@ mod macos {
     #![allow(unexpected_cfgs)]
 
     use cocoa::{
-        base::{NO, id, nil},
-        foundation::{NSArray, NSPoint, NSRect},
+        base::{NO, YES, id, nil},
+        foundation::{NSArray, NSPoint, NSRect, NSSize},
     };
     use gpui::{Bounds, Pixels, Point, Window, point, px, size};
     use objc::{class, msg_send, sel, sel_impl};
@@ -213,6 +255,29 @@ mod macos {
         ))
     }
 
+    /// Gives the window `bounds`, turned from GPUI's top-left origin to AppKit's bottom-left one.
+    pub(super) fn set_frame(window: &Window, bounds: Bounds<Pixels>) -> bool {
+        let (Some(ns_window), Some(height)) = (ns_window(window), primary_height()) else {
+            return false;
+        };
+        let (width, tall) = (
+            f64::from(f32::from(bounds.size.width)),
+            f64::from(f32::from(bounds.size.height)),
+        );
+        let frame = NSRect::new(
+            NSPoint::new(
+                f64::from(f32::from(bounds.origin.x)),
+                height - f64::from(f32::from(bounds.origin.y)) - tall,
+            ),
+            NSSize::new(width, tall),
+        );
+        // SAFETY: as in `frame_origin`. GPUI hears of the new size from AppKit and draws the sloth to fill it.
+        unsafe {
+            let _: () = msg_send![ns_window, setFrame: frame display: YES];
+        }
+        true
+    }
+
     /// AppKit's `NSWindowStyleMaskNonactivatingPanel`: a press on the panel leaves the app in front where it is.
     const NONACTIVATING_PANEL: u64 = 1 << 7;
 
@@ -238,5 +303,28 @@ mod macos {
                 let _: () = msg_send![ns_window, setHidesOnDeactivate: NO];
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_size_is_taller_than_the_last_and_the_medium_one_is_pixel_for_pixel() {
+        let heights = PetSize::OPTIONS.map(|(size, _, _)| height(size));
+        assert!(heights.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!(height(PetSize::Medium), 128.);
+    }
+
+    #[test]
+    fn a_resized_sloth_keeps_its_feet_on_the_same_line_and_its_middle_where_it_was() {
+        let now = Bounds::new(point(px(100.), px(200.)), size(px(120.), px(128.)));
+        let bigger = grown(now, size(px(150.), px(160.)));
+        assert_eq!(bigger.bottom(), now.bottom());
+        assert_eq!(bigger.center().x, now.center().x);
+        let smaller = grown(now, size(px(90.), px(96.)));
+        assert_eq!(smaller.bottom(), now.bottom());
+        assert_eq!(smaller.center().x, now.center().x);
     }
 }

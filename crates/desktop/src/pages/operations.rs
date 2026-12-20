@@ -82,7 +82,8 @@ pub(crate) enum Operation {
     OpenCertificateManager,
     SetWebRisk(Option<zeroize::Zeroizing<String>>),
     OpenNetworkSettings,
-    OpenSystemPane(&'static str),
+    /// A pane of the system's settings; a privacy list of macOS's gets the guide under it (`app::permission_guide`).
+    OpenSystemPane(crate::app::system_pane::SystemPane),
     SetBackgroundApps(bool),
     SetGraphicsAcceleration(bool),
     ResetShortcuts,

@@ -142,6 +142,8 @@ impl BrowserWindow {
             tab_drag: Default::default(),
             start_spin: 0,
             start_customize: false,
+            start_ask: false,
+            flip: Default::default(),
             clock: local_now(),
             profile_id,
             address,

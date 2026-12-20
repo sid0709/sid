@@ -5,7 +5,6 @@
 use design_tokens::radius;
 use gpui::{Context, Div, FontWeight, SharedString, div, prelude::*, px, relative, rgb, rgba};
 
-use super::StartPalette;
 use crate::{
     app::tor::{self, Check, Status, stage},
     icons::icon,
@@ -19,7 +18,36 @@ use crate::{
 /// The ground of a Tor window's start page.
 pub(super) const GROUND: u32 = 0x0e0918;
 
-pub(super) fn render(palette: StartPalette, cx: &Context<BrowserWindow>) -> Div {
+/// The inks of a Tor window's start page, which stands on its own dark ground.
+#[derive(Clone, Copy)]
+pub(super) struct Palette {
+    ink: u32,
+    muted: u32,
+    line: u32,
+    glass: u32,
+}
+
+impl Palette {
+    pub(super) fn new(dark: bool) -> Self {
+        if dark {
+            Self {
+                ink: 0xeaf0ff,
+                muted: 0xb3bdd3,
+                line: 0xffffff21,
+                glass: 0xffffff0e,
+            }
+        } else {
+            Self {
+                ink: 0x18203a,
+                muted: 0x4a566f,
+                line: 0x18203a24,
+                glass: 0xffffffb8,
+            }
+        }
+    }
+}
+
+pub(super) fn render(palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     let view = tor::published();
     let (status, filled) = headline(&view.status);
     let current = match &view.status {

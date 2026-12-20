@@ -129,17 +129,29 @@ pub mod toolbar {
 
     pub const HEIGHT: Pixels = px(48.);
     /// A button, and its corners: the buttons at the row's end have 10, the ones that go back, on
-    /// and again have 8, and the star and the link inside the address have 7.
+    /// and again have 8, and what stands inside the address (the star, the link, the agent's chip)
+    /// has the address's corners less the 4 it stands in from its edge: 6.
     pub const BUTTON: Pixels = px(32.);
     pub const BUTTON_RADIUS: Pixels = px(10.);
     pub const NAV_RADIUS: Pixels = px(8.);
     pub const INNER_BUTTON: Pixels = px(28.);
-    pub const INNER_RADIUS: Pixels = px(7.);
+    pub const INNER_RADIUS: Pixels = px(6.);
     /// The address is a field this tall with squarer corners than a pill.
     pub const ADDRESS_HEIGHT: Pixels = px(36.);
     pub const ADDRESS_RADIUS: Pixels = px(10.);
-    /// The agent's button at the row's end.
-    pub const AGENT_RADIUS: Pixels = px(8.);
+    /// The agent's chip inside the address, before the star, with the tabs along the top: as tall
+    /// as the star, 4 before its mark (20 across), 6 between the mark and the word, 10 after it,
+    /// and the word 12 on 16 in the weight of a label.
+    pub const CHIP_HEIGHT: Pixels = INNER_BUTTON;
+    pub const CHIP_RADIUS: Pixels = INNER_RADIUS;
+    pub const CHIP_PAD_LEFT: Pixels = px(4.);
+    pub const CHIP_PAD_RIGHT: Pixels = px(10.);
+    pub const CHIP_GAP: Pixels = px(6.);
+    pub const CHIP_MARK: Pixels = px(20.);
+    pub const CHIP_TEXT: Pixels = px(12.);
+    pub const CHIP_LINE: Pixels = px(16.);
+    /// The chip stands this far before the star, as the star does before the link.
+    pub const CHIP_BEFORE_STAR: Pixels = px(2.);
     /// Between buttons.
     pub const GAP: Pixels = px(4.);
 }

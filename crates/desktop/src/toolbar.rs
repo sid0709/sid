@@ -1,11 +1,9 @@
 mod address;
 mod download_ring;
 mod proxy;
-mod split;
 mod trailing;
 
 pub(crate) use address::Look;
-pub(crate) use split::{Press, press as split_press};
 pub(crate) use trailing::{downloads_offset, profile_line};
 
 use browser_core::NavigationCommand;
@@ -16,7 +14,7 @@ use gpui::{
 };
 
 use crate::{
-    chrome::{self, BarLayout},
+    chrome::{self, BarLayout, flip::Key},
     icons::icon,
     lively::Palette,
     window::BrowserWindow,
@@ -137,8 +135,7 @@ pub(crate) fn render(
     let nav_buttons = 2
         + u8::from(browser.profile.preferences.toolbar.forward)
         + u8::from(hidden_tabs)
-        + u8::from(browser.profile.show_home_button)
-        + u8::from(browser.profile.preferences.toolbar.split_view);
+        + u8::from(browser.profile.show_home_button);
     let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + NAV_GAP) - NAV_GAP
         + if leading && browser.kind.is_private() {
             chrome::PRIVATE_BADGE_WIDTH + NAV_GAP
@@ -148,11 +145,10 @@ pub(crate) fn render(
     let chip = proxy::chip(browser, palette, window, cx);
     // The proxy's chip sits just after the address, and takes its room from it.
     let beside = chip.as_ref().map_or(0., |chip| chip.width + 8.);
-    let compact_agent = page_width < navigation_width + 412. + beside;
-    let trailing_width = trailing::width(browser, compact_agent, layout);
+    let trailing_width = trailing::width(browser, layout);
     let inner = page_width - padding - trailing_inset - 16.;
     let nav = navigation(browser, hidden_tabs, leading, inset, palette, cx);
-    let trailing = trailing::render(browser, compact_agent, layout, palette, cx);
+    let trailing = trailing::render(browser, layout, palette, cx);
     if fills {
         // Under the strip the address fills what the buttons leave, as the canvas draws it, and so
         // it does beside the expanded sidebar: the same gap from the navigation and from the
@@ -174,10 +170,10 @@ pub(crate) fn render(
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .child(address.flex_1().min_w_0())
+                .child(browser.flip.part(Key::Address, address.flex_1().min_w_0()))
                 .child(chip.element)
                 .into_any_element(),
-            None => address.w_full().into_any_element(),
+            None => browser.flip.part(Key::Address, address.w_full()),
         };
         return div()
             .id("page-bar")
@@ -230,6 +226,7 @@ pub(crate) fn render(
         )
         .child({
             let address = address::render(browser, address_width, Look::Row, palette, window, cx);
+            let address = browser.flip.part(Key::Address, address);
             match chip {
                 Some(chip) => div()
                     .flex_none()
@@ -239,7 +236,7 @@ pub(crate) fn render(
                     .child(address)
                     .child(chip.element)
                     .into_any_element(),
-                None => address.into_any_element(),
+                None => address,
             }
         })
         .child(
@@ -283,19 +280,26 @@ fn navigation(
                     row.child(chrome::private_badge(browser.kind, palette))
                 })
         })
-        .child(navigation_button(true, nav.can_go_back, palette, cx))
+        .child(browser.flip.part(
+            Key::Back,
+            navigation_button(true, nav.can_go_back, palette, cx),
+        ))
         .when(browser.profile.preferences.toolbar.forward, |row| {
-            row.child(navigation_button(false, nav.can_go_forward, palette, cx))
+            row.child(browser.flip.part(
+                Key::Forward,
+                navigation_button(false, nav.can_go_forward, palette, cx),
+            ))
         })
-        .child(reload_button(nav.loading, palette, cx))
+        .child(
+            browser
+                .flip
+                .part(Key::Reload, reload_button(nav.loading, palette, cx)),
+        )
         .when(browser.profile.show_home_button, |row| {
             row.child(
                 nav_button("home", 17., palette, true)
                     .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
             )
-        })
-        .when(browser.profile.preferences.toolbar.split_view, |row| {
-            row.child(split::button(browser, palette, cx))
         })
 }
 
@@ -307,7 +311,7 @@ fn navigation_button(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    let glyph = if back { "back" } else { "forward" };
+    let glyph = if back { "arrow-back" } else { "arrow-forward" };
     go_on(nav_button(glyph, 18., palette, enabled), back, enabled, cx)
 }
 

@@ -2,7 +2,7 @@ use design_tokens::{Tokens, radius, shadow};
 use gpui::{Div, FontWeight, ObjectFit, Window, div, img, prelude::*, px};
 
 use super::{BrowserWindow, tab_previews::Preview};
-use crate::{lively::Palette, memory_size::format_bytes};
+use crate::{chrome::popup::look::page_edge, lively::Palette, memory_size::format_bytes};
 
 pub(super) fn render(
     browser: &BrowserWindow,
@@ -96,5 +96,7 @@ pub(super) fn render(
                 .child(format!("Memory usage · {mem}")),
         );
     }
-    Some(card)
+    // The card hangs over the page, which covers its shadow: its edge is drawn inside the cut, over
+    // its content, as every card over the page has it.
+    Some(card.child(page_edge(f32::from(radius::CARD), palette)))
 }

@@ -47,24 +47,7 @@ pub struct PendingExtension {
     pub version: String,
 }
 
-/// Account servers that moved, by their old address and their new one: a profile that saved the
-/// old address follows the move (Sid's hosted server left browser.acornapply.com for helpmesid.com
-/// on 2026-12-15).
-const MOVED_SERVERS: &[(&str, &str)] =
-    &[("https://browser.acornapply.com", "https://helpmesid.com")];
-
 impl AccountPreferences {
-    /// Points a saved account server that moved at its new address.
-    pub fn follow_moved_server(&mut self) {
-        let saved = self.server.trim().trim_end_matches('/');
-        if let Some((_, to)) = MOVED_SERVERS
-            .iter()
-            .find(|(from, _)| saved.eq_ignore_ascii_case(from))
-        {
-            self.server = (*to).to_string();
-        }
-    }
-
     /// Whether the collection with this name syncs.
     pub fn syncs(&self, collection: &str) -> bool {
         self.sync_everything || self.sync.contains(collection)
@@ -79,34 +62,6 @@ impl AccountPreferences {
 #[cfg(test)]
 mod tests {
     use super::AccountPreferences;
-
-    #[test]
-    fn a_saved_server_that_moved_follows_the_move() {
-        for old in [
-            "https://browser.acornapply.com",
-            "https://browser.acornapply.com/",
-            " HTTPS://Browser.AcornApply.com ",
-        ] {
-            let mut choices = AccountPreferences {
-                server: old.into(),
-                ..Default::default()
-            };
-            choices.follow_moved_server();
-            assert_eq!(choices.server, "https://helpmesid.com");
-        }
-        for other in [
-            "",
-            "https://own.example.org",
-            "https://browser.acornapply.com.example",
-        ] {
-            let mut choices = AccountPreferences {
-                server: other.into(),
-                ..Default::default()
-            };
-            choices.follow_moved_server();
-            assert_eq!(choices.server, other);
-        }
-    }
 
     #[test]
     fn sync_everything_covers_collections_the_list_does_not_name() {

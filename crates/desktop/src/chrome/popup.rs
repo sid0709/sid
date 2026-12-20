@@ -33,9 +33,6 @@ pub(crate) enum Popup {
     ReadingList,
     /// The tabs with media, to play, pause or go to.
     Media,
-    /// The menu of a split view, from its button in the toolbar: its two sides trade places, or
-    /// the two tabs part.
-    SplitView(TabId),
     Page,
     Share,
     Address,
@@ -111,12 +108,9 @@ impl Popup {
 
     /// The context menus of the tabs and of the strip they stand in, which the window draws
     /// itself on every system, 240 wide as the canvas draws them, rather than asking the system
-    /// for a menu. So is the menu of a split view, which hangs from its button.
+    /// for a menu.
     pub(crate) fn drawn_by_window(self) -> bool {
-        matches!(
-            self,
-            Self::Tab(_) | Self::GroupMenu(_) | Self::TabBar | Self::SplitView(_)
-        )
+        matches!(self, Self::Tab(_) | Self::GroupMenu(_) | Self::TabBar)
     }
 
     /// The panels the sidebar draws itself, in its flyout when it is collapsed.
@@ -163,7 +157,6 @@ impl Popup {
                 | Self::StartPage
                 | Self::Tab(_)
                 | Self::GroupMenu(_)
-                | Self::SplitView(_)
                 | Self::TabBar
                 | Self::BookmarkBar
                 | Self::BookmarkItem(..)
@@ -199,7 +192,6 @@ pub(crate) fn panel(
                 | Popup::BookmarkBar
                 | Popup::Tab(_)
                 | Popup::GroupMenu(_)
-                | Popup::SplitView(_)
                 | Popup::BookmarkItem(..)
                 | Popup::NavigationHistory(_)
                 | Popup::ExtensionMenu(_)

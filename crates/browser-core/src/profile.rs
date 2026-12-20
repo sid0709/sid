@@ -241,7 +241,6 @@ impl Profile {
             profile.history = history;
         }
         crate::preferences::update_legacy_user_agent(&mut profile.preferences.web.user_agent);
-        profile.preferences.account.follow_moved_server();
         Ok(Some(profile))
     }
 

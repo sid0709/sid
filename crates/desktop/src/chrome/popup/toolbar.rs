@@ -11,7 +11,7 @@ mod panel;
 mod profile;
 mod rows;
 
-pub(crate) use avatar::{mark_in, profile_avatar, ringed};
+pub(crate) use avatar::{initials, profile_avatar};
 pub(super) use downloads::downloads;
 pub(crate) use extensions::can_pin;
 pub(super) use extensions::extensions;
@@ -20,7 +20,7 @@ pub(super) use menu::browser_menu;
 #[cfg(target_os = "macos")]
 pub(crate) use panel::MenuPanels;
 pub(super) use profile::profile;
-pub(crate) use profile::{PROFILE_COLORS, color_mark, profile_badge, profile_mark};
+pub(crate) use profile::{PROFILE_COLORS, picture_image, profile_badge, profile_mark};
 pub(super) use proxy::proxy;
 pub(super) use shields::shields;
 
@@ -220,7 +220,7 @@ pub(crate) fn overlay(
                 .id("toolbar-popup-overlay")
                 .w(px(placement.width))
                 .on_mouse_down_out(close_when_pressed_outside(popup, placement, cx))
-                .child(super::look::lifted(
+                .child(super::look::lifted_over_page(
                     popup,
                     palette,
                     Some(menu_height),

@@ -10,7 +10,8 @@ base of a custom CEF index (what download-cef reads as CEF_DOWNLOAD_URL; the rel
 Cargo builds against that SDK and the same one is bundled, with its licence notices. See docs/cef-codecs.md.
 
 On macOS the app is signed and notarized when the environment says so (SID_SIGN_IDENTITY, SID_NOTARY_*; see
-packaging/macos/signing.py) and signed ad hoc otherwise, and a disk image with README-FIRST.txt is made as well as the zip.
+packaging/macos/signing.py) and signed ad hoc otherwise, and a disk image laid out for dragging Sid onto Applications
+is made as well as the zip.
 Every archive carries LICENSE and THIRD_PARTY.md (packaging/notices.py). docs/release.md has the whole procedure.
 """
 import argparse
@@ -179,10 +180,11 @@ def archive_macos(bundle, archive):
 
 
 def archive_dmg(bundle, archive, version="", notarized=False):
-    """A disk image you open and drag onto Applications (packaging/macos/dmg.py), with README-FIRST.txt."""
+    """A disk image you open and drag onto Applications (packaging/macos/dmg.py). The image is the same for every
+    build; `version` and `notarized` are still taken so that scripts written for the old image keep working."""
     import dmg
 
-    dmg.build_dmg(bundle, archive, version, notarized)
+    dmg.build_dmg(bundle, archive)
 
 
 def package_macos(target_dir, dist, version, artifact_arch, sdk):
@@ -199,7 +201,7 @@ def package_macos(target_dir, dist, version, artifact_arch, sdk):
         "--cef-sdk", str(sdk), "--output", str(bundle), "--version", version], check=True)
     archive_macos(bundle, dist / f"SID-macos-{artifact_arch}.zip")
     image = dist / f"SID-macos-{artifact_arch}.dmg"
-    archive_dmg(bundle, image, version, settings.notarized)
+    archive_dmg(bundle, image)
     try:
         if settings.signed:
             signing.sign_disk_image(image, settings)

@@ -32,7 +32,7 @@ pub(in crate::window) fn page_overlay(
         });
     let left = x.clamp(8., (width - menu_width - 8.).max(8.));
     let card = |room: f32| {
-        popup::look::lifted(
+        popup::look::lifted_over_page(
             popup,
             palette,
             Some(room),

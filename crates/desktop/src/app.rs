@@ -8,11 +8,15 @@ pub(crate) mod command_line;
 pub(crate) mod control;
 pub(crate) mod crash_reports;
 pub(crate) mod default_browser;
+// The Dock's menu of Sid's icon: macOS has one; its lines are tested on every host.
+#[cfg(any(target_os = "macos", test))]
+mod dock_menu;
 pub(crate) mod hold_quit;
-mod hutchpet;
+pub(crate) mod hutchpet;
 pub(crate) mod media;
 pub(crate) mod notifications;
 pub(crate) mod passkeys;
+pub(crate) mod permission_guide;
 pub(crate) mod policy;
 mod runtime_preferences;
 pub(crate) mod share;
@@ -52,7 +56,7 @@ use lifecycle::{install_close_handler, poll_engine};
 pub(crate) use browser::other_profile_tabs;
 pub(crate) use browser::{
     Opening, WindowProfile, import_profile_data, new_browser_window, open_browser,
-    open_new_profile, open_transfer_window, open_window_with_tabs, profile_is_open, under_menu_bar,
+    open_new_profile, open_transfer_window, open_window_count, open_window_with_tabs, profile_is_open, under_menu_bar,
 };
 pub(crate) use profile_state::ProfileWindow;
 
@@ -61,20 +65,6 @@ pub(crate) use profile_state::ProfileWindow;
 /// under Sid's launcher. Other systems have no use for one.
 pub(crate) fn linux_app_id() -> Option<String> {
     cfg!(target_os = "linux").then(|| platform_linux::APP_ID.to_owned())
-}
-
-/// Opens a window in the last-used profile from the Dock menu, which works with no window open.
-#[cfg(target_os = "macos")]
-pub(crate) fn open_dock_window(private: bool, cx: &mut gpui::App) {
-    let id = directory(cx).last_used;
-    let kind = if private {
-        WindowProfile::Incognito(id)
-    } else {
-        WindowProfile::Regular(id)
-    };
-    if let Err(error) = new_browser_window(kind, cx) {
-        eprintln!("Sid: could not open a window from the Dock: {error}");
-    }
 }
 
 use std::{collections::HashMap, env, io, path::PathBuf, rc::Weak, sync::mpsc};
@@ -253,6 +243,8 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         }
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         tray::install(cx);
+        #[cfg(target_os = "macos")]
+        dock_menu::install(cx);
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         instance::keeper::keep_running(cx);
         cx.spawn(async move |cx| poll_engine(pump, incoming_urls, launches, cx).await)

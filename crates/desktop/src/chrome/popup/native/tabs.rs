@@ -7,7 +7,6 @@ use super::{Entry, Entry::Separator, tab_groups::group_entries};
 use crate::chrome::popup::{Popup, menus::close_related};
 
 mod split;
-pub(super) use split::split_view;
 use split::{picked_entries, split_entries};
 
 pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<Entry> {

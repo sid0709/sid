@@ -183,9 +183,15 @@ impl BrowserWindow {
             self.context_error("Could not move the tab", &error.to_string(), window, cx);
         }
         if !moved.is_empty() && self.tabs.iter().next().is_none() {
-            // Every tab left: the window went with them.
-            self.prepare_to_close(false, cx);
-            window.remove_window();
+            if self.tab_drag.drags() {
+                // The window of a drag hears the pointer until the release: it stays, unseen, and
+                // closes then if the tabs do not come back (`tab_drag/live.rs`).
+                self.set_out_of_sight(true, window);
+            } else {
+                // Every tab left: the window went with them.
+                self.prepare_to_close(false, cx);
+                window.remove_window();
+            }
         } else if !moved.is_empty() {
             self.ensure_tab(window, cx);
         }

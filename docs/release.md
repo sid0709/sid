@@ -1,8 +1,10 @@
 # Releasing Sid
 
-A release is the platform archives, `SHA256SUMS` and `SHA256SUMS.sig`, published on Sid's own site: `https://helpmesid.com/downloads/` (uploaded with `sid-server/deploy/vps/upload-release.sh`, which writes `latest.json` last). The in-app updater reads `latest.json` there and installs a newer release only when the signature checks out against the release key built into the app. The same files are also a GitHub release (tag `vX.Y.Z`, not a draft or prerelease) in `sid0709/sid-releases`, for people who download from there.
+A release of Sid for the Mac is one command on the owner's Mac: **`packaging/release-mac.sh`**. It checks that `sid`, `sid-harness` and `sid-server` are each on `main` and clean, tags `vX.Y.Z`, builds, signs and notarizes the app, writes the published changelog, and hands over to sid-server's `deploy/release/publish-mac.sh`. That script uploads the release to Sid's own site, <https://helpmesid.com/downloads/> (`latest.json` last), tags sid-server `mac-vX.Y.Z` and pushes its `main`, whose `deploy-site.yml` then puts the changelog on <https://helpmesid.com/changelog/>. "Cutting a release" below has the steps; [changelog.md](changelog.md) says how to write the changelog every release needs.
 
-**What the app reads is `https://helpmesid.com/downloads/`, not GitHub (Sid 1.153.0 and later).** The addresses are in `crates/desktop/src/update.rs` (`LATEST_RELEASE`, `DOWNLOAD_PREFIX`, `RELEASES_PAGE`); a Sid built before 1.153.0 looks at the public repository <https://github.com/sid0709/sid-releases> (this one is private, and a private repository's releases answer 404 to an app that does not sign in) and never finds a release published only on the site, so a person on such a build installs 1.153.0 by hand once. The GitHub releases below are still made for them and for people who download from there. Every `gh release` command below needs `--repo sid0709/sid-releases`, and the `v` tag is created there, on that repository's `main`, not on a commit of this one (the version in `Cargo.toml` is what ties a release to its source). No GitHub workflow builds or publishes a release: `ci.yml` only checks that the code compiles, and its trial-archive `package` job and `release.yml` were removed on 2026-12-20. The macOS release is built, signed, notarized and published from the maintainer's Mac by `packaging/release.py`, run by hand: see [release-runner.md](release-runner.md). The steps below are the same work done one step at a time.
+A release is the archives, `SHA256SUMS` and `SHA256SUMS.sig`. The in-app updater reads `latest.json` on the site and installs a newer release only when the signature checks out against the release key built into the app.
+
+**What the app reads is `https://helpmesid.com/downloads/`, not GitHub (Sid 1.153.0 and later).** The addresses are in `crates/desktop/src/update.rs` (`LATEST_RELEASE`, `DOWNLOAD_PREFIX`, `RELEASES_PAGE`). A Sid built before 1.153.0 looks at the public repository <https://github.com/sid0709/sid-releases>, which is no longer updated (its latest release is 1.27.2): a person on such a build installs the current release from the site by hand, once. No GitHub workflow builds or publishes a release: `ci.yml` only checks that the code compiles, and its trial-archive `package` job and `release.yml` were removed on 2026-12-20. [release-runner.md](release-runner.md) has the Mac's one-time setup.
 
 Everything below works today with no Apple Developer ID and no Windows certificate: macOS builds are signed ad hoc, archives are unsigned, and the update signature (Ed25519) is the only trust the updater needs. Each certificate or key that the owner gets later is switched on with an environment variable, and nothing in the code changes (see "The day you have a Developer ID").
 
@@ -28,23 +30,42 @@ Back the PEM up somewhere safe and never commit it. Whoever holds it can publish
 
 ## Cutting a release
 
-1. Set the version in the workspace `Cargo.toml` (and the Android and iOS files, as `AGENTS.md` says) and commit. No tag is needed here: a `v*` tag push starts no workflow any more.
-2. Build it on the Mac, which has the Developer ID, the notary profile, the update key and the patched CEF: `python3 packaging/release.py build` ([release-runner.md](release-runner.md)). It builds with the update key's public half as `SID_UPDATE_PUBLIC_KEY` and signs the `SHA256SUMS` it wrote, and leaves the archives, `SHA256SUMS` and `SHA256SUMS.sig` in `target/dist/<version>/`. On the way it:
-   - makes `THIRD_PARTY.md` again if `Cargo.lock` has moved on, and puts it, `LICENSE` and CEF's notices into every archive (`packaging/notices.py`);
-   - builds against the codec-enabled CEF when `SID_CEF_DIST` names one (`docs/cef-codecs.md`); without it the release uses CEF's own build and **cannot play H.264 or AAC**;
-   - on macOS signs and notarizes when the signing settings exist (below), and otherwise signs ad hoc;
-   - on Linux adds a GPG signature (`FILE.asc`) to the archives and `SHA256SUMS` when `SID_GPG_PRIVATE_KEY` exists.
-3. Publish one release holding the archives, one `SHA256SUMS` and its `SHA256SUMS.sig`:
-   - macOS only (the platform that is built end to end): upload that artifact's files as they are (`SID-macos-arm64.dmg`, `SID-macos-arm64.zip`, `SHA256SUMS`, `SHA256SUMS.sig`). The `.zip` is what the in-app updater downloads; the `.dmg` is what a person installs from.
-   - Several platforms: put the archives in one folder, join their checksum files and sign the joined one:
-     ```sh
-     cat SID-*/SHA256SUMS | sort -k2 > release/SHA256SUMS
-     SID_UPDATE_SIGNING_KEY="$(cat ~/keys/sid-update-signing-key.pem)" python3 packaging/sign_release.py sign release
-     ```
-     If the Linux files are GPG-signed, sign the joined `SHA256SUMS` again: `SID_GPG_PRIVATE_KEY=… python3 packaging/sign.py gpg release/SHA256SUMS` (the old `.asc` was made for a different list).
-4. Before publishing, check it the way the app does: `python3 packaging/sign_release.py verify release --public-key <44 characters>`.
-5. `gh release create vX.Y.Z --repo sid0709/sid-releases --title "Sid X.Y.Z" --notes-file notes.md release/*` with notes made from the template below. Then check what the app will see: `gh api repos/sid0709/sid-releases/releases/latest --jq '.tag_name, (.assets[].name)'` must list the tag and every file of step 3 (the app also needs the archive for its own platform, `SID-macos-arm64.zip` for a Mac).
-6. Publish it where running copies look: `sid-server/deploy/vps/upload-release.sh target/dist/X.Y.Z X.Y.Z` (zip, dmg, checksums and signature first, then `latest.json`; see `sid-server/docs/deploy-vps.md`). Until `latest.json` names the version, no running Sid knows of it.
+1. **Prepare it in a pull request into `main`.** Set the version to release (`AGENTS.md`, "Versioning on commit": `Cargo.toml` and `Cargo.lock`, Android, iOS), run `python3 packaging/third_party.py` if `Cargo.lock` moved, and add the version's entry at the top of `changelog.json` ([changelog.md](changelog.md)). Merge it.
+2. **Put the three checkouts on `main`**: `sid`, `sid-harness` and `sid-server` side by side in one folder, each on `main`, pulled, with no changed or new files.
+3. **Check**: `packaging/release-mac.sh --check`. Nothing changes: it runs every check of step 1 below, and logs in to the VPS once to see that the upload will work.
+4. **Release**: `packaging/release-mac.sh`, in a terminal on the Mac with the keychain unlocked. The first run takes long: a full build in its own target folder, Apple's notarization (a large upload can take 15 to 20 minutes; a failed upload is tried up to three times), then about 1 GB to upload.
+
+When it stops, fix what it says and run it again: a step that an earlier run finished is skipped (a tag already on HEAD, a verified build of that tag, files already on the server, sid-server's release commit). What it does:
+
+1. **Checks.** `sid`, `sid-harness` and `sid-server` are on `main` with no changed or new files; `sid` and `sid-harness` are level with `origin/main`, `sid-server` too or ahead only by its own release commit. The version files agree, `main` builds the published sid-harness and sid-harness carries its tag, `changelog.json` passes `check --release <version>`, and the Developer ID, the notary profile, the update key and Sid's CEF are there (`release.py check`).
+2. **Tag** `vX.Y.Z` (annotated) on sid's HEAD. A tag is never moved or made twice: one already on HEAD is kept, one on another commit stops the release (raise the version and write its entry).
+3. **Build** in a worktree of the tag, `target/release-build/sid`, with its own Cargo target folder, `target/release-build/cargo`, so that other work in the checkout and the app run from `target/SID.app` are left alone. `release.py build` compiles with Sid's CEF, signs with the Developer ID, notarizes, staples, writes `SHA256SUMS` and signs it; `release.py verify` checks the result. The four files are kept in `target/dist/X.Y.Z` (next to `X.Y.Z.commit`, the commit they came from). On the way the build:
+   - writes `THIRD_PARTY.md` again if `Cargo.lock` has moved on, and puts it, `LICENSE` and CEF's notices into every archive (`packaging/notices.py`); `release.py check` refuses notices older than the lock, because the archive would carry text the tag does not hold;
+   - builds against the codec-enabled CEF that `SID_CEF_DIST` names (`docs/cef-codecs.md`); without it a build uses CEF's own and **cannot play H.264 or AAC**.
+4. **Changelog**: `python3 packaging/changelog.py publish` writes the published copy, every entry with the date of its release tag.
+5. **Publish**: the four files and the changelog are copied to `sid-server/mac-releases/X.Y.Z` (git-ignored), and `sid-server/deploy/release/publish-mac.sh X.Y.Z` commits the changelog as `web/content/changelog.json` (that file alone), tags `mac-vX.Y.Z`, uploads the release to helpmesid.com/downloads/ with `deploy/vps/upload-release.sh` (the zip and the dmg under a temporary name, checked on the server, then the checksums and the signature, then `latest.json`), and pushes `main` and the tag. Until `latest.json` names the version, no running Sid knows of it. `deploy-site.yml` then builds the site with the new changelog (about a minute).
+6. **Push** the sid tag.
+
+`packaging/release-mac.sh --changelog-only` publishes `changelog.json` again for the version already released (a corrected word): no tag, no build, no upload, only steps 1, 4 and 5 for the changelog.
+
+| Where | What a release leaves |
+|---|---|
+| `sid` | the tag `vX.Y.Z`; `target/dist/X.Y.Z/` with `SID-macos-arm64.dmg`, `SID-macos-arm64.zip`, `SHA256SUMS`, `SHA256SUMS.sig` |
+| `sid-server` | a commit of `web/content/changelog.json` and the tag `mac-vX.Y.Z`, both on `origin/main` |
+| helpmesid.com/downloads/ | the four files and `latest.json` |
+| helpmesid.com | the changelog page and the home page's "What's new", from the changelog |
+
+The steps by hand, for a build without a release: `python3 packaging/release.py check`, `build` and `verify` (settings from the environment, or from `~/actions-runner-sid/.env` for each `SID_*` name the environment leaves out). They build in the checkout's own `target/`, which replaces `target/SID.app`. `release.py publish` (a GitHub release on `sid0709/sid-releases`) is no longer part of a release.
+
+For several platforms (only macOS is built end to end today), put the archives in one folder, join their checksum files and sign the joined one:
+
+```sh
+cat SID-*/SHA256SUMS | sort -k2 > release/SHA256SUMS
+SID_UPDATE_SIGNING_KEY="$(cat ~/keys/sid-update-signing-key.pem)" python3 packaging/sign_release.py sign release
+python3 packaging/sign_release.py verify release --public-key <44 characters>
+```
+
+If the Linux files are GPG-signed, sign the joined `SHA256SUMS` again: `SID_GPG_PRIVATE_KEY=… python3 packaging/sign.py gpg release/SHA256SUMS` (the old `.asc` was made for a different list). On Linux the build adds a GPG signature (`FILE.asc`) to the archives and `SHA256SUMS` when `SID_GPG_PRIVATE_KEY` exists.
 
 To build and sign by hand, set `SID_UPDATE_PUBLIC_KEY` in the environment of `python3 packaging/build.py`, then run `sign target/dist/<version>`. If the key given to `sign` differs from `SID_UPDATE_PUBLIC_KEY` it stops, because apps built with the one would refuse what the other signed.
 
@@ -59,9 +80,22 @@ To build and sign by hand, set `SID_UPDATE_PUBLIC_KEY` in the environment of `py
 
 `python3 packaging/sign.py status` lists what is set up on a machine (names only; a secret is never printed). A signing step that is set up and fails stops the build; one that is not set up is skipped with a line saying so.
 
+## The disk image's window
+
+`packaging/macos/dmg.py` lays out the window people see when they open the `.dmg`: a picture behind the icons (Sid's
+cream ground, "Install Sid", a dotted arrow from Sid to Applications, and a line saying to open Sid from Applications),
+Sid's icon as the volume's icon, and no toolbar, sidebar or status bar. It writes the window's `.DS_Store` itself
+(`packaging/macos/ds_store.py`, with the picture's alias from `packaging/macos/finder_alias.py`), so building the image
+never asks Finder for anything. Where each icon stands, the window's size and the icon and label sizes are in
+`packaging/macos/dmg/layout.json`. The picture is `packaging/macos/dmg/background.png` and `background@2x.png`, drawn by
+`swift packaging/macos/dmg/background.swift` (Figtree, the light theme's colours); after changing the design or the
+layout, run it and commit both pictures. Finder draws the icons' names in black over a picture in either appearance, so
+the picture stays light. `SID_TEST_DMG=1 python3 -m unittest discover -s packaging/tests -p test_macos_dmg.py` also makes a
+real image from a tiny app and checks what is in it.
+
 ## The unsigned release (what to do until there is a Developer ID)
 
-The `.dmg` carries `README-FIRST.txt` (English and Korean) that tells a person how to open an app Apple has not checked, and the release notes must say the same where people read them. macOS refuses the first open ("Apple could not verify…" or "is damaged"); after one deliberate action it opens like any app, and the in-app updater keeps working because an update is verified by the Ed25519 signature, not by Gatekeeper:
+The `.dmg` carries no text file (its window only shows how to install: drag Sid onto Applications), so the release notes must tell people how to open an app Apple has not checked. macOS refuses the first open ("Apple could not verify…" or "is damaged"); after one deliberate action it opens like any app, and the in-app updater keeps working because an update is verified by the Ed25519 signature, not by Gatekeeper:
 
 - macOS 15 and later: open Sid, let it be blocked, then System Settings > Privacy & Security > Security > **Open Anyway** next to Sid, and confirm.
 - macOS 14 and earlier: Control-click (right-click) Sid in Applications > **Open** > Open.
@@ -81,8 +115,8 @@ What changed: …
 **macOS (Apple silicon, macOS 13 or later)** — download `SID-macos-arm64.dmg`, open it and drag Sid to Applications.
 This build is not signed with an Apple Developer ID yet, so macOS blocks the first open. Once:
 open Sid, then System Settings > Privacy & Security > Open Anyway (macOS 15+), or Control-click Sid > Open (macOS 14
-and earlier), or run `xattr -dr com.apple.quarantine /Applications/SID.app`. `README-FIRST.txt` in the disk image
-says the same, in English and Korean. Sid updates itself afterwards (Settings > About).
+and earlier), or run `xattr -dr com.apple.quarantine /Applications/SID.app`. Sid updates itself afterwards
+(Settings > About).
 
 **Windows (64-bit)** — `SID-windows-x86_64.msi` (per user, no administrator) or the zip. SmartScreen may ask: More info > Run anyway.
 
@@ -131,7 +165,7 @@ The Apple Developer Program costs 99 USD a year (an organization also needs a D-
 
 ### The day you have a Developer ID
 
-Sid's own releases do not use these secrets: they are built on the maintainer's Mac, where the certificate and the notary profile (step 6) already are, with the patched CEF ([release-runner.md](release-runner.md)). Steps 4 and 5 are for a pipeline on GitHub-hosted runners, which builds with CEF's own engine unless `SID_CEF_DIST` points at one it can reach: set the five or six secrets and run a job that does what the `package` job of `ci.yml` did (removed on 2026-12-20; `git log -p -- .github/workflows/ci.yml` has it). It imported the certificate into a temporary keychain (`packaging/macos/ci_keychain.py`), signed inside out, notarized the app, stapled it, made the disk image, signed, notarized and stapled that too, and deleted the keychain. `README-FIRST.txt` then says only "drag to Applications". The code, the entitlements and the workflow are the same as for the ad-hoc build. The Homebrew cask can then go to the official tap.
+Sid's own releases do not use these secrets: they are built on the maintainer's Mac, where the certificate and the notary profile (step 6) already are, with the patched CEF ([release-runner.md](release-runner.md)). Steps 4 and 5 are for a pipeline on GitHub-hosted runners, which builds with CEF's own engine unless `SID_CEF_DIST` points at one it can reach: set the five or six secrets and run a job that does what the `package` job of `ci.yml` did (removed on 2026-12-20; `git log -p -- .github/workflows/ci.yml` has it). It imported the certificate into a temporary keychain (`packaging/macos/ci_keychain.py`), signed inside out, notarized the app, stapled it, made the disk image, signed, notarized and stapled that too, and deleted the keychain. The code, the entitlements and the workflow are the same as for the ad-hoc build. The Homebrew cask can then go to the official tap.
 
 ### Homebrew cask
 

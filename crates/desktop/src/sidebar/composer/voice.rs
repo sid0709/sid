@@ -9,6 +9,7 @@ use gpui::{
 };
 
 use crate::{
+    app::{permission_guide, system_pane::SystemPane},
     icons::icon,
     lively::Palette,
     locale::{is_korean, t},
@@ -324,7 +325,17 @@ impl BrowserWindow {
                     }
                 }
                 Ok(Event::PermissionDenied) => {
-                    break Some(t("Allow microphone and speech access in system settings."));
+                    // macOS asks for speech recognition first, then the microphone: the card guides Sid into
+                    // each list it is kept out of, in that order.
+                    let guided = permission_guide::guide_denied(
+                        &[SystemPane::SpeechRecognition, SystemPane::Microphone],
+                        cx,
+                    );
+                    break Some(if guided {
+                        t("Let Sid in as the card under System Settings shows, then try again.")
+                    } else {
+                        t("Allow microphone and speech access in system settings.")
+                    });
                 }
                 Ok(Event::Unavailable) => {
                     break Some(t("Voice input is unavailable for this language or device."));

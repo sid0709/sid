@@ -40,60 +40,75 @@ pub(super) fn group(
         .flex_col()
         .gap(rail::ROW_GAP)
         .child(
-            div()
-                .id(label.clone())
-                .h(rail::ROW_HEIGHT)
-                .flex_none()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .px(rail::ROW_INSET)
-                .rounded(rail::ROW_RADIUS)
-                .cursor_pointer()
-                .when(holds_front, |row| {
-                    row.bg(tokens.card).shadow(shadow(tokens.row_edge))
-                })
-                .when(!holds_front, |row| {
-                    row.hover(move |style| style.bg(fills.tab_wash))
-                })
-                .child(
-                    div()
-                        .w(px(16.))
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(icon(
-                            if collapsed {
-                                "folder-closed"
-                            } else {
-                                "folder-open"
-                            },
-                            17.,
-                            plain(hue(color).tone(palette.dark).icon),
-                        )),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(label),
-                )
-                .when(collapsed, |row| {
-                    row.child(
-                        div()
-                            .flex_none()
-                            .text_size(px(12.))
-                            .text_color(rgb(palette.muted))
-                            .child(count.to_string()),
+            browser.flip.part(
+                crate::chrome::flip::Key::group(name),
+                div()
+                    .id(label.clone())
+                    .relative()
+                    .h(rail::ROW_HEIGHT)
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .px(rail::ROW_INSET)
+                    .rounded(rail::ROW_RADIUS)
+                    .cursor_pointer()
+                    // Tabs dragged onto the folder go into the group.
+                    .child(browser.tab_drag.rects.group(name))
+                    // Dragged tabs let go now would go into the group: its folder is ringed in its colour.
+                    .when(
+                        browser.tab_drag.onto_mark
+                            == Some(crate::window::tab_drag::maths::Onto::Group(name.to_owned())),
+                        |row| {
+                            row.border_2()
+                                .border_color(hue(color).tone(palette.dark).icon)
+                        },
                     )
-                })
-                .on_click(cx.listener(move |view, _, _, cx| {
-                    view.tabs.toggle_group(&toggled);
-                    cx.notify();
-                })),
+                    .when(holds_front, |row| {
+                        row.bg(tokens.card).shadow(shadow(tokens.row_edge))
+                    })
+                    .when(!holds_front, |row| {
+                        row.hover(move |style| style.bg(fills.tab_wash))
+                    })
+                    .child(
+                        div()
+                            .w(px(16.))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(
+                                if collapsed {
+                                    "folder-closed"
+                                } else {
+                                    "folder-open"
+                                },
+                                17.,
+                                plain(hue(color).tone(palette.dark).icon),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(label),
+                    )
+                    .when(collapsed, |row| {
+                        row.child(
+                            div()
+                                .flex_none()
+                                .text_size(px(12.))
+                                .text_color(rgb(palette.muted))
+                                .child(count.to_string()),
+                        )
+                    })
+                    .on_click(cx.listener(move |view, _, _, cx| {
+                        view.tabs.toggle_group(&toggled);
+                        cx.notify();
+                    })),
+            ),
         )
         .when(!collapsed, |folder| {
             folder.child(

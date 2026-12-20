@@ -51,6 +51,32 @@ class Settings(unittest.TestCase):
         self.assertEqual(("a/b", "https://s", "https://x/cef"), (config.repo, config.server_url, config.cef_dist))
 
 
+class RunnerSettings(unittest.TestCase):
+    def test_missing_sid_settings_come_from_the_runner_file_and_the_environment_wins(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / ".env"
+            path.write_text("SID_SIGN_IDENTITY=" + IDENTITY + "\nSID_NOTARY_PROFILE=from-file\nSID_EMPTY=\n"
+                            "ASC_KEY_ID=not-ours\n# SID_CEF_DIST=/commented\n")
+            env = {"SID_NOTARY_PROFILE": "from-shell"}
+            filled = release.settings_from_runner(env, path, Path(folder) / "no-client.json")
+            self.assertEqual(filled, ["SID_SIGN_IDENTITY"])
+            self.assertEqual(env, {"SID_NOTARY_PROFILE": "from-shell", "SID_SIGN_IDENTITY": IDENTITY})
+
+    def test_no_runner_file_fills_nothing(self):
+        env = {}
+        self.assertEqual(release.settings_from_runner(env, Path("/nonexistent/.env"), Path("/nonexistent/c.json")), [])
+        self.assertEqual(env, {})
+
+    def test_googles_sign_in_client_comes_from_its_json_as_build_py_takes_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            client = Path(folder) / "client_secret_desktop.json"
+            client.write_text(json.dumps({"installed": {"client_id": "id.apps", "client_secret": "s3cret"}}))
+            env = {}
+            filled = release.settings_from_runner(env, Path(folder) / "none.env", client)
+        self.assertEqual(filled, ["SID_SIGNIN_GOOGLE_CLIENT_ID", "SID_SIGNIN_GOOGLE_CLIENT_SECRET"])
+        self.assertEqual(("id.apps", "s3cret"), (env["SID_SIGNIN_GOOGLE_CLIENT_ID"], env["SID_SIGNIN_GOOGLE_CLIENT_SECRET"]))
+
+
 class GoogleClient(unittest.TestCase):
     """Google's apps need no client of Sid's any more: an old setting is not handed to the compiler."""
 
@@ -95,6 +121,13 @@ class SignInClient(unittest.TestCase):
         self.assertIn("Google sign-in client: built in", [call.args[0] for call in said.call_args_list])
         self.assertEqual("a", whole["SID_SIGNIN_GOOGLE_CLIENT_ID"])
 
+    def test_a_release_without_the_google_client_stops(self):
+        config, _ = self.build_env()
+        with mock.patch.object(release, "say"):
+            problems = release.client_problems(config)
+        self.assertEqual(1, len(problems))
+        self.assertIn("no Google sign-in client", problems[0])
+
 
 class MicrosoftSignInClient(unittest.TestCase):
     """Sid's Microsoft app registration (services/microsoft.rs) is one public id: it reaches the compiler or nothing does."""
@@ -110,7 +143,8 @@ class MicrosoftSignInClient(unittest.TestCase):
         self.assertEqual("11111111-2222-3333-4444-555555555555", env["SID_SIGNIN_MICROSOFT_CLIENT_ID"])
         self.assertNotIn("SID_SIGNIN_GOOGLE_CLIENT_ID", env)
         with mock.patch.object(release, "say") as said:
-            self.assertEqual([], release.client_problems(config))
+            problems = release.client_problems(config)
+        self.assertFalse([problem for problem in problems if "Microsoft" in problem])
         self.assertIn("Microsoft sign-in client: built in", [call.args[0] for call in said.call_args_list])
 
     def test_without_it_the_shells_value_is_not_built_in(self):

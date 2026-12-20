@@ -28,7 +28,7 @@ use gpui::{
 
 use crate::{
     chrome::{
-        COLLAPSED_WIDTH, RAIL_PAD, drag_handle, drag_region,
+        COLLAPSED_WIDTH, KeepsPress, RAIL_PAD, drag_handle, drag_region, drag_under,
         popup::{self, Popup},
         window_inset,
     },
@@ -83,7 +83,7 @@ pub(crate) fn vertical(
         .h_full()
         .relative()
         .flex_none()
-        .overflow_hidden()
+        .when(!browser.flip.moving(), |rail| rail.overflow_hidden())
         .on_mouse_down(
             gpui::MouseButton::Right,
             cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
@@ -92,6 +92,10 @@ pub(crate) fn vertical(
         )
         .child(browser.tab_drag.rects.strip().absolute().size_full())
         .child(workspace_swipe::watch(cx))
+        // What the sidebar leaves empty moves the window, as the window's frame does: the padding
+        // round it, the room between its parts and the room under the tabs. What is pressed for
+        // itself over it keeps its presses.
+        .child(drag_under())
         .child(
             div()
                 .w(rail::WIDTH)
@@ -114,7 +118,9 @@ pub(crate) fn vertical(
 
 /// The button that widens the collapsed sidebar, in it and in the flyout that opens from it.
 fn expand_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
-    expand_tile(palette).on_click(cx.listener(|view, _, _, cx| view.toggle_rail_collapsed(cx)))
+    expand_tile(palette)
+        .keeps_press()
+        .on_click(cx.listener(|view, _, _, cx| view.toggle_rail_collapsed(cx)))
 }
 
 fn expand_tile(palette: Palette) -> Stateful<Div> {

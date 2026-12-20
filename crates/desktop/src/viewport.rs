@@ -4,6 +4,8 @@ pub(crate) mod native_settings;
 mod split;
 mod start_page;
 
+pub(crate) use start_page::asset as start_asset;
+
 use std::{cell::Cell, rc::Rc};
 
 use browser_core::{RendererExit, TabId};

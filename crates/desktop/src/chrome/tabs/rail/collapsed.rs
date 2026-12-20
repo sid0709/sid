@@ -11,7 +11,7 @@ use design_tokens::{Fills, Tokens, shadow};
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{COLLAPSED_WIDTH, GUTTER, RAIL_PAD, popup::Popup, space_ink},
+    chrome::{COLLAPSED_WIDTH, GUTTER, KeepsPress, RAIL_PAD, drag_under, popup::Popup, space_ink},
     icons::icon,
     lively::Palette,
     locale::t,
@@ -46,6 +46,8 @@ pub(crate) fn collapsed(
         .flex_col()
         .child(browser.tab_drag.rects.strip().absolute().size_full())
         .child(workspace_swipe::watch(cx))
+        // What the sidebar leaves empty moves the window, as in the expanded sidebar.
+        .child(drag_under())
         .on_hover(cx.listener(|view, hovered, window, cx| view.hover_rail(*hovered, window, cx)))
         .on_mouse_down(
             gpui::MouseButton::Right,
@@ -57,6 +59,7 @@ pub(crate) fn collapsed(
             expand_button(palette, cx),
             strip_tile("tile-search", "tab-search", "Search tabs", palette)
                 .child(browser.popup_openers.mark(Popup::TabSearch))
+                .keeps_press()
                 .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx))),
         ))
         .child(divider(palette))
@@ -78,9 +81,9 @@ pub(crate) fn collapsed(
                             .gap(px(6.))
                             .mb(px(RAIL_PAD))
                             .children(
-                                pinned
-                                    .iter()
-                                    .map(|tab| pin_tile(tab, active, browser, palette, cx)),
+                                pinned.iter().map(|tab| {
+                                    pin_tile(tab, active, browser, palette, cx).keeps_press()
+                                }),
                             ),
                     )
                 })
@@ -91,10 +94,11 @@ pub(crate) fn collapsed(
                         new_tab_tile(palette, cx),
                         &browser.tab_drag.collapsed_scroll,
                     )
-                    .child(browser.tab_drag.rects.viewport().absolute().size_full()),
+                    .child(browser.tab_drag.rects.viewport().absolute().size_full())
+                    .keeps_press(),
                     // The workspace the tabs are in, when there is more than one.
                     div().flex_none().when(many_workspaces, |foot| {
-                        foot.child(workspace_tile(browser, palette, cx))
+                        foot.child(workspace_tile(browser, palette, cx).keeps_press())
                     }),
                 )),
         )

@@ -55,7 +55,7 @@ pub use omnibox::{
     NEW_TAB, navigation_address, resolve_address, resolve_address_with_search, resolve_web_address,
     search_address, web_address,
 };
-pub use pet::{HutchPetPreferences, PetCharacter};
+pub use pet::{HutchPetPreferences, PetCharacter, PetSize};
 pub use preferences::{AccountPreferences, PendingExtension};
 pub use preferences::AskAnywhere;
 pub use preferences::{

@@ -84,10 +84,20 @@ pub(crate) fn overlay(
                 .overflow_y_scroll()
                 .rounded(radius::FIELD)
                 .border_1()
-                .border_color(tokens.hairline_card)
+                .border_color(tokens.overlay_edge)
                 .bg(tokens.card)
                 .shadow(shadow(tokens.shadow_pop))
-                .child(browser.viewport.capture_overlay(RADIUS))
+                // The cut takes in the border, which would otherwise be under the page, and the
+                // border is the card's whole edge there: the page covers its shadow.
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(-1.))
+                        .left(px(-1.))
+                        .right(px(-1.))
+                        .bottom(px(-1.))
+                        .child(browser.viewport.capture_overlay(RADIUS)),
+                )
                 .child(content),
         )
 }

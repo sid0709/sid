@@ -31,6 +31,10 @@ impl AssetSource for Icons {
         if let Some((_, asset)) = chrome::ASSETS.iter().find(|(name, _)| *name == path) {
             return Ok(Some(Cow::Borrowed(asset)));
         }
+        // The start page's light, made for its theme and colorway.
+        if let Some(svg) = crate::viewport::start_asset(path) {
+            return Ok(Some(Cow::Owned(svg.into_bytes())));
+        }
         // The icons the parts of `design_ui` draw, which come with them.
         if let Some(svg) = path.strip_prefix("ui/").and_then(design_ui::glyph) {
             return Ok(Some(Cow::Owned(svg.into_bytes())));
@@ -234,6 +238,26 @@ const SHAPES: &[(&str, (f32, &str))] = &[
     // The canvas's own artwork for the buttons of the toolbar.
     ("back", (2., r#"<path d="M15 5l-7 7 7 7"/>"#)),
     ("forward", (2., r#"<path d="M9 5l7 7-7 7"/>"#)),
+    // Back and Forward of the toolbar: arrows with a shaft, as browsers draw them, where the
+    // chevrons above stay for going back inside a menu.
+    ("arrow-back", (2., r#"<path d="M19.5 12h-15M11 5.5 4.5 12l6.5 6.5"/>"#)),
+    ("arrow-forward", (2., r#"<path d="M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5"/>"#)),
+    // The shields' button, an outline like the extensions' puzzle beside it: the guard with its
+    // check while it blocks on the site, and struck through while it does not.
+    (
+        "guard",
+        (
+            1.9,
+            r#"<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>"#,
+        ),
+    ),
+    (
+        "guard-off",
+        (
+            1.9,
+            r#"<path d="M3 3l18 18M5 7.6V11c0 4.5 3 8 7 10a15 15 0 0 0 4.4-3.1M9.2 4.2 12 3l7 3v5c0 1.3-.3 2.6-.7 3.7"/>"#,
+        ),
+    ),
     (
         "reload",
         (

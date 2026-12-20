@@ -44,8 +44,8 @@ fn the_strip_has_the_measures_of_the_canvas() {
 }
 
 /// The toolbar is 48 px under the strip's 50; the address is a field of 36 px with 10 px corners,
-/// the buttons that go back and on have 8, those at the end have 10, and the star and the link
-/// inside the address are 28 px with 7.
+/// the buttons that go back and on have 8, those at the end have 10, and the star, the link and the
+/// agent's chip inside the address are 28 px with 6: the address's 10 less the 4 they stand in.
 #[test]
 fn the_toolbar_has_the_measures_of_the_canvas() {
     assert_eq!(px_of(toolbar::HEIGHT), 48.);
@@ -55,8 +55,27 @@ fn the_toolbar_has_the_measures_of_the_canvas() {
     assert_eq!(px_of(toolbar::ADDRESS_HEIGHT), 36.);
     assert_eq!(px_of(toolbar::ADDRESS_RADIUS), 10.);
     assert_eq!(px_of(toolbar::INNER_BUTTON), 28.);
-    assert_eq!(px_of(toolbar::INNER_RADIUS), 7.);
-    assert_eq!(px_of(toolbar::AGENT_RADIUS), 8.);
+    assert_eq!(px_of(toolbar::INNER_RADIUS), 6.);
+    assert_eq!(
+        px_of(toolbar::ADDRESS_RADIUS)
+            - (px_of(toolbar::ADDRESS_HEIGHT) - px_of(toolbar::INNER_BUTTON)) / 2.,
+        px_of(toolbar::INNER_RADIUS)
+    );
+    assert_eq!(px_of(toolbar::CHIP_HEIGHT), 28.);
+    assert_eq!(px_of(toolbar::CHIP_RADIUS), 6.);
+    assert_eq!(
+        (
+            px_of(toolbar::CHIP_PAD_LEFT),
+            px_of(toolbar::CHIP_MARK),
+            px_of(toolbar::CHIP_GAP),
+            px_of(toolbar::CHIP_PAD_RIGHT)
+        ),
+        (4., 20., 6., 10.)
+    );
+    assert_eq!(
+        (px_of(toolbar::CHIP_TEXT), px_of(toolbar::CHIP_LINE)),
+        (12., 16.)
+    );
 }
 
 /// The chip in front among the spaces lies on `0 1px 1px` and `0 2px 6px`, in both themes.

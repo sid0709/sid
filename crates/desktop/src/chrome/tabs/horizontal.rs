@@ -17,7 +17,7 @@ use gpui::{
 };
 
 use crate::{
-    chrome::{drag_handle, drag_region, plain, popup::Popup, window_inset},
+    chrome::{drag_handle, drag_region, flip::Key, plain, popup::Popup, window_inset},
     hint::hint,
     icons::icon,
     lively::Palette,
@@ -126,7 +126,14 @@ pub(crate) fn horizontal(
                 .enumerate()
                 .map(|(index, item)| match item {
                     Item::Group(label) => {
-                        groups::render(label, palette.dark, cx).into_any_element()
+                        let onto = shown.tab_drag.onto_mark
+                            == Some(crate::window::tab_drag::maths::Onto::Group(
+                                label.name.clone(),
+                            ));
+                        shown.flip.part(
+                            Key::group(&label.name),
+                            groups::render(label, &shown.tab_drag.rects, onto, palette.dark, cx),
+                        )
                     }
                     Item::Tail => div()
                         .flex_none()
@@ -135,31 +142,37 @@ pub(crate) fn horizontal(
                         .into_any_element(),
                     Item::Tab(slot) => {
                         let (width, gap) = sizes.next().unwrap_or_default();
-                        tab::render(
-                            slot,
-                            shown,
-                            show_ring,
-                            width,
-                            place(items, index),
-                            palette,
-                            cx,
+                        shown.flip.part_from(
+                            Key::Tab(slot.tab.id),
+                            slot.tab.group.as_deref().map(Key::group),
+                            tab::render(
+                                slot,
+                                shown,
+                                show_ring,
+                                width,
+                                place(items, index),
+                                palette,
+                                cx,
+                            )
+                            .mr(px(gap)),
                         )
-                        .mr(px(gap))
-                        .into_any_element()
                     }
                     Item::Pair(left, right) => {
                         let (width, gap) = sizes.next().unwrap_or_default();
-                        pair::render(
-                            (left, right),
-                            shown,
-                            show_ring,
-                            width,
-                            place(items, index),
-                            palette,
-                            cx,
+                        shown.flip.part_from(
+                            Key::Tab(left.tab.id),
+                            left.tab.group.as_deref().map(Key::group),
+                            pair::render(
+                                (left, right),
+                                shown,
+                                show_ring,
+                                width,
+                                place(items, index),
+                                palette,
+                                cx,
+                            )
+                            .mr(px(gap)),
                         )
-                        .mr(px(gap))
-                        .into_any_element()
                     }
                 })
                 .collect()
@@ -219,7 +232,7 @@ pub(crate) fn horizontal(
         .child(spaces::group(browser, names, palette, cx))
         .child(divider(palette))
         .when(zone > 0., |row| {
-            row.child(pinned_zone(pinned_tabs, zone))
+            row.child(pinned_zone(pinned_tabs, zone, browser.flip.moving()))
                 .child(divider(palette))
         })
         .child(
@@ -232,37 +245,41 @@ pub(crate) fn horizontal(
                 // The tabs stand on the strip's bottom edge.
                 .items_end()
                 .px(px(STRIP_PADDING))
-                .overflow_x_scroll()
+                // While the tabs move in from the side, the strip shows them on their way.
+                .when(!browser.flip.moving(), |strip| strip.overflow_x_scroll())
                 .track_scroll(&browser.horizontal_tab_scroll.handle)
                 .children(tabs),
         )
         .child(
-            div()
-                .id("plus")
-                .flex_none()
-                .size(px(NEW_TAB_BUTTON))
-                .mt(px(NEW_TAB_MARGIN_TOP))
-                .ml(px(-NEW_TAB_PULL))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(strip::NEW_TAB_RADIUS)
-                .cursor_pointer()
-                .hover(move |style| style.bg(fills.ghost))
-                .child(icon("plus", 17., plain(tokens.ink_icon)))
-                .tooltip(hint(
-                    t("New Tab"),
-                    browser.viewport.overlay_cell(),
-                    palette.dark,
-                ))
-                .on_click(cx.listener(|view, _, window, cx| view.request_new_tab(window, cx))),
+            browser.flip.part(
+                Key::NewTab,
+                div()
+                    .id("plus")
+                    .flex_none()
+                    .size(px(NEW_TAB_BUTTON))
+                    .mt(px(NEW_TAB_MARGIN_TOP))
+                    .ml(px(-NEW_TAB_PULL))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(strip::NEW_TAB_RADIUS)
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(fills.ghost))
+                    .child(icon("plus", 17., plain(tokens.ink_icon)))
+                    .tooltip(hint(
+                        t("New Tab"),
+                        browser.viewport.overlay_cell(),
+                        palette.dark,
+                    ))
+                    .on_click(cx.listener(|view, _, window, cx| view.request_new_tab(window, cx))),
+            ),
         )
         .child(drag_region(DRAG_WIDTH).flex_grow())
 }
 
 /// The zone of the pinned tabs, `width` wide: it holds them with 10 px at each end for the flare
 /// of one in front, and scrolls only when there are more of them than it has room for.
-fn pinned_zone(tabs: Vec<AnyElement>, width: f32) -> Stateful<Div> {
+fn pinned_zone(tabs: Vec<AnyElement>, width: f32, moving: bool) -> Stateful<Div> {
     div()
         .id("pinned-tabs")
         .h_full()
@@ -271,7 +288,7 @@ fn pinned_zone(tabs: Vec<AnyElement>, width: f32) -> Stateful<Div> {
         .flex()
         .items_end()
         .px(px(ZONE_PADDING))
-        .overflow_x_scroll()
+        .when(!moving, |zone| zone.overflow_x_scroll())
         .children(tabs)
 }
 

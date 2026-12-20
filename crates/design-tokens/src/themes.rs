@@ -68,6 +68,7 @@ pub const LIGHT: Tokens = Tokens {
     hairline_card: rgba(HAIR, 0.1),
     hairline_control: rgba(HAIR, 0.14),
     hairline_strong: rgba(HAIR, 0.16),
+    overlay_edge: rgba(HAIR, 0.18),
 
     fill_chip: rgba(INK, 0.05),
     fill_hover: rgba(INK, 0.06),
@@ -166,6 +167,7 @@ pub const DARK: Tokens = Tokens {
     hairline_card: rgba(DARK_HAIR, 0.115),
     hairline_control: rgba(DARK_HAIR, 0.161),
     hairline_strong: rgba(DARK_HAIR, 0.184),
+    overlay_edge: rgba(DARK_HAIR, 0.207),
 
     fill_chip: rgba(DARK_INK, 0.075),
     fill_hover: rgba(DARK_INK, 0.088),
