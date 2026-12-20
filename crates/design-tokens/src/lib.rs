@@ -71,6 +71,12 @@ pub struct Tokens {
     /// Round a field, a menu or a chip.
     pub hairline_control: Rgba,
     pub hairline_strong: Rgba,
+    /// The line a card draws just inside its own edge where it stands over the page. The page's
+    /// view covers all that the window draws beyond a card's edge, its ring and its shadows among
+    /// it, so a white card on a white page would have no boundary at all: this line is drawn in the
+    /// cut, where the card is. It is the field's ring, a little stronger than the strongest
+    /// hairline.
+    pub overlay_edge: Rgba,
 
     /// Ink laid over a surface: a chip, a hover, the track of a segmented control.
     pub fill_chip: Rgba,
@@ -200,6 +206,8 @@ pub fn over(ground: Rgba, wash: Rgba) -> Rgba {
     }
 }
 
+#[cfg(test)]
+mod overlay_tests;
 #[cfg(test)]
 mod shadow_tests;
 #[cfg(test)]

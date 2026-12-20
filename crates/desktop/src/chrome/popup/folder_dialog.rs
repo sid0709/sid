@@ -6,6 +6,7 @@
 use std::time::Duration;
 
 use browser_core::Bookmark;
+use design_tokens::Tokens;
 use gpui::{
     Animation, AnimationExt as _, Context, Focusable as _, FontWeight, SharedString, Window, div,
     prelude::*, px, rgb,
@@ -159,8 +160,10 @@ fn card(
         .flex()
         .flex_col()
         .rounded(px(RADIUS))
+        // The border is inside the cut, which takes in all of the card: over the page it is the
+        // card's whole edge, so it is the line a card over the page draws (`look::page_edge`).
         .border_1()
-        .border_color(rgb(tones.hairline))
+        .border_color(Tokens::of(palette.dark).overlay_edge)
         .bg(rgb(tones.raised))
         .shadow(palette.panel_lift())
         .text_color(rgb(tones.ink))

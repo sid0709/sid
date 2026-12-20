@@ -220,7 +220,7 @@ pub(crate) fn overlay(
                 .id("toolbar-popup-overlay")
                 .w(px(placement.width))
                 .on_mouse_down_out(close_when_pressed_outside(popup, placement, cx))
-                .child(super::look::lifted(
+                .child(super::look::lifted_over_page(
                     popup,
                     palette,
                     Some(menu_height),
