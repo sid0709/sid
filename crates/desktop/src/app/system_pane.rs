@@ -1,4 +1,4 @@
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SystemPane {
     Captions,
     Trackpad,
@@ -22,6 +22,12 @@ impl SystemPane {
             "full-disk-access" => Some(Self::FullDiskAccess),
             _ => None,
         }
+    }
+
+    /// Whether the pane's list takes an app dropped on it, as System Settings' privacy lists with a + do: Sid then
+    /// shows a card to drag itself in with (`app::permission_guide`).
+    pub(crate) fn takes_dropped_apps(self) -> bool {
+        cfg!(target_os = "macos") && matches!(self, Self::FullDiskAccess)
     }
 
     pub(crate) fn address(self) -> Option<&'static str> {

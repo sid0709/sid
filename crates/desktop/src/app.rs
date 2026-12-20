@@ -13,6 +13,7 @@ mod hutchpet;
 pub(crate) mod media;
 pub(crate) mod notifications;
 pub(crate) mod passkeys;
+pub(crate) mod permission_guide;
 pub(crate) mod policy;
 mod runtime_preferences;
 pub(crate) mod share;

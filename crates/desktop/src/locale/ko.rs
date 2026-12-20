@@ -22,6 +22,7 @@ mod panel;
 mod palette;
 mod parallel_runs;
 mod passkeys;
+mod permission_guide;
 mod platform;
 mod puzzle_menu;
 mod run_history;
@@ -352,6 +353,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| run_history::word(english))
                 .or_else(|| ask_anywhere::word(english))
                 .or_else(|| passkeys::word(english))
+                .or_else(|| permission_guide::word(english))
                 .or_else(|| chrome_along::word(english))
                 .or_else(|| strip::word(english))
                 .or_else(|| forms::word(english))
