@@ -10,6 +10,7 @@ mod chrome_along;
 mod copy_and_time;
 mod crash_reports;
 mod devtools;
+mod dock_menu;
 mod downloads;
 mod extension_menu;
 mod fingerprint;
@@ -331,6 +332,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| script::word(english))
                 .or_else(|| history_text::word(english))
                 .or_else(|| hutchpet::word(english))
+                .or_else(|| dock_menu::word(english))
                 .or_else(|| web_risk::word(english))
                 .or_else(|| webdriver::word(english))
                 .or_else(|| devtools::word(english))

@@ -69,25 +69,35 @@ impl BrowserWindow {
         if !self.address.read(cx).focus_handle(cx).is_focused(window) {
             self.sync_address(cx);
         }
-        let title = if self.shows_start_page() && self.kind.is_private() {
-            "Start Page"
-        } else {
-            self.tabs.active().map_or("Sid", |tab| tab.label())
+        let app = match self.kind {
+            app::WindowProfile::Regular(_) => "Sid",
+            app::WindowProfile::Guest => "Sid Guest",
+            app::WindowProfile::Incognito(_) => "Sid Incognito",
+            app::WindowProfile::Tor => "Sid Tor",
         };
-        let name = self.tabs.window_name();
-        if name.is_empty() || self.kind.is_private() {
-            let title = if name.is_empty() { title } else { name };
-            let app = match self.kind {
-                app::WindowProfile::Regular(_) => "Sid",
-                app::WindowProfile::Guest => "Sid Guest",
-                app::WindowProfile::Incognito(_) => "Sid Incognito",
-                app::WindowProfile::Tor => "Sid Tor",
-            };
-            window.set_window_title(&format!("{title} — {app}"));
-        } else {
-            window.set_window_title(&format!("{name} — Sid"));
-        }
+        window.set_window_title(&format!("{} — {app}", self.list_title()));
         cx.notify();
+    }
+
+    /// What the window is called where Sid lists its windows (the Dock's menu), and its title
+    /// before Sid's name: a web app's name, the name the person gave the window, else the title
+    /// of its tab.
+    pub(crate) fn list_title(&self) -> String {
+        if let Some(app) = &self.web_app {
+            return app.name.clone();
+        }
+        let name = self.tabs.window_name();
+        if !name.is_empty() {
+            return name.to_owned();
+        }
+        if self.shows_start_page() && self.kind.is_private() {
+            "Start Page".to_owned()
+        } else {
+            self.tabs
+                .active()
+                .map_or("Sid", |tab| tab.label())
+                .to_owned()
+        }
     }
 
     pub(super) fn sync_address(&self, cx: &mut Context<Self>) {

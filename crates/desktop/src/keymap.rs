@@ -62,9 +62,6 @@ actions!(
     ]
 );
 
-#[cfg(target_os = "macos")]
-actions!(browser, [DockNewWindow, DockNewPrivateWindow]);
-
 // The File menu has it on every system, so the action does too.
 actions!(browser, [NewTorWindow]);
 
@@ -195,24 +192,7 @@ pub(crate) fn install(cx: &mut App) {
         }
         crate::app::request_quit(cx);
     });
-    #[cfg(target_os = "macos")]
-    {
-        cx.on_action(|_: &DockNewWindow, cx| crate::app::open_dock_window(false, cx));
-        cx.on_action(|_: &DockNewPrivateWindow, cx| crate::app::open_dock_window(true, cx));
-        let mut dock = vec![MenuItem::action(t("New Window"), DockNewWindow)];
-        if cx
-            .global::<crate::app::RuntimeSettings>()
-            .policy()
-            .policy
-            .allows_incognito()
-        {
-            dock.push(MenuItem::action(
-                t("New Private Window"),
-                DockNewPrivateWindow,
-            ));
-        }
-        cx.set_dock_menu(dock);
-    }
+    // The Dock's menu of Sid's icon is made by `app::dock_menu`, with Chrome's lines.
     cx.on_action(|_: &NewTorWindow, cx| crate::app::tor::open_window(cx));
     set_menus(cx);
 }
