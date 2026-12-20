@@ -17,7 +17,7 @@ pub(crate) enum Glance {
     Ended,
 }
 
-/// What the agent's button on the toolbar says of the agent.
+/// What the agent's chip in the address, and its card at the foot of the sidebar, say of the agent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Pulse {
     Idle,
@@ -25,19 +25,45 @@ pub(crate) enum Pulse {
     Working,
     /// A run waits for the person.
     NeedsYou,
+    /// The person took the run's tab over, and the run waits until they give it back.
+    Paused,
+    /// The last run ended on a failure, and nothing has run since.
+    Stuck,
+}
+
+impl Pulse {
+    /// The one word the chip gives the state.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Idle => "Idle",
+            Self::Working => "Working",
+            Self::NeedsYou => "Needs you",
+            Self::Paused => "Paused",
+            Self::Stuck => "Stuck",
+        }
+    }
 }
 
 impl Sidebar {
-    /// What the agent is doing, in the one word the toolbar's button gives it.
+    /// What the agent is doing, read from the mission of the chat on screen and the run going on.
     pub(crate) fn pulse(&self) -> Pulse {
-        match (
+        let mission = self.missions.snapshot(&self.mission);
+        let failed = mission
+            .and_then(|mission| mission.ended.as_ref())
+            .is_some_and(|ending| ending.how == sid_harness::mission::How::Failed);
+        pulse_of(
             self.has_run(),
             self.waiting || self.awaiting || !self.questions.is_empty(),
-        ) {
-            (false, _) => Pulse::Idle,
-            (true, true) => Pulse::NeedsYou,
-            (true, false) => Pulse::Working,
-        }
+            mission.is_some_and(|mission| mission.taken),
+            failed,
+        )
+    }
+
+    /// How the last run of the chat on screen ended, in its own words, when it failed.
+    pub(crate) fn failure(&self) -> Option<String> {
+        let ending = self.missions.snapshot(&self.mission)?.ended.as_ref()?;
+        (ending.how == sid_harness::mission::How::Failed && !ending.text.trim().is_empty())
+            .then(|| ending.text.clone())
     }
 
     /// What a run that is on says of itself in a line: what holds it up, or how long it has gone on.
@@ -55,6 +81,19 @@ impl Sidebar {
         let new = self.transcript.get(mark..).unwrap_or_default();
         let held = self.waiting || self.awaiting || !self.questions.is_empty();
         glance_of(new, self.has_run(), held)
+    }
+}
+
+/// The agent's state from whether a run goes on, whether it waits for the person (`held`), whether
+/// the person holds its tab (`taken`) and whether the last run failed. A tab the person took over
+/// is paused whatever the run does meanwhile; a failure shows only until another run begins.
+fn pulse_of(running: bool, held: bool, taken: bool, failed: bool) -> Pulse {
+    match (running, held) {
+        _ if taken => Pulse::Paused,
+        (true, true) => Pulse::NeedsYou,
+        (true, false) => Pulse::Working,
+        (false, _) if failed => Pulse::Stuck,
+        (false, _) => Pulse::Idle,
     }
 }
 
@@ -118,5 +157,29 @@ mod tests {
         assert_eq!(glance_of(&no_key, false, false), Glance::NeedsYou);
         assert_eq!(glance_of(&[asked], false, false), Glance::Ended);
         assert_eq!(glance_of(&[], false, false), Glance::Ended);
+    }
+
+    #[test]
+    fn the_chip_says_what_the_agent_does_and_a_taken_tab_is_paused_first() {
+        assert_eq!(pulse_of(false, false, false, false), Pulse::Idle);
+        assert_eq!(pulse_of(true, false, false, false), Pulse::Working);
+        assert_eq!(pulse_of(true, true, false, false), Pulse::NeedsYou);
+        // The person holds the run's tab: paused, whether the run waits meanwhile or not.
+        assert_eq!(pulse_of(true, false, true, false), Pulse::Paused);
+        assert_eq!(pulse_of(true, true, true, false), Pulse::Paused);
+        // A failed run shows until another begins.
+        assert_eq!(pulse_of(false, false, false, true), Pulse::Stuck);
+        assert_eq!(pulse_of(true, false, false, true), Pulse::Working);
+        assert_eq!(
+            [
+                Pulse::Idle,
+                Pulse::Working,
+                Pulse::NeedsYou,
+                Pulse::Paused,
+                Pulse::Stuck
+            ]
+            .map(Pulse::word),
+            ["Idle", "Working", "Needs you", "Paused", "Stuck"]
+        );
     }
 }

@@ -1,32 +1,23 @@
-use design_tokens::{Fills, Tokens, shadow};
-use gpui::{AnyElement, Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
+use design_tokens::Fills;
+use gpui::{AnyElement, Context, Div, div, prelude::*, px, rgb};
 
 use crate::{
     chrome::popup::{Popup, toolbar},
-    chrome::{BarLayout, PRIVATE_BADGE_WIDTH, private_badge, text_width},
+    chrome::{BarLayout, PRIVATE_BADGE_WIDTH, private_badge},
     hint::hint,
     icons::icon,
     lively::{ACCENT, Palette},
-    locale::t,
-    sidebar::Pulse,
     window::BrowserWindow,
 };
 
 use super::{MENU_BUTTON_GAP, MENU_BUTTON_SIZE, chrome_button, round_button};
 
-/// The line between the agent's button and the buttons after it, and the one before the profile's
-/// button, with 4 px each side.
+/// The line before the profile's button, with 4 px each side.
 const DIVIDER_ROOM: f32 = 9.;
 /// The profile's mark in its button, and the letters on it: a disc of the profile's colour with no
 /// ring round it, 2 px in from each side of the button, which is as tall as the buttons beside it.
 const PROFILE_MARK: f32 = MENU_BUTTON_SIZE - 4.;
 const PROFILE_TEXT: f32 = 11.;
-/// The agent's mark in the button, and what the button has round it: 5 px before the mark, 8 px
-/// between the mark and the word, 12 px after.
-const MARK: f32 = 22.;
-const MARK_INSET: f32 = 5.;
-const MARK_GAP: f32 = 8.;
-const WORD_INSET: f32 = 12.;
 
 /// A round button the person chose for the toolbar.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -84,7 +75,7 @@ fn buttons(browser: &BrowserWindow, layout: BarLayout) -> Vec<Button> {
 
 /// Whether a line stands before the profile's button, which is the last of `buttons`: it sets the
 /// person's own button apart from the tools before it. Where the profile's is the first button,
-/// there is nothing to set it apart from (the agent's line, if any, stands before it).
+/// there is nothing to set it apart from.
 fn profile_divided(buttons: &[Button]) -> bool {
     buttons
         .iter()
@@ -126,33 +117,9 @@ pub(crate) fn downloads_offset(browser: &BrowserWindow, layout: BarLayout) -> Op
     Some((buttons.len() - at) as f32 * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP) + badge + line)
 }
 
-/// Whether the row has the agent's button: the sidebar, where there is one, has the agent's own.
-fn shows_agent(browser: &BrowserWindow, layout: BarLayout) -> bool {
-    layout != BarLayout::Side && browser.uses_ai() && browser.profile.preferences.toolbar.agent
-}
-
-/// The word on the agent's button: its name while it is idle, what it is doing when it is not.
-fn agent_word(browser: &BrowserWindow) -> String {
-    t(match browser.sidebar.pulse() {
-        Pulse::Idle => "Agent",
-        Pulse::Working => "Working",
-        Pulse::NeedsYou => "Needs you",
-    })
-    .to_owned()
-}
-
-/// How wide the agent's button is: the mark alone when the toolbar is short of room, else the
-/// mark and the word.
-fn agent_width(browser: &BrowserWindow, compact: bool) -> f32 {
-    if compact {
-        MENU_BUTTON_SIZE
-    } else {
-        // A little more than the word's estimate, in the weight the button gives it.
-        MARK_INSET + MARK + MARK_GAP + text_width(&agent_word(browser), 14.) * 1.08 + WORD_INSET
-    }
-}
-
-pub(super) fn width(browser: &BrowserWindow, compact: bool, layout: BarLayout) -> f32 {
+/// How wide the buttons at the row's end are. The agent is not among them: its chip stands inside
+/// the address (`address::agent_chip`), and the sidebar has its card.
+pub(super) fn width(browser: &BrowserWindow, layout: BarLayout) -> f32 {
     let stride = MENU_BUTTON_SIZE + MENU_BUTTON_GAP;
     // The chosen buttons and the menu.
     let chosen = buttons(browser, layout);
@@ -163,15 +130,11 @@ pub(super) fn width(browser: &BrowserWindow, compact: bool, layout: BarLayout) -
     if browser.kind.is_private() && layout.badge_after() {
         width += PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP;
     }
-    if shows_agent(browser, layout) {
-        width += 2. * MENU_BUTTON_GAP + DIVIDER_ROOM + agent_width(browser, compact);
-    }
     width
 }
 
 pub(super) fn render(
     browser: &BrowserWindow,
-    compact: bool,
     layout: BarLayout,
     palette: Palette,
     cx: &Context<BrowserWindow>,
@@ -187,10 +150,6 @@ pub(super) fn render(
         .flex()
         .items_center()
         .gap(px(MENU_BUTTON_GAP))
-        .when(shows_agent(browser, layout), |row| {
-            row.child(agent_button(browser, compact, palette, cx))
-                .child(divider(fills))
-        })
         .children(tools.iter().copied().map(&button))
         .when(divided, |row| row.child(divider(fills)))
         .children(profile.iter().copied().map(&button))
@@ -314,49 +273,6 @@ fn profile_button(
         .into_any_element()
 }
 
-/// The agent's button, as the canvas draws it: a field with the agent's mark and a word. A press
-/// opens the agent's panel, or sends what is typed in the address to the agent.
-fn agent_button(
-    browser: &BrowserWindow,
-    compact: bool,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Stateful<Div> {
-    let (fills, tokens) = (Fills::of(palette.dark), Tokens::of(palette.dark));
-    let open = browser.sidebar.open;
-    div()
-        .id("agent-mode")
-        .h(px(MENU_BUTTON_SIZE))
-        .w(px(agent_width(browser, compact)))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(MARK_GAP))
-        .pl(px(MARK_INSET))
-        .rounded(design_tokens::toolbar::AGENT_RADIUS)
-        .when(open, |button| {
-            button.bg(tokens.card).shadow(shadow(tokens.chosen_edge))
-        })
-        .when(!open, |button| button.bg(fills.field))
-        .text_color(rgb(palette.ink))
-        .text_size(px(14.))
-        .line_height(px(20.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .cursor_pointer()
-        .child(design_ui::agent_mark(px(MARK)))
-        .when(!compact, |button| button.child(agent_word(browser)))
-        .tooltip(hint(
-            t(if open {
-                "Hide the agent"
-            } else {
-                "Open the agent"
-            }),
-            browser.viewport.overlay_cell(),
-            palette.dark,
-        ))
-        .on_click(cx.listener(|view, _, window, cx| view.ask_from_toolbar(window, cx)))
-}
-
 /// A line of the row, with 4 px each side: it sets one part of the row apart from the next.
 fn divider(fills: Fills) -> Div {
     div()
@@ -398,8 +314,7 @@ mod tests {
         let mut all = tools.to_vec();
         all.push(Button::Menu(Popup::Profile));
         assert!(profile_divided(&all));
-        // Without a profile button there is nothing to set apart, and where it stands alone the
-        // agent's line, if there is one, is the one before it.
+        // Without a profile button there is nothing to set apart, nor where it stands alone.
         assert!(!profile_divided(&tools));
         assert!(!profile_divided(&[Button::Menu(Popup::Profile)]));
         assert!(!profile_divided(&[]));

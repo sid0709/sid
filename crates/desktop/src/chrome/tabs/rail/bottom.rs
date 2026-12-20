@@ -34,6 +34,17 @@ pub(super) fn agent(
             t("Needs you").to_owned(),
             t("Waiting for your answer").to_owned(),
         ),
+        Pulse::Paused => (
+            t("Paused").to_owned(),
+            t("You have the tab until you give it back").to_owned(),
+        ),
+        Pulse::Stuck => (
+            t("Stuck").to_owned(),
+            browser
+                .sidebar
+                .failure()
+                .unwrap_or_else(|| t("Stopped on a problem").to_owned()),
+        ),
     };
     Some(
         div()

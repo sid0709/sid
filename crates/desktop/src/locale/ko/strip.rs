@@ -5,6 +5,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
     Some(match english {
         "All bookmarks" => "모든 북마크",
         "Needs you" => "확인 필요",
+        "Idle" => "대기",
+        "Stuck" => "막힘",
+        "You have the tab until you give it back" => "돌려줄 때까지 탭을 직접 다룹니다",
+        "Stopped on a problem" => "문제가 생겨 멈췄습니다",
         "Hide the agent" => "에이전트 숨기기",
         "Open the agent" => "에이전트 열기",
         "Space options" => "스페이스 옵션",

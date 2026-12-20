@@ -145,11 +145,10 @@ pub(crate) fn render(
     let chip = proxy::chip(browser, palette, window, cx);
     // The proxy's chip sits just after the address, and takes its room from it.
     let beside = chip.as_ref().map_or(0., |chip| chip.width + 8.);
-    let compact_agent = page_width < navigation_width + 412. + beside;
-    let trailing_width = trailing::width(browser, compact_agent, layout);
+    let trailing_width = trailing::width(browser, layout);
     let inner = page_width - padding - trailing_inset - 16.;
     let nav = navigation(browser, hidden_tabs, leading, inset, palette, cx);
-    let trailing = trailing::render(browser, compact_agent, layout, palette, cx);
+    let trailing = trailing::render(browser, layout, palette, cx);
     if fills {
         // Under the strip the address fills what the buttons leave, as the canvas draws it, and so
         // it does beside the expanded sidebar: the same gap from the navigation and from the
