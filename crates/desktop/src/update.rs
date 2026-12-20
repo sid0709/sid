@@ -60,8 +60,9 @@ const MAX_ARCHIVE_BYTES: u64 = 1 << 30;
 const REDIRECTS: u32 = 5;
 /// How long the small files of a release (its checksums and their signature) may take to arrive.
 const SMALL_FILE_TIME: Duration = Duration::from_secs(30);
-/// How long a release's archive may take to arrive.
-const ARCHIVE_TIME: Duration = Duration::from_secs(900);
+/// How long a release's archive may take to arrive: a background update is no one's wait, and a
+/// slow line should still get there.
+const ARCHIVE_TIME: Duration = Duration::from_secs(3_600);
 
 /// A newer release. `package` is set only when this running copy can be replaced in place.
 pub(crate) struct Available {

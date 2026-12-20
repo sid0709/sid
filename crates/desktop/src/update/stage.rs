@@ -2,7 +2,9 @@
 //! background (`refresh`), kept in `updates/<version>/app`, and put in place by the helper once
 //! Sid quits, without starting it again (`apply_on_exit`), as Chrome does. Everything an update
 //! must pass to be installed by hand is passed here too: the signed checksums, the archive's
-//! checksum and the unpacked copy's identity and code signature.
+//! checksum and the unpacked copy's identity and code signature. Only a build made with the
+//! release key does any of it: what Sid installs without asking must have been signed by Sid, and
+//! a development build (whose bundle looks like an install too) must never replace itself.
 
 use std::sync::{
     Mutex,
@@ -29,7 +31,7 @@ pub(crate) struct Refreshed {
 
 /// Looks for a newer release over `agent` and, when one can be installed over this copy, fetches
 /// it. `Err` is a look that got no answer; a fetch that went wrong is `failed` in the answer, as
-/// the look itself was answered.
+/// the look itself was answered. A build without the release key only looks.
 pub(crate) fn refresh(agent: &ureq::Agent) -> Result<Refreshed, String> {
     let Some(available) = check_with(agent)? else {
         return Ok(Refreshed::default());
@@ -38,7 +40,7 @@ pub(crate) fn refresh(agent: &ureq::Agent) -> Result<Refreshed, String> {
         newest: Some(available.version.clone()),
         ..Refreshed::default()
     };
-    if !available.can_install() {
+    if !available.can_install() || !signatures_checked() {
         return Ok(found);
     }
     if let Some(staged) = staged_version(&available.version) {
@@ -57,6 +59,9 @@ pub(crate) fn refresh(agent: &ureq::Agent) -> Result<Refreshed, String> {
     }
     match download(&available, agent) {
         Ok(staged) => {
+            if let Ok(folder) = updates_dir() {
+                tidy(&folder, Some(&staged.version));
+            }
             found.ready = Some(staged.version.clone());
             remember(staged);
         }
@@ -68,6 +73,9 @@ pub(crate) fn refresh(agent: &ureq::Agent) -> Result<Refreshed, String> {
 /// At launch: the copy an earlier run fetched, when one is waiting and still passes its checks.
 /// Copies of versions that are no longer newer than this one are deleted.
 pub(crate) fn ready_version() -> Option<Version> {
+    if !signatures_checked() {
+        return None;
+    }
     let staged = staged_newer(None)?;
     let version = staged.version.clone();
     remember(staged);
@@ -83,7 +91,7 @@ pub(crate) fn allow_quiet_swap(wanted: bool) {
 /// this process is gone, and starts nothing. It does nothing when no profile wants it, when an
 /// update or a way back was already chosen by hand, or when nothing is waiting.
 pub(crate) fn apply_on_exit() {
-    if !WANTED.load(Ordering::SeqCst) || swap_scheduled() {
+    if !WANTED.load(Ordering::SeqCst) || swap_scheduled() || !signatures_checked() {
         return;
     }
     let Some(staged) = READY.lock().ok().and_then(|ready| ready.clone()) else {
@@ -117,10 +125,17 @@ fn staged_newer(only: Option<&Version>) -> Option<Staged> {
     let (installed, executable) = installed_copy().ok()?;
     let current = current_version()?;
     let folder = updates_dir().ok()?;
-    let (version, root) = find_staged(&folder, &current, only, |root, version| {
+    let found = find_staged(&folder, &current, only, |root, version| {
         verify_root(root, version, &executable).is_ok()
-    })?;
-    tidy(&folder, &version);
+    });
+    match (&found, only) {
+        (Some((version, _)), _) => tidy(&folder, Some(version)),
+        // Nothing waits: what earlier updates left behind (empty folders, since their copy was
+        // moved into place) goes too.
+        (None, None) => tidy(&folder, None),
+        (None, Some(_)) => {}
+    }
+    let (version, root) = found?;
     Some(Staged {
         version,
         root,
@@ -157,8 +172,9 @@ fn find_staged(
     found
 }
 
-/// Deletes the fetched copies that `keep` replaces, and those of versions this build has reached.
-fn tidy(folder: &Path, keep: &Version) {
+/// Deletes every fetched copy but `keep`: those it replaces, and those of versions this build has
+/// reached. What is not named for a version stays.
+fn tidy(folder: &Path, keep: Option<&Version>) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
@@ -167,7 +183,7 @@ fn tidy(folder: &Path, keep: &Version) {
             .file_name()
             .to_str()
             .and_then(|name| Version::parse(name).ok());
-        if named.is_some_and(|version| version != *keep) && entry.path().is_dir() {
+        if named.is_some_and(|version| Some(&version) != keep) && entry.path().is_dir() {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
@@ -234,10 +250,15 @@ mod tests {
         }
         fs::write(folder.path().join("update.log"), b"log").unwrap();
         fs::create_dir_all(folder.path().join("other")).unwrap();
-        tidy(folder.path(), &version("1.4.0"));
+        tidy(folder.path(), Some(&version("1.4.0")));
         assert!(folder.path().join("1.4.0/app").is_dir());
         assert!(!folder.path().join("1.3.0").exists());
         assert!(!folder.path().join("1.2.0").exists());
+        assert!(folder.path().join("update.log").is_file());
+        assert!(folder.path().join("other").is_dir());
+        // With nothing waiting, every folder named for a version goes.
+        tidy(folder.path(), None);
+        assert!(!folder.path().join("1.4.0").exists());
         assert!(folder.path().join("update.log").is_file());
         assert!(folder.path().join("other").is_dir());
     }
