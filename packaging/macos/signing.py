@@ -291,7 +291,7 @@ def verify_app(app: Path, settings: Settings, run: Run = default_run, say: Calla
             raise SigningError(mismatch[0])
         say(passkeys.describe(settings.profile))
     if not settings.signed:
-        say("Gatekeeper: not checked (an ad-hoc build is not accepted by design; users follow README-FIRST.txt)")
+        say("Gatekeeper: not checked (an ad-hoc build is not accepted by design; see docs/release.md to open one)")
         return
     try:
         run(gatekeeper_command(app))

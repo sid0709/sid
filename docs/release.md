@@ -59,9 +59,22 @@ To build and sign by hand, set `SID_UPDATE_PUBLIC_KEY` in the environment of `py
 
 `python3 packaging/sign.py status` lists what is set up on a machine (names only; a secret is never printed). A signing step that is set up and fails stops the build; one that is not set up is skipped with a line saying so.
 
+## The disk image's window
+
+`packaging/macos/dmg.py` lays out the window people see when they open the `.dmg`: a picture behind the icons (Sid's
+cream ground, "Install Sid", a dotted arrow from Sid to Applications, and a line saying to open Sid from Applications),
+Sid's icon as the volume's icon, and no toolbar, sidebar or status bar. It writes the window's `.DS_Store` itself
+(`packaging/macos/ds_store.py`, with the picture's alias from `packaging/macos/finder_alias.py`), so building the image
+never asks Finder for anything. Where each icon stands, the window's size and the icon and label sizes are in
+`packaging/macos/dmg/layout.json`. The picture is `packaging/macos/dmg/background.png` and `background@2x.png`, drawn by
+`swift packaging/macos/dmg/background.swift` (Figtree, the light theme's colours); after changing the design or the
+layout, run it and commit both pictures. Finder draws the icons' names in black over a picture in either appearance, so
+the picture stays light. `SID_TEST_DMG=1 python3 -m unittest discover -s packaging/tests -p test_macos_dmg.py` also makes a
+real image from a tiny app and checks what is in it.
+
 ## The unsigned release (what to do until there is a Developer ID)
 
-The `.dmg` carries `README-FIRST.txt` (English and Korean) that tells a person how to open an app Apple has not checked, and the release notes must say the same where people read them. macOS refuses the first open ("Apple could not verify…" or "is damaged"); after one deliberate action it opens like any app, and the in-app updater keeps working because an update is verified by the Ed25519 signature, not by Gatekeeper:
+The `.dmg` carries no text file (its window only shows how to install: drag Sid onto Applications), so the release notes must tell people how to open an app Apple has not checked. macOS refuses the first open ("Apple could not verify…" or "is damaged"); after one deliberate action it opens like any app, and the in-app updater keeps working because an update is verified by the Ed25519 signature, not by Gatekeeper:
 
 - macOS 15 and later: open Sid, let it be blocked, then System Settings > Privacy & Security > Security > **Open Anyway** next to Sid, and confirm.
 - macOS 14 and earlier: Control-click (right-click) Sid in Applications > **Open** > Open.
@@ -81,8 +94,8 @@ What changed: …
 **macOS (Apple silicon, macOS 13 or later)** — download `SID-macos-arm64.dmg`, open it and drag Sid to Applications.
 This build is not signed with an Apple Developer ID yet, so macOS blocks the first open. Once:
 open Sid, then System Settings > Privacy & Security > Open Anyway (macOS 15+), or Control-click Sid > Open (macOS 14
-and earlier), or run `xattr -dr com.apple.quarantine /Applications/SID.app`. `README-FIRST.txt` in the disk image
-says the same, in English and Korean. Sid updates itself afterwards (Settings > About).
+and earlier), or run `xattr -dr com.apple.quarantine /Applications/SID.app`. Sid updates itself afterwards
+(Settings > About).
 
 **Windows (64-bit)** — `SID-windows-x86_64.msi` (per user, no administrator) or the zip. SmartScreen may ask: More info > Run anyway.
 
@@ -131,7 +144,7 @@ The Apple Developer Program costs 99 USD a year (an organization also needs a D-
 
 ### The day you have a Developer ID
 
-Sid's own releases do not use these secrets: they are built on the maintainer's Mac, where the certificate and the notary profile (step 6) already are, with the patched CEF ([release-runner.md](release-runner.md)). Steps 4 and 5 are for a pipeline on GitHub-hosted runners, which builds with CEF's own engine unless `SID_CEF_DIST` points at one it can reach: set the five or six secrets and run a job that does what the `package` job of `ci.yml` did (removed on 2026-12-20; `git log -p -- .github/workflows/ci.yml` has it). It imported the certificate into a temporary keychain (`packaging/macos/ci_keychain.py`), signed inside out, notarized the app, stapled it, made the disk image, signed, notarized and stapled that too, and deleted the keychain. `README-FIRST.txt` then says only "drag to Applications". The code, the entitlements and the workflow are the same as for the ad-hoc build. The Homebrew cask can then go to the official tap.
+Sid's own releases do not use these secrets: they are built on the maintainer's Mac, where the certificate and the notary profile (step 6) already are, with the patched CEF ([release-runner.md](release-runner.md)). Steps 4 and 5 are for a pipeline on GitHub-hosted runners, which builds with CEF's own engine unless `SID_CEF_DIST` points at one it can reach: set the five or six secrets and run a job that does what the `package` job of `ci.yml` did (removed on 2026-12-20; `git log -p -- .github/workflows/ci.yml` has it). It imported the certificate into a temporary keychain (`packaging/macos/ci_keychain.py`), signed inside out, notarized the app, stapled it, made the disk image, signed, notarized and stapled that too, and deleted the keychain. The code, the entitlements and the workflow are the same as for the ad-hoc build. The Homebrew cask can then go to the official tap.
 
 ### Homebrew cask
 

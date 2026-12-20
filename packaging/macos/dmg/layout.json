@@ -1,0 +1,8 @@
+{
+  "comment": "The disk image's window, in points from its top left: its size (the background's 1x size), the icons' size and label size, and the centre of each icon. packaging/macos/dmg.py writes these into the image's .DS_Store; background.swift draws the picture to fit them.",
+  "window": {"width": 660, "height": 400},
+  "icon_size": 128,
+  "text_size": 13,
+  "app": {"x": 180, "y": 214},
+  "applications": {"x": 480, "y": 214}
+}
