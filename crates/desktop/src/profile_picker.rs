@@ -3,20 +3,22 @@ mod editor;
 mod form;
 pub(crate) mod import;
 mod list;
+mod look;
+mod parts;
 
-use design_tokens::radius;
 use std::io;
 
 use gpui::{
     AppContext as _, Context, Div, Entity, FocusHandle, Focusable as _, Render, SharedString,
-    Stateful, Window, div, prelude::*, px, rgb,
+    Window, div, prelude::*, px,
 };
 
 use crate::{
     address_bar::{AddressBar, CancelEdit, Submit},
-    app, chrome,
-    lively::Palette,
+    app,
 };
+
+use look::Look;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PickerMode {
@@ -49,7 +51,7 @@ impl ProfilePicker {
         let mut picker = Self {
             mode: PickerMode::List,
             menu: None,
-            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Name")),
+            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Work, Travel, Research…")),
             error: None,
             theme,
             focus: cx.focus_handle(),
@@ -148,24 +150,23 @@ impl ProfilePicker {
 
 impl Render for ProfilePicker {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = chrome::palette(
-            self.theme
+        let look = Look::of(
+            !self
+                .theme
                 .is_light(crate::appearance::system_is_light(window)),
         );
+        let importing = matches!(self.mode, PickerMode::Import(_));
         div()
             .track_focus(&self.focus)
+            .relative()
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(if palette.dark {
-                0x08080b
-            } else {
-                palette.canvas
-            }))
-            .text_color(rgb(palette.ink))
-            .font_family(".SystemUIFont")
+            .bg(look.ground)
+            .text_color(look.tk.ink)
+            .font_family(design_tokens::text::FAMILY)
             .text_size(px(14.))
-            .line_height(px(18.))
+            .line_height(px(20.))
             .on_action(cx.listener(|_, _: &crate::keymap::CloseTab, window, _| {
                 window.remove_window();
             }))
@@ -198,51 +199,29 @@ impl Render for ProfilePicker {
                 }),
             )
             .child(match self.mode {
-                PickerMode::List => self.list(window, palette, cx).into_any_element(),
-                PickerMode::Import(id) => self.import_view(id, palette, cx).into_any_element(),
-                PickerMode::Remove(_) => self.form(palette, cx).into_any_element(),
-                PickerMode::Add | PickerMode::Rename(_) => div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .flex_col()
-                    .child(self.list(window, palette, cx))
-                    .child(self.editor_sheet(window, palette, cx))
-                    .into_any_element(),
+                PickerMode::Import(id) => self.import_view(id, look, cx).into_any_element(),
+                _ => self.list(look, cx).into_any_element(),
             })
+            .child(self.footer(look, importing, cx))
+            .when(
+                matches!(self.mode, PickerMode::Add | PickerMode::Rename(_)),
+                |picker| picker.child(self.editor_sheet(window, look, cx)),
+            )
+            .when_some(
+                match self.mode {
+                    PickerMode::Remove(id) => Some(id),
+                    _ => None,
+                },
+                |picker, id| picker.child(self.remove_dialog(id, look, cx)),
+            )
     }
 }
 
-fn action(
-    id: &'static str,
-    label: impl Into<SharedString>,
-    palette: Palette,
-    primary: bool,
-) -> Stateful<Div> {
-    div()
-        .id(id)
-        .h(px(34.))
-        .px(px(12.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .rounded(radius::button(34.))
-        .when(primary, |button| {
-            button
-                .border_1()
-                .border_color(rgb(chrome::accent(palette)))
-                .text_color(rgb(chrome::accent(palette)))
-        })
-        .cursor_pointer()
-        .hover(move |style| style.bg(rgb(palette.wash)))
-        .child(div().truncate().child(label.into()))
-}
-
-fn error_message(error: SharedString, palette: Palette) -> Div {
+/// What went wrong, in the red of a problem.
+fn error_message(error: SharedString, look: Look) -> Div {
     div()
         .text_size(px(13.))
-        .text_color(rgb(palette.amber))
+        .line_height(px(18.))
+        .text_color(look.danger)
         .child(error)
 }

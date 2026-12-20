@@ -11,7 +11,7 @@ mod panel;
 mod profile;
 mod rows;
 
-pub(crate) use avatar::profile_avatar;
+pub(crate) use avatar::{initials, profile_avatar};
 pub(super) use downloads::downloads;
 pub(crate) use extensions::can_pin;
 pub(super) use extensions::extensions;
@@ -20,7 +20,7 @@ pub(super) use menu::browser_menu;
 #[cfg(target_os = "macos")]
 pub(crate) use panel::MenuPanels;
 pub(super) use profile::profile;
-pub(crate) use profile::{PROFILE_COLORS, color_mark, profile_badge, profile_mark};
+pub(crate) use profile::{PROFILE_COLORS, picture_image, profile_badge, profile_mark};
 pub(super) use proxy::proxy;
 pub(super) use shields::shields;
 

@@ -76,6 +76,20 @@ pub(crate) fn other_profile_tabs(
         .collect()
 }
 
+/// How many browser windows of the profile `id` are open, as the Sid Profiles window's cards say it.
+pub(crate) fn open_window_count(id: u64, cx: &App) -> usize {
+    cx.global::<Profiles>()
+        .windows
+        .get(&id)
+        .map_or(0, |windows| {
+            let open = cx.windows();
+            windows
+                .iter()
+                .filter(|window| open.contains(&(**window).into()))
+                .count()
+        })
+}
+
 pub(crate) fn profile_is_open(id: u64, cx: &App) -> bool {
     cx.global::<Profiles>()
         .windows

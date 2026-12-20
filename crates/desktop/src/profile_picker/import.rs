@@ -5,7 +5,7 @@ use gpui::{Context, PathPromptOptions, SharedString, Window};
 
 use crate::app;
 
-use super::{PickerMode, ProfilePicker, action, error_message};
+use super::{PickerMode, ProfilePicker, error_message};
 
 struct Choices {
     bookmarks: bool,
@@ -26,6 +26,8 @@ pub(super) struct Imports {
     generation: u64,
     choices: Choices,
     sources: Option<Vec<sources::Source>>,
+    /// The source chosen in the list, which Import reads.
+    selected: Option<usize>,
     busy: bool,
     report: Option<SharedString>,
 }
@@ -49,6 +51,10 @@ impl ProfilePicker {
             let sources = task.await;
             let _ = view.update_in(cx, |picker, _, cx| {
                 if picker.imports.generation == generation {
+                    // The first source that has something to bring is chosen to begin with.
+                    picker.imports.selected = sources
+                        .iter()
+                        .position(|source| source.bookmarks.is_some() || source.history.is_some());
                     picker.imports.sources = Some(sources);
                     cx.notify();
                 }

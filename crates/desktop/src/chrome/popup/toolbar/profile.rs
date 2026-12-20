@@ -64,7 +64,7 @@ thread_local! {
 }
 
 /// A profile's picture (a PNG in base64) as GPUI draws it, with its channels in GPUI's order.
-pub(super) fn picture_image(text: &str) -> Option<Arc<RenderImage>> {
+pub(crate) fn picture_image(text: &str) -> Option<Arc<RenderImage>> {
     if let Some(image) = PICTURES.with(|pictures| pictures.borrow().get(text).cloned()) {
         return Some(image);
     }
@@ -84,11 +84,6 @@ pub(super) fn picture_image(text: &str) -> Option<Arc<RenderImage>> {
         pictures.insert(text.to_owned(), image.clone());
     });
     Some(image)
-}
-
-/// The mark of a profile of the `index`th color, for one being made.
-pub(crate) fn color_mark(size: f32, index: usize) -> Div {
-    avatar_ring(size, PROFILE_COLORS[index % PROFILE_COLORS.len()])
 }
 
 fn avatar_ring(size: f32, color: u32) -> Div {
