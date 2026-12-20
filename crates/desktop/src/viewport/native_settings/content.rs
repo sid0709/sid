@@ -19,6 +19,10 @@ use super::{
     },
 };
 use crate::{
+    app::{
+        permission_guide::{self, Access},
+        system_pane::SystemPane,
+    },
     locale::{phrase, t},
     pages::PageSnapshot,
     window::{BrowserWindow, SettingsForm},
@@ -86,16 +90,26 @@ pub(super) fn render(
 /// The camera and the microphone, which the system lets Sid use or not.
 fn devices(look: &Look, cx: &Context<BrowserWindow>) -> AnyElement {
     let system = cfg!(any(target_os = "macos", target_os = "windows"));
-    let rows = [("Camera", "camera"), ("Microphone", "microphone")]
-        .into_iter()
-        .map(|(title, key)| {
+    let rows = [
+        ("Camera", "camera", SystemPane::Camera),
+        ("Microphone", "microphone", SystemPane::Microphone),
+    ]
+    .into_iter()
+    .map(|(title, key, pane)| {
+            // Until macOS has been asked, Sid is in none of its lists, so the button asks it (its question lets Sid
+            // in); after that it opens System Settings, with the guide under it while Sid is kept out.
+            let label = if permission_guide::access(pane) == Some(Access::Unasked) {
+                t("Allow")
+            } else {
+                t("Open System Settings")
+            };
             let controls = if system {
                 vec![
                     button(
                         look.tk,
                         look.medium,
                         SharedString::from(format!("system-pane-{key}")),
-                        t("Open System Settings"),
+                        label,
                         set(cx, "system-pane", key),
                     )
                     .into_any_element(),

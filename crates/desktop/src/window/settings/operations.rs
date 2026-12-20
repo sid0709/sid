@@ -335,7 +335,7 @@ impl BrowserWindow {
                     }
                 }
                 Operation::OpenNetworkSettings => open_system_settings(false, cx),
-                Operation::OpenSystemPane(address) => cx.open_url(address),
+                Operation::OpenSystemPane(pane) => crate::app::permission_guide::open(pane, cx),
                 Operation::SetBackgroundApps(enabled) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()
                         .set_background_apps(enabled);

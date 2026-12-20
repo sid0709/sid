@@ -1,6 +1,6 @@
-//! The guide's card: Sid's icon to drag into System Settings' list, what the list is and why Sid asks, and, once System
-//! Settings took Sid, what is left to do. Drawn from the design tokens in the system's appearance, as System Settings
-//! under it is.
+//! The guide's card: Sid's icon to drag into System Settings' list, or Sid's row pointing at its switch where the list
+//! takes no app dropped on it; what the list is and why Sid asks; and, once Sid is in, what is left to do, or the next
+//! list. Drawn from the design tokens in the system's appearance, as System Settings under it is.
 
 use std::{
     path::PathBuf,
@@ -17,7 +17,10 @@ use gpui::{
 };
 
 use super::{Ask, place};
-use crate::locale::t;
+use crate::{
+    app::system_pane::{Entry, SystemPane},
+    locale::t,
+};
 
 /// How far the pointer goes with the button down before a press becomes a drag.
 const DRAG_START: f32 = 3.;
@@ -30,9 +33,11 @@ const PAD: f32 = 14.;
 
 pub(crate) struct GuideView {
     ask: Ask,
+    /// The lists to guide Sid into after this one, in turn.
+    next: Vec<Ask>,
     bundle: PathBuf,
-    /// System Settings took Sid: what is left is said.
-    dropped: bool,
+    /// Sid is in: System Settings took it, or macOS says its switch is on. What is left is said.
+    done: bool,
     /// Where the main button went down on Sid's row, until it is up or the press became a drag.
     press: Option<Point<Pixels>>,
 }
@@ -40,6 +45,7 @@ pub(crate) struct GuideView {
 impl GuideView {
     pub(super) fn new(
         ask: Ask,
+        next: Vec<Ask>,
         bundle: PathBuf,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -48,32 +54,76 @@ impl GuideView {
             .detach();
         Self {
             ask,
+            next,
             bundle,
-            dropped: false,
+            done: false,
             press: None,
         }
     }
 
-    /// Asks again, perhaps for another reason: the guide starts over.
-    pub(super) fn ask(&mut self, ask: Ask, cx: &mut Context<Self>) {
+    /// Asks again, perhaps for another list or reason: the guide starts over.
+    pub(super) fn ask(&mut self, ask: Ask, next: Vec<Ask>, cx: &mut Context<Self>) {
         self.ask = ask;
-        self.dropped = false;
+        self.next = next;
+        self.done = false;
         self.press = None;
         cx.notify();
     }
 
+    fn entry(&self) -> Option<Entry> {
+        self.ask.pane.entry()
+    }
+
     /// A drag ended: when System Settings took Sid, the card says what is left.
     pub(super) fn drag_ended(&mut self, taken: bool, cx: &mut Context<Self>) {
-        if taken && !self.dropped {
-            self.dropped = true;
+        if taken && !self.done && self.entry() == Some(Entry::Drop) {
+            self.done = true;
             cx.notify();
         }
     }
 
-    /// Whether the card says what is left, System Settings having taken Sid.
+    /// The list whose switch the card points at, while it is off.
+    pub(super) fn watched(&self) -> Option<SystemPane> {
+        (!self.done && self.entry() == Some(Entry::Switch)).then_some(self.ask.pane)
+    }
+
+    /// macOS says the switch the card points at is on: the card says what is left.
+    pub(super) fn granted(&mut self, cx: &mut Context<Self>) {
+        if self.watched().is_some() {
+            self.done = true;
+            cx.notify();
+        }
+    }
+
+    /// On to the next list: System Settings opens at it and the card starts over there.
+    fn next_list(&mut self, cx: &mut Context<Self>) {
+        if self.next.is_empty() {
+            return;
+        }
+        let ask = self.next.remove(0);
+        if let Some(address) = ask.pane.address() {
+            cx.open_url(address);
+        }
+        let next = std::mem::take(&mut self.next);
+        self.ask(ask, next, cx);
+    }
+
+    /// Whether the card says what is left, Sid being in.
     #[cfg(test)]
     pub(super) fn is_done(&self) -> bool {
-        self.dropped
+        self.done
+    }
+
+    /// The list the card is about.
+    #[cfg(test)]
+    pub(super) fn pane(&self) -> SystemPane {
+        self.ask.pane
+    }
+
+    /// Presses the button of the card once Sid is in.
+    #[cfg(test)]
+    pub(super) fn press_next(&mut self, cx: &mut Context<Self>) {
+        self.next_list(cx);
     }
 
     fn moved(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -172,9 +222,54 @@ impl GuideView {
             .on_mouse_move(cx.listener(Self::moved))
     }
 
-    /// The row once System Settings took Sid.
-    fn taken(&self, ui: Ui) -> impl IntoElement {
+    /// Sid's row where the list takes no app dropped on it: it points at Sid's switch in the list.
+    fn switch(&self, ui: Ui) -> impl IntoElement {
         let tk = ui.tk;
+        div()
+            .flex_none()
+            .h(px(ROW_HEIGHT))
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .px(px(12.))
+            .rounded(radius::FIELD)
+            .bg(tk.panel)
+            .border_1()
+            .border_color(tk.hairline_control)
+            .child(img(app_icon()).flex_none().size(px(40.)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(line("Sid".into(), text::LABEL, tk.ink).font_weight(ui.medium))
+                    .child(line(
+                        t("Turn on its switch in the list above").into(),
+                        text::CAPTION,
+                        tk.ink_secondary,
+                    )),
+            )
+            .child(nudge(tk))
+    }
+
+    /// The row once Sid is in, with the way on: the next list, or done.
+    fn taken(&self, ui: Ui, cx: &mut Context<Self>) -> impl IntoElement {
+        let tk = ui.tk;
+        let said = if self.entry() == Some(Entry::Switch) {
+            t("The switch is on")
+        } else {
+            t("Dropped into the list")
+        };
+        let button = if self.next.is_empty() {
+            Button::new(ui, "permission-guide-done", t("Got it"))
+                .primary()
+                .on_click(|_, window, _| window.remove_window())
+        } else {
+            Button::new(ui, "permission-guide-next", t("Next"))
+                .primary()
+                .on_click(cx.listener(|view, _, _, cx| view.next_list(cx)))
+        };
         div()
             .flex_none()
             .h(px(ROW_HEIGHT))
@@ -185,14 +280,13 @@ impl GuideView {
             .rounded(radius::FIELD)
             .bg(tk.success_wash)
             .child(icon("ui/check", px(18.), tk.success))
-            .child(div().flex_1().min_w_0().child(
-                line(t("Dropped into the list").into(), text::LABEL, tk.ink).font_weight(ui.medium),
-            ))
             .child(
-                Button::new(ui, "permission-guide-done", t("Got it"))
-                    .primary()
-                    .on_click(|_, window, _| window.remove_window()),
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(line(said.into(), text::LABEL, tk.ink).font_weight(ui.medium)),
             )
+            .child(button)
     }
 }
 
@@ -246,17 +340,29 @@ impl Render for GuideView {
         let family = family(cx);
         let ui = Ui::new(Tokens::of(dark), family);
         let tk = ui.tk;
-        let (row, words) = if self.dropped {
-            (
-                self.taken(ui).into_any_element(),
+        let switch = self.entry() == Some(Entry::Switch);
+        let (row, words) = match (self.done, switch) {
+            (true, true) => (
+                self.taken(ui, cx).into_any_element(),
+                self.ask.then.to_owned(),
+            ),
+            (true, false) => (
+                self.taken(ui, cx).into_any_element(),
                 format!(
                     "{} {}",
                     t("Check that Sid’s switch is on. When macOS asks, choose Quit & Reopen."),
                     self.ask.then
                 ),
-            )
-        } else {
-            (
+            ),
+            (false, true) => (
+                self.switch(ui).into_any_element(),
+                format!(
+                    "{} {}",
+                    self.ask.why,
+                    t("This card changes once the switch is on.")
+                ),
+            ),
+            (false, false) => (
                 self.carry(ui, cx).into_any_element(),
                 format!(
                     "{} {} {}",
@@ -264,7 +370,7 @@ impl Render for GuideView {
                     t("macOS may ask for your password."),
                     t("Already in the list? Turn Sid on there.")
                 ),
-            )
+            ),
         };
         div()
             .size_full()

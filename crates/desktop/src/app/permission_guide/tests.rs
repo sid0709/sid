@@ -1,8 +1,9 @@
+use super::Ask;
 use super::place::{
     CARD_HEIGHT, CARD_WIDTH, Frame, MARGIN_TOP, MARGIN_X, card_origin, card_waiting, screen_of,
     window_origin, window_size,
 };
-use crate::app::system_pane::SystemPane;
+use crate::app::system_pane::{Entry, SystemPane};
 
 /// A 1512 × 945 screen less a 33-point menu bar and no Dock, as a 14-inch MacBook Pro has it.
 const SCREEN: Frame = Frame {
@@ -80,19 +81,44 @@ fn the_window_holds_the_card_and_the_room_for_its_shadow() {
 }
 
 #[test]
-fn only_a_list_that_takes_a_dropped_app_gets_the_card() {
-    assert_eq!(
-        SystemPane::FullDiskAccess.takes_dropped_apps(),
-        cfg!(target_os = "macos")
-    );
+fn each_privacy_list_says_how_sid_gets_in() {
+    let mac = |entry| cfg!(target_os = "macos").then_some(entry);
+    assert_eq!(SystemPane::FullDiskAccess.entry(), mac(Entry::Drop));
+    // macOS lists only the apps that asked it there, each with its switch; none takes an app dropped on it.
     for pane in [
         SystemPane::Camera,
         SystemPane::Microphone,
+        SystemPane::SpeechRecognition,
+    ] {
+        assert_eq!(pane.entry(), mac(Entry::Switch));
+    }
+    for pane in [
         SystemPane::Captions,
         SystemPane::Trackpad,
         SystemPane::Accessibility,
     ] {
-        assert!(!pane.takes_dropped_apps());
+        assert_eq!(pane.entry(), None, "{pane:?} is not a privacy list");
+    }
+}
+
+#[test]
+fn every_privacy_list_has_its_own_words() {
+    for pane in [
+        SystemPane::FullDiskAccess,
+        SystemPane::Camera,
+        SystemPane::Microphone,
+        SystemPane::SpeechRecognition,
+    ] {
+        let ask = Ask::of(pane);
+        assert!(!ask.why.is_empty() && !ask.then.is_empty(), "{pane:?}");
+        assert_ne!(super::title(pane), super::title(SystemPane::Captions));
+    }
+    if cfg!(target_os = "macos") {
+        assert!(
+            SystemPane::SpeechRecognition
+                .address()
+                .is_some_and(|address| address.ends_with("Privacy_SpeechRecognition"))
+        );
     }
 }
 
@@ -101,6 +127,8 @@ mod card {
     use std::path::PathBuf;
 
     use gpui::TestAppContext;
+
+    use gpui::{Entity, VisualTestContext};
 
     use super::super::{Ask, view::GuideView};
     use crate::app::system_pane::SystemPane;
@@ -111,13 +139,32 @@ mod card {
         then: "Chrome’s data comes along when Sid opens again.",
     };
 
+    fn card(
+        app: &mut TestAppContext,
+        ask: Ask,
+        next: Vec<Ask>,
+    ) -> (Entity<GuideView>, &mut VisualTestContext) {
+        let (view, cx) = app.add_window_view(|window, cx| {
+            GuideView::new(
+                ask,
+                next,
+                PathBuf::from("/Applications/SID.app"),
+                window,
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        (view, cx)
+    }
+
     #[test]
     fn the_card_says_what_is_left_only_once_system_settings_took_sid() {
         let mut app = TestAppContext::single();
-        let (view, cx) = app.add_window_view(|window, cx| {
-            GuideView::new(ASK, PathBuf::from("/Applications/SID.app"), window, cx)
-        });
-        cx.run_until_parked();
+        let (view, cx) = card(&mut app, ASK, Vec::new());
+        // A list with a + is not watched for a switch: only the drop says Sid is in.
+        assert_eq!(view.read_with(cx, |view, _| view.watched()), None);
+        view.update(cx, |view, cx| view.granted(cx));
+        assert!(!view.read_with(cx, |view, _| view.is_done()));
         view.update(cx, |view, cx| view.drag_ended(false, cx));
         cx.run_until_parked();
         assert!(!view.read_with(cx, |view, _| view.is_done()));
@@ -125,8 +172,44 @@ mod card {
         cx.run_until_parked();
         assert!(view.read_with(cx, |view, _| view.is_done()));
         // Asking again starts over.
-        view.update(cx, |view, cx| view.ask(ASK, cx));
+        view.update(cx, |view, cx| view.ask(ASK, Vec::new(), cx));
         cx.run_until_parked();
         assert!(!view.read_with(cx, |view, _| view.is_done()));
+    }
+
+    #[test]
+    fn a_list_with_switches_waits_for_the_switch_then_goes_on_to_the_next_list() {
+        let mut app = TestAppContext::single();
+        let (view, cx) = card(
+            &mut app,
+            Ask::of(SystemPane::Camera),
+            vec![Ask::of(SystemPane::Microphone)],
+        );
+        assert_eq!(
+            view.read_with(cx, |view, _| view.watched()),
+            Some(SystemPane::Camera)
+        );
+        // Nothing is dragged from such a card, and a drop is not what lets Sid in.
+        view.update(cx, |view, cx| view.drag_ended(true, cx));
+        assert!(!view.read_with(cx, |view, _| view.is_done()));
+        view.update(cx, |view, cx| view.granted(cx));
+        cx.run_until_parked();
+        assert!(view.read_with(cx, |view, _| view.is_done()));
+        assert_eq!(view.read_with(cx, |view, _| view.watched()), None);
+        // The button goes on to the microphone, whose switch is watched in turn.
+        view.update(cx, |view, cx| view.press_next(cx));
+        cx.run_until_parked();
+        assert_eq!(
+            view.read_with(cx, |view, _| (view.pane(), view.is_done(), view.watched())),
+            (SystemPane::Microphone, false, Some(SystemPane::Microphone))
+        );
+        view.update(cx, |view, cx| view.granted(cx));
+        assert!(view.read_with(cx, |view, _| view.is_done()));
+        // Nothing comes after the last list.
+        view.update(cx, |view, cx| view.press_next(cx));
+        assert_eq!(
+            view.read_with(cx, |view, _| (view.pane(), view.is_done())),
+            (SystemPane::Microphone, true)
+        );
     }
 }

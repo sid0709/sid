@@ -55,12 +55,12 @@ impl State {
                 Operation::OpenCertificateManager
             }
             ("system-pane", key) => {
-                let Some(address) = crate::app::system_pane::SystemPane::from_key(key)
-                    .and_then(crate::app::system_pane::SystemPane::address)
+                let Some(pane) = crate::app::system_pane::SystemPane::from_key(key)
+                    .filter(|pane| pane.address().is_some())
                 else {
                     return false;
                 };
-                Operation::OpenSystemPane(address)
+                Operation::OpenSystemPane(pane)
             }
             ("background-apps", value) if cfg!(target_os = "macos") && !self.snapshot.guest => {
                 let Some(enabled) = toggle(value) else {

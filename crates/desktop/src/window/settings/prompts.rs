@@ -1,10 +1,23 @@
-use browser_core::{PermissionPrompt, TabId};
+use browser_core::{PermissionPrompt, SitePermission, TabId};
 use gpui::{Context, PromptLevel, Window};
 
 use crate::{
+    app::{permission_guide, system_pane::SystemPane},
     locale::{is_korean, phrase, t},
     window::BrowserWindow,
 };
+
+/// The system's lists that `permissions` need Sid to be in: the camera's and the microphone's.
+fn devices(permissions: &[SitePermission]) -> Vec<SystemPane> {
+    permissions
+        .iter()
+        .filter_map(|permission| match permission {
+            SitePermission::Camera => Some(SystemPane::Camera),
+            SitePermission::Microphone => Some(SystemPane::Microphone),
+            _ => None,
+        })
+        .collect()
+}
 
 impl BrowserWindow {
     pub(in crate::window) fn ask_site_permission(
@@ -60,6 +73,9 @@ impl BrowserWindow {
                 // back there. What was turned down is asked again, as it is not a decision for good.
                 if allow {
                     browser.remember_allowed(&origin, &permissions, cx);
+                    // The site may use the camera or the microphone now, but macOS may keep it from Sid: then
+                    // System Settings opens at the list, with the card under it that points at Sid's switch.
+                    permission_guide::guide_denied(&devices(&permissions), cx);
                 }
             });
         })
