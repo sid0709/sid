@@ -212,6 +212,31 @@ class NotarizeTests(unittest.TestCase):
         self.assertIn("not signed with a valid Developer ID", str(raised.exception))
         self.assertEqual(calls[1][2], "log")
 
+    def test_an_upload_that_fails_before_a_submission_is_tried_again(self):
+        answers = [signing.SigningError("Error: HTTPClientError.connectTimeout"), '{"id": "id-3", "status": "Accepted"}']
+        pauses = []
+
+        def run(command):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        identifier = signing.notarize(Path("/a.zip"), self.settings(), run=run, say=lambda text: None, sleep=pauses.append)
+        self.assertEqual((identifier, pauses), ("id-3", [signing.NOTARY_PAUSE]))
+
+    def test_uploads_that_keep_failing_stop_after_the_last_try(self):
+        calls = []
+
+        def run(command):
+            calls.append(command)
+            raise signing.SigningError("Error: HTTPClientError.connectTimeout")
+
+        with self.assertRaises(signing.SigningError) as raised:
+            signing.notarize(Path("/a.zip"), self.settings(), run=run, say=lambda text: None, sleep=lambda seconds: None)
+        self.assertEqual(len(calls), signing.NOTARY_TRIES)
+        self.assertIn("connectTimeout", str(raised.exception))
+
     def test_no_credentials_is_an_error(self):
         with self.assertRaises(signing.SigningError):
             signing.notarize(Path("/a.zip"), signing.Settings(identity=IDENTITY), run=lambda command: "", say=lambda text: None)
