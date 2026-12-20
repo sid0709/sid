@@ -7,6 +7,11 @@ impl BrowserWindow {
         let drag = self.tab_drag.active.take();
         let was = drag.is_some();
         self.tab_drag.press = None;
+        // Tabs moved as they were dragged go back first: from another window's strip, or to their
+        // place and group here.
+        if let Some(drag) = &drag {
+            self.call_off_live(drag, window, cx);
+        }
         self.call_off_carrying(window, cx);
         forget_remote(drag.and_then(|drag| drag.over), cx);
         if was {
@@ -49,6 +54,13 @@ impl BrowserWindow {
             self.let_carried_stay(cx);
             return;
         }
+        // Tabs in another window's strip are there to stay.
+        if let Some(visit) = drag.visit.clone() {
+            super::drag::note("tabs let go in another window's strip");
+            self.tab_drag.onto_mark = None;
+            self.end_visit(visit, window, cx);
+            return;
+        }
         // Where the pointer is now, which may not be where it was when it last moved.
         self.tab_drag.active = Some(drag);
         self.aim_drop(pointer);
@@ -71,13 +83,17 @@ impl BrowserWindow {
             return;
         }
         if !drag.away {
+            // The tabs took their place as they went; let go over the middle of a tab with no group,
+            // they make one with it.
             if let Some(at) = drag.drop
                 && self.tabs.move_tabs(&drag.carried, at)
             {
                 cx.notify();
             }
+            self.end_here(&drag.carried, pointer, cx);
             return;
         }
+        self.tab_drag.onto_mark = None;
         if let (Some(side), [tab]) = (drag.split, drag.carried.as_slice()) {
             self.split_by_drop(*tab, side, window, cx);
             return;

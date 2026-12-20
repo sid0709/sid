@@ -156,7 +156,7 @@ fn chip(
             // The tabs dragged are this one, or the picked ones when it is one of them.
             view.tab_drop_taken();
             let mut moved = false;
-            for id in view.tabs.targets(dragged.0) {
+            for id in view.tabs.targets(view.dragged_grab(dragged.0)) {
                 moved |= view.tabs.move_to_workspace(id, index);
             }
             if moved {

@@ -126,7 +126,8 @@ pub(crate) fn horizontal(
                 .enumerate()
                 .map(|(index, item)| match item {
                     Item::Group(label) => {
-                        groups::render(label, palette.dark, cx).into_any_element()
+                        groups::render(label, &shown.tab_drag.rects, palette.dark, cx)
+                            .into_any_element()
                     }
                     Item::Tail => div()
                         .flex_none()

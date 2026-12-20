@@ -76,7 +76,71 @@ pub(crate) fn slot(placed: &[Placed], carried: &[TabId], pointer: Point<Pixels>)
     })
 }
 
-/// Whether the pointer has moved far enough from the press to be dragging.
+/// How much of a tab, around its middle along the strip, is over the tab itself rather than beside
+/// it: a tab held there goes into that tab's group, or makes one with it once it has been held there
+/// for `GROUP_DWELL`. The rest of the tab, at each end, is a place before or after it.
+pub(crate) const ONTO_MIDDLE: f32 = 0.4;
+
+/// How long a tab is held over the middle of a tab with no group before the two make a group.
+pub(crate) const GROUP_DWELL: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// A group's head as the last frame drew it: the folder of the sidebar, the label of the strip.
+#[derive(Clone, Debug)]
+pub(crate) struct PlacedGroup {
+    pub name: String,
+    pub bounds: Bounds<Pixels>,
+}
+
+/// What the dragged tabs are over besides a place among the tabs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Onto {
+    /// The middle of a tab that stays: its group takes them, or a new one is made with it.
+    Tab(TabId),
+    /// A group's head: the group takes them, at its end.
+    Group(String),
+}
+
+/// Where the dragged tabs are aimed: the place among the tabs that stay, and what they are over.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Aim {
+    pub at: Option<DropAt>,
+    pub onto: Option<Onto>,
+}
+
+/// Where tabs dragged to `pointer` are aimed. Over a group's head they go into that group; over the
+/// middle of a tab that stays they go to that tab (`ONTO_MIDDLE`); anywhere else they take the place
+/// before or after the nearest tab that stays, as `slot` says. Carried tabs name nothing.
+pub(crate) fn aim(
+    placed: &[Placed],
+    groups: &[PlacedGroup],
+    carried: &[TabId],
+    pointer: Point<Pixels>,
+) -> Aim {
+    if let Some(group) = groups.iter().find(|group| group.bounds.contains(&pointer)) {
+        return Aim {
+            at: None,
+            onto: Some(Onto::Group(group.name.clone())),
+        };
+    }
+    let at = slot(placed, carried, pointer);
+    let onto = at.and_then(|at| {
+        let tab = placed.iter().find(|tab| tab.id == at.tab())?;
+        if !tab.bounds.contains(&pointer) {
+            return None;
+        }
+        let (start, length, along) = match tab.axis {
+            Axis::Across => (tab.bounds.left(), tab.bounds.size.width, pointer.x),
+            Axis::Down => (tab.bounds.top(), tab.bounds.size.height, pointer.y),
+        };
+        let share = f32::from(along - start) / f32::from(length).max(1.);
+        let margin = (1. - ONTO_MIDDLE) / 2.;
+        (margin..=1. - margin)
+            .contains(&share)
+            .then_some(Onto::Tab(tab.id))
+    });
+    Aim { at, onto }
+}
+
 /// Which side of the page a tab dropped on it takes in a split view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SplitSide {
@@ -114,6 +178,7 @@ pub(crate) fn split_side_within(
     }
 }
 
+/// Whether the pointer has moved far enough from the press to be dragging.
 pub(crate) fn is_drag(pressed: Point<Pixels>, now: Point<Pixels>) -> bool {
     let (dx, dy) = (f32::from(now.x - pressed.x), f32::from(now.y - pressed.y));
     dx.hypot(dy) >= DRAG_DISTANCE
@@ -352,6 +417,59 @@ mod tests {
         // A strip too short for two edges still has a middle that stays.
         assert_eq!(scroll_step(50., 0., 100.), 0.);
         assert!(scroll_step(5., 0., 100.) < 0.);
+    }
+
+    #[test]
+    fn the_middle_of_a_tab_aims_at_that_tab_and_its_ends_beside_it() {
+        let tabs = strip();
+        let (a, b) = (tabs[0].id, tabs[1].id);
+        // Tab b lies from x = 106 to 206: its middle 40 px (136 to 176) is over it.
+        let over = |x: f32| aim(&tabs, &[], &[], at(x, 20.));
+        assert_eq!(over(156.).onto, Some(Onto::Tab(b)));
+        assert_eq!(over(137.).onto, Some(Onto::Tab(b)));
+        assert_eq!(
+            over(120.),
+            Aim {
+                at: Some(DropAt::Before(b)),
+                onto: None
+            }
+        );
+        assert_eq!(
+            over(200.),
+            Aim {
+                at: Some(DropAt::After(b)),
+                onto: None
+            }
+        );
+        // In a gap, above the strip or over a carried tab, nothing is over a tab.
+        assert_eq!(over(104.).onto, None);
+        assert_eq!(aim(&tabs, &[], &[], at(156., -10.)).onto, None);
+        assert_eq!(aim(&tabs, &[], &[b], at(156., 20.)).onto, None);
+        // Over a list's row, its middle is along its height.
+        let rows = rows();
+        assert_eq!(
+            aim(&rows, &[], &[], at(100., 117.)).onto,
+            Some(Onto::Tab(rows[0].id))
+        );
+        assert_eq!(aim(&rows, &[], &[], at(100., 103.)).onto, None);
+        let _ = a;
+    }
+
+    #[test]
+    fn a_groups_head_takes_the_tabs_whatever_is_near() {
+        let tabs = strip();
+        let head = PlacedGroup {
+            name: "Trip".into(),
+            bounds: cell(420., 5., 80., 34.),
+        };
+        assert_eq!(
+            aim(&tabs, std::slice::from_ref(&head), &[], at(450., 20.)),
+            Aim {
+                at: None,
+                onto: Some(Onto::Group("Trip".into()))
+            }
+        );
+        assert_eq!(aim(&tabs, &[head], &[], at(300., 20.)).onto, None);
     }
 
     #[test]

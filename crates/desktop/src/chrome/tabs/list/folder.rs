@@ -42,6 +42,7 @@ pub(super) fn group(
         .child(
             div()
                 .id(label.clone())
+                .relative()
                 .h(rail::ROW_HEIGHT)
                 .flex_none()
                 .flex()
@@ -50,6 +51,8 @@ pub(super) fn group(
                 .px(rail::ROW_INSET)
                 .rounded(rail::ROW_RADIUS)
                 .cursor_pointer()
+                // Tabs dragged onto the folder go into the group.
+                .child(browser.tab_drag.rects.group(name))
                 .when(holds_front, |row| {
                     row.bg(tokens.card).shadow(shadow(tokens.row_edge))
                 })

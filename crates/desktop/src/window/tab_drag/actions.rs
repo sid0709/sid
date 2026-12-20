@@ -4,23 +4,38 @@ impl BrowserWindow {
     /// How a tab is drawn beyond itself.
     pub(crate) fn tab_look(&self, id: TabId, axis: Axis) -> Look {
         let drag = self.tab_drag.active.as_ref();
-        let edge = drag
-            .and_then(|drag| drag.drop)
-            .or(self.tab_drag.remote)
+        // The tabs dragged in this strip are already where a release would put them: only a strip
+        // that tabs from another window are shown landing in, when they cannot come into it as they
+        // are dragged (one an agent works in), draws the line of where they would land.
+        let edge = self
+            .tab_drag
+            .remote
             .filter(|at| at.tab() == id)
             .map(|at| match at {
                 DropAt::Before(_) => Edge::Before,
                 DropAt::After(_) => Edge::After,
             });
         // Carried with its window, a tab stays as it is in the strip.
-        let carried = drag.is_some_and(|drag| drag.carried.contains(&id)) && !self.carries_itself();
+        let carried = drag.is_some_and(|drag| drag.carried.contains(&id) && drag.visit.is_none())
+            && !self.carries_itself();
         Look {
             picked: self.tabs.is_selected(id),
             carried,
             edge,
+            onto: self.tab_drag.onto_mark == Some(id),
             rects: self.tab_drag.rects.clone(),
             axis,
         }
+    }
+
+    /// The tab the drag going on grabbed, as this window knows it now: dragged into another window and
+    /// back, a tab has a new id. `fallback` is the id the drag began with.
+    pub(crate) fn dragged_grab(&self, fallback: TabId) -> TabId {
+        self.tab_drag
+            .active
+            .as_ref()
+            .filter(|drag| drag.visit.is_none())
+            .map_or(fallback, |drag| drag.grab)
     }
 
     /// The tabs in the order they are shown in, for a range picked from one to another: the
@@ -70,12 +85,21 @@ impl BrowserWindow {
     pub(crate) fn begin_tab_drag(&mut self, grab: TabId, cx: &mut Context<Self>) -> usize {
         // A window an earlier drag carried stays where it went.
         self.let_carried_stay(cx);
-        // The two halves of a split view are dragged as one.
-        let carried = self.tabs.with_split_partners(&self.tabs.targets(grab));
+        // The two halves of a split view are dragged as one, in the order of the strip.
+        let targets = self.tabs.with_split_partners(&self.tabs.targets(grab));
+        let carried: Vec<TabId> = self
+            .tabs
+            .strip_order()
+            .into_iter()
+            .filter(|id| targets.contains(id))
+            .collect();
         super::drag::note(&format!("{} tab(s) are being dragged", carried.len()));
         let press = self.tab_drag.press.take();
         let started = press.as_ref().map_or(Point::default(), |press| press.at);
         let in_selection = press.is_some_and(|press| press.in_selection);
+        let grab_index = carried.iter().position(|id| *id == grab).unwrap_or(0);
+        let home = live::Home::of(&self.tabs, &carried);
+        self.tab_drag.onto_mark = None;
         self.tab_drag.active = Some(Active {
             grab,
             carried: carried.clone(),
@@ -87,6 +111,11 @@ impl BrowserWindow {
             consumed: false,
             ticking: false,
             over: None,
+            grab_index,
+            visit: None,
+            dwell: None,
+            home,
+            pending: false,
         });
         self.hide_tab_preview(cx);
         // The keyboard is the window's, so that Escape reaches it, and not the page's.
@@ -116,6 +145,9 @@ impl BrowserWindow {
             cx.notify();
         }
         self.aim_remote(window, cx);
+        // The tabs land where the pointer is, here or in another window, before a window that
+        // carries them follows the pointer.
+        self.land_live(event.event.position, window, cx);
         self.carry_with_window(window, cx);
     }
 }

@@ -74,6 +74,36 @@ impl BrowserWindow {
         carry.window.filter(|_| !carry.own)
     }
 
+    /// The dragged tabs are carried in a window that follows the pointer, this one or another.
+    pub(super) fn carries(&self) -> bool {
+        self.tab_drag.carry.window.is_some()
+    }
+
+    /// The window that carries the dragged tabs, and their ids there.
+    pub(super) fn carried_tabs(&self) -> Option<(WindowHandle<BrowserWindow>, Vec<TabId>)> {
+        let carry = &self.tab_drag.carry;
+        carry.window.map(|window| (window, carry.tabs.clone()))
+    }
+
+    /// The dragged tabs left another window's strip into the window `handle` opened for them under
+    /// the pointer (`screen`), as `tabs` there: it carries them from now on, held at `grip`.
+    pub(super) fn carry_opened(
+        &mut self,
+        handle: WindowHandle<BrowserWindow>,
+        tabs: Vec<TabId>,
+        grip: Point<Pixels>,
+        screen: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let carry = &mut self.tab_drag.carry;
+        carry.window = Some(handle);
+        carry.own = false;
+        carry.tabs = tabs;
+        carry.grip = grip;
+        carry.back = None;
+        self.move_carried(screen, true, cx);
+    }
+
     /// While tabs are dragged: once a release would take them into a window of their own, they are
     /// carried in one, which follows the pointer and is shown while that is so.
     pub(super) fn carry_with_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -83,6 +113,10 @@ impl BrowserWindow {
         let Some(drag) = self.tab_drag.active.as_ref() else {
             return;
         };
+        // Tabs in another window's strip, or on their way between windows, are not carried.
+        if drag.visit.is_some() || drag.pending {
+            return;
+        }
         let out = drag.away && drag.split.is_none() && drag.over.is_none();
         let Some(pointer) = screen::pointer_now(window) else {
             return;
@@ -207,7 +241,7 @@ impl BrowserWindow {
     }
 
     /// The carrying is over: what it was.
-    fn end_carrying(&mut self) -> Carry {
+    pub(super) fn end_carrying(&mut self) -> Carry {
         self.tab_drag.hide_chip.set(false);
         std::mem::take(&mut self.tab_drag.carry)
     }
@@ -435,79 +469,4 @@ pub(super) fn place_of(order: &[TabId], carried: &[TabId]) -> Option<DropAt> {
 }
 
 #[cfg(target_os = "macos")]
-mod macos {
-    #![allow(unexpected_cfgs)]
-
-    use cocoa::{
-        base::{id, nil},
-        foundation::NSRect,
-    };
-    use gpui::{AnyWindowHandle, AsyncApp, Bounds, Pixels, Point, Window, px, size};
-    use objc::{msg_send, sel, sel_impl};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-
-    fn ns_window(window: &Window) -> Option<id> {
-        let RawWindowHandle::AppKit(handle) = HasWindowHandle::window_handle(window).ok()?.as_raw()
-        else {
-            return None;
-        };
-        let view: id = handle.ns_view.as_ptr().cast();
-        // SAFETY: GPUI's view, live on the main thread.
-        let ns_window: id = unsafe { msg_send![view, window] };
-        (!ns_window.is_null()).then_some(ns_window)
-    }
-
-    /// Puts the window `top` in front of the window `under` when it is behind it.
-    pub(super) fn bring_over(top: AnyWindowHandle, under: AnyWindowHandle, cx: &mut AsyncApp) {
-        let find = |handle: AnyWindowHandle, cx: &mut AsyncApp| {
-            handle
-                .update(cx, |_, window, _| ns_window(window))
-                .ok()
-                .flatten()
-        };
-        let (Some(top), Some(under)) = (find(top, cx), find(under, cx)) else {
-            return;
-        };
-        // SAFETY: Both windows, just seen alive, on the main thread, outside GPUI's updates.
-        unsafe {
-            let above: isize = msg_send![top, orderedIndex];
-            let below: isize = msg_send![under, orderedIndex];
-            if above > below {
-                let _: () = msg_send![top, orderFront: nil];
-            }
-        }
-    }
-
-    /// How see-through the window is: 0 out of sight, 1 in it.
-    pub(super) fn set_alpha(window: &Window, alpha: f64) {
-        let Some(ns_window) = ns_window(window) else {
-            return;
-        };
-        // SAFETY: The window, alive, on the main thread. Its alpha calls nothing back.
-        unsafe {
-            let _: () = msg_send![ns_window, setAlphaValue: alpha];
-        }
-    }
-
-    /// Puts the window's top left corner at `origin` (from the top left corner of the primary
-    /// display), keeping its size. Called outside any GPUI update: moving a window tells GPUI.
-    pub(super) fn place(handle: AnyWindowHandle, origin: Point<Pixels>, cx: &mut AsyncApp) {
-        let Ok(Some(ns_window)) = handle.update(cx, |_, window, _| ns_window(window)) else {
-            return;
-        };
-        // SAFETY: The window, just seen alive, on the main thread, outside GPUI's updates.
-        unsafe {
-            let frame: NSRect = msg_send![ns_window, frame];
-            let bounds: Bounds<Pixels> = Bounds::new(
-                origin,
-                size(px(frame.size.width as f32), px(frame.size.height as f32)),
-            );
-            let rect = crate::window::screen::appkit_frame(bounds);
-            let moved = (rect.origin.x - frame.origin.x).abs() >= 0.5
-                || (rect.origin.y - frame.origin.y).abs() >= 0.5;
-            if moved {
-                let _: () = msg_send![ns_window, setFrameOrigin: rect.origin];
-            }
-        }
-    }
-}
+mod macos;

@@ -7,6 +7,15 @@ impl BrowserWindow {
         let Some(drag) = self.tab_drag.active.as_ref() else {
             return;
         };
+        // Tabs in another window's strip, or on their way to one, are there already: no strip
+        // shows where they would land.
+        if drag.visit.is_some() || drag.pending {
+            forget_remote(drag.over, cx);
+            if let Some(drag) = self.tab_drag.active.as_mut() {
+                drag.over = None;
+            }
+            return;
+        }
         let (previous, away) = (drag.over, drag.away);
         // The window the tabs are carried in is under the pointer, and no place to drop them.
         let skip = self.carried_in().map(|handle| handle.window_id());
@@ -77,6 +86,7 @@ impl BrowserWindow {
             loop {
                 Timer::after(TICK).await;
                 let more = view.update_in(cx, |browser, window, cx| {
+                    browser.dwell_tick(window, cx);
                     browser.tab_drag_tick(window.mouse_position(), cx)
                 });
                 if !matches!(more, Ok(true)) {
@@ -97,8 +107,15 @@ impl BrowserWindow {
         if !cx.has_active_drag() {
             return false;
         }
-        // Carried with this window, the tab stays over its strip, which has no end to scroll to.
-        if self.carries_itself() {
+        // Carried with this window, the tab stays over its strip, which has no end to scroll to; in
+        // another window's strip it is that window's to scroll.
+        if self.carries_itself()
+            || self
+                .tab_drag
+                .active
+                .as_ref()
+                .is_some_and(|drag| drag.visit.is_some())
+        {
             return true;
         }
         let rects = &self.tab_drag.rects;
