@@ -88,6 +88,7 @@ pub(super) fn agent(
                     palette.dark,
                 ))
             })
+            .keeps_press()
             .on_click(cx.listener(|view, _, window, cx| view.ask_from_toolbar(window, cx))),
     )
 }
@@ -134,6 +135,8 @@ pub(super) fn playing(
             .p(px(6.))
             .rounded(rail::CARD_RADIUS)
             .bg(fills.tab_wash)
+            // The card is pressed for itself, its edge as well as its tab and its button.
+            .keeps_press()
             .child(
                 div()
                     .id("playing-tab")
@@ -237,10 +240,12 @@ fn foot_button(
         .when(browser.popup.is_none(), |button| {
             button.tooltip(hint(t(help), browser.viewport.overlay_cell(), palette.dark))
         })
+        .keeps_press()
 }
 
 /// The row at the foot, as the canvas draws it: the archive of what was closed at its start, the
-/// spaces in its middle, and the button that makes another space at its end.
+/// spaces in its middle, and the button that makes another space at its end. The room between
+/// them moves the window.
 pub(super) fn foot(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     div()
         .h(rail::FOOT_HEIGHT)
@@ -262,7 +267,7 @@ pub(super) fn foot(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
             ),
         )
         .child(div().flex_1())
-        .child(spaces::group(browser, palette, cx))
+        .child(spaces::group(browser, palette, cx).keeps_press())
         .child(div().flex_1())
         .child(
             foot_button(

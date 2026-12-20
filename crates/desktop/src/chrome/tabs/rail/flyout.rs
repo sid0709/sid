@@ -11,7 +11,7 @@ use design_tokens::{Fills, rail};
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{COLLAPSED_WIDTH, GUTTER, RAIL_PAD, TABS_WIDTH, popup::Popup},
+    chrome::{COLLAPSED_WIDTH, GUTTER, KeepsPress, RAIL_PAD, TABS_WIDTH, drag_under, popup::Popup},
     icons::icon,
     lively::Palette,
     toolbar,
@@ -85,6 +85,8 @@ pub(crate) fn flyout(
                 .bottom(px(-1.))
                 .child(browser.viewport.capture_overlay(RADIUS as i32 + 1)),
         )
+        // It is the sidebar opened, and what it leaves empty moves the window as the sidebar's does.
+        .child(drag_under())
         .child(
             div()
                 .relative()
@@ -125,6 +127,7 @@ fn controls_of(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWi
         expand_button(palette, cx),
         named("flyout-search", "tab-search", "Search tabs", palette)
             .child(browser.popup_openers.mark(Popup::TabSearch))
+            .keeps_press()
             .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx))),
     )
 }

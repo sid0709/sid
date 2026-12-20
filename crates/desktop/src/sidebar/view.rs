@@ -5,6 +5,7 @@ use gpui::{
 };
 
 use crate::{
+    chrome::{KeepsPress, drag_under},
     icons::site_tone,
     lively::{DARK, LIGHT, Palette},
     window::BrowserWindow,
@@ -89,7 +90,8 @@ impl Sidebar {
             panel = panel.child(self.history_menu(palette, cx));
         }
         // The box slides in with the panel's width; the card in it keeps its own, with the room
-        // round it that the box is kept as big as for its shadow.
+        // round it that the box is kept as big as for its shadow. That room is the window's frame
+        // and moves the window; the card keeps the presses on it, but for its header's.
         div()
             .flex_none()
             .w(px(width))
@@ -104,7 +106,8 @@ impl Sidebar {
                     .when(left, |panel| panel.right_0())
                     .when(!left, |panel| panel.left_0())
                     .p(agent::ROOM)
-                    .child(panel),
+                    .child(drag_under())
+                    .child(panel.keeps_press()),
             )
     }
 

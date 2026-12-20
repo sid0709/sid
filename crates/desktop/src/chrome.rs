@@ -131,6 +131,15 @@ pub(crate) fn drag_handle() -> Div {
     crate::window::drag::handle()
 }
 
+/// A handle that lies under a part of the chrome, as big as it, so that what the part leaves empty
+/// moves the window; what is pressed for itself over it keeps its presses ([`KeepsPress`]). See
+/// `window::drag`.
+pub(crate) fn drag_under() -> Div {
+    crate::window::drag::under()
+}
+
+pub(crate) use crate::window::drag::KeepsPress;
+
 pub(crate) fn window_inset(window: &gpui::Window) -> f32 {
     if cfg!(target_os = "macos") && !window.is_fullscreen() {
         78.

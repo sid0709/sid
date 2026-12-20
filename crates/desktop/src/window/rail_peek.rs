@@ -78,6 +78,15 @@ impl RailPeek {
         (self.on_rail || self.on_flyout) && !self.dismissed
     }
 
+    /// Whether the window is being moved by the collapsed sidebar, which a pointer resting on the
+    /// sidebar would otherwise open while it carries the window. The sidebar then stays shut until
+    /// the pointer has left it, as after Escape.
+    fn carried(&mut self) -> bool {
+        let carried = !self.open && super::drag::moving();
+        self.dismissed |= carried;
+        carried
+    }
+
     /// What to move to, and after how long, when the pointer's place and the sidebar disagree.
     fn pending(&self) -> Option<(bool, Duration)> {
         let wanted = self.wanted();
@@ -169,6 +178,9 @@ impl BrowserWindow {
             Timer::after(wait).await;
             let _ = view.update_in(cx, |browser, _, cx| {
                 browser.peek.timer = None;
+                if open && browser.peek.carried() {
+                    return;
+                }
                 if browser.peek.wanted() == open && browser.peek.open != open {
                     browser.peek.set_open(open, Instant::now());
                     cx.notify();
@@ -201,6 +213,7 @@ impl BrowserWindow {
         };
         // A name typed in the flyout keeps it open, wherever the pointer goes.
         let on_flyout = on_flyout || (self.workspace_edit.is_some() && self.peek.open);
+        self.peek.carried();
         if self.peek.point(Some(on_rail), Some(on_flyout)) {
             self.sync_peek(window, cx);
         }

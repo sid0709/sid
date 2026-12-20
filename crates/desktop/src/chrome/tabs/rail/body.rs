@@ -58,10 +58,13 @@ fn favorites(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWind
                 .gap(rail::FAVORITE_GAP)
                 .children((0..4).map(|column| {
                     let i = line * 4 + column;
+                    // A tile keeps its press; the place of one that is not there moves the window.
                     if let Some(tab) = pinned.get(i) {
-                        favorite(tab, active, browser, palette, cx).into_any_element()
+                        favorite(tab, active, browser, palette, cx)
+                            .keeps_press()
+                            .into_any_element()
                     } else if i == pinned.len() {
-                        add_favorite(palette, cx).into_any_element()
+                        add_favorite(palette, cx).keeps_press().into_any_element()
                     } else {
                         div().flex_1().into_any_element()
                     }
@@ -71,7 +74,9 @@ fn favorites(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWind
 
 /// The list of the space and its tabs, which scrolls. It reaches a little past the sidebar's
 /// padding at both sides, so that the shadow of a tab in front is not cut at the edge and the
-/// scrollbar is at the sidebar's.
+/// scrollbar is at the sidebar's. The list keeps the presses on it, its rows' and the room between
+/// them, so that a tab dragged is not the window dragged; while it is shorter than its room, the
+/// room under it is a place to take the window by.
 fn tab_list(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     let rects = &browser.tab_drag.rects;
     rects.note_scroller(&browser.tab_drag.rail_scroll);
@@ -86,7 +91,7 @@ fn tab_list(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
         .child(
             div()
                 .id("vertical-tabs")
-                .flex_1()
+                .flex_initial()
                 .min_h_0()
                 .overflow_y_scroll()
                 .track_scroll(&browser.tab_drag.rail_scroll)
@@ -97,12 +102,14 @@ fn tab_list(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
                 .pr(px(6.))
                 .pt(px(2.))
                 .pb(px(8.))
-                .children(list::sections(browser, palette, cx)),
+                .children(list::sections(browser, palette, cx))
+                .keeps_press(),
         )
+        .child(drag_handle().flex_1().min_h_0())
         .child(rects.viewport().absolute().size_full())
 }
 
-fn add_favorite(palette: Palette, cx: &Context<BrowserWindow>) -> impl gpui::IntoElement {
+fn add_favorite(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
     let fills = Fills::of(palette.dark);
     div()
         .id("pin-favorite")

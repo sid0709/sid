@@ -5,6 +5,7 @@ use design_tokens::{Tokens, agent, menu, radius, shadow};
 use gpui::{Context, Div, ElementId, FontWeight, IntoElement, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
+    chrome::KeepsPress,
     icons::icon,
     lively::{ACCENT, Palette},
     window::BrowserWindow,
@@ -33,6 +34,8 @@ impl Sidebar {
             .border_1()
             .border_color(tokens.hairline_card)
             .shadow(shadow(tokens.shadow_pop))
+            // It hangs over the foot of the header, which would move the window by a press on it.
+            .keeps_press()
             .when(self.history.is_empty(), |menu| {
                 menu.child(
                     div()
