@@ -13,6 +13,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Open the agent" => "에이전트 열기",
         "Space options" => "스페이스 옵션",
         "Tidy" => "정리",
+        // A group made by holding a dragged tab over another (`tab_drag/live`).
+        "Group" => "그룹",
         "Sort today's tabs into groups" => "오늘의 탭을 그룹으로 정리",
         "Earlier" => "이전",
         "About this tab, or a task with steps" => "이 탭이나 여러 단계의 작업에 대해",
