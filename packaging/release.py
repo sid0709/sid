@@ -7,7 +7,9 @@
     python3 packaging/release.py publish [--yes]          put it on sid-releases (without --yes: only say what it would do)
     python3 packaging/release.py all     [--yes]          the four, in this order
 
-Settings come from the environment (the self-hosted runner's .env file, or your shell), never from the repository:
+Settings come from the environment (your shell), never from the repository; a SID_* name the environment leaves out is
+read from the release runner's settings file, ~/actions-runner-sid/.env (docs/release-runner.md), which a release by
+hand and packaging/release-mac.sh share. Only the names that came from it are printed, never a value:
 
     SID_SIGN_IDENTITY             "Developer ID Application: Name (TEAMID)"
     SID_NOTARY_PROFILE            the notarytool keychain profile (xcrun notarytool store-credentials)
@@ -45,6 +47,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
 sys.path.insert(0, str(ROOT / "packaging/macos"))
 import passkeys  # noqa: E402
+import sign_in_settings  # noqa: E402
 import sign_release  # noqa: E402
 import third_party  # noqa: E402
 from release_files import (  # noqa: E402
@@ -113,6 +116,19 @@ class Config:
     def team_id(self):
         found = re.search(r"\(([A-Z0-9]{10})\)\s*$", self.identity)
         return found.group(1) if found else ""
+
+
+def settings_from_runner(environ=None, path=None):
+    """Fills each SID_* setting that `environ` (default: this process's environment) leaves out from the release runner's
+    settings file and returns the names it filled. A value the environment has wins; values are never printed."""
+    environ = os.environ if environ is None else environ
+    path = sign_in_settings.RUNNER_ENV if path is None else path
+    filled = []
+    for name, value in sign_in_settings.read_env_file(path).items():
+        if name.startswith("SID_") and value.strip() and not environ.get(name, "").strip():
+            environ[name] = value
+            filled.append(name)
+    return sorted(filled)
 
 
 def config_from_env(env=None):
@@ -453,6 +469,9 @@ def main(argv=None):
     parser.add_argument("--notes", help="a file with the release notes; default: made from the commit subjects")
     parser.add_argument("--allow-dirty", action="store_true", help="release a tree that differs from its commit (not for CI)")
     args = parser.parse_args(argv)
+    filled = settings_from_runner()
+    if filled:
+        say(f"settings from {sign_in_settings.RUNNER_ENV}: {', '.join(filled)}")
     try:
         config = config_from_env()
         if args.command in ("check", "all"):

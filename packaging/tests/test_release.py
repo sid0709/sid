@@ -51,6 +51,23 @@ class Settings(unittest.TestCase):
         self.assertEqual(("a/b", "https://s", "https://x/cef"), (config.repo, config.server_url, config.cef_dist))
 
 
+class RunnerSettings(unittest.TestCase):
+    def test_missing_sid_settings_come_from_the_runner_file_and_the_environment_wins(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / ".env"
+            path.write_text("SID_SIGN_IDENTITY=" + IDENTITY + "\nSID_NOTARY_PROFILE=from-file\nSID_EMPTY=\n"
+                            "ASC_KEY_ID=not-ours\n# SID_CEF_DIST=/commented\n")
+            env = {"SID_NOTARY_PROFILE": "from-shell"}
+            filled = release.settings_from_runner(env, path)
+            self.assertEqual(filled, ["SID_SIGN_IDENTITY"])
+            self.assertEqual(env, {"SID_NOTARY_PROFILE": "from-shell", "SID_SIGN_IDENTITY": IDENTITY})
+
+    def test_no_runner_file_fills_nothing(self):
+        env = {}
+        self.assertEqual(release.settings_from_runner(env, Path("/nonexistent/.env")), [])
+        self.assertEqual(env, {})
+
+
 class GoogleClient(unittest.TestCase):
     """Google's apps need no client of Sid's any more: an old setting is not handed to the compiler."""
 
