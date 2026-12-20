@@ -107,6 +107,11 @@ pub(crate) fn apply_on_exit() {
         Swap::Quiet,
     ) {
         eprintln!("Sid: could not put the update in place: {error}");
+    } else {
+        eprintln!(
+            "Sid: update {} goes in place now that Sid has quit.",
+            staged.version
+        );
     }
 }
 

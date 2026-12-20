@@ -21,7 +21,7 @@ use crate::{
 
 /// How long after launch the first look is made, so it never competes with opening windows.
 const FIRST_LOOK: Duration = Duration::from_secs(90);
-/// How often, while Sid runs, it is seen whether a day has passed since the last check.
+/// How often, while Sid runs, it is seen whether the interval has passed since the last check.
 const TICK: Duration = Duration::from_secs(30 * 60);
 /// How long a background check waits for the release server.
 const LIMIT: Duration = Duration::from_secs(12);
@@ -114,12 +114,7 @@ pub(crate) fn answered(newest: Option<&Version>, cx: &mut App) {
 /// passed since the last answered check, and fetches it when there is one.
 fn look(cx: &mut App) {
     let candidates = candidates(cx);
-    // Whether quitting may put a fetched copy in place: some profile keeps updates automatic.
-    update::allow_quiet_swap(
-        candidates
-            .iter()
-            .any(|candidate| candidate.regular && candidate.asks),
-    );
+    note_wish(&candidates);
     let store = cx.global::<UpdateStore>();
     if store.looking || !store.record.due(now()) {
         return;
@@ -138,12 +133,35 @@ fn look(cx: &mut App) {
     .detach();
 }
 
+/// As Sid begins to quit, while its windows are still open: whether a profile keeps updates
+/// automatic is read once more, so that turning it off a moment before quitting counts. With no
+/// window left to ask, what the last look found stands.
+pub(super) fn before_quit(cx: &mut App) {
+    note_wish(&candidates(cx));
+}
+
+/// Tells the updater whether quitting may put a fetched copy in place: some window that is not
+/// private belongs to a profile that keeps updates automatic. With no window the last answer
+/// stands.
+fn note_wish(candidates: &[Candidate]) {
+    if !candidates.is_empty() {
+        update::allow_quiet_swap(
+            candidates
+                .iter()
+                .any(|candidate| candidate.regular && candidate.asks),
+        );
+    }
+}
+
 fn finished(result: Result<update::Refreshed, String>, cx: &mut App) {
     let store = cx.global_mut::<UpdateStore>();
     store.looking = false;
     match result {
         Ok(found) => {
             store.ready = found.ready.clone();
+            if let Some(version) = &found.ready {
+                eprintln!("Sid: update {version} is fetched and waits for Sid to quit.");
+            }
             if let Some(reason) = &found.failed {
                 // A release exists but could not be fetched: Settings says so, and the next try
                 // comes sooner than a whole interval.

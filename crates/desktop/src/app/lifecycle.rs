@@ -99,6 +99,7 @@ pub(super) async fn poll_engine(
             store.stop_history_capture();
         }
     });
+    let _ = cx.update(super::updates::before_quit);
     let _ = cx.update(close_windows);
     let _ = cx.update(|cx| cx.global::<AgentHub>().flush());
     let deadline = Instant::now() + Duration::from_secs(4);
