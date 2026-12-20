@@ -86,7 +86,6 @@ impl BrowserWindow {
             loop {
                 Timer::after(TICK).await;
                 let more = view.update_in(cx, |browser, window, cx| {
-                    browser.dwell_tick(window, cx);
                     browser.tab_drag_tick(window.mouse_position(), cx)
                 });
                 if !matches!(more, Ok(true)) {

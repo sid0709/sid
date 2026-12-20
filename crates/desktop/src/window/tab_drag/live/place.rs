@@ -1,7 +1,8 @@
-//! Where dragged tabs go in a strip: the place they are over, the group whose tab or head they are
-//! over, or a new group with the tab they are held over. Plain tabs in, plain answers out.
+//! What dragged tabs do in a strip: they take the place they are aimed at as they go, and, let go
+//! over something to group with, make a group with a tab or go into a group. Plain tabs in, plain
+//! answers out.
 
-use browser_core::{DropAt, GroupColor, TabId, Tabs};
+use browser_core::{DropAt, TabId, Tabs};
 
 use super::{Aim, NEW_GROUP, Onto};
 use crate::locale::t;
@@ -20,31 +21,76 @@ fn shape(tabs: &Tabs) -> Vec<(TabId, Option<String>)> {
         .collect()
 }
 
-/// The group of the tab `id`, with its colour, unless the tab is pinned or gone (`Err`).
-fn group_of(tabs: &Tabs, id: TabId) -> Result<Option<(String, GroupColor)>, ()> {
-    let tab = tabs
+/// Moves the dragged tabs `ids` to the place `aim` names, as they are dragged. Over something to
+/// group with they stay where they are: the grouping is the release's. A tab that moves beside a tab
+/// of its own group stays in that group, at its end or start too, so tabs trade places inside a
+/// group; beside any other tab it leaves its group. Returns whether the strip changed.
+pub(super) fn place(tabs: &mut Tabs, ids: &[TabId], aim: &Aim) -> bool {
+    let Some(at) = aim.at.filter(|_| aim.onto.is_none()) else {
+        return false;
+    };
+    let before = shape(tabs);
+    let group_of = |tabs: &Tabs, id: TabId| {
+        tabs.iter()
+            .find(|tab| tab.id == id && !tab.pinned)
+            .and_then(|tab| tab.group.clone().map(|group| (group, tab.group_color)))
+    };
+    let was: Vec<(TabId, String)> = ids
         .iter()
-        .find(|tab| tab.id == id && !tab.pinned)
-        .ok_or(())?;
-    Ok(tab.group.clone().map(|group| (group, tab.group_color)))
+        .filter_map(|id| group_of(tabs, *id).map(|(group, _)| (*id, group)))
+        .collect();
+    let anchor = group_of(tabs, at.tab());
+    let moved = tabs.move_tabs(ids, at);
+    if let Some((group, color)) = &anchor {
+        let stay: Vec<TabId> = was
+            .iter()
+            .filter(|(_, was_in)| was_in == group)
+            .map(|(id, _)| *id)
+            .collect();
+        if !stay.is_empty() {
+            tabs.group_tabs(&stay, group, *color);
+        }
+    }
+    // Where the tabs did not move, the place still says which side of a group's edge they are on:
+    // named by a tab outside their group, they leave it, unless they are inside a run of it.
+    if !moved {
+        let anchor = anchor.map(|(group, _)| group);
+        for (id, group) in &was {
+            if anchor.as_ref() != Some(group) && !inside_run(tabs, *id, group) {
+                tabs.ungroup_tabs(&[*id]);
+            }
+        }
+    }
+    shape(tabs) != before
 }
 
-/// Puts the dragged tabs `ids` where `aim` says in `tabs`: into the group whose head or tab they are
-/// over, at the place they are over, or, over a tab with no group, into a new group with it once
-/// they have been held there (`ready`). Returns whether the strip changed.
-pub(super) fn place(tabs: &mut Tabs, ids: &[TabId], aim: &Aim, ready: bool) -> bool {
+/// Whether the tabs on both sides of the tab `id` in the strip are in the group `group`.
+fn inside_run(tabs: &Tabs, id: TabId, group: &str) -> bool {
+    let order = tabs.strip_order();
+    let Some(at) = order.iter().position(|other| *other == id) else {
+        return false;
+    };
+    let in_group = |index: Option<usize>| {
+        index
+            .and_then(|index| order.get(index))
+            .is_some_and(|other| {
+                tabs.iter()
+                    .any(|tab| tab.id == *other && tab.group.as_deref() == Some(group))
+            })
+    };
+    in_group(at.checked_sub(1)) && in_group(Some(at + 1))
+}
+
+/// The dragged tabs let go over `onto`: with a tab that has no group they make a new group, after
+/// it; into a group they are not in they go, at its end. Returns whether the strip changed.
+pub(super) fn group_into(tabs: &mut Tabs, ids: &[TabId], onto: &Onto) -> bool {
     let before = shape(tabs);
-    match &aim.onto {
-        // Tabs of the group over its own head are on their way out of it, and pinned tabs stay
-        // out of groups: neither moves for a head.
-        Some(Onto::Group(name)) if !takes(tabs, ids, name) => {}
-        Some(Onto::Group(name)) => join_at_end(tabs, ids, name),
-        Some(Onto::Tab(target)) => match group_of(tabs, *target) {
-            Ok(Some((group, color))) => {
-                tabs.move_tabs(ids, DropAt::After(*target));
-                tabs.group_tabs(ids, &group, color);
-            }
-            Ok(None) if ready => {
+    match onto {
+        Onto::Tab(target) => {
+            let alone = tabs
+                .iter()
+                .any(|tab| tab.id == *target && !tab.pinned && tab.group.is_none());
+            if alone && !ids.contains(target) {
                 tabs.move_tabs(ids, DropAt::After(*target));
                 let title = tabs.unique_group_title(t(NEW_GROUP));
                 let color = tabs.fresh_group_color();
@@ -53,19 +99,9 @@ pub(super) fn place(tabs: &mut Tabs, ids: &[TabId], aim: &Aim, ready: bool) -> b
                     .collect();
                 tabs.group_tabs(&members, &title, color);
             }
-            Ok(None) => {}
-            // Over a pinned tab the tabs only move.
-            Err(()) => {
-                if let Some(at) = aim.at {
-                    tabs.move_tabs(ids, at);
-                }
-            }
-        },
-        None => {
-            if let Some(at) = aim.at {
-                tabs.move_tabs(ids, at);
-            }
         }
+        Onto::Group(name) if takes(tabs, ids, name) => join_at_end(tabs, ids, name),
+        Onto::Group(_) => {}
     }
     shape(tabs) != before
 }
@@ -99,15 +135,4 @@ fn join_at_end(tabs: &mut Tabs, ids: &[TabId], name: &str) {
         tabs.move_tabs(ids, DropAt::After(last));
     }
     tabs.group_tabs(ids, name, color);
-}
-
-/// The tab to mark as the one a group would be made with: the tab with no group the dragged tabs
-/// are over, until holding them there has made the group.
-pub(super) fn mark_of(tabs: &Tabs, aim: &Aim, ready: bool) -> Option<TabId> {
-    match &aim.onto {
-        Some(Onto::Tab(target)) if !ready && matches!(group_of(tabs, *target), Ok(None)) => {
-            Some(*target)
-        }
-        _ => None,
-    }
 }

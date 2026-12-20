@@ -22,7 +22,7 @@ impl BrowserWindow {
             picked: self.tabs.is_selected(id),
             carried,
             edge,
-            onto: self.tab_drag.onto_mark == Some(id),
+            onto: self.tab_drag.onto_mark == Some(maths::Onto::Tab(id)),
             rects: self.tab_drag.rects.clone(),
             axis,
         }
@@ -99,6 +99,14 @@ impl BrowserWindow {
         let in_selection = press.is_some_and(|press| press.in_selection);
         let grab_index = carried.iter().position(|id| *id == grab).unwrap_or(0);
         let home = live::Home::of(&self.tabs, &carried);
+        // The middle of the grabbed tab as the last frame drew it, from where it was pressed.
+        let middle = self
+            .tab_drag
+            .rects
+            .placed()
+            .iter()
+            .find(|place| place.id == grab)
+            .map_or(Point::default(), |place| place.bounds.center() - started);
         self.tab_drag.onto_mark = None;
         self.tab_drag.active = Some(Active {
             grab,
@@ -113,7 +121,7 @@ impl BrowserWindow {
             over: None,
             grab_index,
             visit: None,
-            dwell: None,
+            middle,
             home,
             pending: false,
         });

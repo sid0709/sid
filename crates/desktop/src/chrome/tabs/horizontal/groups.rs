@@ -232,6 +232,7 @@ fn label_width(name: &str, collapsed: bool, count: usize) -> f32 {
 pub(super) fn render(
     label: &Label,
     rects: &crate::window::tab_drag::TabRects,
+    onto: bool,
     dark: bool,
     cx: &Context<BrowserWindow>,
 ) -> Div {
@@ -243,6 +244,8 @@ pub(super) fn render(
         .relative()
         // Tabs dragged onto the label go into the group.
         .child(rects.group(&label.name))
+        // Dragged tabs let go now would go into the group: its label is ringed in its colour.
+        .when(onto, |chip| chip.border_2().border_color(tone.icon))
         .flex_none()
         .h(strip::LABEL_HEIGHT)
         .px(px(9.))

@@ -5,33 +5,54 @@ use browser_core::{DropAt, TabId};
 use gpui::{Bounds, Context, Pixels, Point, Window, WindowHandle, point, px};
 
 use super::{
-    BrowserWindow, GRIP, Reach, Visit,
-    place::{mark_of, place},
+    BrowserWindow, GRIP, Visit,
+    place::{group_into, place},
 };
 use crate::app::Opening;
 
-use super::super::{
-    Active, forget_remote,
-    maths::{self, Aim},
-    screen,
-};
+use super::super::{Active, forget_remote, maths::Aim, screen};
 
 impl BrowserWindow {
-    /// Where tabs at `screen` are aimed in the strip of the window `target`, if they are over it.
+    /// Where tabs are aimed in the strip of the window `target`, with the pointer at `screen` and the
+    /// dragged tab's middle `middle` from it, if they are over that strip.
     fn aim_in(
         target: WindowHandle<BrowserWindow>,
         screen: Point<Pixels>,
+        middle: Point<Pixels>,
         carried: &[TabId],
-        reach: Reach,
         cx: &mut Context<Self>,
     ) -> Option<Aim> {
         target
             .update(cx, |browser, window, _| {
-                let frame = screen::window_frame(window)?;
-                browser.live_aim(screen - frame.origin, carried, reach)
+                let local = screen - screen::window_frame(window)?.origin;
+                browser.live_aim(local, local + middle, carried)
             })
             .ok()
             .flatten()
+    }
+
+    /// The place the tabs first take in the strip of the window `target`, coming into it.
+    fn entry_in(
+        target: WindowHandle<BrowserWindow>,
+        screen: Point<Pixels>,
+        middle: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Option<DropAt> {
+        target
+            .update(cx, |browser, window, _| {
+                let local = screen - screen::window_frame(window)?.origin;
+                browser.entry_place(local + middle)
+            })
+            .ok()
+            .flatten()
+    }
+
+    /// How far the dragged tab's middle is from the pointer.
+    fn middle_offset(&self) -> Point<Pixels> {
+        self.tab_drag
+            .active
+            .as_ref()
+            .map_or(Point::default(), |drag| drag.middle)
     }
 
     /// The tabs are now in the strip of `target`, as `tabs` there.
@@ -43,7 +64,6 @@ impl BrowserWindow {
                 tabs,
             });
             drag.over = None;
-            drag.dwell = None;
         }
     }
 
@@ -58,7 +78,7 @@ impl BrowserWindow {
         let Some(screen) = screen::pointer_now(window) else {
             return;
         };
-        let at = Self::aim_in(target, screen, &[], Reach::Enter, cx).and_then(|aim| aim.at);
+        let at = Self::entry_in(target, screen, self.middle_offset(), cx);
         forget_remote(Some(target), cx);
         if let Ok(arrived) = self.transfer_into(&carried, target, at, window, cx)
             && !arrived.is_empty()
@@ -89,7 +109,7 @@ impl BrowserWindow {
         let (Some(target), Some(screen)) = (over, screen::pointer_now(window)) else {
             return;
         };
-        let at = Self::aim_in(target, screen, &[], Reach::Enter, cx).and_then(|aim| aim.at);
+        let at = Self::entry_in(target, screen, self.middle_offset(), cx);
         forget_remote(Some(target), cx);
         let arrived = if own {
             if !self.can_go_live(&tabs) {
@@ -126,16 +146,15 @@ impl BrowserWindow {
         let Some(screen) = screen::pointer_now(window) else {
             return;
         };
-        let Some(aim) = Self::aim_in(visit.window, screen, &visit.tabs, Reach::Stay, cx) else {
+        let middle = self.middle_offset();
+        let Some(aim) = Self::aim_in(visit.window, screen, middle, &visit.tabs, cx) else {
             self.leave_visit(visit, pointer, screen, window, cx);
             return;
         };
-        let ready = self.held(aim.onto.as_ref(), visit.window.window_id());
         let _ = visit.window.update(cx, |browser, _, cx| {
-            let mark = mark_of(&browser.tabs, &aim, ready);
-            let changed = place(&mut browser.tabs, &visit.tabs, &aim, ready);
-            if changed || browser.tab_drag.onto_mark != mark {
-                browser.tab_drag.onto_mark = mark;
+            let changed = place(&mut browser.tabs, &visit.tabs, &aim);
+            if changed || browser.tab_drag.onto_mark != aim.onto {
+                browser.tab_drag.onto_mark = aim.onto;
                 cx.notify();
             }
         });
@@ -155,11 +174,9 @@ impl BrowserWindow {
             browser.tab_drag.onto_mark = None;
             cx.notify();
         });
-        self.held(None, visit.window.window_id());
         let away = self.tab_drag.active.as_ref().is_none_or(|drag| drag.away);
         if !away && self.tabs.iter().next().is_some() {
-            let at = maths::slot(&self.tab_drag.rects.placed(), &[], pointer)
-                .map(|at| self.tabs.outside_split(at));
+            let at = self.entry_place(pointer + self.middle_offset());
             self.bring_home(visit.window, visit.tabs, at, window, cx);
             return;
         }
@@ -251,14 +268,15 @@ impl BrowserWindow {
     pub(in crate::window::tab_drag) fn end_visit(
         &mut self,
         visit: Visit,
+        middle: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let aim = screen::pointer_now(window)
-            .and_then(|screen| Self::aim_in(visit.window, screen, &visit.tabs, Reach::Stay, cx));
+            .and_then(|screen| Self::aim_in(visit.window, screen, middle, &visit.tabs, cx));
         let _ = visit.window.update(cx, |browser, window, cx| {
-            if let Some(aim) = aim.filter(|aim| matches!(aim.onto, Some(maths::Onto::Tab(_)))) {
-                place(&mut browser.tabs, &visit.tabs, &aim, true);
+            if let Some(onto) = aim.and_then(|aim| aim.onto) {
+                group_into(&mut browser.tabs, &visit.tabs, &onto);
             }
             browser.tab_drag.onto_mark = None;
             window.activate_window();

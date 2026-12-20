@@ -2,7 +2,7 @@ use browser_core::{DropAt, GroupColor, TabId, Tabs};
 
 use super::{
     Home,
-    place::{mark_of, place},
+    place::{group_into, place},
 };
 use crate::window::tab_drag::maths::{Aim, Onto};
 
@@ -44,79 +44,90 @@ fn onto(onto: Onto) -> Aim {
 fn a_tab_takes_the_place_it_is_over_at_once() {
     let (mut tabs, ids) = strip();
     let (a, b, c) = (ids[0], ids[1], ids[2]);
-    assert!(place(&mut tabs, &[a], &at(DropAt::After(c)), false));
+    assert!(place(&mut tabs, &[a], &at(DropAt::After(c))));
     assert_eq!(&order(&tabs)[..3], &[b, c, a]);
     // Over the same place again nothing changes.
-    assert!(!place(&mut tabs, &[a], &at(DropAt::After(c)), false));
+    assert!(!place(&mut tabs, &[a], &at(DropAt::After(c))));
+}
+
+#[test]
+fn tabs_trade_places_inside_their_group_and_stay_in_it() {
+    let (mut tabs, ids) = strip();
+    let (d, e) = (ids[3], ids[4]);
+    assert!(place(&mut tabs, &[d], &at(DropAt::After(e))));
+    assert_eq!(&order(&tabs)[3..], &[e, d]);
+    assert_eq!(group(&tabs, d).as_deref(), Some("Trip"));
+    assert_eq!(group(&tabs, e).as_deref(), Some("Trip"));
+}
+
+#[test]
+fn a_tab_moved_to_the_start_of_its_group_stays_in_it_and_beside_another_tab_leaves_it() {
+    let (mut tabs, ids) = strip();
+    let (c, d, e) = (ids[2], ids[3], ids[4]);
+    place(&mut tabs, &[e], &at(DropAt::Before(d)));
+    assert_eq!(&order(&tabs)[3..], &[e, d]);
+    assert_eq!(group(&tabs, e).as_deref(), Some("Trip"));
+    place(&mut tabs, &[e], &at(DropAt::After(c)));
+    assert_eq!(group(&tabs, e), None);
 }
 
 #[test]
 fn between_two_tabs_of_a_group_a_tab_is_in_it_and_beside_it_out_of_it() {
     let (mut tabs, ids) = strip();
-    let (a, d, e) = (ids[0], ids[3], ids[4]);
-    place(&mut tabs, &[a], &at(DropAt::Before(e)), false);
+    let (a, c, d, e) = (ids[0], ids[2], ids[3], ids[4]);
+    place(&mut tabs, &[a], &at(DropAt::Before(e)));
     assert_eq!(group(&tabs, a).as_deref(), Some("Trip"));
-    place(&mut tabs, &[a], &at(DropAt::Before(d)), false);
+    // At the start of the group, beside its own group's tab, it stays in it…
+    place(&mut tabs, &[a], &at(DropAt::Before(d)));
+    assert_eq!(group(&tabs, a).as_deref(), Some("Trip"));
+    // …and the same place named by the tab outside the group takes it out.
+    place(&mut tabs, &[a], &at(DropAt::After(c)));
     assert_eq!(group(&tabs, a), None);
 }
 
 #[test]
-fn over_a_tab_of_a_group_a_tab_goes_into_the_group_after_it() {
-    let (mut tabs, ids) = strip();
-    let (a, e) = (ids[0], ids[4]);
-    assert!(place(&mut tabs, &[a], &onto(Onto::Tab(e)), false));
-    assert_eq!(order(&tabs).last(), Some(&a));
-    assert_eq!(group(&tabs, a).as_deref(), Some("Trip"));
-}
-
-#[test]
-fn over_a_groups_head_a_tab_goes_to_the_end_of_the_group() {
-    let (mut tabs, ids) = strip();
-    let (b, e) = (ids[1], ids[4]);
-    tabs.toggle_group("Trip");
-    assert!(place(
-        &mut tabs,
-        &[b],
-        &onto(Onto::Group("Trip".into())),
-        false
-    ));
-    assert_eq!(order(&tabs).last(), Some(&b));
-    assert_eq!(group(&tabs, b).as_deref(), Some("Trip"));
-    // A folded group opens for the tab that goes into it.
-    assert!(!tabs.group_collapsed("Trip"));
-    let _ = e;
-}
-
-#[test]
-fn a_tab_of_the_group_over_its_own_head_stays_where_it_is() {
-    let (mut tabs, ids) = strip();
-    let (d, e) = (ids[3], ids[4]);
-    let before = order(&tabs);
-    assert!(!place(
-        &mut tabs,
-        &[d],
-        &onto(Onto::Group("Trip".into())),
-        false
-    ));
-    assert_eq!(order(&tabs), before);
-    assert_eq!(group(&tabs, d).as_deref(), Some("Trip"));
-    let _ = e;
-}
-
-#[test]
-fn held_over_a_tab_with_no_group_a_tab_makes_one_with_it() {
+fn over_something_to_group_with_a_tab_stays_where_it_is_until_let_go() {
     let (mut tabs, ids) = strip();
     let (a, c) = (ids[0], ids[2]);
-    // Not before it has been held there.
-    assert!(!place(&mut tabs, &[a], &onto(Onto::Tab(c)), false));
+    let before = order(&tabs);
+    assert!(!place(&mut tabs, &[a], &onto(Onto::Tab(c))));
+    assert!(!place(&mut tabs, &[a], &onto(Onto::Group("Trip".into()))));
+    assert_eq!(order(&tabs), before);
     assert_eq!(group(&tabs, a), None);
-    assert_eq!(mark_of(&tabs, &onto(Onto::Tab(c)), false), Some(c));
-    assert!(place(&mut tabs, &[a], &onto(Onto::Tab(c)), true));
+}
+
+#[test]
+fn let_go_over_a_tab_with_no_group_a_tab_makes_one_with_it() {
+    let (mut tabs, ids) = strip();
+    let (a, c) = (ids[0], ids[2]);
+    assert!(group_into(&mut tabs, &[a], &Onto::Tab(c)));
     let made = group(&tabs, c).expect("a group");
     assert_eq!(group(&tabs, a), Some(made));
     let at_c = order(&tabs).iter().position(|id| *id == c).unwrap();
     assert_eq!(order(&tabs)[at_c + 1], a);
-    assert_eq!(mark_of(&tabs, &onto(Onto::Tab(c)), true), None);
+}
+
+#[test]
+fn let_go_over_a_group_a_tab_goes_to_its_end_and_a_folded_group_opens() {
+    let (mut tabs, ids) = strip();
+    let b = ids[1];
+    tabs.toggle_group("Trip");
+    assert!(group_into(&mut tabs, &[b], &Onto::Group("Trip".into())));
+    assert_eq!(order(&tabs).last(), Some(&b));
+    assert_eq!(group(&tabs, b).as_deref(), Some("Trip"));
+    assert!(!tabs.group_collapsed("Trip"));
+}
+
+#[test]
+fn a_group_holds_no_group_and_a_grouped_tab_makes_none_inside_it() {
+    let (mut tabs, ids) = strip();
+    let (d, e) = (ids[3], ids[4]);
+    let before = order(&tabs);
+    // Its own group takes nothing more of it, and a grouped tab is no tab to make a group with.
+    assert!(!group_into(&mut tabs, &[d], &Onto::Group("Trip".into())));
+    assert!(!group_into(&mut tabs, &[d], &Onto::Tab(e)));
+    assert_eq!(order(&tabs), before);
+    assert_eq!(group(&tabs, d).as_deref(), Some("Trip"));
 }
 
 #[test]
@@ -125,7 +136,7 @@ fn escape_puts_the_tabs_back_in_their_place_and_group() {
     let (a, d) = (ids[0], ids[3]);
     let home = Home::of(&tabs, &[d]);
     let before = order(&tabs);
-    place(&mut tabs, &[d], &at(DropAt::Before(a)), false);
+    place(&mut tabs, &[d], &at(DropAt::Before(a)));
     assert_eq!(group(&tabs, d), None);
     home.restore(&mut tabs, &[d]);
     assert_eq!(order(&tabs), before);

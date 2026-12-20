@@ -58,7 +58,7 @@ impl BrowserWindow {
         if let Some(visit) = drag.visit.clone() {
             super::drag::note("tabs let go in another window's strip");
             self.tab_drag.onto_mark = None;
-            self.end_visit(visit, window, cx);
+            self.end_visit(visit, drag.middle, window, cx);
             return;
         }
         // Where the pointer is now, which may not be where it was when it last moved.
@@ -90,7 +90,7 @@ impl BrowserWindow {
             {
                 cx.notify();
             }
-            self.end_here(&drag.carried, pointer, cx);
+            self.end_here(&drag.carried, pointer + drag.middle, cx);
             return;
         }
         self.tab_drag.onto_mark = None;

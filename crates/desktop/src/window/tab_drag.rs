@@ -93,8 +93,9 @@ struct Active {
     grab_index: usize,
     /// The other window whose strip has the carried tabs now, and their ids there (`live.rs`).
     visit: Option<live::Visit>,
-    /// The tab or group the tabs are held over, and since when (`live.rs`).
-    dwell: Option<live::Dwell>,
+    /// How far the middle of the grabbed tab is from the pointer, which the drag keeps: what the tabs
+    /// are aimed at is told by that middle (`live.rs`).
+    middle: Point<Pixels>,
     /// Where the tabs were and the groups they were in, for Escape.
     home: live::Home,
     /// A move of the tabs between windows is on its way, after the event at hand.
@@ -117,8 +118,8 @@ pub(crate) struct TabDrag {
     carry: carry::Carry,
     /// The tab that follows the pointer is not drawn: the window it is in goes with the pointer.
     pub(crate) hide_chip: Rc<Cell<bool>>,
-    /// The tab that dragged tabs are held over to make a group with it, which shows it.
-    pub(crate) onto_mark: Option<TabId>,
+    /// What the dragged tabs would be grouped with if let go now, which is ringed.
+    pub(crate) onto_mark: Option<maths::Onto>,
 }
 
 impl TabDrag {

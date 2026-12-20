@@ -158,8 +158,9 @@ pub(super) fn render(
         let color = rgb(palette.surf);
         row.child(flare(true, color)).child(flare(false, color))
     })
-    .when_some(place.run.filter(|_| !selected), |row, run| {
-        row.child(underline(run, palette.dark))
+    // The group's line runs under the tab in front too: it is in the group as much as the others.
+    .when_some(place.run, |row, run| {
+        row.child(underline(run, selected, palette.dark))
     });
     let parts = Parts {
         glyph: tab_icon(tab, browser, 16., palette.muted, palette, show_ring),
@@ -374,11 +375,13 @@ pub(super) fn title(tab: &Tab, selected: bool, palette: Palette) -> Div {
 }
 
 /// The bar under a tab that belongs to a group, in the group's color: it joins the next tab's, so
-/// that the group has one line from its label to its last tab.
-pub(super) fn underline(run: Run, dark: bool) -> Div {
+/// that the group has one line from its label to its last tab. Under the tab in front (`raised`) it
+/// runs under the tab's feet as well, which flare out over the ends of its neighbours' lines.
+pub(super) fn underline(run: Run, raised: bool, dark: bool) -> Div {
+    let feet = if raised { -strip::FLARE } else { px(0.) };
     let line = div()
         .absolute()
-        .left(px(0.))
+        .left(feet)
         .bottom(px(0.))
         .h(strip::GROUP_LINE)
         .rounded_tl(px(2.))
@@ -387,6 +390,8 @@ pub(super) fn underline(run: Run, dark: bool) -> Div {
         .opacity(0.55);
     if run.last {
         line.right(px(4.))
+    } else if raised {
+        line.right(feet)
     } else {
         line.right(px(-2.))
     }

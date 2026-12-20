@@ -126,8 +126,14 @@ pub(crate) fn horizontal(
                 .enumerate()
                 .map(|(index, item)| match item {
                     Item::Group(label) => {
-                        groups::render(label, &shown.tab_drag.rects, palette.dark, cx)
-                            .into_any_element()
+                        let onto = shown.tab_drag.onto_mark
+                            == Some(crate::window::tab_drag::maths::Onto::Group(
+                                label.name.clone(),
+                            ));
+                        shown.flip.part(
+                            Key::group(&label.name),
+                            groups::render(label, &shown.tab_drag.rects, onto, palette.dark, cx),
+                        )
                     }
                     Item::Tail => div()
                         .flex_none()
@@ -136,8 +142,9 @@ pub(crate) fn horizontal(
                         .into_any_element(),
                     Item::Tab(slot) => {
                         let (width, gap) = sizes.next().unwrap_or_default();
-                        shown.flip.part(
+                        shown.flip.part_from(
                             Key::Tab(slot.tab.id),
+                            slot.tab.group.as_deref().map(Key::group),
                             tab::render(
                                 slot,
                                 shown,
@@ -152,8 +159,9 @@ pub(crate) fn horizontal(
                     }
                     Item::Pair(left, right) => {
                         let (width, gap) = sizes.next().unwrap_or_default();
-                        shown.flip.part(
+                        shown.flip.part_from(
                             Key::Tab(left.tab.id),
+                            left.tab.group.as_deref().map(Key::group),
                             pair::render(
                                 (left, right),
                                 shown,

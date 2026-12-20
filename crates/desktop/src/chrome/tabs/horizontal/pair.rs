@@ -86,8 +86,8 @@ pub(super) fn render(
             let color = rgb(palette.surf);
             tab.child(flare(true, color)).child(flare(false, color))
         })
-        .when_some(place.run.filter(|_| !raised), |tab, run| {
-            tab.child(underline(run, palette.dark))
+        .when_some(place.run, |tab, run| {
+            tab.child(underline(run, raised, palette.dark))
         })
         .child(first)
         .child(second)
