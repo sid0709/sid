@@ -96,7 +96,15 @@ pub(super) fn render(
         ),
     ];
     let notice = &snap.update;
-    if let Some(newer) = &notice.newer {
+    if let Some(ready) = &notice.ready {
+        rows.push(row(
+            tk,
+            medium,
+            phrase("Sid {} is ready", &[ready]),
+            Some(t("It is downloaded and checked. Sid puts it in place when you quit, and opens as the new version the next time.").into()),
+            Vec::new(),
+        ));
+    } else if let Some(newer) = &notice.newer {
         rows.push(row(
             tk,
             medium,
@@ -106,7 +114,7 @@ pub(super) fn render(
         ));
     }
     if !snap.guest {
-        let looks = "Looks for a newer release at most once a day, through the profile’s proxy if it has one, and only tells you here. It never downloads or installs anything by itself.";
+        let looks = "Looks for a newer release every few hours, through the profile’s proxy if it has one, downloads and checks it, and puts it in place when you quit Sid. Nothing is asked.";
         let detail: SharedString = match notice.checked {
             Some(checked) => phrase(
                 "{} Last checked {}.",
@@ -122,8 +130,8 @@ pub(super) fn render(
             look,
             cx,
             "auto-check-updates",
-            ("Check for updates automatically", Some(detail)),
-            snap.preferences.auto_check_updates,
+            ("Update Sid automatically", Some(detail)),
+            snap.preferences.auto_updates(),
         ));
     }
     let signed = if crate::update::signatures_checked() {

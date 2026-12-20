@@ -1,8 +1,9 @@
-//! Looking for a newer release in the background, for the profiles that ask for it (Settings >
-//! About > Check for updates automatically). It looks at most once a day, goes out the way the
-//! profile's pages do (through its proxy's relay, and not at all while that relay is down), and
-//! only records what it found: Settings > About says that a newer release exists. It never
-//! downloads or installs one. A check the person starts in About is recorded the same way.
+//! Keeping Sid up to date in the background, for the profiles that keep updates automatic (the
+//! default; Settings > About > Update automatically). It looks every few hours, goes out the way
+//! the profile's pages do (through its proxy's relay, and not at all while that relay is down),
+//! and when a newer release exists it downloads and checks it without a word; the copy is put in
+//! place when Sid quits (`update::apply_on_exit`), as Chrome does. Settings > About says what was
+//! found and what waits. A check the person starts in About is recorded the same way.
 
 use std::{
     path::PathBuf,
@@ -32,6 +33,8 @@ struct UpdateStore {
     record: Record,
     /// The earlier version an update kept beside this copy.
     previous: Option<Version>,
+    /// A newer version fetched and checked, which Sid puts in place when it quits.
+    ready: Option<Version>,
     /// A background check is on its way.
     looking: bool,
 }
@@ -56,14 +59,22 @@ pub(super) fn start(cx: &mut App) {
         folder,
         record,
         previous: None,
+        ready: None,
         looking: false,
     });
     cx.spawn(async move |cx| {
-        let previous = cx
-            .background_spawn(async { update::previous_copy().map(|copy| copy.version().clone()) })
+        let (previous, ready) = cx
+            .background_spawn(async {
+                (
+                    update::previous_copy().map(|copy| copy.version().clone()),
+                    update::ready_version(),
+                )
+            })
             .await;
         let shown = cx.update(|cx| {
-            cx.global_mut::<UpdateStore>().previous = previous;
+            let store = cx.global_mut::<UpdateStore>();
+            store.previous = previous;
+            store.ready = ready;
             publish(cx);
         });
         if shown.is_err() {
@@ -80,9 +91,12 @@ pub(super) fn start(cx: &mut App) {
 /// What Settings > About says of updates.
 pub(crate) fn notice(cx: &App) -> Notice {
     match (cx.try_global::<UpdateStore>(), update::current_version()) {
-        (Some(store), Some(current)) => {
-            Notice::new(&store.record, &current, store.previous.clone())
-        }
+        (Some(store), Some(current)) => Notice::new(
+            &store.record,
+            &current,
+            store.previous.clone(),
+            store.ready.clone(),
+        ),
         _ => Notice::default(),
     }
 }
@@ -96,22 +110,27 @@ pub(crate) fn answered(newest: Option<&Version>, cx: &mut App) {
     cx.defer(publish);
 }
 
-/// Looks for a newer release now, when a profile asks for it and a day has passed since the last
-/// answered check.
+/// Looks for a newer release now, when a profile keeps updates automatic and a few hours have
+/// passed since the last answered check, and fetches it when there is one.
 fn look(cx: &mut App) {
+    let candidates = candidates(cx);
+    // Whether quitting may put a fetched copy in place: some profile keeps updates automatic.
+    update::allow_quiet_swap(
+        candidates
+            .iter()
+            .any(|candidate| candidate.regular && candidate.asks),
+    );
     let store = cx.global::<UpdateStore>();
     if store.looking || !store.record.due(now()) {
         return;
     }
     // No window to look for, or the way out is closed: nothing is sent, and it is tried again
     // at the next tick.
-    let Some(agent) = route(cx).and_then(|route| route.agent(LIMIT).ok()) else {
+    let Some(agent) = choose(candidates).and_then(|route| route.agent(LIMIT).ok()) else {
         return;
     };
     cx.global_mut::<UpdateStore>().looking = true;
-    let check = cx.background_spawn(async move {
-        update::check_with(&agent).map(|found| found.map(|available| available.version))
-    });
+    let check = cx.background_spawn(async move { update::refresh(&agent) });
     cx.spawn(async move |cx| {
         let result = check.await;
         let _ = cx.update(|cx| finished(result, cx));
@@ -119,12 +138,24 @@ fn look(cx: &mut App) {
     .detach();
 }
 
-fn finished(result: Result<Option<Version>, String>, cx: &mut App) {
-    cx.global_mut::<UpdateStore>().looking = false;
+fn finished(result: Result<update::Refreshed, String>, cx: &mut App) {
+    let store = cx.global_mut::<UpdateStore>();
+    store.looking = false;
     match result {
-        Ok(newest) => answered(newest.as_ref(), cx),
+        Ok(found) => {
+            store.ready = found.ready.clone();
+            if let Some(reason) = &found.failed {
+                // A release exists but could not be fetched: Settings says so, and the next try
+                // comes sooner than a whole interval.
+                eprintln!("Sid: could not fetch the update: {reason}");
+                store.record.fetch_failed(found.newest.as_ref(), now());
+                store.keep();
+                cx.defer(publish);
+            } else {
+                answered(found.newest.as_ref(), cx);
+            }
+        }
         Err(_) => {
-            let store = cx.global_mut::<UpdateStore>();
             store.record.failed(now());
             store.keep();
         }
@@ -144,7 +175,7 @@ fn publish(cx: &mut App) {
 struct Candidate {
     /// A window of a profile, not a private or guest window.
     regular: bool,
-    /// Its profile asks for background checks.
+    /// Its profile keeps updates automatic.
     asks: bool,
     /// How the window's pages go out.
     route: AppRoute,
@@ -161,22 +192,21 @@ fn choose(candidates: impl IntoIterator<Item = Candidate>) -> Option<AppRoute> {
         .find(|route| *route != AppRoute::Closed)
 }
 
-/// The windows, the one in front first.
-fn route(cx: &App) -> Option<AppRoute> {
+/// The windows' wishes about updates and the way out of each, the one in front first.
+fn candidates(cx: &App) -> Vec<Candidate> {
     let front = cx.active_window();
     let mut windows = cx.windows();
     windows.sort_by_key(|window| Some(*window) != front);
-    choose(
-        windows
-            .into_iter()
-            .filter_map(|window| window.downcast::<BrowserWindow>())
-            .filter_map(|window| window.read(cx).ok())
-            .map(|browser| Candidate {
-                regular: !browser.kind.is_private(),
-                asks: browser.profile.preferences.auto_check_updates,
-                route: browser.network_route(cx),
-            }),
-    )
+    windows
+        .into_iter()
+        .filter_map(|window| window.downcast::<BrowserWindow>())
+        .filter_map(|window| window.read(cx).ok())
+        .map(|browser| Candidate {
+            regular: !browser.kind.is_private(),
+            asks: browser.profile.preferences.auto_updates(),
+            route: browser.network_route(cx),
+        })
+        .collect()
 }
 
 fn now() -> u64 {

@@ -88,8 +88,8 @@ pub(super) fn safety_check(
         ),
         (
             "Update check",
-            "Sid looks for a newer release once a day and tells you in About.",
-            snap.preferences.auto_check_updates,
+            "Sid keeps itself up to date: it downloads a newer release and installs it when you quit.",
+            snap.preferences.auto_updates(),
             Fix::TurnOn("auto-check-updates"),
         ),
         (

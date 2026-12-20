@@ -10,6 +10,17 @@ pub(super) enum Swap {
     Install,
     /// The kept copy goes back in, and the one it replaces is deleted.
     GoBack,
+    /// As `Install`, but Sid is not started again: an update fetched in the background, put in
+    /// place because the person quit, as Chrome does.
+    Quiet,
+}
+
+/// A helper is on its way to swap the copies, so nothing else may start one.
+static SCHEDULED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether a swap was already handed to a helper by this run of Sid.
+pub(super) fn swap_scheduled() -> bool {
+    SCHEDULED.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 pub(super) fn swap_on_exit(
@@ -33,13 +44,7 @@ pub(super) fn swap_on_exit(
         let mut command = Command::new("powershell.exe");
         // An update leaves the copy it replaces beside the new one; going back does not.
         command.args(helper::windows_arguments(
-            &script,
-            &pid,
-            installed,
-            incoming,
-            executable,
-            &log,
-            swap == Swap::Install,
+            &script, &pid, installed, incoming, executable, &log, swap,
         ));
         command
     } else {
@@ -54,8 +59,13 @@ pub(super) fn swap_on_exit(
             .arg(executable)
             .arg(&log)
             .arg(match swap {
-                Swap::Install => "keep",
+                Swap::Install | Swap::Quiet => "keep",
                 Swap::GoBack => "drop",
+            })
+            .arg(if swap == Swap::Quiet {
+                "quiet"
+            } else {
+                "start"
             });
         command
     };
@@ -66,7 +76,7 @@ pub(super) fn swap_on_exit(
     detach(&mut command);
     command
         .spawn()
-        .map(|_child| ())
+        .map(|_child| SCHEDULED.store(true, std::sync::atomic::Ordering::SeqCst))
         .map_err(|_| "Could not start the update helper.".into())
 }
 
@@ -159,7 +169,7 @@ pub(crate) fn updates_dir() -> Result<PathBuf, String> {
         .map_err(|_| "Sid could not find its data folder.".into())
 }
 
-fn probe_writable(folder: &Path) -> Result<(), String> {
+pub(super) fn probe_writable(folder: &Path) -> Result<(), String> {
     let probe = folder.join(".sid-update-probe");
     let created = fs::File::create(&probe).map(drop);
     created

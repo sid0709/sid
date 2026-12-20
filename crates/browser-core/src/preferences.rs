@@ -117,10 +117,11 @@ pub struct BrowserPreferences {
     pub quit_at_once: bool,
     /// The keys that open a box to ask Sid from any app (macOS).
     pub ask_anywhere: AskAnywhere,
-    /// Sid looks for a newer release in the background, at most once a day and through the
-    /// profile's proxy, and says in Settings > About that one exists. It never downloads or
-    /// installs one by itself. Off until the person turns it on.
-    pub auto_check_updates: bool,
+    /// The person turned automatic updates off. Unset, the default, as in Chrome: Sid looks for a
+    /// newer release in the background through the profile's proxy, downloads and checks it, and
+    /// puts it in place when Sid quits. Stored this way round so that a profile saved before
+    /// updates were automatic reads as one that wants them (`auto_updates`).
+    pub updates_off: bool,
     pub default_browser_dismissed: bool,
     pub autofill: AutofillPreferences,
     pub lasso: LassoPreferences,
@@ -138,6 +139,14 @@ pub struct BrowserPreferences {
     pub toolbar: ToolbarButtons,
     /// Hold the right button and drag: back, forward, a new tab, close the tab. Off until turned on.
     pub gestures: crate::GesturePreferences,
+}
+
+impl BrowserPreferences {
+    /// Sid keeps itself up to date for this profile: it looks for, downloads and installs a newer
+    /// release without asking.
+    pub fn auto_updates(&self) -> bool {
+        !self.updates_off
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -442,11 +451,15 @@ mod tests {
     }
 
     #[test]
-    fn the_background_update_check_is_off_for_a_profile_that_never_chose_it() {
+    fn updates_are_automatic_for_a_profile_that_never_chose_otherwise() {
         let older: BrowserPreferences = serde_json::from_str("{}").unwrap();
-        assert!(!older.auto_check_updates);
-        let chosen: BrowserPreferences =
-            serde_json::from_str(r#"{"auto_check_updates":true}"#).unwrap();
-        assert!(chosen.auto_check_updates);
+        assert!(older.auto_updates());
+        // A profile saved when the check was a switch that started off carries the old key,
+        // false or not: it says nothing about wanting updates, so it is not read.
+        let saved: BrowserPreferences =
+            serde_json::from_str(r#"{"auto_check_updates":false}"#).unwrap();
+        assert!(saved.auto_updates());
+        let chosen: BrowserPreferences = serde_json::from_str(r#"{"updates_off":true}"#).unwrap();
+        assert!(!chosen.auto_updates());
     }
 }

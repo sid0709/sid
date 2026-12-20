@@ -111,6 +111,8 @@ pub(super) async fn poll_engine(
     }
     // Chromium has let go of its files.
     let _ = cx.update(|cx| super::clear_on_exit::clear(cx));
+    // An update fetched in the background goes in place once this process is gone.
+    crate::update::apply_on_exit();
     let _ = cx.update(|cx| cx.quit());
 }
 

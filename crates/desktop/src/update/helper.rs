@@ -7,10 +7,13 @@ use std::{
     path::Path,
 };
 
+use super::Swap;
+
 /// The swap, for a POSIX shell. Arguments: Sid process id, installed copy, the copy to put in its
 /// place (a verified update, or the kept earlier copy), executable inside the copy, log file, and
 /// `keep` to leave the replaced copy beside the new one as `<installed>.previous` (an update) or
-/// anything else to delete it (going back).
+/// anything else to delete it (going back), and `quiet` to leave Sid not started afterwards (an
+/// update made because the person quit) or anything else to start it.
 pub(super) const POSIX_SWAP: &str = r#"#!/bin/sh
 exec >>"$5" 2>&1
 echo "$(date) waiting for Sid $1 to quit"
@@ -36,7 +39,8 @@ fi
 "#;
 
 /// Starting Sid again, after the swap. Kept apart so the tests run the swap and never open an app.
-pub(super) const POSIX_START: &str = r#"if [ "$(uname -s)" = "Darwin" ]; then
+pub(super) const POSIX_START: &str = r#"[ "$7" = quiet ] && exit 0
+if [ "$(uname -s)" = "Darwin" ]; then
   open "$installed"
 else
   "$installed/$4" >/dev/null 2>&1 &
@@ -52,7 +56,8 @@ pub(super) fn posix() -> String {
 /// are Sid's process id, the installed copy, the copy to put in its place, the executable inside
 /// it and the log file, and `-Keep` to leave the replaced copy beside the new one as
 /// `<installed>.previous` (an update) or to delete it (going back). The copy that was installed
-/// is put back when the swap fails, and Sid is started again whatever happened.
+/// is put back when the swap fails, and Sid is started again whatever happened, unless `-NoStart`
+/// says it is not to be.
 ///
 /// `$ErrorActionPreference = 'Stop'` is what makes the `try` blocks see a failure: without it a
 /// `Move-Item` that cannot finish (a file in the folder still open) only writes an error, the
@@ -64,7 +69,8 @@ pub(super) const WINDOWS: &str = r#"param(
     [string]$Staged,
     [string]$Executable,
     [string]$Log,
-    [switch]$Keep
+    [switch]$Keep,
+    [switch]$NoStart
 )
 $ErrorActionPreference = 'Stop'
 try { Start-Transcript -Path $Log -Append | Out-Null } catch { }
@@ -99,13 +105,14 @@ try {
 } catch {
     Write-Output "The update did not finish: $_"
 }
-Start-Process -FilePath (Join-Path -Path $Installed -ChildPath $Executable)
+if (-not $NoStart) { Start-Process -FilePath (Join-Path -Path $Installed -ChildPath $Executable) }
 try { Stop-Transcript | Out-Null } catch { }
 "#;
 
 /// What `powershell.exe` is started with to run `script`: the options that keep it quiet and
 /// unrestricted, then the script's parameters in the order it declares them, and `-Keep` when
-/// the copy it replaces is to be kept beside the new one.
+/// the copy it replaces is to be kept beside the new one, and `-NoStart` when Sid is not to be
+/// started again.
 pub(super) fn windows_arguments(
     script: &Path,
     process: &str,
@@ -113,7 +120,7 @@ pub(super) fn windows_arguments(
     incoming: &Path,
     executable: &Path,
     log: &Path,
-    keep: bool,
+    swap: Swap,
 ) -> Vec<OsString> {
     let mut arguments: Vec<OsString> = [
         "-NoProfile",
@@ -136,8 +143,11 @@ pub(super) fn windows_arguments(
         arguments.push(name.into());
         arguments.push(value.into());
     }
-    if keep {
+    if swap != Swap::GoBack {
         arguments.push("-Keep".into());
+    }
+    if swap == Swap::Quiet {
+        arguments.push("-NoStart".into());
     }
     arguments
 }
@@ -266,6 +276,46 @@ mod tests {
         );
     }
 
+    /// Runs the part of the script that starts Sid again, with `open` replaced by a program that
+    /// only leaves a mark, and says whether Sid was started.
+    #[cfg(target_os = "macos")]
+    fn started(folder: &Path, mode: &str) -> bool {
+        let tools = folder.join("tools");
+        fs::create_dir_all(&tools).unwrap();
+        let mark = folder.join("started");
+        let open = tools.join("open");
+        fs::write(&open, format!("#!/bin/sh\ntouch '{}'\n", mark.display())).unwrap();
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(&open, fs::Permissions::from_mode(0o755)).unwrap();
+        let script = folder.join("start.sh");
+        fs::write(&script, format!("installed=/x\n{POSIX_START}")).unwrap();
+        let path = format!("{}:/usr/bin:/bin", tools.display());
+        let status = Command::new("/bin/sh")
+            .env("PATH", path)
+            .args([
+                script.to_str().unwrap(),
+                "1",
+                "2",
+                "3",
+                "bin/sid",
+                "5",
+                "keep",
+                mode,
+            ])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        mark.exists()
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_update_made_on_quitting_does_not_start_sid_again_and_the_others_do() {
+        let folder = tempfile::tempdir().unwrap();
+        assert!(!started(folder.path(), "quiet"));
+        assert!(started(folder.path(), "start"));
+    }
+
     #[test]
     fn the_tests_never_start_an_app() {
         assert!(!POSIX_SWAP.contains("open "));
@@ -375,7 +425,7 @@ mod windows_tests {
 
     #[test]
     fn the_arguments_are_the_scripts_parameters_and_keep_only_for_an_update() {
-        let arguments = |keep| -> Vec<String> {
+        let with = |swap| -> Vec<String> {
             windows_arguments(
                 Path::new(r"C:\Sid\updates\apply-update.ps1"),
                 "42",
@@ -383,12 +433,13 @@ mod windows_tests {
                 Path::new(r"C:\Sid\updates\0.2.0\app"),
                 Path::new("SID.exe"),
                 Path::new(r"C:\Sid\updates\update.log"),
-                keep,
+                swap,
             )
             .iter()
             .map(|argument| argument.to_string_lossy().into_owned())
             .collect()
         };
+        let arguments = |keep| with(if keep { Swap::Install } else { Swap::GoBack });
         let update = arguments(true);
         assert_eq!(
             update,
@@ -415,6 +466,13 @@ mod windows_tests {
         );
         let back = arguments(false);
         assert_eq!(back, update[..update.len() - 1], "going back has no -Keep");
+        let quiet = with(Swap::Quiet);
+        assert_eq!(
+            quiet[..quiet.len() - 1],
+            update[..],
+            "an update made on quitting adds"
+        );
+        assert_eq!(quiet.last().map(String::as_str), Some("-NoStart"));
         // Each name it passes is a parameter the script declares.
         for name in update.iter().filter(|argument| {
             argument.starts_with('-')
