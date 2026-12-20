@@ -10,6 +10,7 @@ use design_tokens::Tokens;
 use gpui::{App, ClipboardItem, Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
+    chrome::KeepsPress,
     icons::icon,
     lively::{ACCENT, Palette},
     locale::t,
@@ -139,6 +140,7 @@ pub(super) fn copy_button(
         .hover(move |style| style.bg(tokens.hover_ghost))
         .child(icon(if copied { "check" } else { "copy" }, 12., color))
         .child(if copied { t("Copied") } else { t("Copy") })
+        .keeps_press()
         .on_click(cx.listener(move |browser, _, _, cx| {
             if browser.sidebar.copy_entry(index, cx) {
                 cx.notify();
@@ -166,6 +168,7 @@ pub(super) fn copy_chat_button(
         .cursor_pointer()
         .hover(move |style| style.bg(Tokens::of(palette.dark).hover_ghost))
         .child(icon(if copied { "check" } else { "copy" }, 13., color))
+        .keeps_press()
         .on_click(cx.listener(move |browser, _, _, cx| {
             // The row under the mark opens the chat: this press is not for it.
             cx.stop_propagation();

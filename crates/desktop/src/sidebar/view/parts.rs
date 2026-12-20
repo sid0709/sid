@@ -120,6 +120,7 @@ pub(in crate::sidebar) fn text_button(
         .cursor_pointer()
         .hover(move |style| style.bg(tokens.hover_ghost))
         .child(text)
+        .keeps_press()
 }
 
 /// A way to begin in an empty chat: a tile with a mark, and the words that go to the field.
@@ -144,6 +145,7 @@ pub(super) fn suggestion(
         .border_color(tokens.hairline_card)
         .cursor_pointer()
         .hover(move |style| style.bg(tokens.hover_ghost))
+        .keeps_press()
         .child(
             div()
                 .flex_none()

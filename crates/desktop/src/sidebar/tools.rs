@@ -7,7 +7,7 @@ use design_tokens::{Tokens, agent, radius};
 use gpui::{Context, Div, FontWeight, div, prelude::*, px, rgb};
 
 use super::Sidebar;
-use crate::{icons::icon, lively::Palette, locale::t, window::BrowserWindow};
+use crate::{chrome::KeepsPress, icons::icon, lively::Palette, locale::t, window::BrowserWindow};
 
 /// What the side panel shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -118,6 +118,7 @@ impl Sidebar {
                                         .bg(tokens.ink),
                                 )
                             })
+                            .keeps_press()
                             .on_click(cx.listener(move |browser, _, _, cx| {
                                 browser.sidebar.composer.cancel_voice();
                                 browser.sidebar.tool = tool;

@@ -83,15 +83,16 @@ impl Sidebar {
                     .px(agent::FLOW_PAD_X)
                     .pt(agent::FLOW_PAD_TOP)
                     .pb(agent::FLOW_PAD_BOTTOM)
-                    .child(self.tool_list(browser, palette, cx)),
+                    .child(self.tool_list(browser, palette, cx).keeps_press()),
             )
         };
         if self.history_open {
             panel = panel.child(self.history_menu(palette, cx));
         }
         // The box slides in with the panel's width; the card in it keeps its own, with the room
-        // round it that the box is kept as big as for its shadow. That room is the window's frame
-        // and moves the window; the card keeps the presses on it, but for its header's.
+        // round it that the box is kept as big as for its shadow. A handle lies under all of it:
+        // the room, and every place in the card that holds nothing, move the window. The words,
+        // the field, the cards and the buttons keep their presses.
         div()
             .flex_none()
             .w(px(width))
@@ -107,7 +108,7 @@ impl Sidebar {
                     .when(!left, |panel| panel.left_0())
                     .p(agent::ROOM)
                     .child(drag_under())
-                    .child(panel.keeps_press()),
+                    .child(panel),
             )
     }
 
@@ -179,6 +180,7 @@ impl Sidebar {
             return flow
                 .child(
                     div()
+                        .keeps_press()
                         .flex()
                         .flex_col()
                         .gap(px(6.))
@@ -255,6 +257,7 @@ impl Sidebar {
                         .gap(px(2.))
                         .child(
                             div()
+                                .keeps_press()
                                 .max_w(relative(agent::BUBBLE_MAX))
                                 .px(px(14.))
                                 .py(px(9.))
@@ -300,6 +303,7 @@ impl Sidebar {
                             let address = address.clone();
                             div()
                                 .id(("answer-source", index))
+                                .keeps_press()
                                 .max_w_full()
                                 .h(px(26.))
                                 .pl(px(5.))
@@ -341,6 +345,7 @@ impl Sidebar {
                         div().child(
                             div()
                                 .id(gpui::SharedString::from(picture.path.display().to_string()))
+                                .keeps_press()
                                 .child(
                                     gpui::img(picture.image.clone())
                                         .w_full()

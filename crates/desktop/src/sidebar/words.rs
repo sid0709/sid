@@ -438,6 +438,8 @@ impl BrowserWindow {
     ) {
         let (on_words, changed) = self.sidebar.words.press(event.position, event.click_count);
         if on_words {
+            // A drag from the words selects them; a press beside them moves the window.
+            crate::window::drag::keep();
             window.focus(self.sidebar.words.focus());
             self.engine.focus(false);
         }

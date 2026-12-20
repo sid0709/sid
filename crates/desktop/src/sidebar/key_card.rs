@@ -5,7 +5,7 @@ use design_tokens::{Tokens, radius};
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use super::composer::symbol;
-use crate::{icons::icon, lively::Palette, locale::t, window::BrowserWindow};
+use crate::{chrome::KeepsPress, icons::icon, lively::Palette, locale::t, window::BrowserWindow};
 
 const KEYS_PAGE: &str = "https://openrouter.ai/keys";
 
@@ -109,6 +109,7 @@ pub(super) fn key_card(
             .on_click(cx.listener(|view, _, window, cx| view.open_agent_settings(window, cx)))
     };
     div()
+        .keeps_press()
         .flex()
         .flex_col()
         .gap(px(12.))

@@ -25,7 +25,7 @@ use gpui::{
 
 use crate::{
     agent_settings::{AgentHub, CatalogModel, Subscription},
-    chrome::popup::Popup,
+    chrome::{KeepsPress, popup::Popup},
     icons::icon,
     lively::{MEDIUM, Palette},
     locale::{phrase, t},
@@ -180,6 +180,9 @@ impl Sidebar {
             .child(
                 div()
                     .id("sid-composer")
+                    // The field and its controls are pressed for themselves; the room round the
+                    // field moves the window.
+                    .keeps_press()
                     .flex()
                     .flex_col()
                     .gap(px(8.))

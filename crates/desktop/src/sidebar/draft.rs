@@ -5,6 +5,7 @@
 use gpui::{Context, Div, div, prelude::*, px, rgb};
 
 use crate::{
+    chrome::KeepsPress,
     lively::{ACCENT, Palette},
     locale::t,
     window::BrowserWindow,
@@ -156,6 +157,7 @@ impl Draft {
         let url = self.url.clone();
         let tokens = design_tokens::Tokens::of(palette.dark);
         div()
+            .keeps_press()
             .p(px(13.))
             .flex()
             .flex_col()

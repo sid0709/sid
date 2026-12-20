@@ -75,8 +75,14 @@ fn handle_doing(what: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static)
 /// in it moves the window all the same. The press goes on to everything else that listens for it.
 pub(crate) trait KeepsPress: InteractiveElement + Sized {
     fn keeps_press(self) -> Self {
-        self.on_mouse_down(MouseButton::Left, |_, _, _| KEPT.set(true))
+        self.on_mouse_down(MouseButton::Left, |_, _, _| keep())
     }
+}
+
+/// Keeps the press going on, for a listener that takes only some of the presses on it: the words
+/// of the chat take a press on them, to select them, and leave one beside them to the window.
+pub(crate) fn keep() {
+    KEPT.set(true);
 }
 
 impl<E: InteractiveElement + Sized> KeepsPress for E {}
@@ -276,6 +282,39 @@ mod tests {
         assert_eq!(press(cx, &log, 150., 50.), ["frame"]);
         assert_eq!(press(cx, &log, 350., 10.), ["row"]);
         assert_eq!(press(cx, &log, 150., 50.), ["frame"]);
+    }
+
+    #[test]
+    fn what_keeps_only_the_presses_on_its_words_leaves_the_rest_to_the_window() {
+        let mut app = TestAppContext::single();
+        let log = Log::default();
+        let (_, cx) = app.add_window_view({
+            let log = log.clone();
+            move |_, _| {
+                Harness(Box::new(move || {
+                    // As the chat's words: one listener over all of it, which keeps a press on
+                    // its left half, where the words are.
+                    let words = log.clone();
+                    div()
+                        .relative()
+                        .w(px(400.))
+                        .h(px(100.))
+                        .child(handle_doing(noting(&log, "frame")).absolute().inset_0())
+                        .child(div().size_full().on_mouse_down(
+                            MouseButton::Left,
+                            move |event, _, _| {
+                                words.borrow_mut().push("words");
+                                if event.position.x < px(200.) {
+                                    keep();
+                                }
+                            },
+                        ))
+                        .into_any_element()
+                }))
+            }
+        });
+        assert_eq!(press(cx, &log, 100., 50.), ["words"]);
+        assert_eq!(press(cx, &log, 300., 50.), ["words", "frame"]);
     }
 
     #[test]
