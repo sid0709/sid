@@ -118,9 +118,9 @@ class Config:
         return found.group(1) if found else ""
 
 
-def settings_from_runner(environ=None, path=None):
-    """Fills each SID_* setting that `environ` (default: this process's environment) leaves out from the release runner's
-    settings file and returns the names it filled. A value the environment has wins; values are never printed."""
+def settings_from_runner(environ=None, path=None, client_json=None):
+    """Fills each SID_* setting `environ` (default: this process's) leaves out from the runner's settings file, and Google's
+    sign-in client as packaging/build.py takes it; returns the names filled. The environment wins; no value is printed."""
     environ = os.environ if environ is None else environ
     path = sign_in_settings.RUNNER_ENV if path is None else path
     filled = []
@@ -128,7 +128,9 @@ def settings_from_runner(environ=None, path=None):
         if name.startswith("SID_") and value.strip() and not environ.get(name, "").strip():
             environ[name] = value
             filled.append(name)
-    return sorted(filled)
+    added, _ = sign_in_settings.fill(environ, path, sign_in_settings.GOOGLE_CLIENT if client_json is None else client_json)
+    environ.update(added)
+    return sorted(set(filled) | set(added))
 
 
 def config_from_env(env=None):
@@ -224,12 +226,16 @@ def tool_problems(config):
 
 
 def client_problems(config):
-    """Each Google client is built in whole or not at all; says which are."""
+    """Each client is built in whole or not at all, and a release needs Google's: Continue with Google is the only way
+    into a Sid account (no email sign-in) until Microsoft and Apple are done. Says which clients are built in."""
     problems = []
     if bool(config.signin_id) != bool(config.signin_secret):
         problems.append("set both SID_SIGNIN_GOOGLE_CLIENT_ID and SID_SIGNIN_GOOGLE_CLIENT_SECRET, or neither")
+    elif not config.signin_id:
+        problems.append("no Google sign-in client (the SID_SIGNIN_GOOGLE_CLIENT_* pair, or sid-server/secrets/"
+                        "client_secret_desktop.json): a release without Continue with Google has no way to sign in")
     else:
-        say("Google sign-in client: " + ("built in" if config.signin_id else "not set, so this build signs in with a password only"))
+        say("Google sign-in client: built in")
     say("Microsoft sign-in client: " + ("built in" if config.microsoft_id else "not set, so this build has no Continue with Microsoft"))
     return problems
 
@@ -471,7 +477,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     filled = settings_from_runner()
     if filled:
-        say(f"settings from {sign_in_settings.RUNNER_ENV}: {', '.join(filled)}")
+        say(f"settings from {sign_in_settings.RUNNER_ENV} and the sign-in client JSON: {', '.join(filled)}")
     try:
         config = config_from_env()
         if args.command in ("check", "all"):
