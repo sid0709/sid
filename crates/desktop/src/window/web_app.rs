@@ -221,7 +221,7 @@ impl BrowserWindow {
             .px(px(8.))
             .child(chrome::drag_region(inset))
             .child(
-                chrome_button("back", 34., palette, navigation.can_go_back).when(
+                chrome_button("arrow-back", 34., palette, navigation.can_go_back).when(
                     navigation.can_go_back,
                     |button| {
                         button.on_click(cx.listener(|view, _, _, _| {

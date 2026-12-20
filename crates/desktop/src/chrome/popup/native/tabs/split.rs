@@ -27,19 +27,6 @@ pub(super) fn split_entries(id: TabId, paired: bool, pinned: bool) -> Vec<Entry>
     }
 }
 
-/// The menu of a split view, from the split view's button in the toolbar.
-pub(in crate::chrome::popup::native) fn split_view(
-    browser: &BrowserWindow,
-    id: TabId,
-) -> Vec<Entry> {
-    let pinned = browser
-        .tabs
-        .iter()
-        .find(|tab| tab.id == id)
-        .is_none_or(|tab| tab.pinned);
-    split_entries(id, browser.tabs.split_partner(id).is_some(), pinned)
-}
-
 /// What the menu of two picked tabs offers: to show the two together, the one that is first in the
 /// strip on the left. It is there for exactly two tabs, and can be chosen when neither is pinned or
 /// in a split view.

@@ -17,10 +17,10 @@ use super::{MENU_BUTTON_GAP, MENU_BUTTON_SIZE, chrome_button, round_button};
 /// The line between the agent's button and the buttons after it, and the one before the profile's
 /// button, with 4 px each side.
 const DIVIDER_ROOM: f32 = 9.;
-/// The profile's mark in its button, and the letters on it. With the ring the canvas puts round
-/// it, the mark and its ring fill the button, which is as tall as the buttons beside it.
-const PROFILE_MARK: f32 = toolbar::mark_in(MENU_BUTTON_SIZE);
-const PROFILE_TEXT: f32 = 10.;
+/// The profile's mark in its button, and the letters on it: a disc of the profile's colour with no
+/// ring round it, 2 px in from each side of the button, which is as tall as the buttons beside it.
+const PROFILE_MARK: f32 = MENU_BUTTON_SIZE - 4.;
+const PROFILE_TEXT: f32 = 11.;
 /// The agent's mark in the button, and what the button has round it: 5 px before the mark, 8 px
 /// between the mark and the word, 12 px after.
 const MARK: f32 = 22.;
@@ -262,7 +262,7 @@ fn menu_button(
             button.bg(fills.ghost)
         })
         .child(if shields {
-            shield_tile(blocking).into_any_element()
+            shield_glyph(blocking, palette).into_any_element()
         } else {
             icon(glyph, 17., palette.icon).into_any_element()
         })
@@ -286,8 +286,8 @@ fn shield_hint(blocking: bool) -> &'static str {
     }
 }
 
-/// The profile's button. The canvas gives it no wash of its own: its mark has a ring that says
-/// enough. The mark with its ring is as tall as the buttons beside it.
+/// The profile's button. It has no wash of its own: its mark, a disc of the profile's colour,
+/// says enough.
 fn profile_button(
     browser: &BrowserWindow,
     palette: Palette,
@@ -298,7 +298,7 @@ fn profile_button(
     round_button("profile", MENU_BUTTON_SIZE, palette, false)
         .rounded_full()
         .cursor_pointer()
-        .child(toolbar::ringed(mark, browser.profile_id, cx))
+        .child(mark)
         .when(browser.received_tab_count() > 0, |button| {
             button.relative().child(
                 div()
@@ -368,19 +368,15 @@ fn divider(fills: Fills) -> Div {
         .child(div().w(px(1.)).h(px(18.)).bg(fills.divider_toolbar))
 }
 
-/// The shields' button as the canvas draws an extension that blocks what tracks: a tile of ink, 20
-/// across and 6 round, with a shield on it, and fainter where nothing is blocked.
-fn shield_tile(blocking: bool) -> Div {
-    div()
-        .flex_none()
-        .size(px(20.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(6.))
-        .bg(rgb(0x15110C))
-        .when(!blocking, |tile| tile.opacity(0.45))
-        .child(icon("menu-shield", 14., 0xFFFFFF))
+/// The shields' glyph: an outline guard like the extensions' puzzle beside it, 17 across in the
+/// ink of the row's icons, with its check while it blocks on the site and struck through, in the
+/// second ink, while nothing is blocked there.
+fn shield_glyph(blocking: bool, palette: Palette) -> gpui::Svg {
+    if blocking {
+        icon("guard", 17., palette.icon)
+    } else {
+        icon("guard-off", 17., palette.muted)
+    }
 }
 
 #[cfg(test)]
@@ -388,8 +384,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_profiles_mark_leaves_its_button_room_for_the_ring() {
-        assert_eq!(PROFILE_MARK, 24.);
+    fn the_profiles_mark_is_a_disc_two_points_in_from_its_button() {
+        assert_eq!(PROFILE_MARK, 28.);
+        assert_eq!(MENU_BUTTON_SIZE - PROFILE_MARK, 4.);
     }
 
     #[test]

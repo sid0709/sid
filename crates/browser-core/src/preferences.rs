@@ -59,9 +59,6 @@ pub use theme::{ThemeTint, TintColor};
 #[serde(default)]
 pub struct ToolbarButtons {
     pub forward: bool,
-    /// The split view's button, after the navigation: a press opens a new tab beside the page, and
-    /// while the page is in a split view it opens the menu of the two sides.
-    pub split_view: bool,
     pub bookmarks: bool,
     pub history: bool,
     pub reading_list: bool,
@@ -76,7 +73,6 @@ impl Default for ToolbarButtons {
     fn default() -> Self {
         Self {
             forward: true,
-            split_view: true,
             bookmarks: false,
             history: false,
             reading_list: false,
@@ -431,15 +427,10 @@ mod tests {
     }
 
     #[test]
-    fn the_split_views_button_is_on_unless_a_profile_turned_it_off() {
-        let older: BrowserPreferences = serde_json::from_str("{}").unwrap();
-        assert!(older.toolbar.split_view);
+    fn a_profile_that_kept_the_retired_split_view_button_still_loads() {
         let older: BrowserPreferences =
-            serde_json::from_str(r#"{"toolbar":{"forward":false}}"#).unwrap();
-        assert!(older.toolbar.split_view && !older.toolbar.forward);
-        let chosen: BrowserPreferences =
-            serde_json::from_str(r#"{"toolbar":{"split_view":false}}"#).unwrap();
-        assert!(!chosen.toolbar.split_view);
+            serde_json::from_str(r#"{"toolbar":{"forward":false,"split_view":true}}"#).unwrap();
+        assert!(!older.toolbar.forward && older.toolbar.extensions);
     }
 
     #[test]
