@@ -1,6 +1,6 @@
 # Sid on Windows and Linux
 
-What each system gets, how the code is arranged, how to build every installer, and what no one has run yet. Written on a Mac on 2026-12-06: **nothing here has run on Windows or Linux.** The Mac type-checks the code of both systems (below) and the CI of `.github/workflows/platform.yml` is the first real compile, test and package. Where this says "not run", the first run is the check.
+What each system gets, how the code is arranged, how to build every installer, and what no one has run yet. Written on a Mac on 2026-12-06: **nothing here has run on Windows or Linux.** The Mac type-checks the code of both systems (below). `.github/workflows/platform.yml` was meant to be the first real compile, test and package; it was removed on 2026-12-20, because only the signed Mac app ships (docs/release.md) and GitHub now only checks that the code compiles on Ubuntu (`.github/workflows/ci.yml`). Where this says "CI" below, it means that removed workflow (`git log -p -- .github/workflows/platform.yml` has it); every step still works by hand on a Windows or Linux machine. Where this says "not run", the first run is the check.
 
 For the list of gaps and what was done for each, see `docs/browser-comparison/progress/windows-linux.md`.
 

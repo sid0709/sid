@@ -30,7 +30,7 @@ Nothing the 2026-12-06 build-out made was run: no agent launches Sid, a simulato
 
 | Check | Do | You should see |
 |---|---|---|
-| Both systems ([windows-linux checks](progress/windows-linux.md#manual-checks-for-the-owners-run), then [docs/windows-linux.md](../windows-linux.md)) | Push the branch and watch the CI of `.github/workflows/platform.yml`; then on a machine start the package | `desktop-windows` and `desktop-linux` build, `package-*` make the archives, `smoke-*` show Sid still running after 20 seconds; the tray, jump list, Hello, share and notification lines each work |
+| Both systems ([windows-linux checks](progress/windows-linux.md#manual-checks-for-the-owners-run), then [docs/windows-linux.md](../windows-linux.md)) | On a Windows and a Linux machine build the package by hand (`docs/windows-linux.md`; the CI of `platform.yml` that did it was removed on 2026-12-20), then start it | The app builds and the archives are made; Sid is still running after 20 seconds (`packaging/linux/smoke.sh`); the tray, jump list, Hello, share and notification lines each work |
 
 ## 5. Server features against a local `sid-server`
 

@@ -1,6 +1,6 @@
 # Linux packaging: notes
 
-Written 2026-12-06 on a Mac: nothing here has run on Linux. The owner's CI run (`.github/workflows/platform.yml`) is the first real build. What each package gets, the sandbox notes and the manual checks are in `docs/windows-linux.md`; this file keeps the decisions that are the owner's.
+Written 2026-12-06 on a Mac: nothing here has run on Linux. The first real build was to be the CI run of `.github/workflows/platform.yml`, which was removed on 2026-12-20 (see `docs/windows-linux.md`). What each package gets, the sandbox notes and the manual checks are in `docs/windows-linux.md`; this file keeps the decisions that are the owner's.
 
 ## What is here
 

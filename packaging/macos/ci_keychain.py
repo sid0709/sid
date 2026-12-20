@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts a Developer ID certificate into a temporary keychain for a CI run, and removes it again.
 
-The release job (.github/workflows/ci.yml) runs `ci_keychain.py import` first. It does nothing and succeeds when the
+A hosted release job (the former `package` job of .github/workflows/ci.yml, removed on 2026-12-20) runs `ci_keychain.py import` first. It does nothing and succeeds when the
 certificate secrets are not there, so a fork or an owner without a Developer ID still gets an (ad-hoc signed) build; when they
 are there it makes a throw-away keychain, imports the certificate, lets codesign use it without a prompt, finds the
 identity, and writes SID_SIGN_IDENTITY and SID_SIGN_KEYCHAIN to $GITHUB_ENV for the build step. `cleanup` deletes the
@@ -11,7 +11,7 @@ keychain and the certificate file; the job runs it whatever happened.
     APPLE_CERT_PASSWORD     its password
     APPLE_TEAM_ID           optional: picks the identity of that team when the p12 holds more than one
 
-Notarization secrets are not handled here: ci.yml passes them to the build step in its own environment, where signing.py reads
+Notarization secrets are not handled here: that job passes them to the build step in its own environment, where signing.py reads
 them (SID_NOTARY_*), so that no secret is copied into $GITHUB_ENV.
 """
 from __future__ import annotations
