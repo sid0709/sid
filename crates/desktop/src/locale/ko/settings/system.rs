@@ -214,6 +214,19 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "It is downloaded and checked. Sid puts it in place when you quit, and opens as the new version the next time." => {
             "내려받고 검증을 마쳤습니다. Sid를 종료할 때 적용되며, 다음에 열면 새 버전으로 실행됩니다."
         }
+        "Looking for a newer Sid release…" => "새 Sid 릴리스를 확인하는 중…",
+        "Sid is already looking for a newer release. Settings shows what it finds." => {
+            "Sid가 이미 새 릴리스를 확인하고 있습니다. 결과는 설정에 표시됩니다."
+        }
+        "Sid {} is downloaded and checked. Sid puts it in place when you quit." => {
+            "Sid {} 버전을 내려받고 검증을 마쳤습니다. Sid를 종료할 때 적용됩니다."
+        }
+        "Sid {} is available, but it could not be downloaded: {}" => {
+            "Sid {} 버전을 사용할 수 있지만 내려받지 못했습니다: {}"
+        }
+        "Sid {} is available. This copy cannot update itself; download it from the releases page." => {
+            "Sid {} 버전을 사용할 수 있습니다. 이 사본은 스스로 업데이트할 수 없으니 릴리스 페이지에서 내려받으세요."
+        }
         "This build has no release key built in, so update signatures are not checked. An update is compared only with the checksums published beside it." => {
             "이 빌드에는 릴리스 키가 내장되어 있지 않아 업데이트 서명을 확인하지 않습니다. 업데이트는 함께 게시된 체크섬과만 비교됩니다."
         }

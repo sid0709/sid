@@ -24,8 +24,47 @@ fn agent_for(route: AppRoute, limit: Duration) -> Result<ureq::Agent, String> {
     }
 }
 
+/// What the status line of Settings says when a check that asks nothing comes back, and whether
+/// it is a failure.
+fn fetched_status(result: &Result<update::Refreshed, String>) -> (String, bool) {
+    use crate::locale::phrase;
+    match result {
+        Ok(found) => match (&found.ready, &found.newest, &found.failed) {
+            (Some(ready), _, _) => (
+                phrase(
+                    "Sid {} is downloaded and checked. Sid puts it in place when you quit.",
+                    &[ready],
+                ),
+                false,
+            ),
+            (None, Some(newest), Some(reason)) => (
+                phrase(
+                    "Sid {} is available, but it could not be downloaded: {}",
+                    &[newest, reason],
+                ),
+                true,
+            ),
+            (None, Some(newest), None) => (
+                phrase(
+                    "Sid {} is available. This copy cannot update itself; download it from the releases page.",
+                    &[newest],
+                ),
+                false,
+            ),
+            (None, None, _) => ("No newer published Sid release was found.".into(), false),
+        },
+        Err(error) => (error.clone(), true),
+    }
+}
+
 impl BrowserWindow {
     pub(super) fn check_release(&self, window: &mut Window, cx: &mut Context<Self>) {
+        // A profile that keeps updates automatic is never asked: Check fetches a newer release as
+        // the background look does, and Sid puts it in place when it quits.
+        if !self.kind.is_private() && self.profile.preferences.auto_updates() {
+            self.fetch_release(cx);
+            return;
+        }
         let agent = match agent_for(self.network_route(cx), ANSWER_TIME) {
             Ok(agent) => agent,
             Err(refusal) => {
@@ -94,6 +133,44 @@ impl BrowserWindow {
             }
         })
         .detach();
+    }
+
+    /// Check, for a profile that keeps updates automatic: without a dialog, a newer release is
+    /// downloaded and checked and waits for Sid to quit, and the status line says how it went.
+    fn fetch_release(&self, cx: &mut Context<Self>) {
+        let agent = match agent_for(self.network_route(cx), ANSWER_TIME) {
+            Ok(agent) => agent,
+            Err(refusal) => {
+                self.internal_pages.status(refusal, true);
+                self.refresh_settings_page();
+                return;
+            }
+        };
+        let view = cx.weak_entity();
+        let started = crate::app::updates::look_now(
+            agent,
+            move |result, cx| {
+                let _ = view.update(cx, |browser, cx| {
+                    browser
+                        .internal_pages
+                        .set_update(crate::app::updates::notice(cx));
+                    let (message, error) = fetched_status(result);
+                    browser.internal_pages.status(message, error);
+                    browser.refresh_settings_page();
+                });
+            },
+            cx,
+        );
+        if started {
+            self.internal_pages
+                .status("Looking for a newer Sid release…", false);
+        } else {
+            self.internal_pages.status(
+                "Sid is already looking for a newer release. Settings shows what it finds.",
+                false,
+            );
+        }
+        self.refresh_settings_page();
     }
 
     /// Asks, then restarts into the copy the last update kept beside this one. That copy takes
@@ -212,6 +289,70 @@ mod tests {
             crate::locale::testing::drawn_in(true, || crate::locale::message(refusal.clone()));
         assert_ne!(korean, refusal);
         assert!(korean.contains("릴리스 페이지"), "{korean}");
+    }
+
+    fn found(
+        newest: Option<&str>,
+        ready: Option<&str>,
+        failed: Option<&str>,
+    ) -> Result<update::Refreshed, String> {
+        let version = |text: &str| semver::Version::parse(text).unwrap();
+        Ok(update::Refreshed {
+            newest: newest.map(version),
+            ready: ready.map(version),
+            failed: failed.map(str::to_owned),
+        })
+    }
+
+    /// What the status line says in English.
+    fn english(result: Result<update::Refreshed, String>) -> (String, bool) {
+        crate::locale::testing::drawn_in(false, || fetched_status(&result)).0
+    }
+
+    #[test]
+    fn a_check_that_asks_nothing_tells_its_answer_on_the_status_line() {
+        assert_eq!(
+            english(found(Some("2.1.0"), Some("2.1.0"), None)),
+            (
+                "Sid 2.1.0 is downloaded and checked. Sid puts it in place when you quit.".into(),
+                false
+            )
+        );
+        assert_eq!(
+            english(found(Some("2.1.0"), None, Some("No space left."))),
+            (
+                "Sid 2.1.0 is available, but it could not be downloaded: No space left.".into(),
+                true
+            )
+        );
+        assert_eq!(
+            english(found(Some("2.1.0"), None, None)),
+            (
+                "Sid 2.1.0 is available. This copy cannot update itself; download it from the \
+                 releases page."
+                    .into(),
+                false
+            )
+        );
+        assert_eq!(
+            english(found(None, None, None)),
+            ("No newer published Sid release was found.".into(), false)
+        );
+        assert_eq!(
+            english(Err("The release server did not answer.".into())),
+            ("The release server did not answer.".into(), true)
+        );
+    }
+
+    #[test]
+    fn the_status_line_tells_a_fetched_update_in_korean() {
+        let (korean, _) = crate::locale::testing::drawn_in(true, || {
+            fetched_status(&found(Some("2.1.0"), Some("2.1.0"), None)).0
+        });
+        assert_eq!(
+            korean,
+            "Sid 2.1.0 버전을 내려받고 검증을 마쳤습니다. Sid를 종료할 때 적용됩니다."
+        );
     }
 
     #[test]
