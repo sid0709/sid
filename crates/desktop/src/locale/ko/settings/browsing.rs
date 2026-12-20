@@ -180,8 +180,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "시작 페이지에 추가한 바로가기를 삭제합니다."
         }
         "Reset shortcuts" => "바로가기 초기화",
-        "The color of Sid’s mark and of the page’s accents. Lunar is the icon’s own blue." => {
-            "Sid 로고와 페이지 강조 요소에 사용되는 색상입니다. 루나는 아이콘 고유의 파란색입니다."
+        "The color of the light on the start page. Lunar is the icon’s own blue." => {
+            "시작 페이지에 비치는 빛의 색입니다. 루나는 아이콘 고유의 파란색입니다."
         }
         "Motion" => "동작",
         "How the start page opens." => "시작 페이지가 열리는 방식입니다.",

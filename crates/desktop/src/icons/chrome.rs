@@ -14,10 +14,6 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../../assets/onboarding/transfer.svg"),
     ),
     (
-        "sid-glow.svg",
-        include_bytes!("../../assets/chrome/sid-glow.svg"),
-    ),
-    (
         "favorite-outline.svg",
         include_bytes!("../../assets/chrome/favorite-outline.svg"),
     ),
@@ -38,10 +34,6 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../../assets/chrome/youtube.svg"),
     ),
     ("figma.svg", include_bytes!("../../assets/chrome/figma.svg")),
-    (
-        "vignette.svg",
-        include_bytes!("../../assets/chrome/vignette.svg"),
-    ),
 ];
 
 pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
@@ -127,6 +119,14 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
         (
             1.7,
             r#"<circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5.5 5.5M10 7v6m-3-3h6"/>"#,
+        ),
+    ),
+    // Replay the opening, on the start page's Customize card.
+    (
+        "replay",
+        (
+            2.,
+            r#"<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>"#,
         ),
     ),
     (

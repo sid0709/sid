@@ -232,6 +232,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) tab_drag: tab_drag::TabDrag,
     pub(crate) start_spin: usize,
     pub(crate) start_customize: bool,
+    /// The start page's field asks the agent rather than searching (Search | Ask the agent).
+    pub(crate) start_ask: bool,
     pub(crate) clock: time::OffsetDateTime,
     pub(crate) profile_id: Option<u64>,
     pub(crate) kind: app::WindowProfile,

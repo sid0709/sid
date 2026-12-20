@@ -144,7 +144,8 @@ impl State {
                 snap.preferences.history_text.set_exclusions(value);
             }
             "start-color" => {
-                let Ok(color @ 0..=3) = value.parse::<usize>() else {
+                // 0 to 3 are the four lights, 4 (`start_page::NO_LIGHT`) none.
+                let Ok(color @ 0..=4) = value.parse::<usize>() else {
                     return false;
                 };
                 snap.start_color = color;

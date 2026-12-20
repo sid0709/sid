@@ -31,6 +31,10 @@ impl AssetSource for Icons {
         if let Some((_, asset)) = chrome::ASSETS.iter().find(|(name, _)| *name == path) {
             return Ok(Some(Cow::Borrowed(asset)));
         }
+        // The start page's light, made for its theme and colorway.
+        if let Some(svg) = crate::viewport::start_asset(path) {
+            return Ok(Some(Cow::Owned(svg.into_bytes())));
+        }
         // The icons the parts of `design_ui` draw, which come with them.
         if let Some(svg) = path.strip_prefix("ui/").and_then(design_ui::glyph) {
             return Ok(Some(Cow::Owned(svg.into_bytes())));
