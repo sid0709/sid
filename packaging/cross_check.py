@@ -15,8 +15,8 @@ a Mac has no C compiler for another system's headers. So for the target being ch
 What this can and cannot tell:
   - It finds type errors, wrong `cfg` gates and missing items in the code of that system: the class of
     mistake that code written on a Mac for another system most often has.
-  - It does not link, run or test anything. The CI of .github/workflows/platform.yml does the real
-    compile, test and package on both systems.
+  - It does not link, run or test anything. The real compile, test and package of both systems needs a
+    Windows and a Linux machine (the CI workflow that did it, platform.yml, was removed on 2026-12-20).
 
 Usage (from the repository root):
 
