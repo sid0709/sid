@@ -45,7 +45,7 @@ const ROLES: [(&str, &str, &str, &str, Option<&str>); 7] = [
     (
         "captcha",
         "CAPTCHA reader",
-        "Handles a CAPTCHA check in Auto mode: reads its picture, ticks the box, chooses the pictures or types the characters. Choose a model that reads images. Unset, Gemini 4 Neon does it.",
+        "Reads a CAPTCHA picture when the agent solves a human check in Auto mode: the characters of an image, or what its pictures show. The driving model still ticks, types and clicks. Choose a model that reads images. Unset, Gemini 4 Neon reads it.",
         "Gemini 4 Neon",
         Some("Use Gemini 4 Neon"),
     ),

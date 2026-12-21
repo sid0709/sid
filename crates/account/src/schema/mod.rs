@@ -13,6 +13,7 @@
 mod bookmarks;
 mod credentials;
 mod extensions;
+mod icons;
 mod settings;
 mod tabs;
 #[cfg(test)]
@@ -20,6 +21,7 @@ mod tests;
 
 pub use bookmarks::{BookmarkKind, BookmarkRecord, HistoryRecord};
 pub use credentials::{AddressRecord, PasswordRecord};
+pub use icons::SiteIconRecord;
 pub use extensions::{
     AnnotationRecord, CollectionRecord, ExtensionRecord, ExtensionSettingRecord, ReadingListRecord,
     is_extension_id,

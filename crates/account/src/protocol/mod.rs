@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::crypto::KdfParams;
 
 /// The synced collections (protocol 7.1). `Collections` and `Annotations` are reserved for features to come.
+/// `SiteIcons` holds the icons of bookmarked sites, beside `Bookmarks`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Collection {
@@ -21,11 +22,12 @@ pub enum Collection {
     ReadingList,
     Collections,
     Annotations,
+    SiteIcons,
 }
 
 impl Collection {
     /// Every collection, in the order the engine syncs them.
-    pub const ALL: [Collection; 10] = [
+    pub const ALL: [Collection; 11] = [
         Self::Settings,
         Self::Bookmarks,
         Self::ReadingList,
@@ -36,6 +38,7 @@ impl Collection {
         Self::History,
         Self::Collections,
         Self::Annotations,
+        Self::SiteIcons,
     ];
 
     /// The name on the wire and in key derivation.
@@ -51,6 +54,7 @@ impl Collection {
             Self::ReadingList => "reading_list",
             Self::Collections => "collections",
             Self::Annotations => "annotations",
+            Self::SiteIcons => "site_icons",
         }
     }
 
@@ -447,7 +451,8 @@ mod tests {
                 "tabs",
                 "history",
                 "collections",
-                "annotations"
+                "annotations",
+                "site_icons"
             ]
         );
         for collection in Collection::ALL {

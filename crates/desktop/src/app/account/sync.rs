@@ -4,6 +4,7 @@
 mod bookmarks;
 pub(crate) mod extension_settings;
 mod extensions;
+mod icons;
 mod links;
 mod look;
 mod settings;
@@ -211,7 +212,7 @@ pub(super) fn run(
     let mut vault_records = BTreeMap::new();
     let ids = account.record_ids();
     let now = ms_now();
-    let enabled: Vec<_> = CHOICES
+    let mut enabled: Vec<_> = CHOICES
         .iter()
         .map(|&(collection, _)| collection)
         .filter(|collection| match collection {
@@ -225,6 +226,11 @@ pub(super) fn run(
         })
         .filter(|collection| input.profile.preferences.account.syncs(collection.name()))
         .collect();
+    // The icons of the bookmarks go with the bookmarks, last.
+    if enabled.contains(&Collection::Bookmarks) {
+        enabled.push(Collection::SiteIcons);
+    }
+    let mut site_icons = None;
 
     for &collection in &enabled {
         let captured = match collection {
@@ -277,6 +283,16 @@ pub(super) fn run(
             Collection::Tabs => tabs_record(&state, &input.windows, now)
                 .into_iter()
                 .collect(),
+            Collection::SiteIcons => {
+                let (seen, records) = icons::capture(
+                    folder,
+                    &input.profile.bookmarks,
+                    &ids,
+                    store.live(collection),
+                );
+                site_icons = Some(seen);
+                records
+            }
             _ => continue,
         };
         store.observe(collection, captured, now);
@@ -307,11 +323,21 @@ pub(super) fn run(
         if let Some(observed) = vault_records.remove(&collection) {
             observed.apply(&vault, collection, &records, &ids)?;
             engine.store_mut().remember_applied(collection, &records);
+        } else if collection == Collection::SiteIcons {
+            if let Some(seen) = &site_icons {
+                seen.apply(folder, &records);
+            }
         } else {
             incoming.insert(collection, records);
         }
         file.save(engine.store())?;
         if let Err(reason) = result {
+            // The icons are an extra, and a server from before them refuses them: that is no
+            // failed sync.
+            if collection == Collection::SiteIcons && !matches!(reason, Error::SignedOut) {
+                eprintln!("Sid: the bookmarks' icons did not sync: {reason}");
+                continue;
+            }
             let stop = reason.is_transient() || matches!(reason, Error::SignedOut);
             error.get_or_insert(reason);
             if stop {

@@ -25,8 +25,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "The driving model" => "조작을 맡는 모델",
         "Use the driving model" => "조작을 맡는 모델 사용",
         "CAPTCHA reader" => "CAPTCHA 판독 모델",
-        "Handles a CAPTCHA check in Auto mode: reads its picture, ticks the box, chooses the pictures or types the characters. Choose a model that reads images. Unset, Gemini 4 Neon does it." => {
-            "Auto 모드에서 CAPTCHA 확인을 처리합니다. 그림을 읽고, 체크박스를 누르거나 그림을 고르거나 문자를 입력합니다. 이미지를 읽을 수 있는 모델을 선택하세요. 설정하지 않으면 Gemini 4 Neon이 처리합니다."
+        "Reads a CAPTCHA picture when the agent solves a human check in Auto mode: the characters of an image, or what its pictures show. The driving model still ticks, types and clicks. Choose a model that reads images. Unset, Gemini 4 Neon reads it." => {
+            "Auto 모드에서 에이전트가 사람 인증을 풀 때 CAPTCHA 그림을 읽습니다. 이미지의 문자 또는 그림이 무엇을 보여 주는지 읽어 줍니다. 체크박스 누르기, 입력, 클릭은 조작 모델이 계속 맡습니다. 이미지를 읽을 수 있는 모델을 선택하세요. 설정하지 않으면 Gemini 4 Neon이 읽습니다."
         }
         "Gemini 4 Neon" => "Gemini 4 Neon",
         "Use Gemini 4 Neon" => "Gemini 4 Neon 사용",

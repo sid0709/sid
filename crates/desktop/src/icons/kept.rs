@@ -23,7 +23,8 @@ const LARGEST: usize = 256 * 1024;
 /// The pages remembered since Sid started, for one that is bookmarked after it sent its icon.
 const SEEN: usize = 200;
 
-/// Counts the icons brought from other browsers, which are written past what is held in memory.
+/// Counts the icons brought from other browsers and devices, which are written past what is held
+/// in memory.
 static BROUGHT: AtomicU64 = AtomicU64::new(0);
 
 /// An icon's PNG as GPUI draws it.
@@ -146,6 +147,36 @@ pub(crate) fn bring(profile: &Path, icons: &[(String, Vec<u8>)]) {
             if !folder.join(file_name(&key)).is_file() {
                 kept |= write(&folder, &key, png);
             }
+        }
+    }
+    if kept {
+        BROUGHT.fetch_add(1, Ordering::Release);
+    }
+}
+
+/// The keys under which the icons of `bookmarks` are kept: the sites' first.
+pub(crate) fn bookmark_keys(bookmarks: &[Bookmark]) -> Vec<String> {
+    let wanted = Wanted::of(bookmarks);
+    let mut sites: Vec<_> = wanted.sites.into_iter().collect();
+    let mut pages: Vec<_> = wanted.pages.into_iter().collect();
+    sites.sort_unstable();
+    pages.sort_unstable();
+    sites.extend(pages);
+    sites
+}
+
+/// The PNG the profile whose folder is `profile` keeps under `key`.
+pub(crate) fn read_kept(profile: &Path, key: &str) -> Option<Vec<u8>> {
+    std::fs::read(profile.join(FOLDER).join(file_name(key))).ok()
+}
+
+/// Keeps under their keys the icons another device of the account sent.
+pub(crate) fn keep_sent(profile: &Path, icons: &[(String, Vec<u8>)]) {
+    let folder = profile.join(FOLDER);
+    let mut kept = false;
+    for (key, png) in icons {
+        if png.len() <= LARGEST {
+            kept |= write(&folder, key, png);
         }
     }
     if kept {
