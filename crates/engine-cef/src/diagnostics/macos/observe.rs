@@ -4,7 +4,9 @@
 //!
 //! A native menu (a page's `<select>`, a context menu) runs its own loop on the main thread while
 //! it is open, and takes the keyboard even when another app is in front. Its opening and closing
-//! are written with whether Sid was in front, and `MENUS_OPEN` tells the watchdog that one is open.
+//! are written with whether Sid was in front and whose it is, and `MENUS_OPEN` tells the watchdog
+//! that one is open. One that a program's input opened is closed at once, from inside its loop
+//! (`host/macos/native_menus.rs`).
 
 use std::{
     cell::{Cell, RefCell},
@@ -28,7 +30,10 @@ use objc::{
 };
 
 use super::{spaces::text, windows};
-use crate::diagnostics::{line, uptime_ms};
+use crate::{
+    diagnostics::{line, uptime_ms},
+    host::macos::native_menus::{self, Opener},
+};
 
 /// How many native menus are open now: the watchdog reads it from its own thread.
 pub(crate) static MENUS_OPEN: AtomicU32 = AtomicU32::new(0);
@@ -67,8 +72,9 @@ const APP_NOTES: [(&str, &str); 5] = [
     ),
 ];
 const SPACE_NOTE: &str = "NSWorkspaceActiveSpaceDidChangeNotification";
-/// `NSRunLoopCommonModes`: a look asked for while a menu tracks still runs.
-const COMMON_MODES: &str = "kCFRunLoopCommonModes";
+/// `NSRunLoopCommonModes`, and `NSEventTrackingRunLoopMode`, the mode a menu's own loop runs in:
+/// a look asked for, or a menu's close, runs while a menu tracks.
+const MODES: [&str; 2] = ["kCFRunLoopCommonModes", "NSEventTrackingRunLoopMode"];
 /// How soon after a change the windows are looked at: changes come in bursts.
 const SOON: f64 = 0.2;
 /// When the windows are looked at after a native menu opened: the window server moved Sid's
@@ -146,6 +152,10 @@ fn observer_class() -> &'static Class {
                 sel!(lookAfterMenu:),
                 look_after_menu as extern "C" fn(&Object, Sel, id),
             );
+            class.add_method(
+                sel!(closeMenu:),
+                close_menu as extern "C" fn(&Object, Sel, id),
+            );
         }
         class.register()
     })
@@ -164,24 +174,29 @@ fn label(table: &[(&str, &'static str)], name: &str) -> Option<&'static str> {
         .map(|(_, label)| *label)
 }
 
-/// Runs `selector` on `observer` after `delay` seconds, also while a menu tracks.
+/// Runs `selector` on `observer` with `object` after `delay` seconds, also while a menu tracks.
+/// The run loop keeps both until then.
 ///
-/// SAFETY: `observer` is the live observer, on the main thread.
-unsafe fn later(observer: id, selector: Sel, delay: f64) {
-    // SAFETY: as the caller says; the array and its string are autoreleased into AppKit's pool.
+/// SAFETY: `observer` is the live observer and `object` live or nil, on the main thread.
+unsafe fn later(observer: id, selector: Sel, object: id, delay: f64) {
+    // SAFETY: as the caller says; the array and its strings are autoreleased into AppKit's pool.
     unsafe {
-        let mode = NSString::alloc(nil).init_str(COMMON_MODES).autorelease();
-        let modes: id = msg_send![class!(NSArray), arrayWithObject: mode];
-        let _: () = msg_send![observer, performSelector: selector withObject: nil afterDelay: delay inModes: modes];
+        let modes: id = msg_send![class!(NSMutableArray), array];
+        for mode in MODES {
+            let mode = NSString::alloc(nil).init_str(mode).autorelease();
+            let _: () = msg_send![modes, addObject: mode];
+        }
+        let _: () = msg_send![observer, performSelector: selector withObject: object afterDelay: delay inModes: modes];
     }
 }
+
 
 /// One look at the windows a moment from now, for however many changes ask for it meanwhile.
 fn soon(observer: &Object, reason: &'static str) {
     let asked = ASKED.with(|asked| asked.replace(Some(reason)).is_some());
     if !asked {
         // SAFETY: The observer AppKit called, on the main thread.
-        unsafe { later(observer as *const Object as id, sel!(lookSoon:), SOON) };
+        unsafe { later(observer as *const Object as id, sel!(lookSoon:), nil, SOON) };
     }
 }
 
@@ -193,6 +208,12 @@ extern "C" fn look_soon(_: &Object, _: Sel, _: id) {
 
 extern "C" fn look_after_menu(_: &Object, _: Sel, _: id) {
     windows::check("a native menu opened");
+}
+
+
+extern "C" fn close_menu(_: &Object, _: Sel, menu: id) {
+    // SAFETY: The menu the run loop kept for this call, on the main thread.
+    unsafe { native_menus::close(menu) };
 }
 
 extern "C" fn window_note(observer: &Object, _: Sel, note: id) {
@@ -228,10 +249,19 @@ extern "C" fn menu_note(observer: &Object, _: Sel, note: id) {
             MENU_SINCE_MS.store(uptime_ms(), Ordering::Relaxed);
         }
         MENUS_OPEN.fetch_add(1, Ordering::Relaxed);
-        line("menu", &opened(menu));
+        let opener = native_menus::opener_now();
+        let observer = observer as *const Object as id;
+        if opener == Opener::Program && !menu.is_null() {
+            // Closed as soon as its own loop runs, from inside it, as Chromium closes a page's
+            // menu: closed from here, before that loop began, it could still open and stay.
+            // SAFETY: The observer AppKit called and the menu of the notification, on the main
+            // thread.
+            unsafe { later(observer, sel!(closeMenu:), menu, 0.0) };
+        }
+        line("menu", &opened(menu, opener));
         for delay in AFTER_MENU {
             // SAFETY: The observer AppKit called, on the main thread.
-            unsafe { later(observer as *const Object as id, sel!(lookAfterMenu:), delay) };
+            unsafe { later(observer, sel!(lookAfterMenu:), nil, delay) };
         }
     } else {
         let began = MENUS.with_borrow_mut(|menus| {
@@ -248,8 +278,18 @@ extern "C" fn menu_note(observer: &Object, _: Sel, note: id) {
 }
 
 /// `a native menu opened: no title, 13 items; Sid is not in front, so the menu takes the keyboard
-/// from com.example.app`. A menu's items are never written: a page's are what the page lists.
-fn opened(menu: id) -> String {
+/// from com.example.app; a program's input opened it (the agent's), so Sid closes it at once`. A
+/// menu's items are never written: a page's are what the page lists.
+fn opened(menu: id, opener: Opener) -> String {
+    let whose = match opener {
+        Opener::Program => "a program's input opened it (the agent's), so Sid closes it at once",
+        Opener::Person => "the person opened it",
+        Opener::Unknown => "neither a program's input nor a press of the person's came just before",
+    };
+    format!("{}; {whose}", opened_where(menu))
+}
+
+fn opened_where(menu: id) -> String {
     // SAFETY: The live menu of the notification and the app's properties, on the main thread.
     unsafe {
         let title = if menu.is_null() {

@@ -120,7 +120,7 @@ pub(crate) fn read(thread: &Thread) -> Option<([u64; DEPTH], usize)> {
             frames[0] = pc & ADDRESS_BITS;
             count = 1;
             let low = thread.low.max(sp);
-            let inside = |at: u64| at >= low && at % 8 == 0 && at + 16 <= thread.high;
+            let inside = |at: u64| at >= low && at.is_multiple_of(8) && at + 16 <= thread.high;
             // A function that saves no frame record of its own (a system call's stub) has its
             // caller only in the link register.
             if inside(fp) {
