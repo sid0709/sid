@@ -172,7 +172,7 @@ fn crashes(root: &Path, into: &Path) -> io::Result<()> {
         .filter_map(|path| Some((fs::metadata(&path).ok()?.modified().ok()?, path)))
         .filter(|(made, _)| now.duration_since(*made).is_ok_and(|age| age <= DUMP_AGE))
         .collect();
-    dumps.sort_by(|a, b| b.0.cmp(&a.0));
+    dumps.sort_by_key(|dump| std::cmp::Reverse(dump.0));
     for (_, dump) in dumps.into_iter().take(DUMPS) {
         if let Some(name) = dump.file_name() {
             fs::copy(&dump, into.join(name))?;

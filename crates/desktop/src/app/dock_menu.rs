@@ -217,6 +217,14 @@ fn refresh(cx: &mut App) {
     }
 }
 
+/// Brings the browser window worked in last to the front, out of the Dock when it was minimized,
+/// as a click on Chrome's icon in the Dock does; nothing when Sid has no browser window open.
+pub(super) fn bring_worked_in_last_to_front(cx: &mut App) {
+    if let Some(window) = front_to_back(cx).into_iter().next() {
+        let _ = window.update(cx, |_, window, _| front::bring_to_front(window));
+    }
+}
+
 /// Sid's browser windows, the one worked in last first. The system's order leaves out none that
 /// GPUI knows; those it does not order (none, or minimized ones) come after it.
 fn front_to_back(cx: &App) -> Vec<WindowHandle<BrowserWindow>> {
