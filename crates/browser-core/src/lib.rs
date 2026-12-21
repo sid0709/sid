@@ -60,7 +60,7 @@ pub use preferences::{AccountPreferences, PendingExtension};
 pub use preferences::AskAnywhere;
 pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
-    AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL,
+    AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DEFAULT_CAPTCHA_MODEL,
     DownloadPreferences, HistoryTextPreferences, InactiveSearch, LassoHotkey, LassoMode,
     LassoPreferences, LassoShortcut, ManagedPolicy, PerformancePreferences,
     RuntimePreferences, RuntimeStyle, SecureDns, ShieldPreferences, SitePermission,

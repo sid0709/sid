@@ -124,6 +124,7 @@ fn models(settings: &AgentSettings) -> Models {
     let chosen = |value: &str| model_id(value).map(str::to_owned);
     Models {
         driving: settings.driving_model().to_owned(),
+        captcha: Some(settings.captcha_model().to_owned()),
         planning: chosen(&settings.planning),
         summary: chosen(&settings.summary),
         quick: chosen(&settings.quick),

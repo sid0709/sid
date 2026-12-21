@@ -12,11 +12,17 @@ use crate::session::{load_json, save_json};
 /// The model that drives the page when none is chosen.
 pub const DEFAULT_AGENT_MODEL: &str = "openai/gpt-6-luna";
 
+/// The model that reads a CAPTCHA check when the agent solves one in Auto mode and none was chosen.
+pub const DEFAULT_CAPTCHA_MODEL: &str = "openai/gpt-6.3-astra";
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AgentSettings {
     /// The model that drives the page, as OpenRouter names it.
     pub driving: String,
+    /// Handles a human check (reads its picture and acts on it) when the agent solves one in Auto
+    /// mode. Blank, `DEFAULT_CAPTCHA_MODEL`.
+    pub captcha: String,
     /// Writes the plan before each run, the chat's answers and the plan of a web search.
     /// Blank, the driving model does it.
     pub planning: String,
@@ -61,6 +67,7 @@ impl Default for AgentSettings {
     fn default() -> Self {
         Self {
             driving: DEFAULT_AGENT_MODEL.into(),
+            captcha: DEFAULT_CAPTCHA_MODEL.into(),
             planning: String::new(),
             quick: String::new(),
             deep: String::new(),
@@ -107,6 +114,11 @@ impl AgentSettings {
         model_id(&self.driving).unwrap_or(DEFAULT_AGENT_MODEL)
     }
 
+    /// The model that handles a human check in Auto mode, or the default when it was left blank.
+    pub fn captcha_model(&self) -> &str {
+        model_id(&self.captcha).unwrap_or(DEFAULT_CAPTCHA_MODEL)
+    }
+
     /// What a profile file of an earlier Sid kept of these, for the launch that first keeps
     /// them for the whole app. The driving model is blank when the profile chose none.
     pub fn from_earlier_profile(path: &Path) -> io::Result<Option<Self>> {
@@ -118,6 +130,7 @@ impl AgentSettings {
         let text = |value: &Value| value.as_str().unwrap_or_default().trim().to_owned();
         Ok(Some(Self {
             driving: text(&preferences["agent_model"]),
+            captcha: DEFAULT_CAPTCHA_MODEL.into(),
             planning: text(&agent["planner"]),
             quick: text(&agent["quick_model"]),
             deep: text(&agent["deep_model"]),
@@ -154,10 +167,13 @@ mod tests {
         assert_eq!(AgentSettings::load(&path).unwrap(), None);
         let mut settings: AgentSettings = serde_json::from_str(r#"{"quick":"a/b"}"#).unwrap();
         assert_eq!(settings.driving_model(), DEFAULT_AGENT_MODEL);
+        assert_eq!(settings.captcha_model(), DEFAULT_CAPTCHA_MODEL);
         assert_eq!(settings.view, AgentViewMode::Hybrid);
         assert_eq!(settings.depth, AnswerDepth::Auto);
         settings.driving = "  ".into();
         assert_eq!(settings.driving_model(), DEFAULT_AGENT_MODEL);
+        settings.captcha = "  ".into();
+        assert_eq!(settings.captcha_model(), DEFAULT_CAPTCHA_MODEL);
         settings.depth = AnswerDepth::Deep;
         settings.decides = true;
         settings.subscription = "claude".into();
@@ -199,6 +215,7 @@ mod tests {
             earlier,
             AgentSettings {
                 driving: "anthropic/claude".into(),
+                captcha: DEFAULT_CAPTCHA_MODEL.into(),
                 planning: "p/p".into(),
                 quick: "q/q".into(),
                 deep: "d/d".into(),

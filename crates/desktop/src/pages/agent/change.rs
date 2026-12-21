@@ -40,6 +40,7 @@ pub(super) fn change(hub: &AgentHub, name: &str, field: &dyn Fn(&str) -> String)
             }
             let slot: fn(&mut AgentSettings) -> &mut String = match role.as_str() {
                 "driving" => |settings| &mut settings.driving,
+                "captcha" => |settings| &mut settings.captcha,
                 "planning" => |settings| &mut settings.planning,
                 "quick" => |settings| &mut settings.quick,
                 "deep" => |settings| &mut settings.deep,

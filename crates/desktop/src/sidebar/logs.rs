@@ -137,7 +137,7 @@ impl BrowserWindow {
         let hub = cx.global::<AgentHub>().clone();
         let settings = hub.settings();
         let info = format!(
-            "Sid {}\nSystem: {} {}\nDriving model: {}\nPlanning model: {}\nDecision model: {}\n\
+            "Sid {}\nSystem: {} {}\nDriving model: {}\nCAPTCHA model: {}\nPlanning model: {}\nDecision model: {}\n\
              Decides on its own: {}\nRead only: {}\nRun in progress: {}\nPrivate window: {}\nView at export: {}\nRun diagnostics: diagnostics.jsonl (v1) and diagnostics-summary.json\n\n\
              The folder holds the page text and pictures the agent saw, so look it over before \
              you send it to anyone. Keys are never written to it.\n",
@@ -145,6 +145,7 @@ impl BrowserWindow {
             std::env::consts::OS,
             std::env::consts::ARCH,
             settings.driving,
+            settings.captcha_model(),
             settings.planning,
             settings.decider,
             settings.decides,

@@ -126,6 +126,7 @@ impl AgentView {
         json!({
             "models": {
                 "driving": settings.driving_model(),
+                "captcha": settings.captcha_model(),
                 "planning": settings.planning,
                 "quick": settings.quick,
                 "deep": settings.deep,

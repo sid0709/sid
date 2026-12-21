@@ -34,13 +34,20 @@ const MOST: usize = 150;
 
 /// Each job's model: its role, title, what it is for, what it falls back to, and the words of the
 /// way back to that (none for the driving model, which has no fallback).
-const ROLES: [(&str, &str, &str, &str, Option<&str>); 6] = [
+const ROLES: [(&str, &str, &str, &str, Option<&str>); 7] = [
     (
         "driving",
         "Model that drives the page",
         "Any model OpenRouter lists. The checks between its batches use the runner's own decision model.",
         "",
         None,
+    ),
+    (
+        "captcha",
+        "CAPTCHA reader",
+        "Handles a CAPTCHA check in Auto mode: reads its picture, ticks the box, chooses the pictures or types the characters. Choose a model that reads images. Unset, GPT-6.3 Astra does it.",
+        "GPT-6.3 Astra",
+        Some("Use GPT-6.3 Astra"),
     ),
     (
         "planning",
@@ -84,6 +91,7 @@ fn model_of(view: &AgentView, role: &str) -> String {
     let settings = &view.settings;
     match role {
         "driving" => settings.driving_model().to_owned(),
+        "captcha" => settings.captcha.clone(),
         "planning" => settings.planning.clone(),
         "quick" => settings.quick.clone(),
         "deep" => settings.deep.clone(),
@@ -121,7 +129,7 @@ pub(super) fn card(view: &AgentView, look: &Look, cx: &Context<BrowserWindow>) -
         } else {
             value.to_owned().into()
         };
-        let held = role == "driving" && view.running;
+        let held = (role == "driving" || role == "captcha") && view.running;
         let open = cx.listener(move |view, _: &ClickEvent, window, cx| {
             view.change_agent("catalog", &[("action", "open")], window, cx);
             view.open_settings_sheet(format!("{PICKER}{role}").into(), cx);
@@ -231,7 +239,7 @@ pub(super) fn sheet(
         .unwrap_or_default();
     let images = fields
         .pick(SEARCH, "images")
-        .map_or(role == "driving", |value| value.as_ref() == "on");
+        .map_or(role == "driving" || role == "captcha", |value| value.as_ref() == "on");
     let words: Vec<&str> = typed.split_whitespace().collect();
     let current = model_of(&look.browser.agent_view(), role);
     let search = SettingsForm {
