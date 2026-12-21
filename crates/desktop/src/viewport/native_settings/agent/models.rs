@@ -4,7 +4,7 @@
 //! runs' folder; and the agent panel.
 
 use design_tokens::menu;
-use design_ui::{Checkbox, Choice, Value};
+use design_ui::{Choice, Value};
 use gpui::{AnyElement, ClickEvent, Context, SharedString, div, prelude::*, px};
 
 use super::{
@@ -12,10 +12,11 @@ use super::{
         Look,
         choices::chips,
         forms::sheet as sheet_over,
-        parts::{button, link_pill, link_row, plain, row, switch},
+        parts::{button, link_pill, plain, row, switch},
         wire::{close_sheet, form_field, form_row},
     },
     agent_change,
+    model_rows::{filter_bar, model_row, nothing_found},
 };
 use crate::{
     agent_settings::AgentHub,
@@ -239,90 +240,69 @@ pub(super) fn sheet(
         fixed: Vec::new(),
         fields: vec![("q", SharedString::default())],
     };
-    let toggle = cx.listener(move |view, _: &ClickEvent, _, cx| {
+    let toggle = Box::new(cx.listener(move |view, _: &ClickEvent, _, cx| {
         view.pick_settings_value(
             SEARCH.into(),
             "images",
             if images { "off" } else { "on" }.into(),
             cx,
         );
-    });
-    let refresh = agent_change(cx, "catalog", vec![("action", "refresh".into())]);
-    let tools = row(
-        tk,
-        medium,
-        t("Only models that read images"),
-        Some(
-            t("The agent sends a screenshot every step, so the driving model has to read images.")
-                .into(),
-        ),
-        vec![
-            Checkbox::new(plain(tk), "agent-model-images", images)
-                .on_click(toggle)
-                .into_any_element(),
-            button(
-                tk,
-                medium,
-                "agent-model-refresh",
-                t("Fetch the list from OpenRouter again"),
-                refresh,
-            )
-            .into_any_element(),
-        ],
-    );
-    let mut body = vec![
-        form_field(look, cx, &search, ("q", t("Search models"), px(384.))),
-        tools,
-    ];
-    if catalog.loading {
-        body.push(Value::new(plain(tk), t("Loading")).into_any_element());
-    }
-    if let Some(failure) = catalog.failure.as_ref() {
-        body.push(design_ui::Notice::new(plain(tk), failure.clone(), true).into_any_element());
-    }
-    let models = catalog
+    }));
+    let refresh = Box::new(agent_change(
+        cx,
+        "catalog",
+        vec![("action", "refresh".into())],
+    ));
+    let found: Vec<_> = catalog
         .models
         .iter()
         .filter(|model| {
             (!images || model.sees_images()) && (words.is_empty() || model.matches(&words))
         })
+        .collect();
+    let mut body = vec![
+        form_field(look, cx, &search, ("q", t("Search models"), px(384.))),
+        filter_bar(tk, images, (found.len(), catalog.loading), toggle, refresh),
+    ];
+    if let Some(failure) = catalog.failure.as_ref() {
+        body.push(design_ui::Notice::new(plain(tk), failure.clone(), true).into_any_element());
+    }
+    let models = found
+        .into_iter()
         .take(MOST)
         .enumerate()
         .map(|(index, model)| {
             let id = model.id.clone();
-            let chosen = model.id == current;
-            let pick = cx.listener(move |view, _: &ClickEvent, window, cx| {
+            let pick = Box::new(cx.listener(move |view, _: &ClickEvent, window, cx| {
                 if view.change_agent("model", &[("role", role), ("value", &id)], window, cx) {
                     view.close_settings_sheet(window, cx);
                 }
-            });
-            let said = if model.short_price.is_empty() {
-                model.id.clone()
-            } else {
-                format!("{} · {}", model.id, model.short_price)
-            };
-            let name = if chosen {
-                format!("✓ {}", model.name)
-            } else {
-                model.name.clone()
-            };
-            link_row(
+            }));
+            model_row(
                 tk,
                 medium,
                 ("agent-model-choice", index),
-                (name.into(), Some(said.into())),
-                None,
+                model,
+                model.id == current,
                 pick,
             )
-        });
+        })
+        .collect::<Vec<_>>();
+    let list = if models.is_empty() && !catalog.loading {
+        vec![nothing_found(tk)]
+    } else {
+        models
+    };
     body.push(
         div()
             .id("agent-model-list")
             .max_h(menu::LIST_MAX_HEIGHT)
             .overflow_y_scroll()
+            .mx(px(-6.))
             .flex()
             .flex_col()
-            .children(models)
+            .gap(px(2.))
+            .children(list)
             .into_any_element(),
     );
     if let Some(plan) = hub.plan() {
@@ -340,5 +320,10 @@ pub(super) fn sheet(
     }
     let actions =
         vec![button(tk, medium, "sheet-cancel", t("Cancel"), close_sheet(cx)).into_any_element()];
-    Some(sheet_over(tk, (t(title).into(), None), body, actions).into_any_element())
+    // The driving model is sent a screenshot every step: its sheet says why the filter is on.
+    let line = (role == "driving").then(|| {
+        t("The agent sends a screenshot every step, so the driving model has to read images.")
+            .into()
+    });
+    Some(sheet_over(tk, (t(title).into(), line), body, actions).into_any_element())
 }

@@ -133,6 +133,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "에이전트가 단계마다 스크린샷을 보내므로, 조작을 맡는 모델은 이미지를 읽을 수 있어야 합니다."
         }
         "Fetch the list from OpenRouter again" => "OpenRouter에서 목록을 다시 가져오기",
+        "No model matches." => "맞는 모델이 없습니다.",
         "{} shown" => "{}개 표시",
         "Use “{}” as the model id" => "모델 ID로 “{}” 사용",
         "This model does not read images, and the agent sends it a screenshot every step." => {

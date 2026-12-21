@@ -4,6 +4,7 @@
 //! (`agent/schedules.rs`) and the recorded routines (`agent/routines.rs`). The agent's own
 //! changes go through `Pages::change_agent`.
 
+mod model_rows;
 mod models;
 mod routines;
 mod schedules;
