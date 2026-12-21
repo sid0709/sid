@@ -207,8 +207,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Check for the latest published Sid release." => "게시된 최신 Sid 릴리스를 확인합니다.",
         "Check for updates" => "업데이트 확인",
         "Update Sid automatically" => "Sid 자동 업데이트",
-        "Looks for a newer release every few hours, through the profile’s proxy if it has one, downloads and checks it, and puts it in place when you quit Sid. Nothing is asked." => {
-            "몇 시간마다, 프로필에 프록시가 있으면 해당 프록시를 통해 새 릴리스를 확인하고 내려받아 검증한 뒤 Sid를 종료할 때 적용합니다. 아무것도 묻지 않습니다."
+        "Looks for a newer release when Sid starts and every few hours after that, through the profile’s proxy if it has one, downloads and checks it, and puts it in place when you quit Sid. Nothing is asked." => {
+            "Sid를 시작할 때와 그 뒤 몇 시간마다, 프로필에 프록시가 있으면 해당 프록시를 통해 새 릴리스를 확인하고 내려받아 검증한 뒤 Sid를 종료할 때 적용합니다. 아무것도 묻지 않습니다."
         }
         "Sid {} is ready" => "Sid {} 준비됨",
         "It is downloaded and checked. Sid puts it in place when you quit, and opens as the new version the next time." => {

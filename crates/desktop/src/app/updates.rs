@@ -1,6 +1,6 @@
 //! Keeping Sid up to date in the background, for the profiles that keep updates automatic (the
-//! default; Settings > About > Update automatically). It looks every few hours, goes out the way
-//! the profile's pages do (through its proxy's relay, and not at all while that relay is down),
+//! default; Settings > About > Update automatically). It looks once each time Sid starts
+//! and every few hours after that, goes out the way the profile's pages do (through its proxy's relay, and not at all while that relay is down),
 //! and when a newer release exists it downloads and checks it without a word; the copy is put in
 //! place when Sid quits (`update::apply_on_exit`), as Chrome does. Settings > About says what was
 //! found and what waits. A check the person starts in About is recorded the same way, and for a
@@ -24,7 +24,8 @@ use crate::{
 /// How long after launch the first look is made, so it never competes with opening windows.
 const FIRST_LOOK: Duration = Duration::from_secs(90);
 /// How often, while Sid runs, it is seen whether the interval has passed since the last check.
-const TICK: Duration = Duration::from_secs(30 * 60);
+/// Short beside the wait after a failed check, so that wait is not stretched to the next tick.
+const TICK: Duration = Duration::from_secs(5 * 60);
 /// How long a background check waits for the release server.
 const LIMIT: Duration = Duration::from_secs(12);
 
@@ -39,11 +40,18 @@ struct UpdateStore {
     ready: Option<Version>,
     /// A background check is on its way.
     looking: bool,
+    /// Sid has looked since it started. Until then a look is due whatever the last run found.
+    looked: bool,
 }
 
 impl Global for UpdateStore {}
 
 impl UpdateStore {
+    /// Whether a background look may be made at `now`.
+    fn due(&self, now: u64) -> bool {
+        !self.looking && (!self.looked || self.record.due(now))
+    }
+
     fn keep(&self) {
         if let Some(folder) = &self.folder
             && let Err(error) = self.record.save(folder)
@@ -63,6 +71,7 @@ pub(super) fn start(cx: &mut App) {
         previous: None,
         ready: None,
         looking: false,
+        looked: false,
     });
     cx.spawn(async move |cx| {
         let (previous, ready) = cx
@@ -112,13 +121,12 @@ pub(crate) fn answered(newest: Option<&Version>, cx: &mut App) {
     cx.defer(publish);
 }
 
-/// Looks for a newer release now, when a profile keeps updates automatic and a few hours have
-/// passed since the last answered check, and fetches it when there is one.
+/// Looks for a newer release now, when a profile keeps updates automatic and Sid has not looked
+/// since it started or a few hours have passed since the last answered check, and fetches it when there is one.
 fn look(cx: &mut App) {
     let candidates = candidates(cx);
     note_wish(&candidates);
-    let store = cx.global::<UpdateStore>();
-    if store.looking || !store.record.due(now()) {
+    if !cx.global::<UpdateStore>().due(now()) {
         return;
     }
     // No window to look for, or the way out is closed: nothing is sent, and it is tried again
@@ -144,6 +152,7 @@ pub(crate) fn look_now(
         return false;
     }
     store.looking = true;
+    store.looked = true;
     let check = cx.background_spawn(async move { update::refresh(&agent) });
     cx.spawn(async move |cx| {
         let result = check.await;
@@ -266,6 +275,33 @@ mod tests {
             asks,
             route,
         }
+    }
+
+    #[test]
+    fn a_start_looks_once_whatever_the_last_run_found() {
+        let mut store = UpdateStore {
+            folder: None,
+            record: Record::default(),
+            previous: None,
+            ready: None,
+            looking: false,
+            looked: false,
+        };
+        store.record.answered(None, 1_000_000);
+        assert!(
+            store.due(1_000_001),
+            "answered a moment ago, by an earlier run"
+        );
+        store.record.failed(1_000_000);
+        assert!(
+            store.due(1_000_001),
+            "failed a moment ago, in an earlier run"
+        );
+        store.looking = true;
+        assert!(!store.due(1_000_001), "one look at a time");
+        store.looking = false;
+        store.looked = true;
+        assert!(!store.due(1_000_001), "after that the record decides");
     }
 
     #[test]
