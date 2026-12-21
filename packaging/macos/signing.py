@@ -148,6 +148,16 @@ def notary_from_env(env: Mapping[str, str]) -> Optional[Notary]:
     return notary
 
 
+# =====================================================================================================================
+# WHY LOCAL BUILDS ARE NOT SIGNED AD HOC (2026-12-21)
+#
+# An ad hoc signature names the app only by its code hash (cdhash), and every rebuild changes that hash. The Keychain
+# ties each "Always Allow" to the app's designated requirement, so after every rebuild it no longer recognized Sid and
+# asked again for the login password to read "org.sid.browser.private-data" (the profile's key). Signing local builds
+# with a fixed certificate keeps the requirement identical from build to build (identifier "org.sid.browser" + the
+# team), so one "Always Allow" lasts. With the Developer ID it is also the installed release's requirement.
+# Do not switch local builds back to `--sign -` without solving this another way.
+# =====================================================================================================================
 def local_identity_choice(listing: str) -> str:
     """The identity a local build is signed with, from `security find-identity -v -p codesigning` output: Developer ID
     Application first (its requirement is the release's own, so a Keychain grant covers both), then Apple Development,
