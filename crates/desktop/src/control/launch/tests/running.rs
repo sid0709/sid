@@ -114,6 +114,33 @@ fn a_sid_the_person_runs_is_never_quit_from_the_command_line() {
     assert!(folder.path().is_dir());
 }
 
+/// In debug mode the person's Sid is asked to quit (2.9.0 let the app quit, and the command line
+/// still refused), and its data folder stays.
+#[test]
+fn a_sid_in_debug_mode_is_asked_to_quit_and_its_folder_stays() {
+    let folder = tempfile::tempdir().unwrap();
+    let (events, incoming) = mpsc::channel();
+    let _server = Server::start(&socket_path(folder.path()), events, Arc::new(|_| true)).unwrap();
+    let (asked, methods) = mpsc::channel();
+    thread::spawn(move || {
+        while let Ok(event) = incoming.recv() {
+            if let Event::Request { request, reply } = event {
+                let _ = asked.send(request.method.clone());
+                let _ = reply.send(Response::answer(
+                    request.id,
+                    Ok(json!({ "automation": false, "debug": true, "quitting": true })),
+                ));
+            }
+        }
+    });
+    let mut session = Session::new(socket_path(folder.path()), None, "cli");
+    let answer = quit(folder.path(), &mut session, Duration::from_secs(1)).unwrap();
+    assert_eq!(answer["quit"], true);
+    assert_eq!(answer["removed_data_dir"], false);
+    assert_eq!(methods.try_iter().collect::<Vec<_>>(), ["status", "quit"]);
+    assert!(folder.path().is_dir());
+}
+
 #[test]
 fn a_command_runs_with_sid_up_then_sid_is_quit_and_the_temporary_folder_goes() {
     let options = Options {

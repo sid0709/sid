@@ -120,6 +120,8 @@ fn status(cx: &App) -> Value {
         "sid": env!("CARGO_PKG_VERSION"),
         "pid": std::process::id(),
         "automation": hub.automation,
+        // Debug mode: the programs allowed may run the agent and quit Sid (`sid quit`).
+        "debug": hub.agent_enabled(),
         "data_dir": hub.data.display().to_string(),
         "windows": regular_windows(cx).len(),
         "tabs": tabs.as_array().map_or(0, Vec::len),
