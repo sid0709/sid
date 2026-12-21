@@ -1,8 +1,9 @@
 //! Sid's windows as AppKit and the window server see them. `check` looks at every window that
 //! AppKit shows and says when one is in no Space, which puts it on no screen though Sid runs and
-//! AppKit counts it shown, and when it is in a Space again. `occlusion` says when a browser window
-//! can no longer be seen or can be again, and `snapshot` writes every window out, for the log and
-//! for a report. All of it runs on the main thread, where AppKit's windows live.
+//! AppKit counts it shown, has it brought back (`rescue.rs`), and says when it is in a Space
+//! again. `occlusion` says when a browser window can no longer be seen or can be again, and
+//! `snapshot` writes every window out, for the log and for a report. All of it runs on the main
+//! thread, where AppKit's windows live.
 
 use std::{
     cell::RefCell,
@@ -17,8 +18,8 @@ use cocoa::{
 };
 use objc::{class, msg_send, sel, sel_impl};
 
-use super::spaces;
-use crate::diagnostics::line;
+use super::{observe, rescue, spaces};
+use crate::{diagnostics::line, host::macos::lost_windows};
 
 /// `NSWindowOcclusionStateVisible`: some of the window can be seen.
 const OCCLUSION_VISIBLE: usize = 1 << 1;
@@ -176,9 +177,20 @@ fn app_hidden() -> bool {
     }
 }
 
-/// Looks at every window AppKit shows, after `reason`, and says which is in no Space or is in
-/// one again.
+/// Looks at every window AppKit shows, after `reason`, says which is in no Space or is in one
+/// again, and brings back those in no Space for a moment.
 pub(super) fn check(reason: &str) {
+    look(reason, false);
+}
+
+/// The person asked for Sid's windows, after `reason` (a click on Sid in the Dock): as `check`,
+/// with a window in no Space brought back at once, and again.
+pub(super) fn check_asked(reason: &str) {
+    look(reason, true);
+}
+
+fn look(reason: &str, asked: bool) {
+    lost_windows::settle();
     let hidden = app_hidden();
     let windows = windows();
     let mut lost_now = Vec::new();
@@ -224,6 +236,7 @@ pub(super) fn check(reason: &str) {
                 for row in snapshot() {
                     line("window", &format!("| {row}"));
                 }
+                observe::look_again(rescue::first_look());
             }
         }
     }
@@ -240,6 +253,10 @@ pub(super) fn check(reason: &str) {
             .collect()
     });
     for (number, since) in back {
+        let tries = match rescue::forget(number) {
+            0 => String::new(),
+            count => format!(" and {count} of Sid's tries to bring it back"),
+        };
         let now = windows.iter().find(|window| window.number == number);
         let state = match now {
             None => "closed".to_owned(),
@@ -258,11 +275,19 @@ pub(super) fn check(reason: &str) {
         line(
             "window",
             &format!(
-                "window {number:#x} is {state}, {:.1} s after it was found in no Space (after {reason})",
+                "window {number:#x} is {state}, {:.1} s after it was found in no Space{tries} \
+                 (after {reason})",
                 since.elapsed().as_secs_f64()
             ),
         );
     }
+    let lost: Vec<(isize, Instant)> = STATE.with_borrow(|state| {
+        lost_now
+            .iter()
+            .filter_map(|number| state.lost.get(number).map(|since| (*number, *since)))
+            .collect()
+    });
+    rescue::run(&lost, asked);
 }
 
 /// A window's occlusion changed: says when a window that stands alone, a browser window, could

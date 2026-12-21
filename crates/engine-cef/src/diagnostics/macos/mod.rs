@@ -1,8 +1,10 @@
 //! What macOS says about Sid's windows, menus and Spaces, written to the log: AppKit's
 //! notifications (`observe.rs`), and a look at every window, after each change and every few
-//! seconds, for one that AppKit shows and that is in no Space (`windows.rs`, `spaces.rs`).
+//! seconds, for one that AppKit shows and that is in no Space (`windows.rs`, `spaces.rs`), which is
+//! then brought back (`rescue.rs`).
 
 mod observe;
+mod rescue;
 mod spaces;
 pub(super) mod stack;
 mod windows;
@@ -55,4 +57,10 @@ fn due(last: &'static LocalKey<Cell<Option<Instant>>>, now: Instant, every: Dura
 /// The screens with their Spaces, the app and every window. On the main thread.
 pub(super) fn snapshot() -> Vec<String> {
     windows::snapshot()
+}
+
+/// The person clicked Sid in the Dock: a window of Sid's in no Space is brought back at once.
+/// On the main thread.
+pub(super) fn bring_back_now() {
+    windows::check_asked("Sid's icon in the Dock was clicked");
 }

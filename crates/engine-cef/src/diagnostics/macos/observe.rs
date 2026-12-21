@@ -14,7 +14,7 @@ use std::{
         OnceLock,
         atomic::{AtomicU32, AtomicU64, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use cocoa::{
@@ -88,9 +88,12 @@ thread_local! {
     static ASKED: Cell<Option<&'static str>> = const { Cell::new(None) };
 }
 
+/// The observer, made once and never released, as a number: a look asked for from outside a
+/// notification (`look_again`) is run by it.
+static OBSERVER: OnceLock<usize> = OnceLock::new();
+
 /// Starts listening. On the main thread, once.
 pub(super) fn install() {
-    static OBSERVER: OnceLock<usize> = OnceLock::new();
     OBSERVER.get_or_init(|| {
         // SAFETY: AppKit's notification centers on the main thread. The observer is never
         // released, so the centers, which do not keep it, never call a freed object.
@@ -153,6 +156,10 @@ fn observer_class() -> &'static Class {
                 look_after_menu as extern "C" fn(&Object, Sel, id),
             );
             class.add_method(
+                sel!(lookAgain:),
+                look_again_now as extern "C" fn(&Object, Sel, id),
+            );
+            class.add_method(
                 sel!(closeMenu:),
                 close_menu as extern "C" fn(&Object, Sel, id),
             );
@@ -190,6 +197,13 @@ unsafe fn later(observer: id, selector: Sel, object: id, delay: f64) {
     }
 }
 
+/// One more look at the windows `delay` from now (`rescue.rs`). On the main thread.
+pub(super) fn look_again(delay: Duration) {
+    if let Some(observer) = OBSERVER.get() {
+        // SAFETY: The observer is never released; on the main thread.
+        unsafe { later(*observer as id, sel!(lookAgain:), nil, delay.as_secs_f64()) };
+    }
+}
 
 /// One look at the windows a moment from now, for however many changes ask for it meanwhile.
 fn soon(observer: &Object, reason: &'static str) {
@@ -210,6 +224,9 @@ extern "C" fn look_after_menu(_: &Object, _: Sel, _: id) {
     windows::check("a native menu opened");
 }
 
+extern "C" fn look_again_now(_: &Object, _: Sel, _: id) {
+    windows::check("a window in no Space was looked at again");
+}
 
 extern "C" fn close_menu(_: &Object, _: Sel, menu: id) {
     // SAFETY: The menu the run loop kept for this call, on the main thread.

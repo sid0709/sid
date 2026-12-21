@@ -5,6 +5,7 @@ pub(crate) mod capture;
 pub(crate) mod chrome;
 mod download_drag;
 mod inspector;
+pub(crate) mod lost_windows;
 pub(crate) mod native_menus;
 mod occlusion;
 mod overlay;

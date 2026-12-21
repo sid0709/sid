@@ -90,6 +90,13 @@ pub fn window_snapshot() -> Vec<String> {
     Vec::new()
 }
 
+/// Brings back a window of Sid's that macOS took out of every Space, at once: the person clicked
+/// Sid in the Dock (`host/macos/lost_windows.rs`). On the main thread; nothing off the Mac.
+pub fn bring_back_lost_windows() {
+    #[cfg(target_os = "macos")]
+    macos::bring_back_now();
+}
+
 /// One line about `area` (`devtools`, `window`), with the local time and the seconds since launch.
 pub fn line(area: &str, text: &str) {
     let Some(log) = LOG.get() else {
