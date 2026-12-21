@@ -61,6 +61,9 @@ pub struct AgentSettings {
     /// the plan's program takes (`low`, `medium`, `high`, ...). Blank, the least. A key's models are asked for no
     /// reasoning, whatever this says.
     pub effort: String,
+    /// The agent panel's header shows the money left on the OpenRouter key, in place of what was
+    /// spent today.
+    pub show_balance: bool,
 }
 
 impl Default for AgentSettings {
@@ -83,6 +86,7 @@ impl Default for AgentSettings {
             local_server: String::new(),
             subscription: String::new(),
             effort: String::new(),
+            show_balance: true,
         }
     }
 }
@@ -146,6 +150,7 @@ impl AgentSettings {
             local_server: String::new(),
             subscription: String::new(),
             effort: String::new(),
+            show_balance: true,
         }))
     }
 }
@@ -231,6 +236,7 @@ mod tests {
                 local_server: String::new(),
                 subscription: String::new(),
                 effort: String::new(),
+                show_balance: true,
             }
         );
         assert_eq!(earlier.permission(), "Auto");

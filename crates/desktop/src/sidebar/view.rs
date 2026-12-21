@@ -14,6 +14,7 @@ use crate::{
 pub(super) mod choice;
 mod header;
 mod parts;
+mod spend;
 
 use super::{
     Entry, Sidebar, ask,

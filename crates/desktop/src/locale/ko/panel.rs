@@ -140,6 +140,30 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "{} left on this key" => "이 키의 남은 한도: {}",
         "This chat: {}" => "이 대화: {}",
         "Opens each call and its cost on OpenRouter." => "OpenRouter에서 호출별 비용을 엽니다.",
+        "Opens your credit on OpenRouter." => "OpenRouter의 크레딧 화면을 엽니다.",
+        "{} left" => "{} 남음",
+        "{} of OpenRouter credit left" => "OpenRouter 크레딧 {} 남음",
+        "Out of credit" => "크레딧 소진",
+        "Key refused" => "키 거부됨",
+        "OpenRouter credit" => "OpenRouter 크레딧",
+        "Add credits" => "크레딧 충전",
+        "Show the money left in the agent panel" => "에이전트 패널에 남은 금액 표시",
+        "Off, the panel shows what the key spent today." => {
+            "끄면 패널에 이 키가 오늘 쓴 금액이 표시됩니다."
+        }
+        "Asking OpenRouter." => "OpenRouter에 확인하고 있습니다.",
+        "Available: the agent can use this key." => "사용 가능: 에이전트가 이 키를 쓸 수 있습니다.",
+        "OpenRouter does not tell this key how much money is left. Set a spending limit on the key to see what is left of it." => {
+            "OpenRouter가 이 키에는 남은 금액을 알려 주지 않습니다. 키에 지출 한도를 정하면 남은 한도가 표시됩니다."
+        }
+        "Add credits on OpenRouter, or raise the key’s limit." => {
+            "OpenRouter에서 크레딧을 충전하거나 키의 한도를 올리세요."
+        }
+        "OpenRouter does not take this key. Paste a new one above." => {
+            "OpenRouter가 이 키를 받지 않습니다. 위에 새 키를 붙여 넣으세요."
+        }
+        "Not known" => "알 수 없음",
+        "OpenRouter could not be reached." => "OpenRouter에 연결하지 못했습니다.",
         "{} shown" => "{}개 표시",
         "Use “{}” as the model id" => "모델 ID로 “{}” 사용",
         "This model does not read images, and the agent sends it a screenshot every step." => {
