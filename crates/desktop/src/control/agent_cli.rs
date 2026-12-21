@@ -205,7 +205,13 @@ fn wait(session: &mut Session, timeout: Duration, as_json: bool) -> Result<Value
 fn standing(run: &Value) -> String {
     let name = match run {
         Value::String(name) => name.clone(),
-        Value::Object(map) => map.keys().next().cloned().unwrap_or_default(),
+        // The harness writes `{"kind": "working"}`; a name with what it holds reads as well.
+        Value::Object(map) => map
+            .get("kind")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| map.keys().next().cloned())
+            .unwrap_or_default(),
         _ => String::new(),
     };
     name.to_ascii_lowercase()
@@ -214,6 +220,13 @@ fn standing(run: &Value) -> String {
 /// A line of the run as words: its kind, then its text, or what it holds.
 fn line_text(line: &Value) -> String {
     match line {
+        Value::Object(map) if map.contains_key("kind") => {
+            let kind = map["kind"].as_str().unwrap_or("?");
+            match map.get("text").and_then(Value::as_str) {
+                Some(text) => format!("[{kind}] {text}"),
+                None => format!("[{kind}] {line}"),
+            }
+        }
         Value::Object(map) if map.len() == 1 => {
             let (kind, inner) = map.iter().next().expect("one entry");
             match inner["text"].as_str() {
@@ -298,6 +311,14 @@ mod tests {
     #[test]
     fn a_run_state_and_a_line_read_as_words_however_they_are_written() {
         assert_eq!(standing(&json!("Working")), "working");
+        assert_eq!(
+            standing(&json!({"kind": "handoff", "message": "a phone number"})),
+            "handoff"
+        );
+        assert_eq!(
+            line_text(&json!({"kind": "step", "text": "Typing into the page"})),
+            "[step] Typing into the page"
+        );
         assert_eq!(
             standing(&json!({"awaiting": {"ask": {"leg": 1, "id": "q1"}}})),
             "awaiting"

@@ -31,6 +31,7 @@ The `sid` command is Sid's own binary: `SID.app/Contents/MacOS/SID agent …` wo
 | `sid agent skip <leg:id>` | Skips a question. |
 | `sid agent continue` / `sid agent stop` | The panel's Continue and Stop. |
 | `sid agent logs [--out FOLDER]` | Saves the chat's logs as the panel's button does, without showing Finder, and prints the folder. |
+| `sid quit` | Quits Sid, as in a Sid a program started: in debug mode the program that builds Sid anew can put the new build in place and start it again. |
 
 `--json` prints Sid's answers as they come (the mission is the harness's `MissionSnapshot`). A command that fails exits
 with the `sid` command's codes: 2 usage, 5 timeout, 6 Sid not reachable or not allowing programs, 1 anything else (the
