@@ -318,6 +318,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Moving the pointer" => "포인터를 이동하는 중",
         "Interacting with the page" => "페이지와 상호작용하는 중",
         "Waiting for the page to load" => "페이지가 로드되기를 기다리는 중",
+        "Nothing has happened in this task for {} minutes." => "이 작업이 {}분째 진행되지 않고 있습니다.",
+        "A page or the model has stopped answering. You can stop the task and start it again, or keep waiting." => {
+            "페이지나 모델이 응답하지 않습니다. 작업을 멈추고 다시 시작하거나 계속 기다릴 수 있습니다."
+        }
         "The browser could not open the page ({})." => "브라우저가 페이지를 열 수 없습니다({}).",
         "Timed out waiting for a readable page. {}" => {
             "읽을 수 있는 페이지를 기다리다 시간이 초과되었습니다. {}"
