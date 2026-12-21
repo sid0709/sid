@@ -147,12 +147,21 @@ under Chromium's work; and one the person opened, 0.9 s. No window left its Spac
   picks the option); letters typed into a focused dropdown still pick by their first letters,
   while Enter, Space and the arrows open the list again, and it is closed again. The harness is
   not told that a menu was closed.
-- **A window in no Space is brought back** (2.5.2, `host/macos/lost_windows.rs`, when:
-  `diagnostics/macos/rescue.rs`). Once a window has been in no Space for 0.4 s and no native menu
-  is open, its page windows come off it, it is ordered out and in again, which puts it in the
-  Space in front, and they go back over it, the keyboard where it was. Still in no Space 0.6 s
-  later, it is put in every Space for a moment, then in the one in front alone. Two tries a
-  window, four a minute in all.
+- **A window in no Space is brought back** (2.5.2, ways changed in 2.7.3, `host/macos/lost_windows.rs`,
+  when: `diagnostics/macos/rescue.rs`). Once a window has been in no Space for 0.4 s and no native
+  menu is open, its page windows come off it and it is made a child of a helper window in the
+  Space in front for a moment, then taken off it; the page windows go back over it. Still in no
+  Space 0.6 s later, and once Sid is in front, it is made key with AppKit's move to the active
+  Space, and the keyboard goes back 0.5 s later. Two tries a window, four a minute in all. The
+  ways of 2.5.2 (ordered out and in again, then in every Space for a moment) left the window of
+  2026-12-21 in no Space, while each page window taken off it joined the Space in front at once:
+  the window server's own log of the two tries. Neither of the new ways has met a lost window yet.
+- **A click on a native dropdown opens no list** (sid-harness 9974de4, `browse/tab/dropdown.rs`).
+  The agent's plain click on a `<select>` that shows one option gives it the keyboard by the page
+  script, in the frame that holds it, with no mouse event, so no native menu appears; the keys that
+  open the list on a Mac are refused for a focused dropdown. On 2026-12-21 a menu closed 0.1 s after
+  it opened was enough for the window server to take the window out of its Space: closing it faster
+  is not possible (closed inside its begin note, a test menu's loop never returned).
 - **A click on Sid in the Dock shows its windows** (2.5.3, `desktop/src/app.rs`): with windows
   open it brings back any in no Space at once, then brings the browser window worked in last to
   the front, out of the Dock when it was minimized, as Chrome does. With no window it opens one,

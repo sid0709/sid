@@ -1,65 +1,98 @@
-//! Brings back a window of Sid's that macOS took out of every Space. Such a window is drawn on no
-//! screen, though AppKit counts it shown and Sid runs: on 2026-12-20 the window server took Sid's
-//! browser window and its page's window out of their Space as a page's native menu opened, and
-//! they stayed out of sight for minutes, a click on Sid in the Dock doing nothing
-//! (docs/diagnostics.md). The log of the windows finds such a window
-//! (`diagnostics/macos/windows.rs`) and asks for it here, and so does a click on Sid in the Dock.
+//! Brings back a window of Sid's that macOS took out of every Space. Such a window is drawn on no screen, though
+//! AppKit counts it shown and Sid runs: twice (2026-12-20, 2026-12-21) the window server took Sid's browser window
+//! and its pages' windows out of their Space as a page's native menu appeared, and they stayed out of sight for
+//! minutes (docs/diagnostics.md). The log of the windows finds such a window (`diagnostics/macos/windows.rs`) and asks
+//! for it here, and so does a click on Sid in the Dock.
+//!
+//! What the window server answers to, from its own log of 2026-12-21: ordering the lost window out and in, and putting
+//! it in every Space, left it in none (Sid 2.5.2's two ways), while each page window taken off it joined the Space in
+//! front at once. So the first way makes the lost window itself such a child for a moment, of a helper window in that
+//! Space; the second is AppKit's own way to bring a window to the Space in front, as it is made key while Sid is in
+//! front.
 
 use std::{
     cell::RefCell,
     time::{Duration, Instant},
 };
 
-use cocoa::base::{BOOL, YES, id, nil};
+use cocoa::{
+    base::{BOOL, NO, YES, id, nil},
+    foundation::{NSPoint, NSRect, NSSize},
+};
 use objc::{class, msg_send, sel, sel_impl};
 
 /// `NSWindowAbove`.
 const ABOVE: isize = 1;
 /// `NSWindowCollectionBehaviorCanJoinAllSpaces`.
 const IN_EVERY_SPACE: usize = 1;
-/// How long a window stays in every Space before it is in the one in front alone.
+/// `NSWindowCollectionBehaviorMoveToActiveSpace`.
+const TO_ACTIVE_SPACE: usize = 1 << 1;
+/// `NSBackingStoreBuffered`.
+const BUFFERED: usize = 2;
+/// How long a window keeps the behavior of the second way, and the keyboard, before both go back.
 const SETTLE: Duration = Duration::from_millis(500);
 
+/// A window that was made key to bring it to the Space in front: the behavior it had, the window that had the keyboard
+/// before, and when.
+struct Moved {
+    number: isize,
+    behavior: usize,
+    key_before: isize,
+    at: Instant,
+}
+
 thread_local! {
-    /// The windows put in every Space (`Way::EverySpace`), with the behavior they had before and
-    /// when; `settle` gives it back.
-    static IN_EVERY: RefCell<Vec<(isize, usize, Instant)>> = const { RefCell::new(Vec::new()) };
+    /// The windows of the second way, until `settle` gives back what they had.
+    static MOVED: RefCell<Vec<Moved>> = const { RefCell::new(Vec::new()) };
 }
 
 /// How a window is brought back.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Way {
-    /// Ordered out and in again: AppKit puts a window it orders in into the Space in front.
-    Reorder,
-    /// In every Space for a moment, then in the one in front alone (`settle`): for a window that
-    /// was ordered out and in again and is still in no Space.
-    EverySpace,
+    /// A child of a helper window in the Space in front for a moment, then taken off it again.
+    Group,
+    /// Made key with AppKit's move to the active Space, while Sid is in front.
+    Activate,
 }
 
 impl Way {
     /// The way of the `count`th try, from 1.
     pub(crate) fn of_try(count: u32) -> Self {
         if count <= 1 {
-            Self::Reorder
+            Self::Group
         } else {
-            Self::EverySpace
+            Self::Activate
         }
+    }
+
+    /// Whether the way needs Sid in front: the second waits for it.
+    pub(crate) fn needs_front(self) -> bool {
+        self == Self::Activate
     }
 
     pub(crate) fn says(self) -> &'static str {
         match self {
-            Self::Reorder => "ordering it out and in again",
-            Self::EverySpace => "putting it in every Space for a moment",
+            Self::Group => "making it a child of a window in the Space in front for a moment",
+            Self::Activate => "making it key with the move to the active Space",
         }
     }
 }
 
-/// Brings back window `number`, `way`: its child windows (the pages' windows over it) come off it
-/// first and go back over it after, and the window that had the keyboard has it again. False when
-/// Sid has no such window. On the main thread.
+/// Whether Sid is the app in front. On the main thread.
+pub(crate) fn in_front() -> bool {
+    // SAFETY: A property of the application, on the main thread.
+    unsafe {
+        let app: id = msg_send![class!(NSApplication), sharedApplication];
+        let active: BOOL = msg_send![app, isActive];
+        active == YES
+    }
+}
+
+/// Brings back window `number`, `way`, with its child windows (the pages' windows over it) taken off it first and put
+/// back over it after. False when Sid has no such window. On the main thread.
 pub(crate) fn bring_back(number: isize, way: Way) -> bool {
-    // SAFETY: AppKit's windows of the app's, used on the main thread. The child windows are
-    // retained while they are off their parent and released once they are back.
+    // SAFETY: AppKit's windows of the app's, used on the main thread. The child windows are retained while they are
+    // off their parent and released once they are back; the helper is closed and released here.
     unsafe {
         let app: id = msg_send![class!(NSApplication), sharedApplication];
         let window: id = msg_send![app, windowWithWindowNumber: number];
@@ -67,25 +100,40 @@ pub(crate) fn bring_back(number: isize, way: Way) -> bool {
             return false;
         }
         let key: id = msg_send![app, keyWindow];
-        let active: BOOL = msg_send![app, isActive];
         let children = take_children(window);
         match way {
-            Way::Reorder => {
-                let _: () = msg_send![window, orderOut: nil];
+            Way::Group => {
+                let frame: NSRect = msg_send![window, frame];
+                let helper = helper_at(frame);
+                let _: () = msg_send![helper, addChildWindow: window ordered: ABOVE];
+                let _: () = msg_send![helper, removeChildWindow: window];
+                let _: () = msg_send![helper, orderOut: nil];
+                let _: () = msg_send![helper, close];
+                let _: () = msg_send![helper, release];
+                let _: () = msg_send![window, orderFront: nil];
             }
-            Way::EverySpace => {
+            Way::Activate => {
                 let behavior: usize = msg_send![window, collectionBehavior];
-                let _: () = msg_send![window, setCollectionBehavior: behavior | IN_EVERY_SPACE];
-                IN_EVERY.with_borrow_mut(|list| list.push((number, behavior, Instant::now())));
+                let moving = (behavior & !IN_EVERY_SPACE) | TO_ACTIVE_SPACE;
+                let _: () = msg_send![window, setCollectionBehavior: moving];
+                let key_before: isize = if key.is_null() || key == window {
+                    0
+                } else {
+                    msg_send![key, windowNumber]
+                };
+                let _: () = msg_send![window, makeKeyAndOrderFront: nil];
+                MOVED.with_borrow_mut(|moved| {
+                    moved.push(Moved {
+                        number,
+                        behavior,
+                        key_before,
+                        at: Instant::now(),
+                    });
+                });
             }
-        }
-        if key == window && active == YES {
-            let _: () = msg_send![window, makeKeyAndOrderFront: nil];
-        } else {
-            let _: () = msg_send![window, orderFront: nil];
         }
         put_back(window, &children);
-        if !key.is_null() && key != window && children.contains(&key) {
+        if way == Way::Group && !key.is_null() && (key == window || children.contains(&key)) {
             let _: () = msg_send![key, makeKeyWindow];
         }
         for child in children {
@@ -95,28 +143,64 @@ pub(crate) fn bring_back(number: isize, way: Way) -> bool {
     }
 }
 
-/// Gives the windows put in every Space a moment ago the behavior they had: each stays in the
-/// Space it is in front in. On the main thread, at each look at the windows.
+/// Gives the windows of the second way, a moment on, the behavior they had, and the keyboard back to the window that
+/// had it. On the main thread, at each look at the windows.
 pub(crate) fn settle() {
     let now = Instant::now();
-    let due: Vec<(isize, usize)> = IN_EVERY.with_borrow_mut(|list| {
-        let (due, kept): (Vec<_>, Vec<_>) = list
+    let due: Vec<Moved> = MOVED.with_borrow_mut(|moved| {
+        let (due, kept): (Vec<_>, Vec<_>) = moved
             .drain(..)
-            .partition(|(_, _, at)| now.duration_since(*at) >= SETTLE);
-        *list = kept;
-        due.into_iter()
-            .map(|(number, behavior, _)| (number, behavior))
-            .collect()
+            .partition(|one| now.duration_since(one.at) >= SETTLE);
+        *moved = kept;
+        due
     });
-    for (number, behavior) in due {
-        // SAFETY: AppKit's window of the app's, if it is still there, on the main thread.
+    for one in due {
+        // SAFETY: AppKit's windows of the app's, if they are still there, on the main thread.
         unsafe {
             let app: id = msg_send![class!(NSApplication), sharedApplication];
-            let window: id = msg_send![app, windowWithWindowNumber: number];
+            let window: id = msg_send![app, windowWithWindowNumber: one.number];
             if !window.is_null() {
-                let _: () = msg_send![window, setCollectionBehavior: behavior];
+                let _: () = msg_send![window, setCollectionBehavior: one.behavior];
+            }
+            let before: id = if one.key_before == 0 {
+                nil
+            } else {
+                msg_send![app, windowWithWindowNumber: one.key_before]
+            };
+            let shown: BOOL = if before.is_null() {
+                NO
+            } else {
+                msg_send![before, isVisible]
+            };
+            if shown == YES {
+                let _: () = msg_send![before, makeKeyWindow];
             }
         }
+    }
+}
+
+/// A window no one sees or clicks, at the top left of `frame` (in screen points), in the Space in front of that screen:
+/// a window ordered in for the first time joins it. Retained; the caller closes and releases it.
+///
+/// SAFETY: On the main thread.
+unsafe fn helper_at(frame: NSRect) -> id {
+    let at = NSRect::new(
+        NSPoint::new(
+            frame.origin.x + 1.0,
+            frame.origin.y + frame.size.height - 2.0,
+        ),
+        NSSize::new(1.0, 1.0),
+    );
+    // SAFETY: as the caller says; a borderless window made and set up before it is ordered in.
+    unsafe {
+        let helper: id = msg_send![class!(NSWindow), alloc];
+        let helper: id = msg_send![helper, initWithContentRect: at styleMask: 0usize backing: BUFFERED defer: NO];
+        let _: () = msg_send![helper, setReleasedWhenClosed: NO];
+        let _: () = msg_send![helper, setAlphaValue: 0.0f64];
+        let _: () = msg_send![helper, setIgnoresMouseEvents: YES];
+        let _: () = msg_send![helper, setHasShadow: NO];
+        let _: () = msg_send![helper, orderFrontRegardless];
+        helper
     }
 }
 
@@ -124,8 +208,7 @@ pub(crate) fn settle() {
 ///
 /// SAFETY: `window` is a live window of the app's, on the main thread.
 unsafe fn take_children(window: id) -> Vec<id> {
-    // SAFETY: as the caller says; each child is retained before it comes off its parent, which
-    // held it until then.
+    // SAFETY: as the caller says; each child is retained before it comes off its parent, which held it until then.
     unsafe {
         let list: id = msg_send![window, childWindows];
         let count: usize = if list.is_null() {
@@ -147,8 +230,8 @@ unsafe fn take_children(window: id) -> Vec<id> {
     }
 }
 
-/// Puts the child windows back over `window`, in their order, each ordered in over it as
-/// `ChromeWindow::place` puts a page's window.
+/// Puts the child windows back over `window`, in their order, each ordered in over it as `ChromeWindow::place` puts a
+/// page's window.
 ///
 /// SAFETY: `window` and `children` are live windows of the app's, on the main thread.
 unsafe fn put_back(window: id, children: &[id]) {
@@ -167,11 +250,12 @@ mod tests {
     use super::Way;
 
     #[test]
-    fn the_second_try_puts_the_window_in_every_space() {
-        assert_eq!(Way::of_try(0), Way::Reorder);
-        assert_eq!(Way::of_try(1), Way::Reorder);
-        assert_eq!(Way::of_try(2), Way::EverySpace);
-        assert_eq!(Way::of_try(3), Way::EverySpace);
-        assert!(Way::Reorder.says().contains("out and in"));
+    fn the_second_try_waits_for_sid_in_front_and_makes_the_window_key() {
+        assert_eq!(Way::of_try(0), Way::Group);
+        assert_eq!(Way::of_try(1), Way::Group);
+        assert_eq!(Way::of_try(2), Way::Activate);
+        assert!(!Way::Group.needs_front());
+        assert!(Way::Activate.needs_front());
+        assert!(Way::Activate.says().contains("active Space"));
     }
 }

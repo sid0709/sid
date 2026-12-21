@@ -1,9 +1,9 @@
 //! When Sid brings back a window that AppKit shows and that is in no Space
 //! (`host/macos/lost_windows.rs` does it): once it has been so for a moment, as a window between
 //! Spaces is only for a moment, and while no native menu is open, as one was when the window server
-//! took Sid's windows out of their Space on 2026-12-20. Two tries, the second another way; a few
-//! tries a minute at most, so that a window macOS keeps taking out is not ordered in and out
-//! without end; and every time the person asks, with a click on Sid in the Dock.
+//! took Sid's windows out of their Space on 2026-12-20. Two tries, the second another way, which
+//! waits for Sid in front; a few tries a minute at most, so that a window macOS keeps taking out is
+//! not brought back without end; and every time the person asks, with a click on Sid in the Dock.
 
 use std::{
     cell::RefCell,
@@ -20,7 +20,7 @@ use crate::{
 
 /// How long a window is in no Space before it is brought back.
 const WAIT: Duration = Duration::from_millis(400);
-/// How many tries a window gets, the second another way (`Way::of_try`).
+/// How many tries a window gets, the second another way (`Way::of_try`), with Sid in front.
 const TRIES: u32 = 2;
 /// How long after a try the window is looked at again, and tried again when it is still lost.
 const AFTER_TRY: Duration = Duration::from_millis(600);
@@ -46,8 +46,15 @@ struct Rescue {
 
 impl Rescue {
     /// The windows to try now, each with the count of this try: `lost` holds each window in no
-    /// Space with when it was first found so. `asked`: the person asked for Sid's windows.
-    fn due(&mut self, lost: &[(isize, Instant)], now: Instant, asked: bool) -> Vec<(isize, u32)> {
+    /// Space with when it was first found so. `asked`: the person asked for Sid's windows; `front`:
+    /// Sid is the app in front, which the second way needs.
+    fn due(
+        &mut self,
+        lost: &[(isize, Instant)],
+        now: Instant,
+        asked: bool,
+        front: bool,
+    ) -> Vec<(isize, u32)> {
         self.recent
             .retain(|at| now.saturating_duration_since(*at) < MINUTE);
         let mut due = Vec::new();
@@ -62,6 +69,9 @@ impl Rescue {
                 .is_none_or(|at| now.saturating_duration_since(at) >= AFTER_TRY);
             let room = asked || self.recent.len() < PER_MINUTE;
             if !waited || !rested || tries.count >= TRIES || !room {
+                continue;
+            }
+            if Way::of_try(tries.count + 1).needs_front() && !front {
                 continue;
             }
             tries.count += 1;
@@ -103,7 +113,8 @@ pub(super) fn run(lost: &[(isize, Instant)], asked: bool) {
         return;
     }
     let now = Instant::now();
-    let due = RESCUE.with_borrow_mut(|rescue| rescue.due(lost, now, asked));
+    let front = lost_windows::in_front();
+    let due = RESCUE.with_borrow_mut(|rescue| rescue.due(lost, now, asked, front));
     for (number, count) in due {
         let way = Way::of_try(count);
         if lost_windows::bring_back(number, way) {
@@ -154,17 +165,26 @@ mod tests {
         let lost = [(0x2d6e, start)];
         let mut rescue = Rescue::default();
         assert!(
-            rescue.due(&lost, start + ms(100), false).is_empty(),
+            rescue.due(&lost, start + ms(100), false, true).is_empty(),
             "a window between Spaces for a moment is left alone"
         );
-        assert_eq!(rescue.due(&lost, start + WAIT, false), vec![(0x2d6e, 1)]);
+        assert_eq!(
+            rescue.due(&lost, start + WAIT, false, true),
+            vec![(0x2d6e, 1)]
+        );
         assert!(
-            rescue.due(&lost, start + WAIT + ms(100), false).is_empty(),
+            rescue
+                .due(&lost, start + WAIT + ms(100), false, true)
+                .is_empty(),
             "the next try waits for the first to take"
         );
         let second = start + WAIT + AFTER_TRY;
-        assert_eq!(rescue.due(&lost, second, false), vec![(0x2d6e, 2)]);
-        assert!(rescue.due(&lost, second + AFTER_TRY, false).is_empty());
+        assert_eq!(rescue.due(&lost, second, false, true), vec![(0x2d6e, 2)]);
+        assert!(
+            rescue
+                .due(&lost, second + AFTER_TRY, false, true)
+                .is_empty()
+        );
         assert_eq!(TRIES, 2);
     }
 
@@ -173,9 +193,9 @@ mod tests {
         let start = Instant::now();
         let lost = [(0x2d6e, start)];
         let mut rescue = Rescue::default();
-        rescue.due(&lost, start + WAIT, false);
+        rescue.due(&lost, start + WAIT, false, true);
         let second = start + WAIT + AFTER_TRY;
-        rescue.due(&lost, second, false);
+        rescue.due(&lost, second, false, true);
         assert!(rescue.given_up(&lost, second + ms(100)).is_empty());
         assert_eq!(rescue.given_up(&lost, second + AFTER_TRY), vec![0x2d6e]);
         assert!(rescue.given_up(&lost, second + AFTER_TRY * 2).is_empty());
@@ -188,14 +208,14 @@ mod tests {
         let start = Instant::now();
         let lost = [(0x2d6e, start)];
         let mut rescue = Rescue::default();
-        rescue.due(&lost, start + WAIT, false);
-        rescue.due(&lost, start + WAIT + AFTER_TRY, false);
+        rescue.due(&lost, start + WAIT, false, true);
+        rescue.due(&lost, start + WAIT + AFTER_TRY, false, true);
         let later = start + WAIT + AFTER_TRY * 3;
-        assert!(rescue.due(&lost, later, false).is_empty());
-        assert_eq!(rescue.due(&lost, later, true), vec![(0x2d6e, 1)]);
+        assert!(rescue.due(&lost, later, false, true).is_empty());
+        assert_eq!(rescue.due(&lost, later, true, true), vec![(0x2d6e, 1)]);
         let found_now = [(0x2d6f, later)];
         assert_eq!(
-            rescue.due(&found_now, later, true),
+            rescue.due(&found_now, later, true, true),
             vec![(0x2d6f, 1)],
             "asked, a window just found is not waited for"
         );
@@ -208,16 +228,40 @@ mod tests {
         let mut tried = 0;
         for window in 0..10 {
             let lost = [(window, start)];
-            tried += rescue.due(&lost, start + WAIT, false).len();
+            tried += rescue.due(&lost, start + WAIT, false, true).len();
         }
         assert_eq!(tried, PER_MINUTE);
         let lost = [(99, start)];
         assert_eq!(
             rescue
-                .due(&lost, start + Duration::from_secs(61), false)
+                .due(&lost, start + Duration::from_secs(61), false, true)
                 .len(),
             1,
             "a minute on, there is room again"
+        );
+    }
+
+    #[test]
+    fn the_second_try_waits_for_sid_in_front() {
+        let start = Instant::now();
+        let lost = [(0x360f, start)];
+        let mut rescue = Rescue::default();
+        assert_eq!(
+            rescue.due(&lost, start + WAIT, false, false),
+            vec![(0x360f, 1)]
+        );
+        let later = start + WAIT + AFTER_TRY;
+        assert!(
+            rescue.due(&lost, later, false, false).is_empty(),
+            "behind another app"
+        );
+        assert!(
+            rescue.given_up(&lost, later + AFTER_TRY).is_empty(),
+            "not given up while it waits"
+        );
+        assert_eq!(
+            rescue.due(&lost, later + AFTER_TRY, false, true),
+            vec![(0x360f, 2)]
         );
     }
 }
