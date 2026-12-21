@@ -217,7 +217,16 @@ impl Page for CefPage {
             ),
             "choose" => PageRequest::Choose(world, args.as_str().unwrap_or_default().to_owned()),
             "paste" => PageRequest::Paste(world, args),
-            other => return Err(PageError::new(format!("The page script has no {other}."))),
+            // Any other operation of the page script, as a frame of another site is asked (`cef_page/frames.rs`):
+            // the harness asks the main frame for `frame_box` (where such a frame is, to click a node in it) and
+            // `input` (a dropdown a click names takes the keyboard without its native list). Before 2.8.1 both were
+            // refused here, so each click on a node of Apple's sign-up form was told it was covered and each click on
+            // a dropdown opened a native menu (the debug relay's run of 2026-12-21 09:04).
+            other => PageRequest::Script {
+                world,
+                operation: other.to_owned(),
+                args,
+            },
         };
         let reply = self.ask(page, request).map_err(failed)?;
         match (page, reply.pointer("/result/value")) {
