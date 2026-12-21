@@ -2,8 +2,10 @@
 
 mod annotate;
 mod answers;
+mod frames;
 mod interaction;
 mod limits;
+mod protocol;
 mod site_function;
 mod traffic;
 mod translation;
@@ -104,6 +106,14 @@ pub enum PageRequest {
     /// A request of the agent's own, made from the page of the site it goes to (`site_call.js`): `{url, method, body, headers,
     /// like}`, `like` naming a request of `Traffic` whose headers go with it.
     SiteCall(Value),
+    /// Attaches the agent's session to the page's frames of other sites (`frames.rs`), so the page script runs in them.
+    AttachFrames,
+    /// The page's frames of other sites the session is attached to: `{attached, frames: [{session, frame, url}]}`.
+    ChildFrames,
+    /// An isolated world for the page script in a frame of another site, in the frame's session.
+    FrameWorld { session: String, frame: String },
+    /// The page script's `operation` in a frame of another site, in the world made there.
+    FrameScript { session: String, world: i64, operation: String, args: Value },
 }
 
 /// A file control, as DevTools names it.
@@ -112,170 +122,6 @@ pub enum FileTarget {
     Object(String),
     /// The node that asked for a held picker.
     Node(i64),
-}
-
-impl PageRequest {
-    fn protocol(self) -> (&'static str, Value) {
-        match self {
-            Self::Translation(request) => request.protocol(),
-            Self::Interact(request) => request.protocol(),
-            Self::Limit(request) => request.protocol(),
-            Self::Annotate(request) => request.protocol(),
-            Self::Frame => ("Page.getFrameTree", json!({})),
-            Self::UserAgent(agent) => (
-                "Emulation.setUserAgentOverride",
-                json!({ "userAgent": agent }),
-            ),
-            Self::TimeZone(zone) => (
-                "Emulation.setTimezoneOverride",
-                json!({ "timezoneId": zone }),
-            ),
-            // Without `enabled`, DevTools clears the override and the page is as it was.
-            Self::ForceDark(true) => (
-                "Emulation.setAutoDarkModeOverride",
-                json!({ "enabled": true }),
-            ),
-            Self::ForceDark(false) => ("Emulation.setAutoDarkModeOverride", json!({})),
-            Self::NavigationHistory => ("Page.getNavigationHistory", json!({})),
-            Self::LayoutMetrics => ("Page.getLayoutMetrics", json!({})),
-            Self::Archive => ("Page.captureSnapshot", json!({ "format": "mhtml" })),
-            Self::Capture(None) => (
-                "Page.captureScreenshot",
-                json!({ "format": "png", "fromSurface": true }),
-            ),
-            Self::Capture(Some((width, height))) => (
-                "Page.captureScreenshot",
-                json!({
-                    "format": "png", "fromSurface": true, "captureBeyondViewport": true,
-                    "clip": { "x": 0, "y": 0, "width": width, "height": height, "scale": 1 }
-                }),
-            ),
-            Self::GoToHistoryEntry(entry) => {
-                ("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
-            }
-            Self::Function { world, source, argument } => site_function::protocol(world, &source, &argument),
-            Self::World(frame_id) => (
-                "Page.createIsolatedWorld",
-                json!({ "frameId": frame_id, "worldName": "Sid Agent Panel" }),
-            ),
-            Self::SearchDescription => (
-                "Runtime.evaluate",
-                json!({
-                    "expression": r#"(() => {
-                        const link = document.head?.querySelector('link[rel~="search" i][type="application/opensearchdescription+xml" i][href]');
-                        return link ? {page: location.href, href: link.href.slice(0, 2049), name: (link.title || document.title).slice(0, 100)} : null;
-                    })()"#,
-                    "returnByValue": true,
-                    "silent": true
-                }),
-            ),
-            Self::LassoPicture {
-                x,
-                y,
-                width,
-                height,
-            } => (
-                "Page.captureScreenshot",
-                json!({
-                    "format": "jpeg", "quality": 80, "fromSurface": true, "captureBeyondViewport": false,
-                    "clip": { "x": x, "y": y, "width": width, "height": height, "scale": (1200.0 / width.max(height)).min(1.0) }
-                }),
-            ),
-            Self::Screenshot => (
-                "Page.captureScreenshot",
-                json!({ "format": "jpeg", "quality": 80, "fromSurface": true, "captureBeyondViewport": false }),
-            ),
-            Self::Measure(world) => evaluate(world, "measure", Value::Null),
-            Self::Snapshot(world) => {
-                let (method, mut params) = evaluate(world, "snapshot", Value::Null);
-                let snapshot = params["expression"].as_str().unwrap();
-                let frame = include_str!("automation/next_frame.js");
-                params["expression"] = json!(format!("({frame})(() => {snapshot})"));
-                params["awaitPromise"] = json!(true);
-                (method, params)
-            }
-            Self::Cursor(world, point) => evaluate(world, "cursor", json!(point)),
-            Self::Scroll(world, scroll) => evaluate(world, "scroll", scroll),
-            Self::Target(world, id, reveal) => evaluate(world, "target", json!([id, reveal])),
-            Self::Read(world, id) => evaluate(world, "read", json!(id)),
-            Self::Choose(world, option) => evaluate(world, "choose", json!(option)),
-            Self::Mouse(params) => ("Input.dispatchMouseEvent", params),
-            Self::Key(params) => ("Input.dispatchKeyEvent", params),
-            Self::IsIdle => (
-                "Runtime.evaluate",
-                json!({"expression": "document.visibilityState === 'hidden' && navigator.mediaSession?.playbackState !== 'playing' && ![...document.querySelectorAll('audio, video')].some(media => !media.paused && !media.ended)", "returnByValue": true, "silent": true}),
-            ),
-            Self::IsAudible => (
-                "Runtime.evaluate",
-                json!({"expression": "[...document.querySelectorAll('audio, video')].some(media => !media.paused && !media.ended && !media.muted) || navigator.mediaSession?.playbackState === 'playing'", "returnByValue": true, "silent": true}),
-            ),
-            Self::CollectGarbage => ("HeapProfiler.collectGarbage", json!({})),
-            Self::ClearCookies => ("Network.clearBrowserCookies", json!({})),
-            Self::ClearOrigin(origin) => (
-                "Storage.clearDataForOrigin",
-                json!({ "origin": origin, "storageTypes": "all" }),
-            ),
-            Self::Type(text) => ("Input.insertText", json!({ "text": text })),
-            Self::Paste(world, args) => {
-                let (method, mut params) = evaluate(world, "paste", args);
-                params["awaitPromise"] = json!(true);
-                (method, params)
-            }
-            Self::InterceptFiles(on) => (
-                "Page.setInterceptFileChooserDialog",
-                json!({ "enabled": on }),
-            ),
-            Self::TakeFileChooser | Self::Traffic(_) => {
-                unreachable!("the transport answers it itself")
-            }
-            Self::SiteCall(spec) => (
-                "Runtime.evaluate",
-                json!({
-                    "expression": format!("({SITE_CALL})({spec})"),
-                    "awaitPromise": true,
-                    "returnByValue": true,
-                    "silent": true,
-                }),
-            ),
-            Self::FileControl {
-                world,
-                id,
-                role,
-                name,
-            } => {
-                let (method, mut params) = evaluate(world, "file_control", json!([id, role, name]));
-                params["returnByValue"] = json!(false);
-                (method, params)
-            }
-            Self::FileDisabled(object) => (
-                "Runtime.callFunctionOn",
-                json!({
-                    "objectId": object,
-                    "functionDeclaration": "function() { return !!this.disabled; }",
-                    "returnByValue": true,
-                    "silent": true,
-                }),
-            ),
-            Self::SetFiles { control, path } => {
-                let params = match control {
-                    FileTarget::Object(object) => json!({ "files": [path], "objectId": object }),
-                    FileTarget::Node(node) => json!({ "files": [path], "backendNodeId": node }),
-                };
-                ("DOM.setFileInputFiles", params)
-            }
-        }
-    }
-}
-
-fn evaluate(world: i64, operation: &str, args: Value) -> (&'static str, Value) {
-    // The page script is the harness's, the one every platform runs (docs/agent-core.md H3.1).
-    // Arguments are JSON data from typed operations.
-    let script = sid_harness::page::SCRIPT;
-    let expression = format!("({script})({operation:?}, {args})");
-    (
-        "Runtime.evaluate",
-        json!({ "contextId": world, "expression": expression, "returnByValue": true, "silent": true }),
-    )
 }
 
 type Pending = Rc<RefCell<HashMap<i32, (Instant, Sender<PageReply>)>>>;
@@ -294,6 +140,7 @@ pub(crate) struct DevTools {
     chooser: Chooser,
     traffic: Rc<RefCell<traffic::Traffic>>,
     early: Rc<RefCell<answers::Early>>,
+    frames: Rc<RefCell<frames::Frames>>,
 }
 
 /// The script of a request of the agent's own (`PageRequest::SiteCall`): the harness's, which every
@@ -309,11 +156,13 @@ impl DevTools {
         let chooser = Chooser::default();
         let traffic = Rc::new(RefCell::new(traffic::Traffic::default()));
         let early = Rc::new(RefCell::new(answers::Early::default()));
+        let frames = Rc::new(RefCell::new(frames::Frames::default()));
         let mut observer = Observer::new(
             pending.clone(),
             chooser.clone(),
             traffic.clone(),
             early.clone(),
+            frames.clone(),
         );
         Some(Self {
             _registration: host.add_dev_tools_message_observer(Some(&mut observer))?,
@@ -321,6 +170,7 @@ impl DevTools {
             chooser,
             traffic,
             early,
+            frames,
         })
     }
 
@@ -348,6 +198,29 @@ impl DevTools {
             PageRequest::TakeFileChooser => {
                 let held = self.chooser.borrow_mut().take();
                 let _ = reply.send(Ok(held.unwrap_or(Value::Null)));
+                return;
+            }
+            PageRequest::ChildFrames => {
+                let _ = reply.send(Ok(self.frames.borrow().listing()));
+                return;
+            }
+            // Chromium tells of the frames it attaches the session to before it answers.
+            PageRequest::AttachFrames => self.frames.borrow_mut().attached = true,
+            PageRequest::FrameWorld { session, frame } => {
+                let call = (
+                    "Page.createIsolatedWorld",
+                    json!({ "frameId": frame, "worldName": "Sid Agent Panel" }),
+                );
+                self.in_frame(host, &session, call, reply);
+                return;
+            }
+            PageRequest::FrameScript {
+                session,
+                world,
+                operation,
+                args,
+            } => {
+                self.in_frame(host, &session, protocol::evaluate(world, &operation, args), reply);
                 return;
             }
             PageRequest::Traffic(id) => {
@@ -401,6 +274,29 @@ impl DevTools {
         self.execute(host, next_id(ids), request.protocol(), reply);
     }
 
+    /// Sends a request in a frame's session (`frames.rs`): its answer comes to the observer's `on_dev_tools_message`,
+    /// which may be while it is being sent, so its caller waits under its id first.
+    fn in_frame(
+        &self,
+        host: &BrowserHost,
+        session: &str,
+        call: (&'static str, Value),
+        reply: Sender<PageReply>,
+    ) {
+        let (id, message) = self.frames.borrow_mut().message(session, call);
+        {
+            let mut pending = self.pending.borrow_mut();
+            pending.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(40));
+            pending.insert(id, (Instant::now(), reply));
+        }
+        if host.send_dev_tools_message(Some(message.as_bytes())) == 0 {
+            let waiting = self.pending.borrow_mut().remove(&id);
+            if let Some((_, reply)) = waiting {
+                let _ = reply.send(Err("Chromium could not reach the frame.".into()));
+            }
+        }
+    }
+
     fn execute(
         &self,
         host: &BrowserHost,
@@ -434,9 +330,21 @@ impl DevTools {
 }
 
 wrap_dev_tools_message_observer! {
-    struct Observer { pending: Pending, chooser: Chooser, traffic: Rc<RefCell<traffic::Traffic>>, early: Rc<RefCell<answers::Early>> }
+    struct Observer { pending: Pending, chooser: Chooser, traffic: Rc<RefCell<traffic::Traffic>>, early: Rc<RefCell<answers::Early>>, frames: Rc<RefCell<frames::Frames>> }
 
     impl DevToolsMessageObserver {
+        fn on_dev_tools_message(&self, _browser: Option<&mut Browser>, message: Option<&[u8]>) -> std::os::raw::c_int {
+            // A message in a frame's session, which CEF cannot read: an answer goes to its caller, an event nowhere.
+            let Some(found) = message.and_then(frames::answer) else { return 0 };
+            if let Some((id, reply)) = found {
+                let waiting = self.pending.borrow_mut().remove(&id);
+                if let Some((_, waiting)) = waiting {
+                    let _ = waiting.send(reply);
+                }
+            }
+            1
+        }
+
         fn on_dev_tools_event(
             &self,
             browser: Option<&mut Browser>,
@@ -466,6 +374,9 @@ wrap_dev_tools_message_observer! {
             if method == "Page.fileChooserOpened" {
                 self.chooser.replace(Some(read()));
             }
+            if method.starts_with("Target.") {
+                self.frames.borrow_mut().event(&method, &read());
+            }
         }
 
         fn on_dev_tools_method_result(
@@ -489,6 +400,7 @@ wrap_dev_tools_message_observer! {
         }
 
         fn on_dev_tools_agent_detached(&self, _browser: Option<&mut Browser>) {
+            self.frames.borrow_mut().forget();
             for (_, (_, reply)) in self.pending.borrow_mut().drain() {
                 let _ = reply.send(Err("Chromium closed the page connection.".into()));
             }

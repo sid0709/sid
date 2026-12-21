@@ -18,12 +18,16 @@ use serde_json::{Value, json};
 use sid_harness::{
     action::Kind,
     browse::{
-        FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace, Page,
-        PageError, PageId, SessionFetch, SitePage,
+        ChildFrame, FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace,
+        Page, PageError, PageId, SessionFetch, SitePage,
     },
 };
 
 use super::{super::input, Event};
+
+mod frames;
+
+use frames::OtherFrame;
 
 /// What a page request that got no answer in time ends with.
 pub(super) const NO_ANSWER: &str = "Chromium did not answer the page request.";
@@ -44,6 +48,8 @@ pub(super) struct CefPage {
     worlds: Mutex<HashMap<PageId, i64>>,
     /// The main frame each page showed last, which its world is made in.
     frames: Mutex<HashMap<PageId, String>>,
+    /// The run's tab's frames of other sites, listed afresh at each look (`list_frames`).
+    others: Mutex<HashMap<PageId, Vec<OtherFrame>>>,
 }
 
 impl CefPage {
@@ -53,6 +59,7 @@ impl CefPage {
             pace,
             worlds: Mutex::default(),
             frames: Mutex::default(),
+            others: Mutex::default(),
         }
     }
 
@@ -166,6 +173,7 @@ impl Page for CefPage {
         }
         if page == PageId::Run {
             self.event(Event::CursorWorld(world));
+            self.list_frames(page);
         }
         Ok(())
     }
@@ -387,6 +395,20 @@ impl Page for CefPage {
     fn session_cookies(&self, address: &str) -> Result<Value, PageError> {
         self.call(|reply| Event::SessionLogin(address.to_owned(), reply))
             .map_err(failed)
+    }
+
+    fn frames(&self, page: PageId) -> Result<Vec<ChildFrame>, PageError> {
+        self.other_frames(page)
+    }
+
+    fn frame_script(
+        &self,
+        page: PageId,
+        frame: &str,
+        operation: &str,
+        args: Value,
+    ) -> Result<Value, PageError> {
+        self.other_script(page, frame, operation, args)
     }
 
     fn looked(&self) {
