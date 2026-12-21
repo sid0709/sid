@@ -5,7 +5,13 @@ packaging/tests/test_macos_signing.py); the few functions that run them take a `
 commands instead. The settings come from the environment, so nothing about a certificate is in the repo:
 
     SID_SIGN_IDENTITY    "Developer ID Application: Name (TEAMID)" or the certificate's SHA-1, as `security
-                         find-identity -v -p codesigning` shows it. Without it the app is signed ad hoc.
+                         find-identity -v -p codesigning` shows it. Without it the app is signed for this Mac only:
+    SID_LOCAL_SIGN_IDENTITY  the identity a local (development) build is signed with, plainly: no hardened runtime, no
+                         timestamp, no entitlements, never notarized. Unset: the first of this Mac's code-signing
+                         identities (Developer ID first, then Apple Development, then any other); "-" or none found:
+                         ad hoc. A stable identity keeps the app's designated requirement the same from build to
+                         build, so a Keychain "Always Allow" stays granted; an ad hoc build is named by its hash, which
+                         every rebuild changes, and the Keychain asks again.
     SID_SIGN_KEYCHAIN    the keychain that holds it (CI makes a temporary one); default: the ones in the search list.
     SID_PROVISIONING_PROFILE   a Developer ID provisioning profile that grants the browser passkey entitlement; only
                          then is the app signed with it (passkeys.py). Optional.
@@ -80,6 +86,8 @@ class Settings:
     warnings: Tuple[str, ...] = field(default_factory=tuple)
     # The provisioning profile that lets the app carry the passkey entitlement (passkeys.py), when one is given.
     profile: Optional[passkeys.Profile] = None
+    # Without `identity`: what a local build is signed with instead of ad hoc (SID_LOCAL_SIGN_IDENTITY).
+    local_identity: str = ""
 
     @property
     def signed(self) -> bool:
@@ -94,6 +102,8 @@ class Settings:
             return "Developer ID, notarized"
         if self.signed:
             return "Developer ID, not notarized"
+        if self.local_identity:
+            return f"local signing with {self.local_identity} (not for release)"
         return "ad hoc (no Developer ID)"
 
 
@@ -138,11 +148,35 @@ def notary_from_env(env: Mapping[str, str]) -> Optional[Notary]:
     return notary
 
 
-def settings_from_env(env: Optional[Mapping[str, str]] = None) -> Settings:
+def local_identity_choice(listing: str) -> str:
+    """The identity a local build is signed with, from `security find-identity -v -p codesigning` output: Developer ID
+    Application first (its requirement is the release's own, so a Keychain grant covers both), then Apple Development,
+    then any other; "" when there is none."""
+    names = re.findall(r'^\s*\d+\)\s+[0-9A-F]{40}\s+"([^"]+)"', listing, re.MULTILINE)
+    for prefix in ("Developer ID Application:", "Apple Development:"):
+        for name in names:
+            if name.startswith(prefix):
+                return name
+    return names[0] if names else ""
+
+
+def find_local_identity() -> str:
+    try:
+        listing = subprocess.run(["security", "find-identity", "-v", "-p", "codesigning"], stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, universal_newlines=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return local_identity_choice(listing)
+
+
+def settings_from_env(env: Optional[Mapping[str, str]] = None,
+                      find_local: Optional[Callable[[], str]] = None) -> Settings:
     """The signing settings of `env`. A half-set notarization is an error, except with SID_SIGNING_LENIENT=1 (which CI
     sets, because a missing secret reaches a job as an empty variable): then it is a warning, and a complete group of
     credentials is still used."""
-    env = os.environ if env is None else env
+    if env is None:
+        env = os.environ
+        find_local = find_local or find_local_identity
     identity = _get(env, "SID_SIGN_IDENTITY")
     warnings: List[str] = []
     notary, problems = notary_choice(env)
@@ -161,8 +195,12 @@ def settings_from_env(env: Optional[Mapping[str, str]] = None) -> Settings:
             raise SigningError(str(error)) from error
         warnings.append(f"{error} Building without iCloud Keychain passkeys.")
         profile = None
+    local = ""
+    if not identity:
+        local = _get(env, "SID_LOCAL_SIGN_IDENTITY") or (find_local() if find_local else "")
+        local = "" if local == "-" else local
     return Settings(identity=identity, keychain=_get(env, "SID_SIGN_KEYCHAIN"), notary=notary, warnings=tuple(warnings),
-                    profile=profile)
+                    profile=profile, local_identity=local)
 
 
 # ---- What to sign, in what order ----------------------------------------------------------------
@@ -224,7 +262,7 @@ def codesign_command(path: Path, settings: Settings, entitlements_file: Optional
     """One `codesign` call. Ad hoc: `--sign -`. With an identity: the hardened runtime, a secure timestamp, the keychain
     and the entitlements file. Never `--deep`: each piece is signed by itself, in order."""
     if not settings.identity:
-        return ["codesign", "--force", "--sign", "-", str(path)]
+        return ["codesign", "--force", "--sign", settings.local_identity or "-", str(path)]
     command = ["codesign", "--force", "--timestamp", "--options", "runtime", "--sign", settings.identity]
     if settings.keychain:
         command += ["--keychain", settings.keychain]
