@@ -231,7 +231,7 @@ const SHAPES: &[(&str, (f32, &str))] = &[
         "agent-cursor",
         (
             0.,
-            r#"<path d="M2 1l2 19 5-5 5 8 4-3-5-8 8-1z" fill="black"/>"#,
+            r#"<path d="M2.3 6.5C1.6 4.1 3.4 1.6 5.8 2.2L20.3 7.6C23.1 8.7 23.3 13.1 19.8 13.8C16.7 14.4 14 15.4 12.5 19.2C11.3 22.7 7.9 22.7 7.1 20.5Z" fill="black"/>"#,
         ),
     ),
     ("plus", (2.2, r#"<path d="M12 5v14M5 12h14"/>"#)),
@@ -240,8 +240,14 @@ const SHAPES: &[(&str, (f32, &str))] = &[
     ("forward", (2., r#"<path d="M9 5l7 7-7 7"/>"#)),
     // Back and Forward of the toolbar: arrows with a shaft, as browsers draw them, where the
     // chevrons above stay for going back inside a menu.
-    ("arrow-back", (2., r#"<path d="M19.5 12h-15M11 5.5 4.5 12l6.5 6.5"/>"#)),
-    ("arrow-forward", (2., r#"<path d="M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5"/>"#)),
+    (
+        "arrow-back",
+        (2., r#"<path d="M19.5 12h-15M11 5.5 4.5 12l6.5 6.5"/>"#),
+    ),
+    (
+        "arrow-forward",
+        (2., r#"<path d="M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5"/>"#),
+    ),
     // The shields' button, an outline like the extensions' puzzle beside it: the guard with its
     // check while it blocks on the site, and struck through while it does not.
     (
