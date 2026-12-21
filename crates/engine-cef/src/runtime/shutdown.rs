@@ -137,7 +137,11 @@ impl MessagePump {
             }
         }
         super::pump_schedule::running();
-        cef::do_message_loop_work();
+        {
+            // Timed by the watchdog: a native menu's own loop runs inside it (`diagnostics/watchdog.rs`).
+            let _pump = crate::diagnostics::pump();
+            cef::do_message_loop_work();
+        }
         crate::diagnostics::tick();
         // Where the pointer is, for the pages that have a notch (`host/macos/chrome/notch.rs`).
         #[cfg(target_os = "macos")]

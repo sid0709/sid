@@ -7,12 +7,16 @@
 //! seconds since launch (`clock.rs`); the lines go to the standard error too.
 //!
 //! On the Mac the log also follows the windows, the native menus and the Spaces (`macos/`), which
-//! is how a window that leaves every screen while Sid runs is seen.
+//! is how a window that leaves every screen while Sid runs is seen, and a watchdog says when the
+//! main thread stops answering, with its stack (`watchdog.rs`).
 
 mod clock;
 mod files;
 #[cfg(target_os = "macos")]
 mod macos;
+mod watchdog;
+
+pub(crate) use watchdog::pump;
 
 use std::{
     fs::File,
@@ -55,6 +59,7 @@ pub(crate) fn init(directory: &Path) {
     let _ = LOG.set(Mutex::new(Log::open(directory, MAX_BYTES)));
     #[cfg(target_os = "macos")]
     macos::install();
+    watchdog::start();
 }
 
 /// Milliseconds since the log opened.

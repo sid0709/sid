@@ -4,6 +4,7 @@
 
 mod observe;
 mod spaces;
+pub(super) mod stack;
 mod windows;
 
 use std::{
@@ -11,6 +12,8 @@ use std::{
     thread::LocalKey,
     time::{Duration, Instant},
 };
+
+pub(super) use observe::{MENU_SINCE_MS, MENUS_OPEN};
 
 /// How often the windows are looked at with no change said.
 const LOOK_EVERY: Duration = Duration::from_secs(2);
@@ -24,6 +27,7 @@ thread_local! {
 
 /// Starts listening to AppKit. On the main thread, as the log opens.
 pub(super) fn install() {
+    stack::remember_main();
     observe::install();
 }
 
