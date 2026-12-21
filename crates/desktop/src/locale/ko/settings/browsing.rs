@@ -140,8 +140,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         }
         "Default web browser" => "기본 웹 브라우저",
         "Ask at launch" => "시작 시 묻기",
-        "A bar offers to make Sid the default browser when you open a window." => {
-            "창을 열 때 Sid를 기본 브라우저로 설정할지 묻는 알림 바가 표시됩니다."
+        "A card offers to make Sid the default browser when you open a window." => {
+            "창을 열 때 Sid를 기본 브라우저로 설정할지 묻는 카드가 표시됩니다."
         }
         // On startup.
         "Open the Start Page" => "시작 페이지 열기",

@@ -133,8 +133,10 @@ unsafe fn add_cut(path: *mut c_void, bounds: NSRect, local: Local) {
     }
 }
 
-/// The path of the window `bounds` with the parts taken out: a rounded `hole`, and the corner
-/// `notch` cuts. The caller releases it. Null when none could be made.
+/// The path of the window `bounds` with the parts taken out: a rounded `hole`, a `card` that stays
+/// over the page, and the corner `notch` cuts. The caller releases it. Null when none could be
+/// made. Where `hole` is drawn over the card, the card's own part goes: under the even-odd rule
+/// what the two share would show the page again.
 ///
 /// # Safety
 /// Calls CoreGraphics; the result is a CGPath the caller owns.
@@ -142,6 +144,7 @@ pub(super) unsafe fn build(
     bounds: NSRect,
     hole: Option<(NSRect, f64)>,
     notch: Option<Local>,
+    card: Option<(NSRect, f64)>,
 ) -> *mut c_void {
     // SAFETY: Plain CoreGraphics calls on the path made here.
     unsafe {
@@ -157,15 +160,27 @@ pub(super) unsafe fn build(
         if let Some((rect, radius)) = hole {
             CGPathAddRoundedRect(path, null(), rect, radius, radius);
         }
-        // Where the two overlap the even-odd rule would show the page again: what they share is
-        // taken out once more. (The hole's round corners are not followed there.)
-        if let (Some(cutaway), Some((opening, _))) = (cutaway, hole)
-            && let Some(both) = overlap(cutaway, opening)
-        {
-            CGPathAddRect(path, null(), both);
+        let card = open_card(hole, card);
+        if let Some((rect, radius)) = card {
+            CGPathAddRoundedRect(path, null(), rect, radius, radius);
+        }
+        // Where the notch and another part overlap the even-odd rule would show the page again:
+        // what they share is taken out once more. (The part's round corners are not followed there.)
+        for (opening, _) in [hole, card].into_iter().flatten() {
+            if let Some(both) = cutaway.and_then(|cutaway| overlap(cutaway, opening)) {
+                CGPathAddRect(path, null(), both);
+            }
         }
         path
     }
+}
+
+/// The card as it is cut: none where `hole` is drawn over it.
+pub(super) fn open_card(
+    hole: Option<(NSRect, f64)>,
+    card: Option<(NSRect, f64)>,
+) -> Option<(NSRect, f64)> {
+    card.filter(|(rect, _)| hole.is_none_or(|(hole, _)| overlap(*rect, hole).is_none()))
 }
 
 /// Shows the whole of the layer again.
@@ -179,7 +194,8 @@ pub(super) unsafe fn clear(layer: id) {
     }
 }
 
-/// Cuts the layer to the shape: the whole of `bounds` less `hole` and the corner `notch` cuts.
+/// Cuts the layer to the shape: the whole of `bounds` less `hole`, `card` and the corner `notch`
+/// cuts.
 ///
 /// # Safety
 /// `layer` is a live CALayer, used on the AppKit thread.
@@ -188,11 +204,12 @@ pub(super) unsafe fn apply(
     bounds: NSRect,
     hole: Option<(NSRect, f64)>,
     notch: Option<Local>,
+    card: Option<(NSRect, f64)>,
 ) {
     // SAFETY: The layer is live and the path is released after the shape layer retains it; the
     // content layer retains the shape layer.
     unsafe {
-        let path = build(bounds, hole, notch);
+        let path = build(bounds, hole, notch, card);
         if path.is_null() {
             return;
         }
@@ -212,11 +229,12 @@ pub(super) fn shows(
     bounds: NSRect,
     hole: Option<(NSRect, f64)>,
     notch: Option<Local>,
+    card: Option<(NSRect, f64)>,
     point: NSPoint,
 ) -> bool {
     // SAFETY: The path is made, asked and released here.
     unsafe {
-        let path = build(bounds, hole, notch);
+        let path = build(bounds, hole, notch, card);
         assert!(!path.is_null());
         let shown = CGPathContainsPoint(path, null(), point, true);
         CGPathRelease(path);

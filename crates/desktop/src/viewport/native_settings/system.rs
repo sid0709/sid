@@ -176,7 +176,7 @@ pub(super) fn default_browser(
             (
                 "Ask at launch",
                 Some(
-                    t("A bar offers to make Sid the default browser when you open a window.")
+                    t("A card offers to make Sid the default browser when you open a window.")
                         .into(),
                 ),
             ),

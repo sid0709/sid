@@ -20,6 +20,7 @@
 //!     .shadow(shadow(t.shadow_soft));
 //! ```
 
+pub mod brand;
 mod chrome;
 mod scale;
 mod size;
@@ -34,7 +35,7 @@ pub use chrome::{
 pub use scale::{AGENT_MARK, SID_BLUE, focus, motion, radius, switch, text};
 pub use size::{
     chart, command, control, dragged, form, group, highlight, identity, keycap, menu, nav, notice,
-    page, progress, quote, reveal, row, sheet, shot, tile, tint,
+    page, progress, prompt, quote, reveal, row, sheet, shot, tile, tint,
 };
 pub use themes::{DARK, LIGHT};
 

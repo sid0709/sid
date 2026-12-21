@@ -47,6 +47,9 @@ pub(crate) struct ChromeWindow {
     cutout: Cell<Option<(NSRect, f64)>>,
     /// The corner the page gives up now (`set_cutout`).
     notch: Cell<Option<mask::Local>>,
+    /// The card that stays over the page now, and the size of the page it was last cut in.
+    card: Cell<Option<(NSRect, f64)>>,
+    size: Cell<(i32, i32)>,
     /// The window as `notch::arm` has it while the page has a notch, else null.
     armed: Cell<id>,
     /// Whether the page was last put off the screen (`place`).
@@ -93,6 +96,8 @@ impl ChromeWindow {
             ready: Cell::new(false),
             cutout: Cell::new(None),
             notch: Cell::new(None),
+            card: Cell::new(None),
+            size: Cell::new((0, 0)),
             armed: Cell::new(nil),
             parked: Cell::new(true),
         };
@@ -269,7 +274,7 @@ impl ChromeWindow {
     fn disarm(&self) {
         let armed = self.armed.replace(nil);
         if !armed.is_null() {
-            notch::arm(armed, None, false);
+            notch::arm(armed, notch::Parts::default(), false);
         }
     }
 
@@ -335,8 +340,9 @@ impl ChromeWindow {
         }
     }
 
-    /// Cuts the window open where something of Sid's is drawn over the page (a menu, a bar), and
-    /// away where the page gives up a corner (`notch`: the chip of a split view's pane).
+    /// Cuts the window open where something of Sid's is drawn over the page (a menu, a bar), where a
+    /// card stays over it (`card`), and away where the page gives up a corner (`notch`: the chip of a
+    /// split view's pane).
     /// The hole is in the window's layer, which needs a window that is not opaque; clicks in it
     /// fall through to Sid's window below. `viewport` is where the page is, in Sid's window.
     pub(crate) fn set_cutout(
@@ -344,15 +350,21 @@ impl ChromeWindow {
         viewport: Viewport,
         overlay: Option<OverlayRect>,
         notch: Option<Notch>,
+        card: Option<OverlayRect>,
     ) {
         let hole = overlay.map(|rect| (hole_in(viewport, rect), f64::from(rect.radius)));
         let corner = notch.map(|notch| mask::Local::of(viewport, notch));
-        if self
-            .cutout
-            .get()
-            .map(|(rect, radius)| (as_tuple(rect), radius))
-            == hole.map(|(rect, radius)| (as_tuple(rect), radius))
+        let card = card.map(|rect| (hole_in(viewport, rect), f64::from(rect.radius)));
+        let size = (viewport.width, viewport.height);
+        let place = |part: Option<(NSRect, f64)>| {
+            part.map(|(rect, radius)| (as_tuple(rect), radius))
+        };
+        // A card stands a set way in from the page's corner, so a page that only grew would leave
+        // its cut as it was: the page's size is part of the shape.
+        if place(self.cutout.get()) == place(hole)
+            && place(self.card.get()) == place(card)
             && self.notch.get() == corner
+            && (card.is_none() || self.size.get() == size)
         {
             return;
         }
@@ -362,8 +374,10 @@ impl ChromeWindow {
         }
         self.cutout.set(hole);
         self.notch.set(corner);
-        // Clicks over the page go to what Sid draws there while it is there; over the notch, while
-        // the pointer is.
+        self.card.set(card);
+        self.size.set(size);
+        // Clicks over the page go to what Sid draws there while it is there; over the notch and the
+        // card, while the pointer is.
         self.pass_mouse(native);
         // SAFETY: The window and its layer are CEF's, used on the AppKit thread. The shape layer
         // retains the path, and the content layer retains the shape layer.
@@ -377,7 +391,9 @@ impl ChromeWindow {
             if layer.is_null() {
                 return;
             }
-            if hole.is_none() && corner.is_none() {
+            let open = mask::open_card(hole, card);
+            super::super::card::shade(layer, open);
+            if hole.is_none() && corner.is_none() && open.is_none() {
                 mask::clear(layer);
                 // Opaque again: the window server then does not blend the page with Sid's window.
                 let _: () = msg_send![native, setOpaque: YES];
@@ -387,18 +403,26 @@ impl ChromeWindow {
             let _: () = msg_send![native, setOpaque: NO];
             let _: () = msg_send![native, setBackgroundColor: clear];
             let bounds: NSRect = msg_send![content, bounds];
-            mask::apply(layer, bounds, hole, corner);
+            mask::apply(layer, bounds, hole, corner, card);
         }
     }
 
     /// Lets the mouse go by to Sid's window while the page is parked or has something of Sid's
-    /// drawn over it (`ignores_mouse`), or while the pointer is over its notch, and gives it to the
-    /// page otherwise.
+    /// drawn over it (`ignores_mouse`), or while the pointer is over its notch or its card, and gives
+    /// it to the page otherwise.
     fn pass_mouse(&self, native: id) {
         let base = ignores_mouse(self.parked.get(), self.cutout.get().is_some());
-        let corner = self.notch.get().map(|corner| (corner.left, corner.top));
-        let ignores = notch::arm(native, corner, base);
-        self.armed.set(if corner.is_some() { native } else { nil });
+        let (_, height) = self.size.get();
+        let parts = notch::Parts {
+            corner: self.notch.get().map(|corner| (corner.left, corner.top)),
+            card: self.card.get().map(|(rect, _)| {
+                // From the window's top, where the cut is measured from its bottom.
+                let top = f64::from(height) - rect.origin.y - rect.size.height;
+                (rect.origin.x, top, rect.size.width, rect.size.height)
+            }),
+        };
+        let ignores = notch::arm(native, parts, base);
+        self.armed.set(if parts.any() { native } else { nil });
         // SAFETY: The window is CEF's, used on the AppKit thread.
         unsafe {
             let _: () = msg_send![native, setIgnoresMouseEvents: if ignores { YES } else { NO }];

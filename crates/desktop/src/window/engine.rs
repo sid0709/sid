@@ -370,7 +370,10 @@ impl BrowserWindow {
                 Err(error) => Some(SharedString::from(error.to_string())),
             };
             #[cfg(any(target_os = "macos", target_os = "windows"))]
-            self.engine.set_overlay(self.viewport.overlay());
+            {
+                self.engine.set_overlay(self.viewport.overlay());
+                self.engine.set_card(self.viewport.card());
+            }
             if self.error != error {
                 self.error = error;
                 cx.notify();

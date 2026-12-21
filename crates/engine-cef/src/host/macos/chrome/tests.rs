@@ -107,7 +107,7 @@ fn a_notch_takes_the_pages_bottom_right_corner_and_leaves_the_rest() {
         radius: 10.,
         ear: 0.,
     });
-    let shows = |x, y| mask::shows(window(), None, notch, at(x, y));
+    let shows = |x, y| mask::shows(window(), None, notch, None, at(x, y));
     assert!(!shows(750., 20.), "the middle of the cut");
     assert!(!shows(799., 1.), "the corner itself");
     assert!(shows(750., 100.), "above the cut");
@@ -122,9 +122,9 @@ fn a_notch_takes_the_pages_bottom_right_corner_and_leaves_the_rest() {
 #[test]
 fn a_hole_over_the_page_is_cut_as_before_and_a_page_with_neither_is_whole() {
     let hole = Some((rect(100., 100., 50., 50.), 4.));
-    assert!(!mask::shows(window(), hole, None, at(120., 120.)));
-    assert!(mask::shows(window(), hole, None, at(300., 300.)));
-    assert!(mask::shows(window(), None, None, at(120., 120.)));
+    assert!(!mask::shows(window(), hole, None, None, at(120., 120.)));
+    assert!(mask::shows(window(), hole, None, None, at(300., 300.)));
+    assert!(mask::shows(window(), None, None, None, at(120., 120.)));
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn a_hole_and_a_notch_that_overlap_take_out_what_each_takes_and_the_page_shows_n
     });
     // A menu that stands over the notch's top left, as one opened from the chip does.
     let hole = Some((rect(680., 10., 60., 60.), 6.));
-    let shows = |x, y| mask::shows(window(), hole, notch, at(x, y));
+    let shows = |x, y| mask::shows(window(), hole, notch, None, at(x, y));
     assert!(!shows(720., 20.), "where both are");
     assert!(!shows(690., 50.), "the hole alone");
     assert!(!shows(760., 20.), "the cut alone");
@@ -155,7 +155,7 @@ fn the_page_is_round_where_the_cut_meets_its_right_and_bottom_edges() {
         radius: 10.,
         ear: 10.,
     });
-    let shows = |x, y| mask::shows(window(), None, notch, at(x, y));
+    let shows = |x, y| mask::shows(window(), None, notch, None, at(x, y));
     // Above the cut, by the right edge: the square corner is out, a point inside the curve is in.
     assert!(!shows(799., 41.), "the square corner by the right edge");
     assert!(shows(795., 45.), "inside the curve");
@@ -166,4 +166,23 @@ fn the_page_is_round_where_the_cut_meets_its_right_and_bottom_edges() {
     assert!(shows(680., 20.), "well left of the cut");
     // The cut itself is still cut.
     assert!(!shows(750., 20.));
+}
+
+#[test]
+fn a_card_that_stays_over_the_page_is_cut_with_and_without_a_form_beside_it() {
+    let card = Some((rect(440., 16., 344., 120.), 20.));
+    let shows = |hole, point| mask::shows(window(), hole, None, card, point);
+    assert!(!shows(None, at(600., 60.)), "the card");
+    assert!(shows(None, at(300., 60.)), "beside the card");
+    assert!(shows(None, at(600., 300.)), "above the card");
+    // A tip over the toolbar's side of the page leaves both cut.
+    let tip = Some((rect(10., 500., 100., 30.), 6.));
+    assert!(!shows(tip, at(600., 60.)));
+    assert!(!shows(tip, at(50., 515.)));
+    // Something of Sid's over the card: its hole is the only one there, and what the two would
+    // share does not show the page again.
+    let menu = Some((rect(400., 60., 200., 200.), 8.));
+    assert!(!shows(menu, at(500., 100.)), "where both are");
+    assert!(!shows(menu, at(450., 200.)), "the menu alone");
+    assert!(shows(menu, at(700., 30.)), "the card behind the menu goes");
 }
