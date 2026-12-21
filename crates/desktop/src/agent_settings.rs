@@ -6,6 +6,7 @@ mod catalog;
 mod migration;
 pub(crate) mod model_key;
 mod provider;
+pub(crate) mod spend;
 pub(crate) mod subscription;
 
 use std::{
@@ -17,7 +18,7 @@ use std::{
         mpsc,
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use browser_core::AgentSettings;
@@ -37,6 +38,7 @@ struct Shared {
     catalog: Mutex<catalog::Catalog>,
     plans: Mutex<Plans>,
     key_result: Mutex<Option<KeyResult>>,
+    spend: Mutex<Spending>,
     revision: AtomicU64,
     writer: mpsc::Sender<Write>,
 }
@@ -55,6 +57,17 @@ pub(crate) struct KeyResult {
     pub ok: bool,
     pub message: String,
 }
+
+/// What the OpenRouter key has spent, when it was last asked, and whether it is being asked.
+#[derive(Default)]
+struct Spending {
+    latest: Option<spend::Spend>,
+    asked: Option<Instant>,
+    asking: bool,
+}
+
+/// How long what the key spent is shown before it is asked again, while nothing ends.
+const SPEND_FRESH: Duration = Duration::from_secs(120);
 
 /// What the programs of the plans said when they were last asked.
 struct Plans {
@@ -146,6 +159,7 @@ impl AgentHub {
             catalog: Mutex::new(catalog::Catalog::read(&root.join("openrouter-models.json"))),
             plans: Mutex::new(Plans::new()),
             key_result: Mutex::new(None),
+            spend: Mutex::new(Spending::default()),
             revision: AtomicU64::new(1),
             writer,
         })))
@@ -393,6 +407,60 @@ impl AgentHub {
         }
         drop(catalog);
         self.touch();
+    }
+}
+
+impl AgentHub {
+    /// What the OpenRouter key has spent, as OpenRouter last said; none without a key or before
+    /// it answered.
+    pub(crate) fn spend(&self) -> Option<spend::Spend> {
+        lock(&self.0.spend).latest
+    }
+
+    /// Asks OpenRouter what the key has spent, after `wait` (OpenRouter counts a call a moment
+    /// after it ends): when `force`, or when the last answer is older than two minutes. Nothing is
+    /// asked without an OpenRouter key, and what was shown goes with the key.
+    pub(crate) fn refresh_spend(&self, force: bool, wait: Duration) {
+        let Some(key) = self
+            .keys()
+            .get(KeyProvider::OpenRouter)
+            .map(|key| Zeroizing::new(key.to_owned()))
+        else {
+            let had = lock(&self.0.spend).latest.take().is_some();
+            if had {
+                self.touch();
+            }
+            return;
+        };
+        {
+            let mut spending = lock(&self.0.spend);
+            let fresh = spending
+                .asked
+                .is_some_and(|asked| asked.elapsed() < SPEND_FRESH);
+            if spending.asking || (!force && fresh) {
+                return;
+            }
+            spending.asking = true;
+            spending.asked = Some(Instant::now());
+        }
+        let hub = self.clone();
+        let spawned = thread::Builder::new()
+            .name("sid-openrouter-spend".into())
+            .spawn(move || {
+                thread::sleep(wait);
+                let answer = spend::fetch(&key);
+                let mut spending = lock(&hub.0.spend);
+                spending.asking = false;
+                match answer {
+                    Ok(spend) => spending.latest = Some(spend),
+                    Err(error) => eprintln!("Sid: what the OpenRouter key spent: {error}"),
+                }
+                drop(spending);
+                hub.touch();
+            });
+        if spawned.is_err() {
+            lock(&self.0.spend).asking = false;
+        }
     }
 }
 

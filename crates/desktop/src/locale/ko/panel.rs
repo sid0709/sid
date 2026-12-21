@@ -134,6 +134,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         }
         "Fetch the list from OpenRouter again" => "OpenRouter에서 목록을 다시 가져오기",
         "No model matches." => "맞는 모델이 없습니다.",
+        "{} today" => "오늘 {}",
+        "Spent on OpenRouter today: {}" => "오늘 OpenRouter에서 쓴 금액: {}",
+        "This week {} · This month {}" => "이번 주 {} · 이번 달 {}",
+        "{} left on this key" => "이 키의 남은 한도: {}",
+        "This chat: {}" => "이 대화: {}",
+        "Opens each call and its cost on OpenRouter." => "OpenRouter에서 호출별 비용을 엽니다.",
         "{} shown" => "{}개 표시",
         "Use “{}” as the model id" => "모델 ID로 “{}” 사용",
         "This model does not read images, and the agent sends it a screenshot every step." => {

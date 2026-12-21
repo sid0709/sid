@@ -293,9 +293,12 @@ impl Sidebar {
                                     cx,
                                 ))),
                         ),
-                    Entry::Took { millis, how } => {
-                        took_row(palette, std::time::Duration::from_millis(*millis), *how)
-                    }
+                    Entry::Took { millis, how, cost } => took_row(
+                        palette,
+                        std::time::Duration::from_millis(*millis),
+                        *how,
+                        *cost,
+                    ),
                     // The pages an answer drew on, as small buttons with the first letter of each site.
                     Entry::Sources(sources) => div().flex().flex_wrap().gap(px(6.)).children(
                         sources.iter().enumerate().map(|(index, (label, address))| {

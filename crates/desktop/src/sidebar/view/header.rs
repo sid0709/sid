@@ -1,18 +1,25 @@
 //! The panel's header, as the canvas draws it: the agent's mark, its name with what it sees or
 //! does under it, and the buttons.
 
+use std::time::Duration;
+
 use design_tokens::{Fills, Tokens, agent};
 use gpui::{
     Context, Div, Focusable as _, FontWeight, Rgba, SharedString, Stateful, div, prelude::*, px,
+    rgb,
 };
 
-use super::super::Sidebar;
+use super::super::{Entry, Sidebar};
 use crate::{
+    agent_settings::{
+        AgentHub,
+        spend::{ACTIVITY, Spend, dollars},
+    },
     chrome::{KeepsPress, drag_handle},
     hint::hint,
     icons::icon,
     lively::Palette,
-    locale::t,
+    locale::{phrase, t},
     window::BrowserWindow,
 };
 
@@ -24,6 +31,15 @@ impl Sidebar {
         cx: &Context<BrowserWindow>,
     ) -> Div {
         let (line, color) = self.says(browser, Tokens::of(palette.dark));
+        // What the OpenRouter key spent: asked again a moment after a task ends, else every two
+        // minutes while the panel is drawn.
+        let hub = cx.global::<AgentHub>();
+        if self.spend_due.take() {
+            hub.refresh_spend(true, Duration::from_secs(4));
+        } else {
+            hub.refresh_spend(false, Duration::ZERO);
+        }
+        let spend = hub.spend();
         // The header takes the window by a press, as the title bar of a window does: the mark, the
         // name and what is said under it, and the room round them and between the buttons. The
         // buttons keep their presses.
@@ -66,6 +82,15 @@ impl Sidebar {
                             ),
                     ),
             )
+            .when_some(spend, |row, spend| {
+                row.child(
+                    spend_chip(spend, self.chat_cost(), browser, palette).on_click(cx.listener(
+                        |browser, _, window, cx| {
+                            browser.open_url(ACTIVITY.into(), true, window, cx);
+                        },
+                    )),
+                )
+            })
             // What went wrong is most often looked for while a run is on or just after it failed,
             // so the logs can be taken at any time.
             .child(
@@ -125,6 +150,17 @@ impl Sidebar {
             )
     }
 
+    /// What the tasks of the chat on screen cost, as their runs counted it.
+    fn chat_cost(&self) -> f64 {
+        self.transcript
+            .iter()
+            .map(|entry| match entry {
+                Entry::Took { cost, .. } => *cost,
+                _ => 0.,
+            })
+            .sum()
+    }
+
     /// The line under the agent's name, and its colour: what a run is doing, or what it is held up
     /// by, or else what the agent sees.
     fn says(&self, browser: &BrowserWindow, tokens: Tokens) -> (SharedString, Rgba) {
@@ -155,6 +191,52 @@ impl Sidebar {
         };
         (sees.into(), tokens.ink_secondary)
     }
+}
+
+/// What the OpenRouter key spent today, as a small chip: the amount, and "today" in a quieter ink.
+/// Its hint says the week, the month, what is left of the key's limit and what this chat's tasks
+/// cost; a press opens OpenRouter's list of each call.
+fn spend_chip(spend: Spend, chat: f64, browser: &BrowserWindow, palette: Palette) -> Stateful<Div> {
+    let fills = Fills::of(palette.dark);
+    let mut said = vec![
+        phrase("Spent on OpenRouter today: {}", &[&dollars(spend.today)]),
+        phrase(
+            "This week {} · This month {}",
+            &[&dollars(spend.week), &dollars(spend.month)],
+        ),
+    ];
+    if let Some(left) = spend.left {
+        said.push(phrase("{} left on this key", &[&dollars(left)]));
+    }
+    if chat > 0. {
+        said.push(phrase("This chat: {}", &[&dollars(chat)]));
+    }
+    said.push(t("Opens each call and its cost on OpenRouter.").to_owned());
+    let today = phrase("{} today", &[&dollars(spend.today)]);
+    div()
+        .id("sid-spend")
+        .flex_none()
+        .h(px(24.))
+        .px(px(8.))
+        .flex()
+        .items_center()
+        .rounded(px(8.))
+        .bg(rgb(palette.wash))
+        .text_size(px(12.))
+        .line_height(px(16.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(rgb(palette.ink))
+        .cursor_pointer()
+        .hover(move |style| style.bg(fills.ghost))
+        .child(today)
+        .when(browser.popup.is_none(), |chip| {
+            chip.tooltip(hint(
+                said.join("\n"),
+                browser.viewport.overlay_cell(),
+                palette.dark,
+            ))
+        })
+        .keeps_press()
 }
 
 /// A button of the header: 32 px, with its corners a little rounder than a third of it.

@@ -11,7 +11,10 @@ use std::time::Duration;
 use gpui::{Div, div, prelude::*, px, rgb};
 use serde::{Deserialize, Serialize};
 
+use sid_harness::thread::{Item, Line};
+
 use crate::{
+    agent_settings::spend::dollars,
     clock::{CurrentTime, get_current_time},
     icons::icon,
     lively::{ACCENT, MEDIUM, Palette},
@@ -37,6 +40,8 @@ pub(super) struct TaskTimer {
     began: Option<CurrentTime>,
     /// When it ended; none while it is on.
     ended: Option<CurrentTime>,
+    /// How many lines the chat's thread had when the task began: the run's own come after.
+    from: usize,
     /// The whole seconds the panel last drew, so that it is drawn again when they change and not
     /// before.
     drawn: u64,
@@ -44,7 +49,8 @@ pub(super) struct TaskTimer {
 
 impl TaskTimer {
     /// A task begins: the count starts from nothing.
-    pub(super) fn start(&mut self) {
+    pub(super) fn start(&mut self, from: usize) {
+        self.from = from;
         self.began = Some(get_current_time());
         self.ended = None;
         self.drawn = 0;
@@ -67,11 +73,12 @@ impl TaskTimer {
 
     /// The entry of the chat that says how long the task took, made as the task ends and not
     /// again: none when no task was being counted.
-    pub(super) fn took(&mut self, how: How) -> Option<Entry> {
+    pub(super) fn took(&mut self, how: How, cost: f64) -> Option<Entry> {
         let length = self.stop()?;
         Some(Entry::Took {
             millis: u64::try_from(length.as_millis()).unwrap_or(u64::MAX),
             how,
+            cost,
         })
     }
 
@@ -129,9 +136,22 @@ pub(super) fn took_text(length: Duration, how: How) -> String {
     }
 }
 
+/// What the task's run counted it cost: the endings of the runs in the lines it added to the
+/// chat's thread (`from` on), as the harness wrote them.
+pub(super) fn run_cost(lines: &[Line], from: usize) -> f64 {
+    lines
+        .iter()
+        .skip(from)
+        .filter_map(|line| match &line.item {
+            Item::Agent { cost, .. } => Some(*cost),
+            _ => None,
+        })
+        .sum()
+}
+
 /// The line under the answer of a task that has ended: how long it took, from its start to its
-/// end.
-pub(super) fn took_row(palette: Palette, length: Duration, how: How) -> Div {
+/// end, and what it cost when its run counted a cost.
+pub(super) fn took_row(palette: Palette, length: Duration, how: How, cost: f64) -> Div {
     div()
         .flex()
         .items_center()
@@ -140,6 +160,14 @@ pub(super) fn took_row(palette: Palette, length: Duration, how: How) -> Div {
         .text_color(rgb(palette.muted))
         .child(icon("timer", 13., palette.muted))
         .child(took_text(length, how))
+        .when(cost > 0., |row| {
+            row.child("·").child(
+                div()
+                    .font_weight(MEDIUM)
+                    .text_color(rgb(palette.ink))
+                    .child(dollars(cost)),
+            )
+        })
 }
 
 /// The count of the task that is on, a stopwatch at the end of the chat.
@@ -162,14 +190,17 @@ pub(super) fn live_row(palette: Palette, length: Duration) -> Div {
 impl Sidebar {
     /// A task begins, and its count with it.
     pub(super) fn begin_task(&mut self) {
-        self.timer.start();
+        self.timer.start(self.chat.snapshot().len());
     }
 
     /// The task on screen ends: its count stops, and the chat says how long it took, under the
     /// answer. A task that is not being counted leaves nothing.
     pub(super) fn end_task(&mut self, how: How) {
-        if let Some(entry) = self.timer.took(how) {
+        let cost = run_cost(&self.chat.snapshot(), self.timer.from);
+        if let Some(entry) = self.timer.took(how, cost) {
             self.append(entry);
+            // The header asks again what the key spent, when it is next drawn.
+            self.spend_due.set(true);
         }
     }
 
@@ -197,6 +228,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_task_costs_what_the_endings_of_its_own_runs_say() {
+        let line = |run: &str, json: &str| {
+            Line::from_json(&format!(
+                r#"{{"v":1,"ts":"2026-12-21T10:00:00Z","run":"{run}",{json}}}"#
+            ))
+            .unwrap()
+        };
+        let lines = vec![
+            line("r1", r#""t":"user","text":"first""#),
+            line(
+                "r1",
+                r#""t":"agent","status":"done","text":"one","cost":0.5"#,
+            ),
+            line("r2", r#""t":"user","text":"second""#),
+            line(
+                "r2",
+                r#""t":"agent","status":"done","text":"two","cost":0.0125"#,
+            ),
+        ];
+        assert_eq!(run_cost(&lines, 2), 0.0125, "only the lines the task added");
+        assert_eq!(run_cost(&lines, 0), 0.5125);
+        assert_eq!(
+            run_cost(&lines, 4),
+            0.,
+            "a task whose run wrote no ending cost nothing known"
+        );
+    }
+
+    #[test]
     fn a_count_runs_while_the_task_is_on_and_stops_with_it() {
         let mut timer = TaskTimer::default();
         assert!(!timer.running());
@@ -206,7 +266,7 @@ mod tests {
             "before any task there is nothing to count"
         );
         assert_eq!(timer.stop(), None);
-        timer.start();
+        timer.start(0);
         assert!(timer.running());
         std::thread::sleep(Duration::from_millis(20));
         let on = timer.elapsed().expect("the count is on");
@@ -220,7 +280,7 @@ mod tests {
         // And the task ends once.
         assert_eq!(timer.stop(), None);
         // The next task counts from nothing.
-        timer.start();
+        timer.start(0);
         assert!(timer.elapsed().unwrap() < length + Duration::from_secs(1));
         assert!(timer.running());
     }
@@ -228,23 +288,23 @@ mod tests {
     #[test]
     fn a_task_leaves_the_line_of_how_long_it_took_once() {
         let mut timer = TaskTimer::default();
-        assert!(timer.took(How::Done).is_none(), "no task, no line");
-        timer.start();
+        assert!(timer.took(How::Done, 0.).is_none(), "no task, no line");
+        timer.start(0);
         std::thread::sleep(Duration::from_millis(15));
-        let Some(Entry::Took { millis, how }) = timer.took(How::Stopped) else {
+        let Some(Entry::Took { millis, how, .. }) = timer.took(How::Stopped, 0.) else {
             panic!("a task that is on leaves its length");
         };
         assert!((15..5_000).contains(&millis), "{millis} ms");
         assert_eq!(how, How::Stopped);
         // A task is ended by a finish, a stop, a failure; whichever comes second leaves nothing.
-        assert!(timer.took(How::Failed).is_none());
+        assert!(timer.took(How::Failed, 0.).is_none());
     }
 
     #[test]
     fn the_panel_is_drawn_again_only_when_the_second_changes() {
         let mut timer = TaskTimer::default();
         assert!(!timer.moved(), "nothing is counted");
-        timer.start();
+        timer.start(0);
         assert!(!timer.moved(), "the first second has not come");
         // A count that was last drawn at an earlier second has moved on.
         timer.drawn = 41;

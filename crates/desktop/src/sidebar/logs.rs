@@ -50,7 +50,9 @@ impl Sidebar {
                 Entry::Ask(ask) => format!("- {}", ask.log_text()),
                 Entry::Offer(offer) => format!("- {}", offer.log_text()),
                 Entry::Fact(fact) => format!("- {}", fact.log_text()),
-                Entry::Remembered(memories) => format!("- {}", super::remembered::log_text(memories)),
+                Entry::Remembered(memories) => {
+                    format!("- {}", super::remembered::log_text(memories))
+                }
                 Entry::Sources(pages) => {
                     let mut lines = String::from("Sources:");
                     for (label, address) in pages {
@@ -58,7 +60,12 @@ impl Sidebar {
                     }
                     lines
                 }
-                Entry::Took { millis, how } => {
+                Entry::Took { millis, how, cost } if *cost > 0. => format!(
+                    "- Task {how:?} in {:.1} s, {}",
+                    *millis as f64 / 1000.,
+                    crate::agent_settings::spend::dollars(*cost)
+                ),
+                Entry::Took { millis, how, .. } => {
                     format!("- Task {how:?} in {:.1} s", *millis as f64 / 1000.)
                 }
             };
