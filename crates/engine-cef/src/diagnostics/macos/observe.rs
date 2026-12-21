@@ -290,7 +290,9 @@ extern "C" fn menu_note(observer: &Object, _: Sel, note: id) {
         });
         let open = began.map_or(0.0, |began| began.elapsed().as_secs_f64());
         line("menu", &format!("the native menu closed after {open:.1} s"));
-        windows::check("a native menu closed");
+        // A moment later, out of AppKit's notification: the look may order a window out and in
+        // (`rescue.rs`), which is not for the middle of a menu's ending.
+        soon(observer, "a native menu closed");
     }
 }
 
