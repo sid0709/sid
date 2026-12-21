@@ -75,6 +75,12 @@ pub(crate) fn tick() {
     macos::tick();
 }
 
+/// The local time as a file name may hold it, `2026-12-20 22.40.12`: a report's name.
+pub fn report_time() -> String {
+    let now = clock::now();
+    format!("{} {}", now.date(), now.time()[..8].replace(':', "."))
+}
+
 /// The screens with their Spaces, the app and every window, one line each, as they stand: for a
 /// report of a problem. On the main thread; empty where there is nothing to say.
 pub fn window_snapshot() -> Vec<String> {

@@ -42,6 +42,7 @@ mod lifecycle;
 mod onboarding;
 mod profile_state;
 pub(crate) mod proxy;
+pub(crate) mod report;
 pub(crate) mod schedules;
 pub(crate) mod shields;
 mod threats;
