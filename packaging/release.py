@@ -17,6 +17,9 @@ hand and packaging/release-mac.sh share. Only the names that came from it are pr
     SID_UPDATE_SIGNING_KEY_FILE   the Ed25519 PEM that signs SHA256SUMS (default ~/keys/sid-update-signing-key.pem)
     SID_SERVER_URL                optional: the account server the build offers by default
     SID_SIGNIN_MICROSOFT_CLIENT_ID  optional: Sid's Microsoft Entra app registration, for Continue with Microsoft
+    SID_CRASH_URL, SID_CRASH_KEY  optional, both or neither: where the app sends the crash reports a person agrees to send
+                                  (https://helpmesid.com/crash/submit) and its public ingest key (sid-server's
+                                  docs/deploy-vps.md, "Crash reports")
     SID_PROVISIONING_PROFILE      optional: the Developer ID provisioning profile that grants the browser passkey
                                   entitlement (packaging/macos/passkeys.py, docs/passkeys.md)
     SID_RELEASES_REPO             optional: where releases go (default sid0709/sid-releases)
@@ -112,6 +115,8 @@ class Config:
     signin_id: str = ""
     signin_secret: str = field(default="", repr=False)
     microsoft_id: str = ""
+    crash_url: str = ""
+    crash_key: str = ""
     repo: str = DEFAULT_REPO
     token: str = ""
 
@@ -153,6 +158,8 @@ def config_from_env(env=None):
         signin_id=env.get("SID_SIGNIN_GOOGLE_CLIENT_ID", "").strip(),
         signin_secret=env.get("SID_SIGNIN_GOOGLE_CLIENT_SECRET", "").strip(),
         microsoft_id=env.get("SID_SIGNIN_MICROSOFT_CLIENT_ID", "").strip(),
+        crash_url=env.get("SID_CRASH_URL", "").strip(),
+        crash_key=env.get("SID_CRASH_KEY", "").strip(),
         repo=env.get("SID_RELEASES_REPO", "").strip() or DEFAULT_REPO,
         token=env.get("SID_RELEASES_TOKEN", "").strip(),
     )
@@ -194,7 +201,7 @@ def tool_problems(config):
         problems += passkeys.certificate_problems(profile, passkeys.identity_fingerprints(config.identity, found))
     except passkeys.PasskeyError as error:
         problems.append(str(error))
-    return problems + client_problems(config)
+    return problems + client_problems(config) + crash_problems(config)
 
 
 def client_problems(config):
@@ -209,6 +216,25 @@ def client_problems(config):
     else:
         say("Google sign-in client: built in")
     say("Microsoft sign-in client: " + ("built in" if config.microsoft_id else "not set, so this build has no Continue with Microsoft"))
+    return problems
+
+
+def crash_problems(config):
+    """Crash reports (docs/crash-reports.md) go to sid-crash only from a build that knows where and with which key, both
+    or neither; the app asks the person before each send. The same rules as the app's own check (crash_reports/upload.rs),
+    so a value it would refuse stops the release instead of shipping a build that sends nothing. Says which."""
+    if not config.crash_url and not config.crash_key:
+        say("Crash reports: not set, so this build keeps them on the Mac (SID_CRASH_URL and SID_CRASH_KEY)")
+        return []
+    problems = []
+    if not (config.crash_url and config.crash_key):
+        problems.append("set both SID_CRASH_URL and SID_CRASH_KEY, or neither")
+    if config.crash_url and not re.fullmatch(r"https://[^/?#@\s]+/(?:[^?#@\s]*/)?submit", config.crash_url):
+        problems.append("SID_CRASH_URL must be an https address that ends in /submit, with no query")
+    if config.crash_key and not re.fullmatch(r"[A-Za-z0-9_.~-]{16,128}", config.crash_key):
+        problems.append("SID_CRASH_KEY must be 16 to 128 of the letters, digits and _ . ~ -")
+    if not problems:
+        say("Crash reports: built in, sent when the person agrees")
     return problems
 
 
@@ -247,6 +273,8 @@ def build_env(config, public):
     for client in (
         {"SID_SIGNIN_GOOGLE_CLIENT_ID": config.signin_id, "SID_SIGNIN_GOOGLE_CLIENT_SECRET": config.signin_secret},
         {"SID_SIGNIN_MICROSOFT_CLIENT_ID": config.microsoft_id},
+        # Where crash reports go and their key (crash_reports.rs, option_env!): both, or the app has none.
+        {"SID_CRASH_URL": config.crash_url, "SID_CRASH_KEY": config.crash_key},
     ):
         for name in client:
             env.pop(name, None)

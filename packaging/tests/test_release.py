@@ -129,6 +129,49 @@ class SignInClient(unittest.TestCase):
         self.assertIn("no Google sign-in client", problems[0])
 
 
+class CrashReports(unittest.TestCase):
+    """Where crash reports go and their key reach the compiler both or not at all, and a value the app would refuse
+    stops the release (docs/crash-reports.md)."""
+
+    URL = "https://helpmesid.com/crash/submit"
+    KEY = "abcdefghijklmnop0123456789_.~-AB"
+
+    def config(self, **settings):
+        return release.config_from_env({"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x",
+                                        **settings})
+
+    def problems(self, **settings):
+        with mock.patch.object(release, "say") as said:
+            problems = release.crash_problems(self.config(**settings))
+        return problems, [call.args[0] for call in said.call_args_list]
+
+    def built_with(self, **settings):
+        with mock.patch.dict(release.os.environ, {"SID_CRASH_URL": "from-the-shell"}, clear=True):
+            return release.build_env(self.config(**settings), "PUBLIC")
+
+    def test_both_are_built_in_and_neither_keeps_reports_on_the_mac(self):
+        problems, said = self.problems(SID_CRASH_URL=f" {self.URL} ", SID_CRASH_KEY=self.KEY)
+        self.assertEqual([], problems)
+        self.assertIn("Crash reports: built in, sent when the person agrees", said)
+        env = self.built_with(SID_CRASH_URL=self.URL, SID_CRASH_KEY=self.KEY)
+        self.assertEqual((self.URL, self.KEY), (env["SID_CRASH_URL"], env["SID_CRASH_KEY"]))
+        problems, said = self.problems()
+        self.assertEqual([], problems)
+        self.assertTrue(said[0].startswith("Crash reports: not set"))
+        self.assertNotIn("SID_CRASH_URL", self.built_with(), "the shell's half is not built in")
+
+    def test_half_a_pair_or_a_value_the_app_refuses_stops_the_release(self):
+        self.assertEqual(["set both SID_CRASH_URL and SID_CRASH_KEY, or neither"],
+                         self.problems(SID_CRASH_URL=self.URL)[0])
+        for url in ("http://helpmesid.com/crash/submit", "https://helpmesid.com/crash/submit?key=x",
+                    "https://helpmesid.com/crash", "https://user@helpmesid.com/submit"):
+            self.assertIn("SID_CRASH_URL must be an https address that ends in /submit, with no query",
+                          self.problems(SID_CRASH_URL=url, SID_CRASH_KEY=self.KEY)[0], url)
+        for key in ("short", "has a space in it, so no", "x" * 129):
+            self.assertIn("SID_CRASH_KEY must be 16 to 128 of the letters, digits and _ . ~ -",
+                          self.problems(SID_CRASH_URL=self.URL, SID_CRASH_KEY=key)[0], key)
+
+
 class MicrosoftSignInClient(unittest.TestCase):
     """Sid's Microsoft app registration (services/microsoft.rs) is one public id: it reaches the compiler or nothing does."""
 

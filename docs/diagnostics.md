@@ -127,7 +127,15 @@ native menu, and:
 Chrome does not meet the first: a page is a view inside the browser's window there, not a
 window of its own.
 
+## Agent runs that wait or stall
+
+An agent run's `ending.json` says `waiting`, with what for, while the run waits for the person (a page it cannot
+read, a question, a check to solve), and `stalled` when nothing of the run moved for five minutes while it did not
+wait: a page or a model that does not answer. A watcher of the run's own writes it, tells the person once, writes an
+`agent` line to `diagnostics.log`, and says `running` again when the run moves (sid-harness, `record/ending`).
+`packaging/agent_runs.py` counts both.
+
 ## Not done yet
 
-- The agent's runs: a run that stops making steps still ends as `running` (sid-harness).
-- Crash reports are kept on the Mac: they have no address to go to yet (`docs/crash-reports.md`).
+- Crash reports stay on the Mac until `sid-crash` runs on the VPS and a release is built with its address and key
+  (`docs/crash-reports.md`; sid-server's `docs/deploy-vps.md`, "Crash reports").
