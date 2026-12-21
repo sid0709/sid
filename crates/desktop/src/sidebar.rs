@@ -11,6 +11,7 @@ mod glance;
 mod key_card;
 mod logs;
 mod mission;
+mod relay;
 mod reminders;
 mod remembered;
 mod saved;

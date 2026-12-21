@@ -3,6 +3,7 @@
 //! keeps who is connected for the bar every window shows, and answers requests: tab requests
 //! here, page requests in the window that holds the tab. Private windows are never reachable.
 
+mod agent;
 mod requests;
 
 use std::{
@@ -66,6 +67,7 @@ impl ControlHub {
             Approvals {
                 enabled: true,
                 allowed: Vec::new(),
+                agent: true,
             }
         } else {
             Approvals::load(&data.join("control.json"))
@@ -113,6 +115,16 @@ impl ControlHub {
 
     pub(crate) fn enabled(&self) -> bool {
         lock(&self.allowed).approvals.enabled
+    }
+
+    /// Whether the programs Sid lets in may run the agent (debug mode). A Sid a program owns lets it.
+    pub(crate) fn agent_enabled(&self) -> bool {
+        self.automation || lock(&self.allowed).approvals.agent
+    }
+
+    pub(crate) fn set_agent(&mut self, on: bool) -> Result<(), String> {
+        lock(&self.allowed).approvals.agent = on;
+        self.save()
     }
 
     /// The programs always allowed, by name and path.
@@ -222,6 +234,7 @@ pub(crate) fn view(cx: &App) -> crate::pages::ControlView {
             .collect(),
         connected: hub.connected_programs(),
         failure: hub.failure.clone(),
+        agent: hub.agent_enabled(),
     }
 }
 

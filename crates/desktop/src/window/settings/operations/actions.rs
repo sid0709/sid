@@ -75,6 +75,7 @@ impl BrowserWindow {
                 ControlAction::Enable(enabled) => {
                     cx.global_mut::<ControlHub>().set_enabled(enabled)
                 }
+                ControlAction::Agent(on) => cx.global_mut::<ControlHub>().set_agent(on),
                 ControlAction::Revoke(path) => cx.global_mut::<ControlHub>().revoke(&path),
                 ControlAction::Stop => {
                     cx.global_mut::<ControlHub>().stop_all();

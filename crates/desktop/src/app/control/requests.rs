@@ -63,6 +63,8 @@ fn find_tab(name: &str, cx: &App) -> Option<(WindowHandle<BrowserWindow>, browse
 
 pub(super) fn handle(method: &str, params: Value, reply: Reply, cx: &mut App) {
     match method {
+        // The agent, in debug mode (`agent.rs`).
+        method if method.starts_with("agent.") => super::agent::handle(method, params, reply, cx),
         "tabs" => reply(Ok(list_tabs(cx))),
         "status" => reply(Ok(status(cx))),
         "quit" if cx.global::<ControlHub>().automation => {

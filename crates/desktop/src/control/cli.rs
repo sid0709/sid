@@ -19,7 +19,7 @@ use super::session::{Element, FAILED, Failure, Session, Target, USAGE};
 pub(crate) const COMMANDS: &[&str] = &[
     "open", "tab", "tabs", "map", "find", "read", "shot", "click", "fill", "type", "press",
     "select", "check", "uncheck", "scroll", "wait", "back", "forward", "reload", "mcp", "launch",
-    "status", "quit",
+    "status", "quit", "agent",
 ];
 
 /// Options every command takes.
@@ -114,6 +114,10 @@ pub(crate) fn run(command: &str, args: &[String], data: &Path) -> u8 {
     // Its flags are its own, and what follows -- is another program's.
     if command == "launch" {
         return super::launch::run(args);
+    }
+    // The agent, in debug mode, with options of its own (`agent_cli.rs`).
+    if command == "agent" {
+        return super::agent_cli::run(args, data);
     }
     let options = match parse(args) {
         Ok(options) => options,

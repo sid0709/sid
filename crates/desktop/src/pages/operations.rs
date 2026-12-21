@@ -36,6 +36,8 @@ type Field<'a> = &'a dyn Fn(&str) -> &'a str;
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum ControlAction {
     Enable(bool),
+    /// Debug mode: the programs let in may run the agent.
+    Agent(bool),
     Revoke(PathBuf),
     Stop,
     CopyMcp,

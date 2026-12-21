@@ -57,6 +57,8 @@ pub(crate) struct ControlView {
     /// Programs connected now, by name.
     pub connected: Vec<String>,
     pub failure: Option<String>,
+    /// Debug mode: those programs may run the agent (`sid agent`).
+    pub agent: bool,
 }
 
 pub(crate) struct PageUpdate {

@@ -17,6 +17,9 @@ pub(crate) struct Approvals {
     pub enabled: bool,
     /// Programs that connect without being asked.
     pub allowed: Vec<Allowed>,
+    /// Debug mode: the programs Sid lets in may also run the agent, as if the person typed in its panel
+    /// (`app/control/agent.rs`, `sid agent`). Off until the person turns it on.
+    pub agent: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]

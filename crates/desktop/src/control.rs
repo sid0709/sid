@@ -5,6 +5,7 @@
 //! A program can also start a Sid of its own (`sid launch`, see `launch`): that one is owned by
 //! the program, runs in a data folder of its own and asks nobody.
 
+mod agent_cli;
 pub(crate) mod approvals;
 pub(crate) mod cli;
 pub(crate) mod client;
