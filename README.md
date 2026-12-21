@@ -69,7 +69,7 @@ cargo clippy --locked -p browser-core -p mobile-bridge -p memory-vault -p proxy-
 cargo check --locked -p engine-cef --features check-only
 ```
 
-Run these on your own machine before a commit. [CI](.github/workflows/ci.yml) only checks that the code compiles (`cargo check`, one Ubuntu job, for pull requests into `main` and pushes to it); it does not run the commands above, and it builds and publishes nothing. The signed Mac app is built and notarized on the maintainer's Mac and served from <https://helpmesid.com/downloads/> ([`docs/release.md`](docs/release.md)). [`docs/cef-update.md`](docs/cef-update.md) says how the browser engine is kept current.
+Run these on your own machine before a commit. [CI](.github/workflows/ci.yml) only checks that the code compiles (`cargo check` of the desktop app, one Ubuntu job, for pull requests into `main` only); it does not run the commands above, and it builds and publishes nothing. The signed Mac app is built and notarized on the maintainer's Mac and served from <https://helpmesid.com/downloads/> ([`docs/release.md`](docs/release.md)). [`docs/cef-update.md`](docs/cef-update.md) says how the browser engine is kept current.
 
 Performance suites run the packaged Sid app. One command builds that app, then runs cold startup, warm startup, Speedometer 3.1, MotionMark 1.3.1, and JetStream 3.0. Each suite lives in its own folder under `benches/` and records the display refresh rate. Leave the Sid window in front while a page suite is running. Results go to `target/sid-bench/report.json`.
 
