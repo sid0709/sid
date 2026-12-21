@@ -54,6 +54,9 @@ struct Facts {
     main: bool,
     parent: isize,
     children: usize,
+    /// An `NSPanel`: an alert, such as Sid's question whether a program may use it, or another
+    /// panel. On macOS 26 an alert panel is in no Space and a glass window it holds draws it.
+    panel: bool,
     frame: NSRect,
 }
 
@@ -92,15 +95,18 @@ impl Facts {
                 } else {
                     msg_send![children, count]
                 },
+                panel: flag(msg_send![window, isKindOfClass: class!(NSPanel)]),
                 frame: msg_send![window, frame],
             }
         }
     }
 
     /// A browser window or another of Sid's own windows that stands alone on the screen: not a
-    /// page's window over one, a menu, a panel or a tooltip.
+    /// page's window over one, a menu, a panel or a tooltip. An alert is a panel at the windows'
+    /// level, in no Space while it is shown on macOS 26: 2.9.0 took Sid's question whether a
+    /// program may use it for a lost window and moved it twice (2026-12-21 09:02).
     fn stands_alone(&self) -> bool {
-        self.level == 0 && self.parent == 0 && self.number > 0
+        self.level == 0 && self.parent == 0 && self.number > 0 && !self.panel
     }
 
     /// `window 0x2d6e (GPUIWindow)`: the number as the window server writes it in its own log.
@@ -375,6 +381,7 @@ mod tests {
             main: true,
             parent: 0,
             children: 1,
+            panel: false,
             frame: NSRect::new(NSPoint::new(63.0, 24.0), NSSize::new(1691.0, 970.0)),
         }
     }
@@ -416,6 +423,15 @@ mod tests {
         assert!(
             !menu.stands_alone(),
             "menus and panels are in no Space of their own"
+        );
+        let alert = Facts {
+            class: "_NSAlertPanel".to_owned(),
+            panel: true,
+            ..browser_window()
+        };
+        assert!(
+            !alert.stands_alone(),
+            "an alert is in no Space while a glass window it holds draws it"
         );
     }
 }
