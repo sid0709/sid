@@ -25,11 +25,11 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "The driving model" => "조작을 맡는 모델",
         "Use the driving model" => "조작을 맡는 모델 사용",
         "CAPTCHA reader" => "CAPTCHA 판독 모델",
-        "Handles a CAPTCHA check in Auto mode: reads its picture, ticks the box, chooses the pictures or types the characters. Choose a model that reads images. Unset, GPT-6.3 Astra does it." => {
-            "Auto 모드에서 CAPTCHA 확인을 처리합니다. 그림을 읽고, 체크박스를 누르거나 그림을 고르거나 문자를 입력합니다. 이미지를 읽을 수 있는 모델을 선택하세요. 설정하지 않으면 GPT-6.3 Astra가 처리합니다."
+        "Handles a CAPTCHA check in Auto mode: reads its picture, ticks the box, chooses the pictures or types the characters. Choose a model that reads images. Unset, Gemini 4 Neon does it." => {
+            "Auto 모드에서 CAPTCHA 확인을 처리합니다. 그림을 읽고, 체크박스를 누르거나 그림을 고르거나 문자를 입력합니다. 이미지를 읽을 수 있는 모델을 선택하세요. 설정하지 않으면 Gemini 4 Neon이 처리합니다."
         }
-        "GPT-6.3 Astra" => "GPT-6.3 Astra",
-        "Use GPT-6.3 Astra" => "GPT-6.3 Astra 사용",
+        "Gemini 4 Neon" => "Gemini 4 Neon",
+        "Use Gemini 4 Neon" => "Gemini 4 Neon 사용",
         "Writes the plan before each run (where it starts, when it is done, its milestones), the chat's answers and the plan of a web search. Every run waits for it before it starts, so a fast model is best. Unset, the driving model does it." => {
             "각 실행 전의 계획(시작 위치, 완료 조건, 중간 목표), 채팅 답변, 웹 검색 계획을 작성합니다. 모든 실행은 이 모델의 작업이 끝나야 시작되므로 빠른 모델이 가장 좋습니다. 설정하지 않으면 조작을 맡는 모델이 작성합니다."
         }

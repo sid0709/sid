@@ -45,9 +45,9 @@ const ROLES: [(&str, &str, &str, &str, Option<&str>); 7] = [
     (
         "captcha",
         "CAPTCHA reader",
-        "Handles a CAPTCHA check in Auto mode: reads its picture, ticks the box, chooses the pictures or types the characters. Choose a model that reads images. Unset, GPT-6.3 Astra does it.",
-        "GPT-6.3 Astra",
-        Some("Use GPT-6.3 Astra"),
+        "Handles a CAPTCHA check in Auto mode: reads its picture, ticks the box, chooses the pictures or types the characters. Choose a model that reads images. Unset, Gemini 4 Neon does it.",
+        "Gemini 4 Neon",
+        Some("Use Gemini 4 Neon"),
     ),
     (
         "planning",

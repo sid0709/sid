@@ -13,7 +13,7 @@ use crate::session::{load_json, save_json};
 pub const DEFAULT_AGENT_MODEL: &str = "openai/gpt-6-luna";
 
 /// The model that reads a CAPTCHA check when the agent solves one in Auto mode and none was chosen.
-pub const DEFAULT_CAPTCHA_MODEL: &str = "openai/gpt-6.3-astra";
+pub const DEFAULT_CAPTCHA_MODEL: &str = "google/gemini-4-neon";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
