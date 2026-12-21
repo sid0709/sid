@@ -198,7 +198,7 @@ wait: a page or a model that does not answer. A watcher of the run's own writes 
 ## Not done yet
 
 - Crash reports leave the Mac from the first release built with `SID_CRASH_URL` and `SID_CRASH_KEY`: `sid-crash` runs
-  on the VPS since 2026-12-21 and the release runner has both (`docs/crash-reports.md`; sid-server's
-  `docs/deploy-vps.md`, "Crash reports").
+  on the VPS since 2026-12-21 and the release runner has both (`docs/crash-reports.md`;
+  `sid-server/docs/deploy-vps.md`, "Crash reports").
 - The harness is not told when Sid closes a native menu for the agent; a sign of its own would need a change of the
   harness's page port.

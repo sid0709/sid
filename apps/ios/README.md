@@ -4,7 +4,7 @@ A browser for iOS and iPadOS written in SwiftUI. Pages are drawn by `WKWebView`.
 
 Bundle id `org.sid.browser` (the share extension is `org.sid.browser.share`, the widgets `org.sid.browser.widgets`), iOS and iPadOS 17.0 or later, one universal target. English and Korean.
 
-**Status.** Nothing in `apps/ios` has been run. It compiles and links with Xcode 27.2 for the iPhone SDK and for the Simulator SDK (`xcodebuild build`, no signing). No simulator was booted and no device was used while writing it, so treat the manual list in `docs/browser-comparison/progress/mobile-ios.md` as the first real test.
+**Status.** Nothing in `apps/ios` has been run. It compiles and links with Xcode 27.2 for the iPhone SDK and for the Simulator SDK (`xcodebuild build`, no signing). No simulator was booted and no device was used while writing it, so the first run is the first real test. (The list of manual checks was taken out of `docs/` on 2026-12-21; the git history of `docs/browser-comparison/progress/mobile-ios.md` has it.)
 
 ## Prerequisites
 
@@ -52,7 +52,7 @@ SID_BUNDLE_ID = com.example.sid
 
 `Build.xcconfig` picks the entitlements file by it; a build that asks for an entitlement the team or its profile lacks fails to sign. The steps from here to the App Store (the team and bundle id, the APNs key, Apple's entitlement request, the App Store Connect record, the privacy answers, icons and screenshots) are in `docs/ios-app-store.md`.
 
-For a release from CI, pass the same two settings on the command line, so that no secret is stored in the repository:
+For a release build, pass the same two settings on the command line, so that no secret is stored in the repository:
 
 ```sh
 xcodebuild archive -project apps/ios/SID.xcodeproj -scheme SID -configuration Release \

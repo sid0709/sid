@@ -20,15 +20,6 @@ Releases do not use CEF's own build: they use a CEF that Sid builds itself so th
 6. `python3 packaging/build.py` (add `--cef-dist ~/sid-shell-cef/<version>-codecs` for the codec-enabled one) and the smoke checks below, on macOS and, when a machine is at hand, Windows and Linux.
 7. Tag a release; the in-app update (Settings > About) delivers it.
 
-## How the move to 158 was done (2026-12-06)
-
-The first bump with these steps, from CEF 156.0.31 (Chromium 156.0.8078.100) to CEF 158.0.7 (Chromium 158.0.8127.108, CEF branch 8127, commit `8900448`):
-
-- `manifest.toml` `version = "158.0.7"`; `Cargo.toml` `cef = "=158.1.0"` (the crate version `158.1.0+158.0.7`); `cargo update -p cef -p cef-dll-sys`, which moved both to `158.1.0+158.0.7`.
-- `CHROMIUM_VERSION = "158.0.8127.108"` and `CEF_VERSION = "158.0.7"` in `pages/mod.rs`.
-- The SDK was fetched once into `~/sid-shell-cef/158.0.7/cef_macos_aarch64` (by `download-cef`: the `minimal` archive with its `Release` folder renamed, the framework at the top, then `include`, `libcef_dll`, `cmake`, `CMakeLists.txt`, `CREDITS.html` and an `archive.json` with the name and sha1 from the index) and every cargo command in the work since has run with `CEF_PATH` pointing at it. A different `CEF_PATH` recompiles every crate above `cef-dll-sys`.
-- The shipped framework there is CEF's own, without H.264 and AAC. The codec-enabled build of the same version comes later from `docs/cef-codecs.md`; the layout it installs is the same, so `CEF_PATH` can point at either.
-
 ## Smoke checks after a bump
 
 Nothing here can be unit-tested, because it is Chromium's behaviour inside CEF.
