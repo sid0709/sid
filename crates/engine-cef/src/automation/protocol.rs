@@ -89,6 +89,7 @@ impl PageRequest {
             Self::Target(world, id, reveal) => evaluate(world, "target", json!([id, reveal])),
             Self::Read(world, id) => evaluate(world, "read", json!(id)),
             Self::Choose(world, option) => evaluate(world, "choose", json!(option)),
+            Self::Script { world, operation, args } => evaluate(world, &operation, args),
             Self::Mouse(params) => ("Input.dispatchMouseEvent", params),
             Self::Key(params) => ("Input.dispatchKeyEvent", params),
             Self::IsIdle => (

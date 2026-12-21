@@ -114,6 +114,9 @@ pub enum PageRequest {
     FrameWorld { session: String, frame: String },
     /// The page script's `operation` in a frame of another site, in the world made there.
     FrameScript { session: String, world: i64, operation: String, args: Value },
+    /// The page script's `operation` in a world of the page's own session: the world of a frame of another origin that
+    /// Chromium keeps in the page's process (one of the same site), made by `World` with the frame's id.
+    Script { world: i64, operation: String, args: Value },
 }
 
 /// A file control, as DevTools names it.

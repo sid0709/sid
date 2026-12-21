@@ -48,8 +48,12 @@ pub(super) struct CefPage {
     worlds: Mutex<HashMap<PageId, i64>>,
     /// The main frame each page showed last, which its world is made in.
     frames: Mutex<HashMap<PageId, String>>,
-    /// The run's tab's frames of other sites, listed afresh at each look (`list_frames`).
+    /// The run's tab's frames of other origins, listed afresh at each look (`list_frames`).
     others: Mutex<HashMap<PageId, Vec<OtherFrame>>>,
+    /// The frames of other origins in the page's own process that its frame tree showed last (`frames.rs`).
+    inside: Mutex<HashMap<PageId, Vec<(String, String)>>>,
+    /// Why Chromium would not attach the agent's session to the page's frames, the last time it was asked.
+    attach_error: Mutex<Option<String>>,
 }
 
 impl CefPage {
@@ -60,6 +64,8 @@ impl CefPage {
             worlds: Mutex::default(),
             frames: Mutex::default(),
             others: Mutex::default(),
+            inside: Mutex::default(),
+            attach_error: Mutex::default(),
         }
     }
 
@@ -137,6 +143,11 @@ impl Page for CefPage {
                 Some(id) => frames.insert(page, id.to_owned()),
                 None => frames.remove(&page),
             };
+        }
+        if page == PageId::Run
+            && let Ok(mut inside) = self.inside.lock()
+        {
+            inside.insert(page, frames::of_other_origins(&frame["frameTree"]));
         }
         Ok(Frame {
             url: main["url"].as_str().unwrap_or_default().to_owned(),
