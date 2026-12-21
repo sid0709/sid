@@ -225,6 +225,7 @@ impl ChromeWindow {
                     let _: () = msg_send![parent, removeChildWindow: native];
                 }
                 let _: () = msg_send![host, addChildWindow: native ordered: WINDOW_ABOVE];
+                log_attachment(native, host, "put over");
             }
             if shows && host_had_key == YES && !parked {
                 // The person is working in Sid's window: the page takes the keyboard, as the
@@ -289,6 +290,7 @@ impl ChromeWindow {
             let had_key: BOOL = msg_send![native, isKeyWindow];
             if !parent.is_null() {
                 let _: () = msg_send![parent, removeChildWindow: native];
+                log_attachment(native, parent, "taken off");
             }
             self.window.hide();
             if had_key == YES && !parent.is_null() {
@@ -417,4 +419,23 @@ impl Drop for ChromeWindow {
     fn drop(&mut self) {
         self.close();
     }
+}
+
+/// `page window 0x30ea put over window 0x2d6e`: which of Sid's windows a page's window is a child
+/// of, for the log of the windows (`diagnostics/macos`). The numbers are as the window server's
+/// own log writes them.
+///
+/// SAFETY: Both are live windows, on the AppKit thread.
+unsafe fn log_attachment(page: id, window: id, how: &str) {
+    // SAFETY: as the caller says.
+    let (page, window): (isize, isize) = unsafe {
+        (
+            msg_send![page, windowNumber],
+            msg_send![window, windowNumber],
+        )
+    };
+    crate::diagnostics::line(
+        "window",
+        &format!("page window {page:#x} {how} window {window:#x}"),
+    );
 }

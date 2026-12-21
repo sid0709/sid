@@ -5,9 +5,14 @@
 //! the last launches, Chromium's `debug.log` with them (`files.rs`), so the record of a run that
 //! went wrong is still there after Sid is opened again. Each line says the local time and the
 //! seconds since launch (`clock.rs`); the lines go to the standard error too.
+//!
+//! On the Mac the log also follows the windows, the native menus and the Spaces (`macos/`), which
+//! is how a window that leaves every screen while Sid runs is seen.
 
 mod clock;
 mod files;
+#[cfg(target_os = "macos")]
+mod macos;
 
 use std::{
     fs::File,
@@ -37,14 +42,41 @@ struct Log {
 }
 
 static LOG: OnceLock<Mutex<Log>> = OnceLock::new();
+/// When the log opened: the clock the parts that time things share.
+static START: OnceLock<Instant> = OnceLock::new();
 
 /// Opens the log in `directory` after keeping the logs of the last launches. Called once, on the
 /// main thread, as the runtime starts, before Chromium opens its own `debug.log`.
 pub(crate) fn init(directory: &Path) {
+    START.get_or_init(Instant::now);
     clock::refresh();
     files::rotate(directory, "diagnostics", KEEP);
     files::rotate(directory, "debug", KEEP_ENGINE);
     let _ = LOG.set(Mutex::new(Log::open(directory, MAX_BYTES)));
+    #[cfg(target_os = "macos")]
+    macos::install();
+}
+
+/// Milliseconds since the log opened.
+pub(crate) fn uptime_ms() -> u64 {
+    let since = START.get_or_init(Instant::now).elapsed();
+    u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+}
+
+/// On the main thread after each run of the engine's work (`Runtime::run`): on the Mac, a look at
+/// the windows every few seconds.
+pub(crate) fn tick() {
+    #[cfg(target_os = "macos")]
+    macos::tick();
+}
+
+/// The screens with their Spaces, the app and every window, one line each, as they stand: for a
+/// report of a problem. On the main thread; empty where there is nothing to say.
+pub fn window_snapshot() -> Vec<String> {
+    #[cfg(target_os = "macos")]
+    return macos::snapshot();
+    #[cfg(not(target_os = "macos"))]
+    Vec::new()
 }
 
 /// One line about `area` (`devtools`, `window`), with the local time and the seconds since launch.
