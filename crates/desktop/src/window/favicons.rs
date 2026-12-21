@@ -27,14 +27,9 @@ impl Favicons {
         png: &[u8],
         window: &mut Window,
     ) -> bool {
-        let Ok(image) = image::load_from_memory_with_format(png, image::ImageFormat::Png) else {
+        let Some(image) = crate::icons::decode_favicon(png) else {
             return false;
         };
-        let mut frame = image.to_rgba8();
-        for pixel in frame.pixels_mut() {
-            pixel.0.swap(0, 2);
-        }
-        let image = Arc::new(RenderImage::new([image::Frame::new(frame)]));
         for gone in self.keep(tab, address, image) {
             let _ = window.drop_image(gone);
         }

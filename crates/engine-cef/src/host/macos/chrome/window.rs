@@ -356,9 +356,8 @@ impl ChromeWindow {
         let corner = notch.map(|notch| mask::Local::of(viewport, notch));
         let card = card.map(|rect| (hole_in(viewport, rect), f64::from(rect.radius)));
         let size = (viewport.width, viewport.height);
-        let place = |part: Option<(NSRect, f64)>| {
-            part.map(|(rect, radius)| (as_tuple(rect), radius))
-        };
+        let place =
+            |part: Option<(NSRect, f64)>| part.map(|(rect, radius)| (as_tuple(rect), radius));
         // A card stands a set way in from the page's corner, so a page that only grew would leave
         // its cut as it was: the page's size is part of the shape.
         if place(self.cutout.get()) == place(hole)

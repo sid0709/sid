@@ -1,6 +1,5 @@
 use crate::{
     chrome::popup::{self, Popup},
-    icons::site_icon,
     lively::Palette,
     window::BrowserWindow,
 };
@@ -19,7 +18,7 @@ pub(crate) fn manager(
         .enumerate()
         .map(|(index, item)| match item {
             Bookmark::Page(page) => {
-                link_row(page, Some((index, None)), palette, cx, index).into_any_element()
+                link_row(browser, page, Some((index, None)), palette, cx, index).into_any_element()
             }
             Bookmark::Folder { title, .. } => {
                 popup::row(("bookmark-folder", index), "folder", title.clone(), palette)
@@ -84,7 +83,7 @@ pub(crate) fn folder(
             .iter()
             .map(|page| {
                 row_index += 1;
-                link_row(page, None, palette, cx, row_index).into_any_element()
+                link_row(browser, page, None, palette, cx, row_index).into_any_element()
             })
             .collect();
         std::iter::once(heading).chain(rows)
@@ -96,7 +95,9 @@ pub(crate) fn folder(
                     pages
                         .iter()
                         .enumerate()
-                        .map(|(i, page)| link_row(page, Some((index, Some(i))), palette, cx, i))
+                        .map(|(i, page)| {
+                            link_row(browser, page, Some((index, Some(i))), palette, cx, i)
+                        })
                         .map(IntoElement::into_any_element),
                 )
                 .children(nested.collect::<Vec<_>>()),
@@ -141,12 +142,13 @@ pub(crate) fn history(
                     .history
                     .iter()
                     .enumerate()
-                    .map(|(i, page)| link_row(page, None, palette, cx, i)),
+                    .map(|(i, page)| link_row(browser, page, None, palette, cx, i)),
             ),
         )
 }
 
 fn link_row(
+    browser: &BrowserWindow,
     page: &Link,
     bookmark: Option<(usize, Option<usize>)>,
     palette: Palette,
@@ -156,7 +158,7 @@ fn link_row(
     let url = page.url.clone();
     popup::icon_row(
         ("saved-link", index),
-        site_icon(&page.url, 15., palette.muted, palette.dark),
+        browser.bookmark_icon(&page.url, 15., palette.muted, palette.dark),
         page.title.clone(),
         palette,
     )

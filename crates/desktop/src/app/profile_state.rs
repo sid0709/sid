@@ -9,6 +9,7 @@ use std::{
 use browser_core::{ClosedRecord, Profile, Session};
 
 use crate::history_index::HistoryIndex;
+use crate::icons::KeptIcons;
 use crate::window::ProfileWriter;
 
 /// The marker left beside the session file while windows are open. It is gone after a clean
@@ -19,6 +20,8 @@ pub(super) struct ProfileStore {
     profile: RefCell<Profile>,
     writer: ProfileWriter,
     history_index: HistoryIndex,
+    /// The icons of the bookmarked sites.
+    icons: KeptIcons,
     session: PathBuf,
     running: PathBuf,
     crashed: bool,
@@ -39,6 +42,7 @@ impl ProfileStore {
             profile: RefCell::new(profile),
             writer: ProfileWriter::new(session.with_file_name("browser.json")),
             history_index: HistoryIndex::new(session.parent().unwrap_or(Path::new("."))),
+            icons: KeptIcons::new(session.parent().unwrap_or(Path::new("."))),
             session,
             running,
             crashed,
@@ -145,6 +149,10 @@ pub(crate) struct ProfileWindow {
 }
 
 impl ProfileWindow {
+    pub(crate) fn icons(&self) -> &KeptIcons {
+        &self.store.icons
+    }
+
     pub(crate) fn history_index(&self) -> Option<HistoryIndex> {
         self.id.map(|_| self.store.history_index.clone())
     }

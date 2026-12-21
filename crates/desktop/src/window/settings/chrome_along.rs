@@ -104,7 +104,14 @@ impl BrowserWindow {
             .private_store()
             .filter(|_| passwords || addresses)
             .map(|store| (store, passwords, addresses));
-        let task = cx.background_spawn(async move { read_and_save(email, store) });
+        let folder = crate::app::profile_folder(profile, cx);
+        let task = cx.background_spawn(async move {
+            let outcome = read_and_save(email, store);
+            if let Outcome::Brought(brought, _) = &outcome {
+                crate::icons::bring_site_icons(&folder, &brought.icons);
+            }
+            outcome
+        });
         cx.spawn_in(window, async move |view, cx| {
             let outcome = task.await;
             let _ = view.update_in(cx, |browser, _, cx| browser.brought_chrome(outcome, cx));
@@ -221,7 +228,7 @@ enum Outcome {
     Missing,
     Blocked,
     /// Chrome's data, and how many of its passwords and addresses were saved.
-    Brought(Brought, Saved),
+    Brought(Box<Brought>, Saved),
 }
 
 /// How many of Chrome's passwords and addresses went into the vault.
@@ -293,5 +300,5 @@ fn read_and_save(email: Option<String>, store: Option<(Store, bool, bool)>) -> O
             }
         }
     }
-    Outcome::Brought(brought, saved)
+    Outcome::Brought(Box::new(brought), saved)
 }

@@ -26,6 +26,8 @@ use crate::private_data::{Address, Login};
 pub(crate) struct Brought {
     pub(crate) bookmarks: Vec<Bookmark>,
     pub(crate) history: Vec<Link>,
+    /// The bookmarked pages' icons as PNG, by address.
+    pub(crate) icons: Vec<(String, Vec<u8>)>,
     /// Chrome Web Store extensions the person installed and kept on.
     pub(crate) extensions: Vec<Extension>,
     /// What those extensions keep in `chrome.storage` in Chrome, by id (those with none left out).
@@ -103,6 +105,7 @@ fn read_from(root: &Path, email: Option<&str>, saved: Option<&Saved>) -> Option<
         let imported = source.read(true, true);
         brought.bookmarks = imported.bookmarks;
         brought.history = imported.history;
+        brought.icons = imported.icons;
         brought.errors = imported.errors;
     }
     // Bookmarks saved to the Google account rather than to this computer: Chrome keeps them in
@@ -116,6 +119,7 @@ fn read_from(root: &Path, email: Option<&str>, saved: Option<&Saved>) -> Option<
         let source = crate::profile_picker::import::sources::Source::from_file(account_bookmarks);
         let imported = source.read(true, false);
         brought.bookmarks.extend(imported.bookmarks);
+        brought.icons.extend(imported.icons);
         brought.errors.extend(imported.errors);
     }
     brought.extensions = extensions::installed(&folder);

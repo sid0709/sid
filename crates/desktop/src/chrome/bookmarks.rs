@@ -6,12 +6,7 @@ use browser_core::{Bookmark, BookmarkBar};
 use design_tokens::{Fills, Tokens, shadow};
 use gpui::{Context, Div, FontWeight, MouseButton, SharedString, Stateful, div, prelude::*, px};
 
-use crate::{
-    icons::{icon, site_icon},
-    lively::Palette,
-    locale::t,
-    window::BrowserWindow,
-};
+use crate::{icons::icon, lively::Palette, locale::t, window::BrowserWindow};
 
 use super::popup::Popup;
 
@@ -90,7 +85,7 @@ pub(crate) fn chips(
                         item,
                         Bookmark::Page(page) if current == Some(page.url.as_str())
                     );
-                    chip(index, item, chosen, palette, cx)
+                    chip(browser, index, item, chosen, palette, cx)
                 })
         })
 }
@@ -134,6 +129,7 @@ pub(crate) fn all_button(
 }
 
 fn chip(
+    browser: &BrowserWindow,
     index: usize,
     item: &Bookmark,
     chosen: bool,
@@ -144,7 +140,7 @@ fn chip(
     let (title, glyph) = match item {
         Bookmark::Page(page) => (
             &page.title,
-            site_icon(&page.url, 16., palette.icon, palette.dark),
+            browser.bookmark_icon(&page.url, 16., palette.icon, palette.dark),
         ),
         Bookmark::Folder { title, .. } => {
             (title, icon("folder", 15., palette.icon).into_any_element())

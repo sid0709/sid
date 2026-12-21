@@ -4,6 +4,7 @@ mod html;
 mod bookmarks;
 mod database;
 mod discover;
+mod favicons;
 
 use std::{
     fs,
@@ -43,6 +44,8 @@ pub(crate) struct Imported {
     /// The bookmarks with their folders.
     pub(crate) bookmarks: Vec<Bookmark>,
     pub(crate) history: Vec<Link>,
+    /// The bookmarked pages' icons as PNG, by address, where the browser keeps them.
+    pub(crate) icons: Vec<(String, Vec<u8>)>,
     pub(crate) errors: Vec<String>,
 }
 
@@ -110,10 +113,15 @@ impl Source {
                 errors.push(format!("History: {error}"));
                 Vec::new()
             });
+        let icons = match (self.format, self.bookmarks.as_deref()) {
+            (Format::Chromium, Some(file)) => favicons::beside(file, &bookmarks),
+            _ => Vec::new(),
+        };
         Imported {
             name: self.name,
             bookmarks,
             history,
+            icons,
             errors,
         }
     }
