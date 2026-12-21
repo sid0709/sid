@@ -14,7 +14,7 @@ pub(crate) struct Picture {
     pub path: PathBuf,
 }
 
-/// The run's tab as Full Agent draws it (docs/full-agent-harness.md §11 W4, §12.4): small for a mission's card in the
+/// The run's tab as Full Agent draws it (docs/full-agent-harness.md): small for a mission's card in the
 /// dock, and as large as the page in the middle of the screen needs, so that a Retina screen draws it smaller than it
 /// is, never larger (blurred).
 #[derive(Clone)]

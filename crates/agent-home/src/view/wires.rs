@@ -1,4 +1,4 @@
-//! The wires over the page (docs/full-agent-harness.md §12.4): what the mission shown has to do with, as the
+//! The wires over the page (docs/full-agent-harness.md): what the mission shown has to do with, as the
 //! canvas draws it. Each resource is a node in a row, with a wire down to a bus that joins them and a port into the
 //! page: blue while the resource is in use, amber and dashed while it asks the person's leave, green once it was
 //! used. The harness says which resources those are and how each stands (`board::Wire`). A node says what it is

@@ -1,4 +1,4 @@
-//! The conversation (docs/full-agent-harness.md §12.4): the lines of the mission picked, as the harness keeps them
+//! The conversation (docs/full-agent-harness.md): the lines of the mission picked, as the harness keeps them
 //! in its snapshot, as the panel draws them. The person's words in a bubble, Sid's beside his mark, each question
 //! (its card while it is open, Sid's words once it is not), an answer offered to keep, a yes-or-no, a picture, the
 //! answer a search drafted, the pages an answer drew on. The lines of a run's work are on its card (`run.rs`),

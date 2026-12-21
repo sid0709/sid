@@ -94,7 +94,7 @@ impl BrowserWindow {
     fn change_of(&self, event: &Event) -> Option<Change> {
         Some(match event {
             // Nothing is offered to keep: the Memory Vault's writer keeps what lasts after the run
-            // (docs/diary-memory-keys.md §5.5).
+            // (docs/diary-memory-keys.md).
             Event::Told(Told::Proposals(_)) => return None,
             // What the run told is the same change of the mission on every platform.
             Event::Told(told) => told.change(self.sidebar.leg()),

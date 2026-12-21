@@ -110,7 +110,7 @@ pub trait MobileAgentApp: Send + Sync {
     /// The page the person has open.
     fn page_in_view(&self) -> Option<MobilePageInView>;
     /// The preview of mission `mission`'s tab: the picture its run's last look took (a JPEG or PNG), for the mission's
-    /// card (docs/full-agent-harness.md §11 W4). Told from the run's thread, once a look.
+    /// card (docs/full-agent-harness.md). Told from the run's thread, once a look.
     fn preview(&self, mission: String, picture: Vec<u8>);
 }
 

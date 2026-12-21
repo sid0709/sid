@@ -1,4 +1,4 @@
-//! The forms of Settings > Key Vault (docs/diary-memory-keys.md §6): a key added with its values, where a key is used
+//! The forms of Settings > Key Vault (docs/diary-memory-keys.md): a key added with its values, where a key is used
 //! and when it is asked about, and a key deleted with its values. The Key Vault's file is changed, and its values are
 //! kept in the system's credential store, before the page comes back.
 

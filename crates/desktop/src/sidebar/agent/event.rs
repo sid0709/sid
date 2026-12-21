@@ -38,7 +38,7 @@ pub(crate) enum Event {
     ResearchPage(usize, PageRequest, Sender<PageReply>),
     CloseResearch,
     CursorWorld(i64),
-    /// What the run tells the person (docs/agent-core.md §3.8): the window records it as a change
+    /// What the run tells the person (docs/agent-core.md): the window records it as a change
     /// of the chat's mission.
     Told(Told),
     Finished(Result<String, String>),

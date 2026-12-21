@@ -2,7 +2,7 @@ import XCTest
 
 @testable import SID
 
-/// The card of a question that offers answers (docs/full-agent-harness.md §11 W3): the same order as the Mac's
+/// The card of a question that offers answers (docs/full-agent-harness.md): the same order as the Mac's
 /// (`agent_home::cards::in_order`).
 final class ChoiceCardTests: XCTestCase {
     func testTheRecommendedAnswerComesFirstAndTheOthersKeepTheirOrder() {

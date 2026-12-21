@@ -1,5 +1,5 @@
-//! Signing Sid in to a server (MCP's authorization, protocol 2025-11-25; docs/connected-apps.md
-//! §7.1). A server that answers a request with no token by 401 names where its sign-in is
+//! Signing Sid in to a server (MCP's authorization, protocol 2025-11-25; docs/connected-apps.md).
+//! A server that answers a request with no token by 401 names where its sign-in is
 //! (`discover.rs`). Sid registers itself there: dynamically (RFC 7591), with the listener's exact
 //! address; else, when the server registers no client or refuses Sid, by its client ID metadata
 //! document when the server takes one and Sid's is on its website; else with a client registered

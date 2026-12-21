@@ -471,7 +471,7 @@ impl Sidebar {
                 })),
             );
         }
-        // The person's hand on the run's tab (docs/full-agent-harness.md §11 W4b): they take it
+        // The person's hand on the run's tab (docs/full-agent-harness.md): they take it
         // over while the run works, and give it back once they are done with the page.
         let mission = self.missions.snapshot(&self.mission);
         if mission.is_some_and(|mission| mission.taken) {

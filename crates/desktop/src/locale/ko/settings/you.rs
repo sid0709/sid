@@ -132,7 +132,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sync" => "동기화",
         // Memory Vault.
         "Memory vault" => "메모리 보관함",
-        // The Memory Vault's memories (docs/diary-memory-keys.md §5.4).
+        // The Memory Vault's memories (docs/diary-memory-keys.md).
         "Memories" => "메모리",
         "What the agent remembers for you, and keeps to in every task." => {
             "에이전트가 당신에 대해 기억하고 모든 작업에서 따르는 것입니다."
@@ -169,7 +169,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "The Memory Vault is full. Delete a memory first." => {
             "메모리 보관함이 가득 찼습니다. 먼저 메모리를 삭제하세요."
         }
-        // The Key Vault (docs/diary-memory-keys.md §6).
+        // The Key Vault (docs/diary-memory-keys.md).
         "The Key Vault belongs to regular profiles." => "키 보관함은 일반 프로필에만 있습니다.",
         "Values Sid uses for you without ever reading them: each key is a tool of the agent's, typed into a page only on the sites you name, and asked about as you choose. The values stay in this computer's keychain and are never shown here." => {
             "Sid가 값을 읽지 않고 대신 사용하는 값입니다. 키마다 에이전트의 도구가 되어, 지정한 사이트에서만 페이지에 입력되고, 정한 대로 먼저 묻습니다. 값은 이 컴퓨터의 키체인에만 있고 여기에는 표시되지 않습니다."

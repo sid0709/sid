@@ -1,4 +1,4 @@
-//! The rows at the top (docs/full-agent-harness.md §12.4): over the page, the mission shown, how it stands and what
+//! The rows at the top (docs/full-agent-harness.md): over the page, the mission shown, how it stands and what
 //! the person may do with it; at the left, the button back to the tabs; over the agent's panel, the person. What is
 //! offered is what the harness says may be done now. The places between them that nothing sits on move the window as
 //! a title bar does (`AgentHome::moves_window`).

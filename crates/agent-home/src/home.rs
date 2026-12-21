@@ -1,4 +1,4 @@
-//! Full Agent (docs/full-agent-harness.md §12): a view of the window's missions as the harness keeps them. The window
+//! Full Agent (docs/full-agent-harness.md): a view of the window's missions as the harness keeps them. The window
 //! hands in each mission's snapshot (`show_missions`), the profile's resources (`set_resource_catalog`) and the day
 //! (`show_today`). The view draws them, with what `sid_harness::mission::board` says of them, and sends back what the
 //! person did as a `LiveRequest`, in which an `Intent` goes to the mission it is for. Nothing here decides for the

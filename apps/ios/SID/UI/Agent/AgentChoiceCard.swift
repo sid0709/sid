@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The card of a question that offers answers, as both of the iPhone's views draw it (docs/full-agent-harness.md §11 W3):
+// The card of a question that offers answers, as both of the iPhone's views draw it (docs/full-agent-harness.md):
 // why the run asks, its answers with the one it recommends first, and a field for the person's own words. The agent home
 // and simple Sid put it on their own surface, in their own colours, under the question; what it shows, and in what order,
 // is the same in both, and in the Mac's panel and Full Agent (`agent_home::choice_card`).

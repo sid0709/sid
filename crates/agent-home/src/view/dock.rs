@@ -1,4 +1,4 @@
-//! The missions (docs/full-agent-harness.md §12.4): a row of cards under the page, the newest first, and a card for
+//! The missions (docs/full-agent-harness.md): a row of cards under the page, the newest first, and a card for
 //! a new one. Each card holds its mission's tab as its run last saw it, what kind of mission it is, its name, how it
 //! stands and the stages of its plan. A click brings the mission forward: the page and the conversation show it. A
 //! mission with no run going on can be taken off the row.

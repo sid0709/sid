@@ -73,7 +73,7 @@ final class AccountGoogle: ObservableObject {
         }
     }
 
-    /// Apple's sheet, then what it led to: the same as with Google (`docs/federated-sign-in.md` 4.9).
+    /// Apple's sheet, then what it led to: the same as with Google (`sid-server/docs/federated-sign-in.md` 4.9).
     func signInWithApple(server: String) async {
         guard !busy else { return }
         busy = true

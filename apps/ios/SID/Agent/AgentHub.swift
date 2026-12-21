@@ -10,7 +10,7 @@ import UIKit
 final class AgentHub: ObservableObject {
     /// The missions read so far, by id, as the screens draw them.
     @Published private(set) var missions: [String: MobileMission] = [:]
-    /// The preview of each mission's tab: the picture its run's last look took (docs/full-agent-harness.md §11 W4).
+    /// The preview of each mission's tab: the picture its run's last look took (docs/full-agent-harness.md).
     @Published private(set) var previews: [String: UIImage] = [:]
 
     private let agent: MobileAgent

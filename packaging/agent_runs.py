@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads the agent's run folders and prints how the runs went: how they ended, how long the models took, how much of
 each prompt the provider served from its cache, and how many looks had no picture. It is the measure of the Full Agent
-plan (docs/full-agent-harness.md, section 2.1 and WP0.1): run it before and after a change, on the runs of each.
+plan (docs/full-agent-harness.md): run it before and after a change, on the runs of each.
 
 It prints numbers only: never a request, an address, a title or anything a page said.
 
@@ -162,7 +162,7 @@ def share(part: float, whole: float) -> str:
 
 
 def summary(legs: List[Leg]) -> List[str]:
-    """The table of section 2.1, from these legs."""
+    """The table of numbers, from these legs."""
     if not legs:
         return ["No run folders."]
     lines = []

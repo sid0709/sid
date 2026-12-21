@@ -1,5 +1,5 @@
 //! The values of the person's Key Vault in the system's credential store (`sid_harness::keys::KeyValues`,
-//! docs/diary-memory-keys.md §6.2): one item for each part of an entry, beside the vault's private notes, under an
+//! docs/diary-memory-keys.md): one item for each part of an entry, beside the vault's private notes, under an
 //! account that names the profile's folder and the part (`<profile>:key:<name>.<part>`), so that two profiles never
 //! share one. For a run, a card's part is read only after the person confirms it is them (Touch ID or the Mac's
 //! password, as for filling a saved card), once a card for the run. The vault's private notes move in here.

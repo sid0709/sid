@@ -68,7 +68,7 @@ private func devIcon(_ d: AgDev) -> String {
     }
 }
 
-/// A live mission's tab as its run's last look saw it (docs/full-agent-harness.md §11 W4), and the way to the tab itself:
+/// A live mission's tab as its run's last look saw it (docs/full-agent-harness.md), and the way to the tab itself:
 /// the agent works in the tab in front, so the browser shows it once the home closes.
 struct MissionPreview: View {
     let image: UIImage
@@ -157,7 +157,7 @@ struct RunCard: View {
                 case .running:
                     // The live home shows only what a run does: pausing, moving it and its record are the design's.
                     if st.hub == nil { AgBtn("Pause", icon: "pause") { st.pause(m) } }
-                    // The person's hand on the run's tab (docs/full-agent-harness.md §11 W4b).
+                    // The person's hand on the run's tab (docs/full-agent-harness.md).
                     if st.hub != nil {
                         if m.taken {
                             AgBtn("Give back to Sid", kind: .primary) { st.liveGiveBack(m) }
