@@ -92,6 +92,14 @@ impl Page {
         reply: std::sync::mpsc::Sender<crate::PageReply>,
     ) {
         self.resume();
+        // A native menu the page opens for this input is closed as it opens (`host/macos/native_menus.rs`).
+        #[cfg(target_os = "macos")]
+        if matches!(
+            request,
+            crate::PageRequest::Mouse(_) | crate::PageRequest::Key(_)
+        ) {
+            crate::host::macos::native_menus::program_input();
+        }
         // While an agent works in the page, the requests its own scripts make of its site are kept (`automation::traffic`).
         if let Some(host) = self.host() {
             if self.dev_tools.is_none() {

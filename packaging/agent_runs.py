@@ -118,9 +118,10 @@ def read_legs(runs: Path, since: str = "") -> List[Leg]:
     return legs
 
 
-#: How a run ended, as its folder's ending.json says (crates/desktop/src/sidebar/agent/conduct/ending.rs), in the
-#: order the summary lists them. `running` is a run going on now, or one cut off when Sid quit or crashed.
-CAUSES = ["answered", "stopped", "failed", "crashed", "running", "ended"]
+#: How a run ended, as its folder's ending.json says (sid-harness, record/ending), in the order the summary lists
+#: them. `running` is a run going on now; `waiting`, one waiting for the person; `stalled`, one that has not moved
+#: for five minutes while it did not wait. After the fact, each of the three is a run cut off when Sid quit or crashed.
+CAUSES = ["answered", "stopped", "failed", "crashed", "running", "waiting", "stalled", "ended"]
 
 
 def read_endings(runs: Path, since: str = "") -> Dict[str, int]:

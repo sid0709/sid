@@ -25,11 +25,9 @@ use crate::agent_settings::{AgentHub, KeyProvider, ProviderConfig, subscription:
 
 use super::decisions::Decisions;
 
-/// Session skills and the new verification watchers are available until turned off.
-/// Keep the existing opt-in for the original captcha skill.
+/// Only session skills start enabled. Each human verification skill needs its own opt-in.
 pub(crate) fn on_by_default(name: &str) -> bool {
-    use sid_harness::skill::{HCAPTCHA, TURNSTILE};
-    matches!(name, HCAPTCHA | TURNSTILE) || sid_harness::skillset::by_name(name).is_some()
+    sid_harness::skillset::by_name(name).is_some()
 }
 
 /// The built-in skills that are on (turned on, or on until turned off), by name: what the harness's
@@ -285,14 +283,19 @@ mod tests {
             enabled_skills(prefs).any(|skill| skill.name == key)
         };
         let mut prefs = BrowserPreferences::default();
-        assert!(!enabled(&prefs, CAPTCHA));
-        assert!(enabled(&prefs, HCAPTCHA) && enabled(&prefs, TURNSTILE));
-        prefs.agent.set_skill(HCAPTCHA, false, on_by_default(HCAPTCHA));
-        assert!(!enabled(&prefs, HCAPTCHA) && enabled(&prefs, TURNSTILE));
-        prefs.agent.set_skill(HCAPTCHA, true, on_by_default(HCAPTCHA));
-        prefs.agent.set_skill(TURNSTILE, false, on_by_default(TURNSTILE));
-        assert!(enabled(&prefs, HCAPTCHA) && !enabled(&prefs, TURNSTILE));
-        assert!(!enabled(&prefs, CAPTCHA));
+        let handlers = [CAPTCHA, HCAPTCHA, TURNSTILE];
+        assert!(handlers.iter().all(|key| !enabled(&prefs, key)));
+        for selected in handlers {
+            for on in [true, false] {
+                prefs.agent.set_skill(selected, on, on_by_default(selected));
+                let names = skills_on(&prefs);
+                for key in handlers {
+                    let expected = on && key == selected;
+                    assert_eq!(enabled(&prefs, key), expected, "{key}");
+                    assert_eq!(names.iter().any(|name| name == key), expected, "{key}");
+                }
+            }
+        }
     }
 
     #[test]

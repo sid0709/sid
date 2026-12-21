@@ -111,6 +111,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Actual Size" => "실제 크기",
         "View Page Source" => "페이지 소스 보기",
         "Task Manager" => "작업 관리자",
+        "Help" => "도움말",
+        "Report a Problem…" => "문제 신고…",
         // Context menus.
         "Add Folder..." => "폴더 추가...",
         // The dialog that makes a bookmark folder.

@@ -183,6 +183,35 @@ class OrderTests(unittest.TestCase):
             self.assertTrue(all(command[:4] == ["codesign", "--force", "--sign", "-"] for command in commands))
 
 
+class LocalSigningTests(unittest.TestCase):
+    LISTING = ('  1) ' + "A" * 40 + ' "Apple Development: dev@example.com (ABCDE12345)"\n'
+               '  2) ' + "B" * 40 + ' "Sid Browser Local Signing"\n'
+               '  3) ' + "C" * 40 + ' "Developer ID Application: Test (ABCDE12345)"\n'
+               '     3 valid identities found\n')
+
+    def test_developer_id_comes_first_then_apple_development_then_any(self):
+        self.assertEqual(signing.local_identity_choice(self.LISTING), "Developer ID Application: Test (ABCDE12345)")
+        without = "\n".join(line for line in self.LISTING.splitlines() if "Developer ID" not in line)
+        self.assertEqual(signing.local_identity_choice(without), "Apple Development: dev@example.com (ABCDE12345)")
+        only = "  1) " + "B" * 40 + ' "Sid Browser Local Signing"\n'
+        self.assertEqual(signing.local_identity_choice(only), "Sid Browser Local Signing")
+        self.assertEqual(signing.local_identity_choice("     0 valid identities found\n"), "")
+
+    def test_a_local_build_is_signed_plainly_with_a_stable_identity(self):
+        settings = signing.settings_from_env({}, find_local=lambda: "Apple Development: x (T)")
+        self.assertFalse(settings.signed)
+        self.assertEqual(signing.codesign_command(Path("/a/SID.app"), settings),
+                         ["codesign", "--force", "--sign", "Apple Development: x (T)", "/a/SID.app"])
+
+    def test_the_environment_chooses_or_turns_it_off(self):
+        found = lambda: "Found"
+        self.assertEqual(signing.settings_from_env({"SID_LOCAL_SIGN_IDENTITY": "Mine"}, find_local=found).local_identity, "Mine")
+        self.assertEqual(signing.settings_from_env({"SID_LOCAL_SIGN_IDENTITY": "-"}, find_local=found).local_identity, "")
+        self.assertEqual(signing.settings_from_env({}).local_identity, "")
+        release = signing.settings_from_env({"SID_SIGN_IDENTITY": IDENTITY}, find_local=found)
+        self.assertEqual(release.local_identity, "")
+
+
 class NotarizeTests(unittest.TestCase):
     def settings(self):
         return signing.Settings(identity=IDENTITY, notary=signing.Notary("profile", profile="sid"))

@@ -1,17 +1,19 @@
 use super::*;
 
-/// `sid quit`: quits the Sid that `sid launch` started, and deletes its temporary data folder.
+/// `sid quit`: quits the Sid that `sid launch` started, and deletes its temporary data folder; or a
+/// Sid in debug mode, whose program builds it anew and starts it again (docs/debug-relay.md), and
+/// whose data folder stays.
 pub(crate) fn quit(
     data: &Path,
     session: &mut Session,
     patience: Duration,
 ) -> Result<Value, Failure> {
     let status = session.call("status", json!({}))?;
-    if status["automation"] != true {
+    if status["automation"] != true && status["debug"] != true {
         return Err(Failure::new(
             FAILED,
             "not_owned",
-            "This Sid was not started with sid launch: quit it from its own menu.",
+            "This Sid was not started with sid launch and is not in debug mode: quit it from its own menu.",
         ));
     }
     let pid = status["pid"]

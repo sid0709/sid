@@ -63,15 +63,18 @@ fn find_tab(name: &str, cx: &App) -> Option<(WindowHandle<BrowserWindow>, browse
 
 pub(super) fn handle(method: &str, params: Value, reply: Reply, cx: &mut App) {
     match method {
+        // The agent, in debug mode (`agent.rs`).
+        method if method.starts_with("agent.") => super::agent::handle(method, params, reply, cx),
         "tabs" => reply(Ok(list_tabs(cx))),
         "status" => reply(Ok(status(cx))),
-        "quit" if cx.global::<ControlHub>().automation => {
+        // A Sid a program owns, and one in debug mode, whose program builds it anew and starts it again.
+        "quit" if cx.global::<ControlHub>().automation || cx.global::<ControlHub>().agent_enabled() => {
             // Answered first: the app is on its way out when the answer is read.
             reply(Ok(json!({ "quitting": true })));
             super::request_quit(cx);
         }
         "quit" => reply(Err(
-            "Only a Sid started with sid launch can be quit from the command line.".into(),
+            "Only a Sid started with sid launch, or one in debug mode, can be quit from the command line.".into(),
         )),
         "open" if params["tab"].is_null() || params["new_tab"] == true => {
             let Some(address) = web_address(&params["url"]) else {
@@ -117,6 +120,8 @@ fn status(cx: &App) -> Value {
         "sid": env!("CARGO_PKG_VERSION"),
         "pid": std::process::id(),
         "automation": hub.automation,
+        // Debug mode: the programs allowed may run the agent and quit Sid (`sid quit`).
+        "debug": hub.agent_enabled(),
         "data_dir": hub.data.display().to_string(),
         "windows": regular_windows(cx).len(),
         "tabs": tabs.as_array().map_or(0, Vec::len),

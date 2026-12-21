@@ -33,7 +33,7 @@ pub use automation::{
 };
 pub use client::set_custom_shortcuts;
 pub use devtools::DevToolsPanel;
-pub use diagnostics::line as diagnostic;
+pub use diagnostics::{bring_back_lost_windows, line as diagnostic, report_time, window_snapshot};
 pub use downloads::{Download, DownloadAction, DownloadProgress, DownloadQuestion, DownloadState};
 pub use extensions::{
     extension_page, is_extension_id, permission_texts as extension_permission_texts,

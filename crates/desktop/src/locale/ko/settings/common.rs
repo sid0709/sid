@@ -156,6 +156,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "이 설정을 켜면 sid 명령과 MCP를 통한 AI 앱이 Sid 일반 창의 탭을 볼 수 있고, 사용자처럼 해당 페이지를 열고 읽고 사용할 수 있습니다. 새 프로그램마다 사용하기 전에 Sid가 사용자에게 먼저 묻고, 시크릿 창에는 접근할 수 없습니다. 이 설정이 꺼져 있는 동안에는 모든 명령이 거부되고(종료 코드 6), 다른 모든 프로그램도 거부됩니다."
         }
         "Sid could not listen for programs" => "Sid가 프로그램의 연결을 받을 수 없습니다",
+        "Debug mode: let these programs run the agent" => {
+            "디버그 모드: 이 프로그램들이 에이전트를 실행하도록 허용"
+        }
+        "A program you allowed may then start the agent in the panel of Sid's front window with a request of its own, as if you typed it, read how the run stands, answer its questions, stop it and save its logs (sid agent). It is for finding out why a task fails; the chat says when a run came this way. Leave it off otherwise." => {
+            "허용한 프로그램이 Sid 맨 앞 창의 패널에서 직접 입력하신 것처럼 자기 요청으로 에이전트를 시작하고, 진행 상황을 읽고, 질문에 답하고, 멈추고, 로그를 저장할 수 있습니다(sid agent). 작업이 왜 실패하는지 찾기 위한 기능이며, 이렇게 시작된 실행은 대화에 표시됩니다. 그 밖에는 꺼 두세요."
+        }
         "Using Sid now: {}" => "현재 Sid 사용 중: {}",
         "Stop ends their connections; a program allowed until Sid quits is asked again." => {
             "‘중지’를 누르면 연결이 끊어지며, Sid를 종료할 때까지 허용한 프로그램은 다시 허용 여부를 묻습니다."

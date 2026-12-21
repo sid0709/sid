@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 40 40">
+  <defs>
+    <linearGradient id="glow" x1="8" y1="24" x2="32" y2="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b86af2"/>
+      <stop offset="0.5" stop-color="#9f94f7"/>
+      <stop offset="1" stop-color="#79b6fa"/>
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="rim" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="0.45"/></filter>
+  </defs>
+  <path d="M9.00 13.02C8.31 10.64 10.06 8.10 12.51 8.68L27.04 14.12C29.87 15.23 30.03 19.57 26.59 20.31C23.48 20.94 20.78 21.89 19.30 25.69C18.09 29.18 14.65 29.23 13.91 27.02Z" fill="url(#glow)" stroke="url(#glow)" stroke-width="8" stroke-linejoin="round" filter="url(#soft)"/>
+  <path d="M9.00 13.02C8.31 10.64 10.06 8.10 12.51 8.68L27.04 14.12C29.87 15.23 30.03 19.57 26.59 20.31C23.48 20.94 20.78 21.89 19.30 25.69C18.09 29.18 14.65 29.23 13.91 27.02Z" fill="none" stroke="#7d5ce0" stroke-width="1.2" stroke-linejoin="round" filter="url(#rim)" opacity="0.8"/>
+  <path d="M9.00 13.02C8.31 10.64 10.06 8.10 12.51 8.68L27.04 14.12C29.87 15.23 30.03 19.57 26.59 20.31C23.48 20.94 20.78 21.89 19.30 25.69C18.09 29.18 14.65 29.23 13.91 27.02Z" fill="#262833"/>
+</svg>

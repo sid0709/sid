@@ -3,7 +3,9 @@
 //! the profile's pages do (through its proxy's relay, and not at all while that relay is down),
 //! and when a newer release exists it downloads and checks it without a word; the copy is put in
 //! place when Sid quits (`update::apply_on_exit`), as Chrome does. Settings > About says what was
-//! found and what waits. A check the person starts in About is recorded the same way.
+//! found and what waits. A check the person starts in About is recorded the same way, and for a
+//! profile that keeps updates automatic it is made as a background look (`look_now`), so no
+//! dialog asks anything.
 
 use std::{
     path::PathBuf,
@@ -124,13 +126,34 @@ fn look(cx: &mut App) {
     let Some(agent) = choose(candidates).and_then(|route| route.agent(LIMIT).ok()) else {
         return;
     };
-    cx.global_mut::<UpdateStore>().looking = true;
+    look_now(agent, |_, _| {}, cx);
+}
+
+/// Looks for a newer release over `agent` at once, whatever the interval, and fetches it as a
+/// background look does: the copy waits for Sid to quit and nothing is asked. A check a person
+/// starts in About for a profile that keeps updates automatic is made this way. What it found is
+/// kept and shown in Settings, and then handed to `done`. `false`, with nothing sent, when a look
+/// is already on its way.
+pub(crate) fn look_now(
+    agent: ureq::Agent,
+    done: impl FnOnce(&Result<update::Refreshed, String>, &mut App) + 'static,
+    cx: &mut App,
+) -> bool {
+    let store = cx.global_mut::<UpdateStore>();
+    if store.looking {
+        return false;
+    }
+    store.looking = true;
     let check = cx.background_spawn(async move { update::refresh(&agent) });
     cx.spawn(async move |cx| {
         let result = check.await;
-        let _ = cx.update(|cx| finished(result, cx));
+        let _ = cx.update(|cx| {
+            finished(&result, cx);
+            done(&result, cx);
+        });
     })
     .detach();
+    true
 }
 
 /// As Sid begins to quit, while its windows are still open: whether a profile keeps updates
@@ -153,7 +176,7 @@ fn note_wish(candidates: &[Candidate]) {
     }
 }
 
-fn finished(result: Result<update::Refreshed, String>, cx: &mut App) {
+fn finished(result: &Result<update::Refreshed, String>, cx: &mut App) {
     let store = cx.global_mut::<UpdateStore>();
     store.looking = false;
     match result {

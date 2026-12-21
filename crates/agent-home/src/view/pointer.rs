@@ -3,13 +3,17 @@
 //! glides to each new place as the canvas eases it, rings where it pressed and, while its mission works, rings softly
 //! now and then, so that the person sees Sid at work. The view is drawn for those moments only (`home/motion.rs`).
 
-use std::time::{Duration, Instant};
+use std::{
+    cell::RefCell,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use design_tokens::{SID_BLUE, text};
 use gpui::{
-    AnyElement, App, BorderStyle, Bounds, ContentMask, Corners, Edges, FontWeight, Hsla,
-    PathBuilder, Pixels, Point, TextRun, Window, canvas, div, point, prelude::*, px, quad, rgb,
-    size, transparent_black, white,
+    AnyElement, App, BorderStyle, Bounds, ContentMask, Corners, Edges, FontWeight, Hsla, Pixels,
+    Point, RenderImage, TextRun, Window, canvas, div, point, prelude::*, px, quad, rgb, size,
+    transparent_black, white,
 };
 use sid_harness::mission::board::Standing;
 
@@ -33,18 +37,20 @@ const PRESS: Duration = Duration::from_millis(450);
 pub(crate) const PULSE_EVERY: Duration = Duration::from_millis(2800);
 const PULSE: Duration = Duration::from_millis(700);
 /// The colour of the ring of the page script's cursor (`see/page.js`).
-const RING: u32 = 0x547DFF;
-/// The page script's arrow, its tip at the first point, drawn a little smaller over the page.
-const ARROW: [(f32, f32); 7] = [
-    (2., 2.),
-    (4., 24.),
-    (10., 17.),
-    (16., 27.),
-    (21., 24.),
-    (15., 14.),
-    (24., 13.),
-];
-const ARROW_SCALE: f32 = 0.85;
+const RING: u32 = 0x9F94F7;
+/// Sid's cursor, a dark rounded arrow in a purple-to-blue glow (the page script draws the same, `see/page.js`): 40
+/// points square with its tip at (9, 9), drawn a little smaller over the page.
+const CURSOR_SVG: &[u8] = include_bytes!("../../assets/agent-cursor.svg");
+const CURSOR_SIZE: f32 = 40.;
+const CURSOR_TIP: f32 = 9.;
+const CURSOR_SCALE: f32 = 0.85;
+/// How much of the cursor shows while the person drives the tab.
+const CURSOR_DIM: f32 = 0.35;
+
+thread_local! {
+    /// The cursor's picture, as it shows and dimmed, rasterized once.
+    static CURSOR: RefCell<Option<[Arc<RenderImage>; 2]>> = const { RefCell::new(None) };
+}
 
 /// The cursor as it is drawn: the mission it is of, the move it shows, where it glides from and to (fractions of the
 /// page) and since when, and when the ring of its last press begins.
@@ -217,7 +223,7 @@ fn paint(
         if let Some(done) = glide.press(now) {
             ring(window, tip, 10. + 6. * done, 0.95 * (1. - done));
         }
-        arrow(window, tip, alpha);
+        arrow(window, cx, tip, taken);
         label(
             window,
             cx,
@@ -241,31 +247,60 @@ fn ring(window: &mut Window, center: Point<Pixels>, radius: f32, opacity: f32) {
     ));
 }
 
-/// The arrow, its tip at `tip`: blue with a white edge and a soft shadow, as the page script draws it.
-fn arrow(window: &mut Window, tip: Point<Pixels>, alpha: f32) {
-    let shape = |mut builder: PathBuilder, down: f32| {
-        let at = |(x, y): (f32, f32)| {
-            point(
-                tip.x + px((x - 2.) * ARROW_SCALE),
-                tip.y + px((y - 2.) * ARROW_SCALE + down),
-            )
-        };
-        builder.move_to(at(ARROW[0]));
-        for corner in &ARROW[1..] {
-            builder.line_to(at(*corner));
+/// The cursor's picture with its tip at `tip`, dimmed while the person drives the tab.
+fn arrow(window: &mut Window, cx: &App, tip: Point<Pixels>, taken: bool) {
+    let Some(pictures) = CURSOR.with_borrow_mut(|cursor| {
+        if cursor.is_none() {
+            *cursor = picture(cx, 1.)
+                .zip(picture(cx, CURSOR_DIM))
+                .map(|(lit, dim)| [lit, dim]);
         }
-        builder.close();
-        builder.build().ok()
+        cursor.clone()
+    }) else {
+        return;
     };
-    if let Some(path) = shape(PathBuilder::fill(), 1.5) {
-        window.paint_path(path, Hsla::from(rgb(0x182458)).opacity(0.3 * alpha));
-    }
-    if let Some(path) = shape(PathBuilder::stroke(px(3.2)), 0.) {
-        window.paint_path(path, white().opacity(alpha));
-    }
-    if let Some(path) = shape(PathBuilder::fill(), 0.) {
-        window.paint_path(path, Hsla::from(SID_BLUE).opacity(alpha));
-    }
+    let side = px(CURSOR_SIZE * CURSOR_SCALE);
+    let corner = point(
+        tip.x - px(CURSOR_TIP * CURSOR_SCALE),
+        tip.y - px(CURSOR_TIP * CURSOR_SCALE),
+    );
+    let picture = pictures[usize::from(taken)].clone();
+    window
+        .paint_image(
+            Bounds::new(corner, size(side, side)),
+            Corners::default(),
+            picture,
+            0,
+            false,
+        )
+        .ok();
+}
+
+/// The cursor's SVG rasterized in colour at `alpha`, as GPUI keeps pictures: BGRA, not premultiplied. GPUI's own
+/// rasterizing leaves the SVG's pixels in RGBA order and premultiplied, which is put right here.
+fn picture(cx: &App, alpha: f32) -> Option<Arc<RenderImage>> {
+    let raster = gpui::Image::from_bytes(gpui::ImageFormat::Svg, CURSOR_SVG.to_vec())
+        .to_image_data(cx.svg_renderer())
+        .ok()?;
+    let shape = raster.size(0);
+    let pixels = raster
+        .as_bytes(0)?
+        .chunks_exact(4)
+        .flat_map(|pixel| {
+            let [red, green, blue, a] = [pixel[0], pixel[1], pixel[2], pixel[3]];
+            let straight = |channel: u8| {
+                if a == 0 {
+                    0
+                } else {
+                    (u16::from(channel) * 255 / u16::from(a)).min(255) as u8
+                }
+            };
+            let a = (f32::from(a) * alpha).round() as u8;
+            [straight(blue), straight(green), straight(red), a]
+        })
+        .collect();
+    let buffer = image::RgbaImage::from_raw(shape.width.0 as u32, shape.height.0 as u32, pixels)?;
+    Some(Arc::new(RenderImage::new([image::Frame::new(buffer)])))
 }
 
 /// Sid's name in a pill at the arrow's foot, as the canvas has it.

@@ -162,6 +162,13 @@ impl State {
                 self.snapshot.control.enabled = enabled;
                 Operation::Control(ControlAction::Enable(enabled))
             }
+            ("control-agent", value) if !self.snapshot.guest => {
+                let Some(on) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.control.agent = on;
+                Operation::Control(ControlAction::Agent(on))
+            }
             ("control-revoke", path) if !self.snapshot.guest && !path.is_empty() => {
                 Operation::Control(ControlAction::Revoke(PathBuf::from(path)))
             }

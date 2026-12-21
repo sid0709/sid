@@ -49,6 +49,7 @@ actions!(
         BookmarkAllTabs,
         ToggleBookmarksBar,
         ShowTaskManager,
+        ReportProblem,
         SelectTab1,
         SelectTab2,
         SelectTab3,
@@ -194,6 +195,7 @@ pub(crate) fn install(cx: &mut App) {
     });
     // The Dock's menu of Sid's icon is made by `app::dock_menu`, with Chrome's lines.
     cx.on_action(|_: &NewTorWindow, cx| crate::app::tor::open_window(cx));
+    cx.on_action(|_: &ReportProblem, cx| crate::app::report::save(cx));
     set_menus(cx);
 }
 
@@ -281,6 +283,10 @@ pub(crate) fn set_menus(cx: &mut App) {
                 }),
                 MenuItem::action(t("Task Manager"), ShowTaskManager),
             ],
+        },
+        Menu {
+            name: t("Help").into(),
+            items: vec![MenuItem::action(t("Report a Problem…"), ReportProblem)],
         },
     ]);
 }

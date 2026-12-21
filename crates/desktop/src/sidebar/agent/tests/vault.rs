@@ -35,6 +35,8 @@ struct Page {
     picker: Option<i64>,
     /// Whether the field shows the person's number before anything is typed.
     filled: bool,
+    /// Whether what a click lands on is a native dropdown (`input` of the page script).
+    dropdown: bool,
 }
 
 struct Chromium {
@@ -128,6 +130,9 @@ impl Chromium {
                 };
                 self.done.push(format!("set {control} {path}"));
                 json!({})
+            }
+            PageRequest::Script { operation, .. } if operation == "input" => {
+                json!({"result": {"value": {"dropdown": self.page.dropdown}}})
             }
             _ => json!({}),
         })
@@ -300,6 +305,29 @@ fn an_upload_that_cannot_be_made_says_why_and_hands_the_page_nothing() {
             "{why}"
         );
     }
+}
+
+/// The page script's own operations reach the page: a click on a native dropdown gives it the keyboard with no press,
+/// so no native menu opens (2.8.0 refused `input` and every such click opened one).
+#[test]
+fn a_click_on_a_dropdown_presses_nothing() {
+    let page = Page {
+        dropdown: true,
+        ..Page::default()
+    };
+    let (mut browser, chromium, _) = looking(page, Kit::default());
+    let click = Action::new(
+        "s1a1",
+        Kind::Click {
+            x: 100.,
+            y: 100.,
+            modifiers: String::new(),
+        },
+    );
+    let results = browser.act(&[click]).unwrap();
+    assert!(results[0].ok, "{}", results[0].error);
+    drop(browser);
+    assert!(!chromium.join().unwrap().iter().any(|done| done == "press"));
 }
 
 #[test]

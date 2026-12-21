@@ -80,7 +80,7 @@ impl Sidebar {
         text
     }
 
-    fn run_names(&self) -> Vec<String> {
+    pub(super) fn run_names(&self) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
         for line in self.chat.snapshot() {
             if !line.run.is_empty() && !names.contains(&line.run) {
@@ -95,40 +95,12 @@ impl BrowserWindow {
     /// Writes the log of the chat on screen to a folder in Downloads and shows it. The chat says
     /// where it went, or why it could not.
     pub(crate) fn download_agent_logs(&mut self, cx: &mut gpui::Context<Self>) {
-        let hub = cx.global::<AgentHub>().clone();
-        let settings = hub.settings();
-        let info = format!(
-            "Sid {}\nSystem: {} {}\nDriving model: {}\nPlanning model: {}\nDecision model: {}\n\
-             Decides on its own: {}\nRead only: {}\nRun in progress: {}\nPrivate window: {}\nView at export: {}\nRun diagnostics: diagnostics.jsonl (v1) and diagnostics-summary.json\n\n\
-             The folder holds the page text and pictures the agent saw, so look it over before \
-             you send it to anyone. Keys are never written to it.\n",
-            env!("CARGO_PKG_VERSION"),
-            std::env::consts::OS,
-            std::env::consts::ARCH,
-            settings.driving,
-            settings.planning,
-            settings.decider,
-            settings.decides,
-            settings.read_only,
-            self.sidebar.has_run(),
-            self.kind.is_private(),
-            if self.shows_in_full_agent() {
-                "full"
-            } else {
-                "sidebar"
-            },
-        );
-        let export = Export {
-            parent: dirs::download_dir()
+        let export = self.agent_log_export(
+            dirs::download_dir()
                 .or_else(dirs::home_dir)
                 .unwrap_or_else(|| PathBuf::from(".")),
-            runs: hub.runs_folder(),
-            since: self.sidebar.started,
-            conversation: self.sidebar.conversation_text(),
-            thread: self.sidebar.thread_text(),
-            run_names: self.sidebar.run_names(),
-            info,
-        };
+            cx,
+        );
         self.sidebar.append(Entry::Activity(
             crate::locale::t("Saving the agent’s logs to Downloads…").into(),
         ));
@@ -158,6 +130,42 @@ impl BrowserWindow {
             });
         })
         .detach();
+    }
+
+    /// What the log of the chat on screen holds, to be written in a folder made in `parent`.
+    pub(super) fn agent_log_export(&self, parent: PathBuf, cx: &gpui::App) -> Export {
+        let hub = cx.global::<AgentHub>().clone();
+        let settings = hub.settings();
+        let info = format!(
+            "Sid {}\nSystem: {} {}\nDriving model: {}\nPlanning model: {}\nDecision model: {}\n\
+             Decides on its own: {}\nRead only: {}\nRun in progress: {}\nPrivate window: {}\nView at export: {}\nRun diagnostics: diagnostics.jsonl (v1) and diagnostics-summary.json\n\n\
+             The folder holds the page text and pictures the agent saw, so look it over before \
+             you send it to anyone. Keys are never written to it.\n",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            settings.driving,
+            settings.planning,
+            settings.decider,
+            settings.decides,
+            settings.read_only,
+            self.sidebar.has_run(),
+            self.kind.is_private(),
+            if self.shows_in_full_agent() {
+                "full"
+            } else {
+                "sidebar"
+            },
+        );
+        Export {
+            parent,
+            runs: hub.runs_folder(),
+            since: self.sidebar.started,
+            conversation: self.sidebar.conversation_text(),
+            thread: self.sidebar.thread_text(),
+            run_names: self.sidebar.run_names(),
+            info,
+        }
     }
 }
 

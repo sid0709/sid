@@ -18,12 +18,16 @@ use serde_json::{Value, json};
 use sid_harness::{
     action::Kind,
     browse::{
-        FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace, Page,
-        PageError, PageId, SessionFetch, SitePage,
+        ChildFrame, FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace,
+        Page, PageError, PageId, SessionFetch, SitePage,
     },
 };
 
 use super::{super::input, Event};
+
+mod frames;
+
+use frames::OtherFrame;
 
 /// What a page request that got no answer in time ends with.
 pub(super) const NO_ANSWER: &str = "Chromium did not answer the page request.";
@@ -44,6 +48,12 @@ pub(super) struct CefPage {
     worlds: Mutex<HashMap<PageId, i64>>,
     /// The main frame each page showed last, which its world is made in.
     frames: Mutex<HashMap<PageId, String>>,
+    /// The run's tab's frames of other origins, listed afresh at each look (`list_frames`).
+    others: Mutex<HashMap<PageId, Vec<OtherFrame>>>,
+    /// The frames of other origins in the page's own process that its frame tree showed last (`frames.rs`).
+    inside: Mutex<HashMap<PageId, Vec<(String, String)>>>,
+    /// Why Chromium would not attach the agent's session to the page's frames, the last time it was asked.
+    attach_error: Mutex<Option<String>>,
 }
 
 impl CefPage {
@@ -53,6 +63,9 @@ impl CefPage {
             pace,
             worlds: Mutex::default(),
             frames: Mutex::default(),
+            others: Mutex::default(),
+            inside: Mutex::default(),
+            attach_error: Mutex::default(),
         }
     }
 
@@ -131,6 +144,11 @@ impl Page for CefPage {
                 None => frames.remove(&page),
             };
         }
+        if page == PageId::Run
+            && let Ok(mut inside) = self.inside.lock()
+        {
+            inside.insert(page, frames::of_other_origins(&frame["frameTree"]));
+        }
         Ok(Frame {
             url: main["url"].as_str().unwrap_or_default().to_owned(),
             document: main["loaderId"].as_str().unwrap_or_default().to_owned(),
@@ -166,6 +184,7 @@ impl Page for CefPage {
         }
         if page == PageId::Run {
             self.event(Event::CursorWorld(world));
+            self.list_frames(page);
         }
         Ok(())
     }
@@ -198,7 +217,16 @@ impl Page for CefPage {
             ),
             "choose" => PageRequest::Choose(world, args.as_str().unwrap_or_default().to_owned()),
             "paste" => PageRequest::Paste(world, args),
-            other => return Err(PageError::new(format!("The page script has no {other}."))),
+            // Any other operation of the page script, as a frame of another site is asked (`cef_page/frames.rs`):
+            // the harness asks the main frame for `frame_box` (where such a frame is, to click a node in it) and
+            // `input` (a dropdown a click names takes the keyboard without its native list). Before 2.8.1 both were
+            // refused here, so each click on a node of Apple's sign-up form was told it was covered and each click on
+            // a dropdown opened a native menu (the debug relay's run of 2026-12-21 09:04).
+            other => PageRequest::Script {
+                world,
+                operation: other.to_owned(),
+                args,
+            },
         };
         let reply = self.ask(page, request).map_err(failed)?;
         match (page, reply.pointer("/result/value")) {
@@ -387,6 +415,20 @@ impl Page for CefPage {
     fn session_cookies(&self, address: &str) -> Result<Value, PageError> {
         self.call(|reply| Event::SessionLogin(address.to_owned(), reply))
             .map_err(failed)
+    }
+
+    fn frames(&self, page: PageId) -> Result<Vec<ChildFrame>, PageError> {
+        self.other_frames(page)
+    }
+
+    fn frame_script(
+        &self,
+        page: PageId,
+        frame: &str,
+        operation: &str,
+        args: Value,
+    ) -> Result<Value, PageError> {
+        self.other_script(page, frame, operation, args)
     }
 
     fn looked(&self) {

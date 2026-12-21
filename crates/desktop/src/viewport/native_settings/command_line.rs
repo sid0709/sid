@@ -80,6 +80,18 @@ pub(super) fn render(
         ),
         control.enabled,
     )];
+    if control.enabled {
+        rows.push(switch_row(
+            look,
+            cx,
+            "control-agent",
+            (
+                "Debug mode: let these programs run the agent",
+                Some(t("A program you allowed may then start the agent in the panel of Sid's front window with a request of its own, as if you typed it, read how the run stands, answer its questions, stop it and save its logs (sid agent). It is for finding out why a task fails; the chat says when a run came this way. Leave it off otherwise.").into()),
+            ),
+            control.agent,
+        ));
+    }
     if let Some(failure) = &control.failure {
         rows.push(row(
             tk,

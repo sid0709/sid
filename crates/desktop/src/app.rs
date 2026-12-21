@@ -42,6 +42,7 @@ mod lifecycle;
 mod onboarding;
 mod profile_state;
 pub(crate) mod proxy;
+pub(crate) mod report;
 pub(crate) mod schedules;
 pub(crate) mod shields;
 mod threats;
@@ -163,14 +164,23 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     });
     #[cfg(target_os = "macos")]
     app.on_reopen(|cx| {
-        if cx.windows().is_empty()
-            && let Some(state) = cx.try_global::<Profiles>()
-            && !state.runtime.is_quitting()
+        if cx
+            .try_global::<Profiles>()
+            .is_none_or(|state| state.runtime.is_quitting())
         {
+            return;
+        }
+        if cx.windows().is_empty() {
             if let Err(error) = command_line::Launch::default().open(cx) {
                 eprintln!("SID: could not reopen the browser: {error}");
             }
+            return;
         }
+        // Sid's windows show, as Chrome's do: one that macOS took out of every Space comes back
+        // (on 2026-12-20 the click did nothing while Sid's windows were in none), and the browser
+        // window worked in last comes to the front.
+        engine_cef::bring_back_lost_windows();
+        dock_menu::bring_worked_in_last_to_front(cx);
     });
     let (send, receive) = mpsc::channel();
     app.run(move |cx: &mut App| {
