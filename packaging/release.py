@@ -50,6 +50,13 @@ import passkeys  # noqa: E402
 import sign_in_settings  # noqa: E402
 import sign_release  # noqa: E402
 import third_party  # noqa: E402
+from release_versions import (  # noqa: E402
+    ReleaseError,
+    notice_problems,
+    read_version,
+    version_problems,
+    workspace_version,
+)
 from release_files import (  # noqa: E402
     folder_names,
     parse_checksums,
@@ -69,10 +76,6 @@ API = "https://api.github.com"
 SITE = "https://github.com"
 LATEST_TRIES = 6
 LATEST_WAIT = 5
-
-
-class ReleaseError(Exception):
-    pass
 
 
 def say(text):
@@ -157,38 +160,7 @@ def config_from_env(env=None):
 
 # ---- Versions -----------------------------------------------------------------------------------------------------
 
-def read_version(root, relative, pattern):
-    text = (Path(root) / relative).read_text()
-    found = re.search(pattern, text, re.MULTILINE)
-    if not found:
-        raise ReleaseError(f"No version in {relative}.")
-    return found.group(1)
-
-
-def workspace_version(root=ROOT):
-    return read_version(root, "Cargo.toml", r'^version = "([^"]+)"')
-
-
-def version_problems(root=ROOT, tag=None):
-    """What disagrees: the app's version files (AGENTS.md keeps them in step) and, for a release started by a tag, the tag."""
-    cargo = workspace_version(root)
-    problems = []
-    for name, pattern in (("apps/android/app/build.gradle.kts", r'sidVersionName"\)\.orElse\("([^"]+)"\)'),
-                          ("apps/ios/Common.xcconfig", r"^MARKETING_VERSION = (\S+)")):
-        found = read_version(root, name, pattern)
-        if found != cargo:
-            problems.append(f"{name} says {found} and Cargo.toml says {cargo}")
-    if tag and tag != f"v{cargo}":
-        problems.append(f"the tag is {tag} and Cargo.toml says v{cargo}")
-    return problems
-
-
-def notice_problems(root=ROOT):
-    """Every archive carries THIRD_PARTY.md, and a build that finds it older than Cargo.lock writes a new one, so what
-    ships would differ from what the tag holds. A release starts from notices that are already current and committed."""
-    if third_party.is_current(root, Path(root) / "THIRD_PARTY.md"):
-        return []
-    return ["THIRD_PARTY.md is older than Cargo.lock: run python3 packaging/third_party.py and commit it"]
+# The version checks are in packaging/release_versions.py, with ReleaseError; release.py imports them back.
 
 
 def dirty_files():
