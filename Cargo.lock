@@ -3676,6 +3676,7 @@ dependencies = [
  "icu_provider",
  "smallvec",
  "utf16_iter",
+ "utf8_iter",
  "write16",
  "zerovec",
 ]
@@ -6416,8 +6417,11 @@ version = "0.6.0"
 dependencies = [
  "base64 0.23.1",
  "boa_engine",
+ "encoding_rs",
  "getrandom 0.4.3",
+ "icu_normalizer",
  "image",
+ "miniz_oxide 0.9.1",
  "serde",
  "serde_json",
  "time",
