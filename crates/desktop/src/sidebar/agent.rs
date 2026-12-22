@@ -346,7 +346,7 @@ impl Run {
                 }
             }
             Event::Observed => self.navigating = false,
-            Event::Page(PageRequest::Screenshot, reply)
+            Event::Page(PageRequest::Screenshot | PageRequest::Part { .. }, reply)
                 if !sight::may_picture(visible, self.sees_parked, engine.is_parked(self.tab)) =>
             {
                 let _ = reply.send(Err("The page is running in the background.".into()));

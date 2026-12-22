@@ -363,6 +363,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Reading the page" => "페이지를 읽는 중",
         "Choosing an option" => "옵션을 선택하는 중",
         "Attaching a file" => "파일을 첨부하는 중",
+        "Keeping a picture of the page" => "페이지 화면을 저장하는 중",
         "Dragging" => "드래그하는 중",
         "Moving the pointer" => "포인터를 이동하는 중",
         "Interacting with the page" => "페이지와 상호작용하는 중",

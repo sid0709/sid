@@ -209,6 +209,8 @@ fn step_of<'a>(action: &'a Action, address: Option<&'a str>) -> Option<Step<'a>>
         Kind::Back | Kind::Forward | Kind::Reload { .. } | Kind::Stop | Kind::Find { .. } => {
             Step::Read
         }
+        // A picture of what the task may read already, kept among the files of its chat.
+        Kind::Capture { .. } => Step::Read,
         // A script reaches its origin as opening it would, so it is held to the task's sites; its
         // requests that could change something wait for the person's leave (`Kind::Eval::write`).
         Kind::Eval { origin, .. } => Step::Navigate { url: origin },
@@ -486,5 +488,11 @@ mod tests {
             },
         );
         assert!(step_of(&action, None).is_none());
+    }
+
+    #[test]
+    fn a_picture_of_a_page_the_task_reads_is_kept() {
+        let keep = Action::new("a", Kind::Capture { name: "seoul.png".into(), whole: true });
+        assert_eq!(verdict(&keep, "", &["w.example"]), Verdict::Allow);
     }
 }

@@ -91,6 +91,10 @@ pub enum PageRequest {
     LayoutMetrics,
     /// A PNG of what shows, or of the whole page when its content size is given.
     Capture(Option<(f64, f64)>),
+    /// A JPEG of a part of the page, whether it shows or not, in the browser's pixels from the page's top left, drawn at `scale`.
+    Part { x: f64, y: f64, width: f64, height: f64, scale: f64 },
+    /// The page as it prints, a PDF.
+    Print,
     /// The page and its resources as one MHTML file.
     Archive,
     /// Goes to an entry of that list, by its id.

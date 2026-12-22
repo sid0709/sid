@@ -40,6 +40,17 @@ impl PageRequest {
                     "clip": { "x": 0, "y": 0, "width": width, "height": height, "scale": 1 }
                 }),
             ),
+            Self::Part { x, y, width, height, scale } => (
+                "Page.captureScreenshot",
+                json!({
+                    "format": "jpeg", "quality": 80, "fromSurface": true, "captureBeyondViewport": true,
+                    "clip": { "x": x, "y": y, "width": width, "height": height, "scale": scale }
+                }),
+            ),
+            Self::Print => (
+                "Page.printToPDF",
+                json!({ "printBackground": true, "preferCSSPageSize": true }),
+            ),
             Self::GoToHistoryEntry(entry) => {
                 ("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
             }

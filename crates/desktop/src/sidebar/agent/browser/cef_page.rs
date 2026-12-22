@@ -19,13 +19,14 @@ use sid_harness::{
     action::Kind,
     browse::{
         ChildFrame, FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace,
-        Page, PageError, PageId, SessionFetch, SitePage,
+        Page, PageError, PageId, SessionFetch, Shot, SitePage,
     },
 };
 
 use super::{super::input, Event};
 
 mod frames;
+mod shot;
 
 use frames::OtherFrame;
 
@@ -257,6 +258,10 @@ impl Page for CefPage {
         base64::engine::general_purpose::STANDARD
             .decode(data)
             .map_err(|error| PageError::new(error.to_string()))
+    }
+
+    fn shot(&self, shot: Shot) -> Result<Vec<u8>, PageError> {
+        self.keep(shot)
     }
 
     fn real_input(&self) -> bool {
