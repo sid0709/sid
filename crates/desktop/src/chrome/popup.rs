@@ -81,6 +81,8 @@ pub(crate) enum Popup {
     /// The pages back or forward of the tab's page, from a long press or right click on Back
     /// or Forward.
     NavigationHistory(TabId),
+    /// The menu behind ⋯ in the agent panel's header.
+    SidMore,
     /// The menus that hang from the agent panel's composer.
     SidOptions,
     SidAutonomy,
@@ -90,6 +92,11 @@ pub(crate) enum Popup {
 impl Popup {
     pub(crate) fn composer(self) -> bool {
         matches!(self, Self::SidOptions | Self::SidAutonomy | Self::SidModel)
+    }
+
+    /// The menu the agent's panel draws in itself, where it covers no page.
+    pub(crate) fn in_agent_panel(self) -> bool {
+        matches!(self, Self::SidMore)
     }
 
     pub(crate) fn toolbar_menu(self) -> bool {
@@ -195,6 +202,7 @@ pub(crate) fn panel(
                 | Popup::BookmarkItem(..)
                 | Popup::NavigationHistory(_)
                 | Popup::ExtensionMenu(_)
+                | Popup::SidMore
                 | Popup::SidOptions
                 | Popup::SidAutonomy
                 | Popup::SidModel

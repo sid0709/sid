@@ -2,7 +2,7 @@ use design_tokens::{Tokens, agent, shadow};
 use gpui::{Context, Div, MouseButton, Window, div, prelude::*, px};
 
 use crate::{
-    chrome::{KeepsPress, drag_under},
+    chrome::{KeepsPress, drag_under, popup::Popup},
     lively::{DARK, LIGHT, Palette},
     window::BrowserWindow,
 };
@@ -12,9 +12,12 @@ mod controls;
 mod empty;
 mod entries;
 mod header;
+mod more;
 mod parts;
 mod questions;
 mod spend;
+#[cfg(test)]
+pub(super) mod stage;
 
 pub(super) use entries::site_tile;
 
@@ -81,7 +84,9 @@ impl Sidebar {
                     .child(self.tool_list(browser, palette, cx).keeps_press()),
             )
         };
-        if self.history_open {
+        if browser.popup == Some(Popup::SidMore) {
+            panel = panel.child(self.more_menu(palette, cx));
+        } else if self.history_open {
             panel = panel.child(self.history_menu(palette, cx));
         }
         // The box slides in with the panel's width; the card in it keeps its own, with the room

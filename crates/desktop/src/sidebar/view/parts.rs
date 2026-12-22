@@ -1,85 +1,14 @@
-//! The pieces of the panel's view that stand alone: the menu of earlier chats, a line of what a run
-//! is doing, and the panel's text button.
+//! The pieces of the panel's view that stand alone: a line of what a run is doing, the panel's text
+//! button, and a way to begin in an empty chat.
 
-use design_tokens::{Tokens, agent, menu, radius, shadow};
-use gpui::{Context, Div, ElementId, FontWeight, IntoElement, Stateful, div, prelude::*, px, rgb};
+use design_tokens::{Tokens, radius};
+use gpui::{Div, ElementId, FontWeight, Stateful, div, prelude::*, px, rgb};
 
 use crate::{
     chrome::KeepsPress,
     icons::icon,
     lively::{ACCENT, Palette},
-    window::BrowserWindow,
 };
-
-use super::super::{Sidebar, copy::copy_chat_button};
-
-impl Sidebar {
-    pub(super) fn history_menu(
-        &self,
-        palette: Palette,
-        cx: &Context<BrowserWindow>,
-    ) -> impl IntoElement {
-        let tokens = Tokens::of(palette.dark);
-        div()
-            .id("sid-chat-history")
-            .absolute()
-            .right(px(8.))
-            .top(agent::HEADER_HEIGHT - px(4.))
-            .w(px(260.))
-            .max_h(menu::LIST_MAX_HEIGHT)
-            .overflow_y_scroll()
-            .p(menu::LIST_PAD)
-            .rounded(radius::FIELD)
-            .bg(tokens.card)
-            .border_1()
-            .border_color(tokens.hairline_card)
-            .shadow(shadow(tokens.shadow_pop))
-            // It hangs over the foot of the header, which would move the window by a press on it.
-            .keeps_press()
-            .when(self.history.is_empty(), |menu| {
-                menu.child(
-                    div()
-                        .h(menu::ITEM_HEIGHT)
-                        .px(menu::ITEM_PAD_X)
-                        .flex()
-                        .items_center()
-                        .text_color(tokens.ink_secondary)
-                        .child(crate::locale::t("No previous chats")),
-                )
-            })
-            .children(self.history.iter().enumerate().map(|(index, chat)| {
-                let id = chat.id.clone();
-                div()
-                    .id(("sid-old-chat", index))
-                    .h(menu::ITEM_HEIGHT)
-                    .flex()
-                    .items_center()
-                    .gap(px(4.))
-                    .pl(menu::ITEM_PAD_X)
-                    .pr(px(3.))
-                    .rounded(radius::ROW)
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(tokens.fill_hover))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child(chat.title.clone()),
-                    )
-                    .child(copy_chat_button(
-                        index,
-                        self.copied_chat(index),
-                        palette,
-                        cx,
-                    ))
-                    .on_click(cx.listener(move |browser, _, _, cx| {
-                        browser.sidebar.restore_chat(&id);
-                        cx.notify();
-                    }))
-            }))
-    }
-}
 
 /// A line of what a run is doing, behind a dot. Its words are drawn by the caller, so that they
 /// can be selected with the rest of the conversation (`Words::text`).

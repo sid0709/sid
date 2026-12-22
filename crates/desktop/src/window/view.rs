@@ -167,7 +167,9 @@ impl BrowserWindow {
             window.request_animation_frame();
         }
         let page_popup = self.popup.filter(|popup| {
-            (rail_width == 0. || !popup.in_rail()) && (sidebar_width > 0. || !popup.composer())
+            (rail_width == 0. || !popup.in_rail())
+                && (sidebar_width > 0. || !popup.composer())
+                && !popup.in_agent_panel()
         });
         // The page has one cut for what is drawn over it, and the flyout has it while it is
         // open. Its rows name the tabs, so the card that names one has nothing to add.

@@ -81,6 +81,9 @@ impl BrowserWindow {
                     // The tabs dragged stay where they were, and that was all Escape was for.
                 } else if view.popup.is_some() {
                     view.close_popup(window, cx);
+                } else if view.sidebar.lists_chats() {
+                    // The agent's earlier chats closed, and that was all Escape was for.
+                    view.close_more(window, cx);
                 } else if view.close_link_preview(window, cx) {
                     // The link's preview closed, and that was all Escape was for.
                 } else if view.dismiss_peek(cx) {
