@@ -375,6 +375,7 @@ mod tests {
                 item: Item::User {
                     via: Default::default(),
                     text: first.into(),
+                    files: Vec::new(),
                 },
             }],
         }
