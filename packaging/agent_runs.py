@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Reads the agent's run folders and prints how the runs went: how they ended, how long the models took, how much of
-each prompt the provider served from its cache, and how many looks had no picture. It is the measure of the Full Agent
-plan (docs/full-agent-harness.md): run it before and after a change, on the runs of each.
+"""Reads the agent's run folders and prints how the runs went: how they ended, how long the models, the looks at the
+page and the actions on it took, how much of each prompt the provider served from its cache, and how many looks had no
+picture. It is the measure of the Full Agent plan (docs/full-agent-harness.md): run it before and after a change, on
+the runs of each.
 
 It prints numbers only: never a request, an address, a title or anything a page said.
 
@@ -30,6 +31,8 @@ MAP_ONLY = "could only provide the page map"
 MODEL_FILE = re.compile(r"^(\d+)\.model\.json$")
 STEP_FILE = re.compile(r"^(\d+)\.json$")
 LOOK_FILE = re.compile(r"^(\d+)\.page\.txt$")
+#: What the harness did in the leg, a record to a line, with how long it took (sid-harness, conduct/diagnostics.rs).
+DIAGNOSTICS = "diagnostics.jsonl"
 
 
 @dataclass
@@ -50,6 +53,8 @@ class Leg:
     looks: int = 0
     map_only: int = 0
     skills: int = 0
+    look_ms: List[float] = field(default_factory=list)
+    action_ms: List[float] = field(default_factory=list)
 
 
 def read_json(path: Path):
@@ -68,6 +73,25 @@ def moment(text) -> Optional[datetime]:
         return None
 
 
+def read_times(path: Path, leg: Leg) -> None:
+    """How long each look at the page that came back took, and each batch of actions that asked for any."""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue  # the last line of a run that was cut off
+        if not isinstance(record, dict) or not isinstance(record.get("elapsedMs"), (int, float)):
+            continue
+        if record.get("phase") == "observe.attempt" and record.get("ok"):
+            leg.look_ms.append(record["elapsedMs"])
+        elif record.get("phase") == "actions" and record.get("requested"):
+            leg.action_ms.append(record["elapsedMs"])
+
+
 def read_leg(run: str, folder: Path) -> Leg:
     leg = Leg(run=run)
     state = read_json(folder / "state.json") or {}
@@ -84,6 +108,7 @@ def read_leg(run: str, folder: Path) -> Leg:
     leg.cached_tokens = int(usage.get("cachedTokens") or 0)
     leg.cache_written = int(usage.get("cacheWriteTokens") or 0)
     leg.skills = len((state.get("task") or {}).get("skills") or [])
+    read_times(folder / DIAGNOSTICS, leg)
     for path in folder.iterdir():
         if MODEL_FILE.match(path.name):
             for call in read_json(path) or []:
@@ -157,6 +182,10 @@ def seconds(value: Optional[float]) -> str:
     return "-" if value is None else f"{value:.1f} s"
 
 
+def milliseconds(value: Optional[float]) -> str:
+    return "-" if value is None else f"{value:,.0f} ms"
+
+
 def share(part: float, whole: float) -> str:
     return "-" if not whole else f"{100 * part / whole:.0f}%"
 
@@ -191,6 +220,10 @@ def summary(legs: List[Leg]) -> List[str]:
     lines.append(f"Looks with no picture: {sum(leg.map_only for leg in legs)} of {looks}")
     decisions = [value for leg in legs for value in leg.decisions]
     lines.append(f"Decision-model checks: {len(decisions)}, median {seconds(median(decisions))}")
+    for name, times in (("Looks at the page", [value for leg in legs for value in leg.look_ms]),
+                        ("Batches of actions", [value for leg in legs for value in leg.action_ms])):
+        lines.append(f"{name}: {len(times)}, median {milliseconds(median(times))}, "
+                     f"p90 {milliseconds(percentile(times, 0.9))}")
     return lines
 
 
