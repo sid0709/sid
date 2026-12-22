@@ -37,6 +37,8 @@ pub(super) const NO_ANSWER: &str = "Chromium did not answer the page request.";
 /// not come (a page that presents no frame) leaves the look with the page map only, after this
 /// wait rather than the ten seconds a page request is given.
 const PICTURE_WAIT: Duration = Duration::from_secs(4);
+/// How long a page is given to answer a request.
+const PAGE_WAIT: Duration = Duration::from_secs(10);
 /// How long a request of a script through Chromium may take: the network's, not a page's.
 const FETCH_WAIT: Duration = Duration::from_secs(45);
 
@@ -81,7 +83,7 @@ impl CefPage {
     }
 
     fn call(&self, send: impl FnOnce(Sender<PageReply>) -> Event) -> PageReply {
-        self.call_for(send, Duration::from_secs(10))
+        self.call_for(send, PAGE_WAIT)
     }
 
     /// [`Self::call`], waiting up to `wait` for the answer: a request over the network takes longer

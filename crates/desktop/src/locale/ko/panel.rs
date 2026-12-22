@@ -357,6 +357,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Using the signed-in session" => "로그인된 세션을 사용하는 중",
         "Scrolling" => "스크롤하는 중",
         "Typing into the page" => "페이지에 입력하는 중",
+        "Filling in the form" => "양식을 채우는 중",
         "Using the keyboard" => "키보드를 사용하는 중",
         "Waiting for the page" => "페이지를 기다리는 중",
         "Opening search results" => "검색 결과를 여는 중",
