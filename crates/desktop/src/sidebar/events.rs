@@ -3,7 +3,7 @@ use std::sync::mpsc;
 use gpui::{App, Context, Entity, Window};
 use sid_harness::{mission::Change, resource::ResourceStatus};
 
-use super::{Entry, Event, Sidebar, agent::Picture, ask, mission::shown_said, timer};
+use super::{Entry, Event, Sidebar, agent::Picture, ask, entry::Work, mission::shown_said, timer};
 use crate::{address_bar::AddressBar, locale::t, window::BrowserWindow};
 
 impl BrowserWindow {
@@ -84,6 +84,8 @@ impl BrowserWindow {
                 .pictures
                 .insert(picture.path.clone(), picture.image.clone());
         }
+        // The change has the words of a line alone: what the line is goes beside it.
+        self.sidebar.telling = Work::of(&event);
         match self.record_run_event(&event) {
             Some(change) => self.show_change(&change, cx),
             // The run answers the browser's requests itself (`Run::dispatch`). An event that is no
@@ -93,6 +95,7 @@ impl BrowserWindow {
                 &format!("no view shows the run event {}", event.name()),
             ),
         }
+        self.sidebar.telling = None;
         if finished {
             self.remember_after_run(cx);
             self.sidebar.cleanup(&mut self.engine, &mut self.tabs);
@@ -122,7 +125,11 @@ impl Sidebar {
                 sidebar.append(Entry::User(text.clone()));
                 sidebar.told();
             }
-            Change::Step { text } => sidebar.append(Entry::Activity(text.clone())),
+            // A line no run told is one of the window's own, as a run begins.
+            Change::Step { text } => sidebar.append(Entry::Worked {
+                text: text.clone(),
+                kind: sidebar.telling.clone().unwrap_or(Work::Start),
+            }),
             Change::Note { text, detail } => sidebar.append(Entry::Note {
                 text: text.clone(),
                 detail: detail.clone(),
@@ -141,10 +148,17 @@ impl Sidebar {
                         ResourceStatus::Succeeded => t("Succeeded"),
                         ResourceStatus::Failed => t("Failed"),
                     };
-                    sidebar.append(Entry::Activity(format!("{title} · {status}")));
+                    sidebar.append(Entry::Worked {
+                        text: format!("{title} · {status}"),
+                        kind: Work::Used {
+                            resource: event.kind,
+                            title,
+                            status: event.status,
+                        },
+                    });
                 }
             }
-            Change::Plan { .. } => {}
+            Change::Plan { plan } => sidebar.timer.plan(plan),
             Change::Asked { question } if ask::asks_detail(question) => {
                 return sidebar.add_ask(question.clone(), cx);
             }
@@ -200,7 +214,7 @@ impl Sidebar {
                 sidebar.end_run();
                 if confirmed.is_some_and(|index| sidebar.confirm_draft(index, text)) {
                     // The page holds the answer already shown: it is not told again.
-                } else if !matches!(sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == text)
+                } else if !matches!(sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous) | Entry::Worked { text: previous, .. }) if previous == text)
                 {
                     sidebar.append(Entry::Reply(text.clone()));
                 }

@@ -84,6 +84,8 @@ pub(crate) struct Sidebar {
     chat: Chat,
     /// The draft of the run going on that the page confirmed, which its answer replaces.
     confirmed: Option<usize>,
+    /// What the line is that the run tells now, while its change is shown (`hear`).
+    telling: Option<entry::Work>,
     questions: Vec<Question>,
     /// The question whose answer the person types in the field, after its card's row for their own words.
     answering: Option<String>,
@@ -154,6 +156,7 @@ impl Sidebar {
             transcript: Vec::new(),
             chat: Chat::default(),
             confirmed: None,
+            telling: None,
             questions: Vec::new(),
             answering: None,
             waiting: false,
@@ -263,8 +266,8 @@ impl Sidebar {
     /// The last thing the chat on screen said of a task, such as why it could not begin.
     fn last_line(&self) -> Option<String> {
         self.transcript.iter().rev().find_map(|entry| match entry {
-            Entry::Activity(text) | Entry::Reply(text) => Some(text.clone()),
-            _ => None,
+            Entry::Reply(text) => Some(text.clone()),
+            entry => entry.line().map(str::to_owned),
         })
     }
 
@@ -274,9 +277,9 @@ impl Sidebar {
     }
 
     fn append(&mut self, entry: Entry) {
-        if matches!((&self.transcript.last(), &entry),
-            (Some(Entry::Activity(previous)), Entry::Activity(current)) if previous == current)
-        {
+        // A line that comes twice in a row is there once, whoever told it.
+        let previous = self.transcript.last().and_then(Entry::line);
+        if entry.line().is_some_and(|line| previous == Some(line)) {
             return;
         }
         let kept = matches!(

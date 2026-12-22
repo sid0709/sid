@@ -11,7 +11,11 @@ use std::time::Duration;
 use gpui::{Div, div, prelude::*, px, rgb};
 use serde::{Deserialize, Serialize};
 
-use sid_harness::thread::{Item, Line};
+use sid_harness::{
+    milestones::Milestones,
+    mission::board::Stage,
+    thread::{Item, Line},
+};
 
 use crate::{
     agent_settings::spend::dollars,
@@ -42,6 +46,9 @@ pub(super) struct TaskTimer {
     ended: Option<CurrentTime>,
     /// How many lines the chat's thread had when the task began: the run's own come after.
     from: usize,
+    /// The stages of its run's plan, as last told; none until a plan is. The chat's mission keeps
+    /// the plan of the run before, so it cannot be asked for them.
+    stages: Vec<Stage>,
     /// The whole seconds the panel last drew, so that it is drawn again when they change and not
     /// before.
     drawn: u64,
@@ -51,9 +58,19 @@ impl TaskTimer {
     /// A task begins: the count starts from nothing.
     pub(super) fn start(&mut self, from: usize) {
         self.from = from;
+        self.stages.clear();
         self.began = Some(get_current_time());
         self.ended = None;
         self.drawn = 0;
+    }
+
+    /// The run told its plan, or what came of a stage of it.
+    pub(super) fn plan(&mut self, plan: &Milestones) {
+        let stages = plan.items.iter().map(|item| Stage {
+            title: item.title.clone(),
+            state: item.state,
+        });
+        self.stages = stages.collect();
     }
 
     /// Whether a task is being counted.
@@ -79,6 +96,7 @@ impl TaskTimer {
             millis: u64::try_from(length.as_millis()).unwrap_or(u64::MAX),
             how,
             cost,
+            stages: std::mem::take(&mut self.stages),
         })
     }
 

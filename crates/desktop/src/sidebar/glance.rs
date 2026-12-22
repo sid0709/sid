@@ -105,8 +105,8 @@ fn glance_of(new: &[Entry], running: bool, held: bool) -> Glance {
             return Glance::NeedsYou;
         }
         let doing = new.iter().rev().find_map(|entry| match entry {
-            Entry::Activity(text) | Entry::Note { text, .. } => Some(text.clone()),
-            _ => None,
+            Entry::Note { text, .. } => Some(text.clone()),
+            entry => entry.line().map(str::to_owned),
         });
         return Glance::Working(doing);
     }
@@ -181,6 +181,19 @@ mod tests {
             now(&[note, doing, said, answer, pages]),
             says("Opening a page")
         );
+    }
+
+    #[test]
+    fn a_line_a_run_told_is_what_it_does_now_as_one_of_the_window_s_own() {
+        let told = Entry::Worked {
+            text: "Scrolling".into(),
+            kind: super::super::entry::Work::Did,
+        };
+        let window = Entry::Activity("Opening a page".into());
+        let doing = |new: &[Entry]| glance_of(new, true, false);
+        let says = |text: &str| Glance::Working(Some(text.into()));
+        assert_eq!(doing(&[window.clone(), told.clone()]), says("Scrolling"));
+        assert_eq!(doing(&[told, window]), says("Opening a page"));
     }
 
     #[test]

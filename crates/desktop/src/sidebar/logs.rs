@@ -37,7 +37,9 @@ impl Sidebar {
             let line = match entry {
                 Entry::User(message) => format!("**You:** {message}"),
                 Entry::Reply(message) => format!("**Sid:** {message}"),
-                Entry::Activity(message) => format!("- {message}"),
+                Entry::Activity(message) | Entry::Worked { text: message, .. } => {
+                    format!("- {message}")
+                }
                 Entry::Note { text, detail } if detail.is_empty() => format!("- {text}"),
                 Entry::Note { text, detail } => {
                     format!("- {text}\n    {}", detail.replace('\n', "\n    "))
@@ -60,7 +62,9 @@ impl Sidebar {
                     }
                     lines
                 }
-                Entry::Took { millis, how, cost } if *cost > 0. => format!(
+                Entry::Took {
+                    millis, how, cost, ..
+                } if *cost > 0. => format!(
                     "- Task {how:?} in {:.1} s, {}",
                     *millis as f64 / 1000.,
                     crate::agent_settings::spend::dollars(*cost)

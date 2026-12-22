@@ -75,7 +75,9 @@ impl Sidebar {
                             cx,
                         ))),
                 ),
-            Entry::Took { millis, how, cost } => took_row(
+            Entry::Took {
+                millis, how, cost, ..
+            } => took_row(
                 palette,
                 std::time::Duration::from_millis(*millis),
                 *how,
@@ -148,7 +150,9 @@ impl Sidebar {
                         }),
                 )
             }
-            Entry::Activity(message) => activity(palette, self.words.text(message.clone())),
+            Entry::Activity(message) | Entry::Worked { text: message, .. } => {
+                activity(palette, self.words.text(message.clone()))
+            }
             Entry::Note { text, detail } => div()
                 .flex()
                 .flex_col()

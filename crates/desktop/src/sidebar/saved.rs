@@ -15,10 +15,13 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use serde::{Deserialize, Serialize};
-use sid_harness::thread::{Item, Line};
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+use sid_harness::{
+    mission::board::Stage,
+    thread::{Item, Line},
+};
 
-use super::Entry;
+use super::{Entry, entry::Work};
 
 /// How many chats are kept; the least recently changed go first.
 const KEPT: usize = 50;
@@ -34,6 +37,14 @@ pub(super) enum Kept {
     },
     Activity {
         text: String,
+        /// What the line was, when a run told it. A line of the window's own has none, and so has
+        /// every line of a chat kept before lines had a kind.
+        #[serde(
+            default,
+            deserialize_with = "or_none",
+            skip_serializing_if = "Option::is_none"
+        )]
+        kind: Option<Work>,
     },
     Note {
         text: String,
@@ -54,7 +65,25 @@ pub(super) enum Kept {
         /// In dollars; nought in a file kept before costs were.
         #[serde(default)]
         cost: f64,
+        /// The stages of the plan, for a task that had one.
+        #[serde(
+            default,
+            deserialize_with = "or_none",
+            skip_serializing_if = "Vec::is_empty"
+        )]
+        stages: Vec<Stage>,
     },
+}
+
+/// Reads what only the look of a chat stands on. What this build cannot read of it is left out: a
+/// chat another build wrote opens all the same.
+fn or_none<'de, D, T>(from: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + Default,
+{
+    let value = serde_json::Value::deserialize(from)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
 impl Entry {
@@ -62,7 +91,14 @@ impl Entry {
     pub(super) fn kept(&self) -> Option<Kept> {
         Some(match self {
             Self::User(text) => Kept::User { text: text.clone() },
-            Self::Activity(text) => Kept::Activity { text: text.clone() },
+            Self::Activity(text) => Kept::Activity {
+                text: text.clone(),
+                kind: None,
+            },
+            Self::Worked { text, kind } => Kept::Activity {
+                text: text.clone(),
+                kind: Some(kind.clone()),
+            },
             Self::Note { text, detail } => Kept::Note {
                 text: text.clone(),
                 detail: detail.clone(),
@@ -71,13 +107,20 @@ impl Entry {
             Self::Sources(pages) => Kept::Sources {
                 pages: pages.clone(),
             },
-            Self::Took { millis, how, cost } => Kept::Took {
+            Self::Took {
+                millis,
+                how,
+                cost,
+                stages,
+            } => Kept::Took {
                 millis: *millis,
                 how: *how,
                 cost: *cost,
+                stages: stages.clone(),
             },
             Self::Draft(draft) => Kept::Activity {
                 text: draft.kept_text(),
+                kind: None,
             },
             Self::Picture(_)
             | Self::NeedsKey { .. }
@@ -93,11 +136,25 @@ impl Kept {
     pub(super) fn entry(self) -> Entry {
         match self {
             Self::User { text } => Entry::User(text),
-            Self::Activity { text } => Entry::Activity(text),
+            Self::Activity { text, kind: None } => Entry::Activity(text),
+            Self::Activity {
+                text,
+                kind: Some(kind),
+            } => Entry::Worked { text, kind },
             Self::Note { text, detail } => Entry::Note { text, detail },
             Self::Reply { text } => Entry::Reply(text),
             Self::Sources { pages } => Entry::Sources(pages),
-            Self::Took { millis, how, cost } => Entry::Took { millis, how, cost },
+            Self::Took {
+                millis,
+                how,
+                cost,
+                stages,
+            } => Entry::Took {
+                millis,
+                how,
+                cost,
+                stages,
+            },
         }
     }
 }
@@ -400,6 +457,7 @@ mod tests {
             millis: 83_400,
             how: super::super::timer::How::Failed,
             cost: 0.0125,
+            stages: Vec::new(),
         };
         let kept = took.kept().expect("the length of a task is kept");
         let json = serde_json::to_string(&kept).unwrap();
@@ -414,6 +472,7 @@ mod tests {
                 millis: 83_400,
                 how: super::super::timer::How::Failed,
                 cost,
+                ..
             } if cost == 0.0125
         ));
         // A line written with no word of how the task ended is one of a task that finished.
@@ -424,6 +483,7 @@ mod tests {
                 millis: 900,
                 how: super::super::timer::How::Done,
                 cost,
+                ..
             } if cost == 0.
         ));
     }

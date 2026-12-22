@@ -1,12 +1,34 @@
 //! What a chat of the panel is made of: its record, one entry for each thing said or done, in the
 //! order it came.
 
-use super::{agent, ask, draft::Draft, timer};
+use serde::{Deserialize, Serialize};
+use sid_harness::{
+    mission::board::Stage,
+    resource::{ResourceKind, ResourceStatus},
+};
+
+use super::{
+    agent::{self, Event, Told},
+    ask,
+    draft::Draft,
+    timer,
+};
+use crate::locale::t;
+
+#[cfg(test)]
+mod tests;
 
 #[derive(Clone)]
 pub(super) enum Entry {
     User(String),
+    /// A line of what is happening, in the window's own words.
     Activity(String),
+    /// A line a run told, with what it was (docs/agent-sidebar.md). Whoever reads the record takes
+    /// its words as those of an `Activity`.
+    Worked {
+        text: String,
+        kind: Work,
+    },
     /// A line of what a run is doing, with more under it.
     Note {
         text: String,
@@ -38,5 +60,60 @@ pub(super) enum Entry {
         /// What the task's run counted it cost on OpenRouter, in dollars; nought when it
         /// counted nothing (a plan, a model server of the person's own, a stop before it ended).
         cost: f64,
+        /// The stages of its run's plan as they stood at the end; none for a run without one.
+        stages: Vec<Stage>,
     },
+}
+
+impl Entry {
+    /// The words of a line of what is happening, whoever told it.
+    pub(super) fn line(&self) -> Option<&str> {
+        match self {
+            Self::Activity(text) | Self::Worked { text, .. } => Some(text),
+            _ => None,
+        }
+    }
+}
+
+/// What a line that a run told was.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Work {
+    /// The window's own first lines of a run, before the run says anything.
+    Start,
+    /// What the run says it does, in its own words.
+    Said,
+    /// What it did on the page, in the words of the tool.
+    Did,
+    /// Where it is, in words that are the same in every run.
+    State,
+    /// What it used: a skill, something of the vaults, an app or a tool.
+    Used {
+        resource: ResourceKind,
+        title: String,
+        status: ResourceStatus,
+    },
+}
+
+/// The lines of a run's progress that are the same in every run. The harness takes its words from
+/// the app's own table (`sid_harness::words`), so they are those of `t`.
+const STATES: [&str; 3] = [
+    "Waiting for the page to load",
+    "Writing a reply",
+    "Drawing the picture",
+];
+
+impl Work {
+    /// What the line of a run's event is, for an event that leaves one: the change it makes says
+    /// the words alone.
+    pub(super) fn of(event: &Event) -> Option<Self> {
+        match event {
+            Event::Told(Told::Progress(text)) => {
+                let same = STATES.iter().any(|state| t(state) == text);
+                Some(if same { Self::State } else { Self::Said })
+            }
+            Event::Told(Told::Action(_)) => Some(Self::Did),
+            _ => None,
+        }
+    }
 }
