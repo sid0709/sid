@@ -391,6 +391,24 @@ fn line(line: &Line) -> MobileLine {
             millis: *millis,
             how: how_of(*how),
         },
+        // A file the run made, and the pieces it works on side by side: notes, as the iPhone has no
+        // workspace and no tabs for them yet.
+        Line::File { file } => MobileLine::Note {
+            text: file.name.clone(),
+            detail: file.note.clone(),
+        },
+        Line::Crew { crew } => MobileLine::Note {
+            text: crew.title.clone(),
+            detail: crew
+                .pieces
+                .iter()
+                .map(|piece| match piece.said.as_str() {
+                    "" => piece.title.clone(),
+                    said => format!("{}: {said}", piece.title),
+                })
+                .collect::<Vec<_>>()
+                .join("\n"),
+        },
         // What the Memory Vault's writer changed: a note until the iPhone keeps a Memory Vault of its own.
         Line::Remembered { memories } => MobileLine::Note {
             text: "Memory".into(),

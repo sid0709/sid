@@ -205,6 +205,8 @@ impl Sidebar {
                     sidebar.append(Entry::Picture(Picture { image, path }));
                 }
             }
+            // Files the run made and pieces it works on side by side: not drawn here yet.
+            Change::File { .. } | Change::Crew { .. } | Change::Piece { .. } => {}
             Change::Draft { note } => sidebar.show_draft(note),
             Change::Finished {
                 answered,
