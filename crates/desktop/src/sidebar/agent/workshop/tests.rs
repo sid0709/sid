@@ -9,6 +9,7 @@ use std::path::PathBuf;
 fn desk() -> Desk {
     Desk {
         stopped: Arc::default(),
+        events: std::sync::mpsc::channel().0,
     }
 }
 

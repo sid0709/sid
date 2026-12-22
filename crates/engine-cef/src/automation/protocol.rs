@@ -47,6 +47,7 @@ impl PageRequest {
                     "clip": { "x": x, "y": y, "width": width, "height": height, "scale": scale }
                 }),
             ),
+            Self::AsPrinted => ("Emulation.setEmulatedMedia", json!({ "media": "print" })),
             Self::Print => (
                 "Page.printToPDF",
                 json!({ "printBackground": true, "preferCSSPageSize": true }),

@@ -41,6 +41,8 @@ pub(crate) enum Event {
     /// A request on the page of a site the run's skills reach, kept out of sight (`site_pages.rs`):
     /// the site's origin, the address on it to open first, and the request.
     SitePage((String, String), PageRequest, Sender<PageReply>),
+    /// The run is done with a page it had opened out of sight (one it printed): the address it was opened at.
+    LeavePage(String),
     ResearchPage(usize, PageRequest, Sender<PageReply>),
     CloseResearch,
     CursorWorld(i64),
@@ -82,6 +84,7 @@ impl Event {
             Self::Downloads(..) => "downloads",
             Self::OpenResearch(..) => "open_research",
             Self::SitePage(..) => "site_page",
+            Self::LeavePage(..) => "leave_page",
             Self::ResearchPage(..) => "research_page",
             Self::CloseResearch => "close_research",
             Self::CursorWorld(..) => "cursor_world",

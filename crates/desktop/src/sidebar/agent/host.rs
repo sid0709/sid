@@ -91,6 +91,7 @@ impl RunHost for TabHost {
     fn workshop(&self) -> Option<Arc<dyn Workshop>> {
         Some(Arc::new(Desk {
             stopped: self.cancelled.clone(),
+            events: self.events.clone(),
         }))
     }
 

@@ -2,7 +2,8 @@
 //! one for each address a skill asks for (a site's origin and path, so that each account's own
 //! pages, `/mail/u/1/`, are a page of their own), opened on its first ask in the storage of the
 //! run's tab, as a page read out of sight is, and closed with the run. A skill's function runs in
-//! them; the person sees no tab.
+//! them; the person sees no tab. A page of the chat's files that is printed is opened the same way
+//! (`workshop/print.rs`), and closed when it is.
 
 use std::sync::mpsc::Sender;
 
@@ -61,6 +62,14 @@ impl SitePages {
         self.pages.push((address.clone(), tab));
         let _ = reply.send(Err(OPENING.into()));
         Some(Event::ResearchPreload(vec![(tab, address)]))
+    }
+
+    /// Closes the page opened at `address`: nothing more is asked of it.
+    pub(super) fn leave(&mut self, address: &str, engine: &mut Engine) {
+        if let Some(index) = self.pages.iter().position(|(known, _)| known == address) {
+            let (_, tab) = self.pages.remove(index);
+            close(engine, tab);
+        }
     }
 
     pub(super) fn close(&mut self, engine: &mut Engine) {

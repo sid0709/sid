@@ -15,25 +15,29 @@ mod pdf;
 #[cfg(target_os = "macos")]
 mod picture;
 #[cfg(target_os = "macos")]
+mod print;
+#[cfg(target_os = "macos")]
 mod tool;
 
 #[cfg(target_os = "macos")]
 use std::path::Path;
-use std::sync::{Arc, atomic::AtomicBool};
+use std::sync::{Arc, atomic::AtomicBool, mpsc::Sender};
 
 #[cfg(target_os = "macos")]
 use sid_harness::work::Document;
 use sid_harness::work::{Offers, Program, Ran, Workshop};
 
+use super::Event;
 use crate::programs;
 
-/// The workshop of one run, and what tells it that the run is stopped.
+/// The workshop of one run: what tells it that the run is stopped, and where the window is asked to print.
 #[cfg_attr(
     not(target_os = "macos"),
     expect(dead_code, reason = "only a Mac opens documents and prints pages")
 )]
 pub(super) struct Desk {
     pub(super) stopped: Arc<AtomicBool>,
+    pub(super) events: Sender<Event>,
 }
 
 impl Workshop for Desk {
@@ -43,6 +47,9 @@ impl Workshop for Desk {
             reads: true,
             #[cfg(target_os = "macos")]
             draws: true,
+            // The pages of the other platforms are windowless, and Chromium prints none of those.
+            #[cfg(target_os = "macos")]
+            prints: true,
             #[cfg(target_os = "macos")]
             writes: documents::WRITTEN.map(str::to_owned).to_vec(),
             python: programs::offers(),
@@ -58,6 +65,11 @@ impl Workshop for Desk {
     #[cfg(target_os = "macos")]
     fn draw(&self, file: &Path, page: usize) -> Result<Vec<u8>, String> {
         documents::draw(file, page, &self.stopped)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn print(&self, page: &Path, pdf: &Path) -> Result<Vec<String>, String> {
+        print::print(page, pdf, &self.events, &self.stopped)
     }
 
     #[cfg(target_os = "macos")]

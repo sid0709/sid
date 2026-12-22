@@ -93,6 +93,8 @@ pub enum PageRequest {
     Capture(Option<(f64, f64)>),
     /// A JPEG of a part of the page, whether it shows or not, in the browser's pixels from the page's top left, drawn at `scale`.
     Part { x: f64, y: f64, width: f64, height: f64, scale: f64 },
+    /// Has the page shown as it prints: what it keeps for paper alone is laid out and loaded.
+    AsPrinted,
     /// The page as it prints, a PDF.
     Print,
     /// The page and its resources as one MHTML file.

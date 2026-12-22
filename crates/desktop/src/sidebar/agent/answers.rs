@@ -58,6 +58,7 @@ impl Run {
             Event::SitePage(site, request, reply) => {
                 return self.site_pages.ask(site, request, reply, self.tab, engine, tabs);
             }
+            Event::LeavePage(address) => self.site_pages.leave(&address, engine),
             Event::Tabs(reply) => {
                 let current = self.tab;
                 let taken = self.tabs_of_parts();
