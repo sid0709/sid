@@ -4,6 +4,7 @@ mod browser_data;
 pub(crate) mod composer;
 mod conversations;
 mod copy;
+mod crew;
 mod draft;
 mod entry;
 mod events;
@@ -260,6 +261,7 @@ impl Sidebar {
         self.missions.close(&self.mission);
         self.mission = self.missions.open();
         self.runs = 0;
+        self.left_open.clear();
     }
 
     /// Whether the chat on screen has nothing in it yet: no line, no task and no thread.
@@ -422,6 +424,7 @@ impl Sidebar {
         self.awaiting = false;
         self.questions.clear();
         self.settle_drafts();
+        self.end_crews();
     }
 
     pub(crate) fn stop(

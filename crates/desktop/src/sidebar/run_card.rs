@@ -81,7 +81,7 @@ impl Sidebar {
         };
         Some(Live {
             stands: stands(mission),
-            held: self.status.as_deref(),
+            held: self.held(),
             site: tab.and_then(|tab| site(browser, tab, dark)),
             can_take_over: mission.can_take_over(),
             behind: tab.is_some() && !in_front,
@@ -138,8 +138,8 @@ impl Sidebar {
     /// A run that told nothing yet but where it is: the agent's mark with that, or with what holds the run up.
     fn quiet_run(&self, now: Option<&str>, palette: Palette) -> Div {
         let tokens = Tokens::of(palette.dark);
-        let (words, color) = match &self.status {
-            Some(status) => (status.as_str(), tokens.waiting),
+        let (words, color) = match self.held() {
+            Some(held) => (held, tokens.waiting),
             None => (now.unwrap_or_else(|| t("Working")), tokens.ink),
         };
         div()

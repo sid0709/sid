@@ -205,6 +205,18 @@ impl BrowserWindow {
                 self.tell_full_mission(*mission, intent.clone(), window, cx);
             }
             LiveRequest::OpenTab { mission } => self.open_full_mission_tab(*mission, window, cx),
+            LiveRequest::OpenPiece {
+                mission,
+                piece,
+                page,
+            } => {
+                let tab = piece.and_then(|piece| {
+                    self.with_chat(*mission, |browser| browser.sidebar.tab_of(piece))
+                        .flatten()
+                });
+                self.show_browser(window, cx);
+                self.show_piece(tab, page.clone(), window, cx);
+            }
             LiveRequest::Dismiss { mission } => {
                 self.full.serials.retain(|serial| serial != mission);
             }

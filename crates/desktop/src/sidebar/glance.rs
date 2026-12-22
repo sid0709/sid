@@ -2,7 +2,7 @@
 //! transcript was when a question was sent, and then what came of it (`app::ask_anywhere`).
 //! Nothing here changes a run or the chat.
 
-use super::{Entry, Sidebar, timer::Count};
+use super::{Entry, Sidebar, crew, timer::Count};
 
 /// What came of a question so far.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,7 +53,7 @@ impl Sidebar {
             .is_some_and(|ending| ending.how == sid_harness::mission::How::Failed);
         pulse_of(
             self.has_run(),
-            self.waiting || self.awaiting || !self.questions.is_empty(),
+            self.needs_person(),
             mission.is_some_and(|mission| mission.taken),
             failed,
         )
@@ -81,8 +81,7 @@ impl Sidebar {
     /// What came of the question sent when the chat was at `mark`.
     pub(crate) fn glance(&self, mark: usize) -> Glance {
         let new = self.transcript.get(mark..).unwrap_or_default();
-        let held = self.waiting || self.awaiting || !self.questions.is_empty();
-        glance_of(new, self.has_run(), held)
+        glance_of(new, self.has_run(), self.needs_person())
     }
 }
 
@@ -108,6 +107,7 @@ fn glance_of(new: &[Entry], running: bool, held: bool) -> Glance {
         }
         let doing = new.iter().rev().find_map(|entry| match entry {
             Entry::Note { text, .. } => Some(text.clone()),
+            Entry::Crew { crew, .. } => Some(crew::line(crew)),
             entry => entry.line().map(str::to_owned),
         });
         return Glance::Working(doing);

@@ -15,7 +15,12 @@ pub use day::{SettingsPage, TodayAction};
 pub use resources::ResourceInfo;
 pub(crate) use resources::{Node, Shape, combined, nodes};
 
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::Arc,
+    time::Instant,
+};
 
 use gpui::{
     App, AppContext as _, Context, Entity, Focusable as _, IntoElement, MouseDownEvent, Render,
@@ -123,6 +128,8 @@ pub struct AgentHome {
     fresh: bool,
     /// The mission whose trail is open.
     pub(crate) trail: Option<u64>,
+    /// The cards of pieces worked on side by side whose whole list is open: the mission, and the line of it.
+    pub(crate) open_crews: HashSet<(u64, usize)>,
     pub(crate) note: Option<(SharedString, f64)>,
     pub(crate) chat_scroll: ScrollHandle,
     chat_mark: (Option<u64>, usize),
@@ -168,6 +175,7 @@ impl AgentHome {
             voice: board::Voice::default(),
             fresh: false,
             trail: None,
+            open_crews: HashSet::new(),
             note: None,
             chat_scroll: ScrollHandle::new(),
             chat_mark: (None, 0),

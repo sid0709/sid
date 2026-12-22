@@ -52,6 +52,7 @@ impl Sidebar {
                 Entry::Ask(ask) => format!("- {}", ask.log_text()),
                 Entry::Offer(offer) => format!("- {}", offer.log_text()),
                 Entry::Fact(fact) => format!("- {}", fact.log_text()),
+                Entry::Crew { crew, .. } => format!("- {}", super::crew::log_text(crew)),
                 Entry::Remembered(memories) => {
                     format!("- {}", super::remembered::log_text(memories))
                 }

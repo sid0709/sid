@@ -385,6 +385,7 @@ In `crates/desktop/src/sidebar/`, with their lines. The limit is 500.
 | `../sidebar.rs` | 456 | The panel's state, `append` (:276), `keep` (:315), `restore_chat` (:359), `box_width` (:50, frozen) | none |
 | `entry.rs` | 128 | `Entry`; what a line that a run told was, `Work` (§7.2); which entries take the chat to its end | none |
 | `run_card.rs`, `run_card/lines.rs`, `run_card/says.rs` | 236, 154, 56 | What the panel knows of a run for its card, and what a press on it does; the record as the grouping reads it; the card's words | S3, S5 |
+| `crew.rs` | 203 | The parts of a task that are worked on side by side: one entry that goes on in place, what the panel says of a run meanwhile, what a press on their card does (§7.5) | none |
 | `timer.rs`, `spent.rs` | 340, 105 | The count of the run that is on, its stages, "Took…"; what the run has cost so far (§7.5) | none |
 | `scroll.rs`, `words/follow.rs` | 206, 213 | Where the chat stands as it grows; a selection that goes with its words (§7.5) | none |
 | `sent.rs` | 60 | What the buttons send: the two answers of a permission, and the suggestions | none |
@@ -409,9 +410,10 @@ In `crates/desktop/src/sidebar/`, with their lines. The limit is 500.
 | `today.rs`, `reminders.rs`, `full_view.rs`, `relay.rs` | 324, 170, 385, 121 | Full Agent's day rail and reminders, its view, the debug relay | read by S4 |
 | `tests.rs`, `tests/{sent,record,kept}.rs` | 47, 168, 496, 173 | S0's tests | none: they are not edited |
 
-Outside it: `agent-home/src/run_card.rs` (318) with `run_card/{group,steps,marks,parts,cut}.rs` (386, 115, 160, 317,
-115), `cards.rs` (286) and `view/run.rs` (281), `design-tokens/src/agent.rs` (72), `run.rs` (196) and `full.rs` (32),
-`app/schedules.rs` (471), `viewport/native_settings/agent/schedules.rs` (484), `locale/ko/panel.rs` (454).
+Outside it: `agent-home/src/run_card.rs` (320) with `run_card/{group,steps,marks,parts,cut,crew}.rs` (386, 115, 160, 332,
+115, 312), `cards.rs` (286) and `view/run.rs` (281), `design-tokens/src/agent.rs` (72), `run.rs` (196) and
+`full.rs` (32), `app/schedules.rs` (471), `viewport/native_settings/agent/schedules.rs` (484),
+`locale/ko/panel.rs` (454).
 
 ### 6.3 Everything that reads the record
 
@@ -421,10 +423,10 @@ The card must not change what any of these gives.
 | --- | --- | --- |
 | `Sidebar::append` | The entry before | The same line twice in a row is kept once |
 | `Sidebar::last_line` | The last line or `Reply` | Why a task could not begin |
-| `glance_of` (`glance.rs`) | The last line or `Note` | What HutchPet says the agent does |
+| `glance_of` (`glance.rs`) | The last line, `Note` or crew | What HutchPet says the agent does |
 | `conversation_text` (`logs.rs`) | Every entry | `conversation.md`, word for word |
 | `Entry::copyable` (`copy.rs`) | What has a Copy button | The words that are copied |
-| `Entry::kept`, `Kept::entry` (`saved.rs`) | Every entry but the cards and pictures | Chats on disk, both ways |
+| `Entry::kept`, `Kept::entry` (`saved.rs`) | Every entry but the cards and pictures. A crew is kept as a line with the crew beside it, so an older build opens the chat and shows the line | Chats on disk, both ways |
 | `Sidebar::show`, at `Change::Finished` (`events.rs:218`) | The last entry | An answer that repeats the last line is not added |
 | `begin_run` (`submit.rs:177`, frozen) | The last `Reply` | An error is not said twice |
 | `chat_cost` (`timer.rs`) | Every `Took` | The money of the chat |
@@ -595,6 +597,18 @@ and which buttons there are; the panel says how the run stands and what a press 
   once a second (`spent.rs`). Every call of a model is in it as it answers: those that read the request, plan and write
   the answer, and those of the parts of a task that are worked on side by side. A run that was stopped tells no cost, so
   its card keeps what it had come to by then.
+- **Parts of the task that are worked on side by side have a card of their own** (`Entry::Crew`, drawn by
+  `agent_home::run_card::crew_card` in the panel and in Full Agent), right under the card of their run: how many are done,
+  a bar with a segment for each way they stand, and a row for each part with its mark, its title and what it does or how
+  it ended. A row is changed in place, so the chat does not grow. Of a long list five rows show: what the person has to
+  do something for, then what is worked on; the rest opens at a press.
+    - A press on a row shows the part's page: its own tab, else a tab that is on that page, else the page in a new one.
+      Each run counts its crews anew, so only the last crew of a number has tabs.
+    - A part that needs the person's hand turns the card amber and puts "Continue" at its foot, and the header, the chip
+      in the address and HutchPet say that the person is needed, while the other parts go on. Once nothing goes on
+      without them, the run's own card asks, and the button is there alone.
+    - How far the parts are is told as the run's status. It holds nothing up, so the panel does not show it as that
+      (`Sidebar::held`), and the header keeps the time and the cost.
 - **The chat stays where the person reads** (`scroll.rs`). At its end it stays at its end. What the person said, is
   told or is asked takes it there; a line of a run's work does not, and a part that is opened is read from its start.
 - **A selection goes with its words** (`words/follow.rs`): blocks of words are known by their number, and the card

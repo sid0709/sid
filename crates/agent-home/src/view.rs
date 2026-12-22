@@ -6,6 +6,7 @@
 mod asks;
 mod chat;
 mod composer;
+mod crew;
 mod dock;
 mod header;
 mod page;

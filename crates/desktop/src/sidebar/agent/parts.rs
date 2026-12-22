@@ -200,6 +200,15 @@ impl Run {
         closing
     }
 
+    /// The tab a piece of the task is worked on in, or the one left open of it.
+    pub(crate) fn tab_of(&self, piece: PieceId) -> Option<TabId> {
+        let at_work = self.parts.iter().find(|part| part.piece == piece);
+        let left = || self.kept.iter().find(|(of, _)| *of == piece);
+        at_work
+            .map(|part| part.run.tab)
+            .or_else(|| left().map(|(_, tab)| *tab))
+    }
+
     /// The tabs the parts at work are in.
     pub(super) fn tabs_of_parts(&self) -> Vec<TabId> {
         let sets = self.part_runs().filter_map(|run| run.tab_set.as_ref());

@@ -3,7 +3,7 @@
 //! person's words came from (the composer, a question's card) and never what they mean.
 
 use gpui::{Context, EventEmitter, Focusable as _, Window};
-use sid_harness::mission::{AskAnswer, AskId, Intent, OfferId};
+use sid_harness::mission::{AskAnswer, AskId, Intent, OfferId, PieceId};
 
 use super::{AgentHome, SettingsPage, TodayAction};
 
@@ -15,6 +15,13 @@ pub enum LiveRequest {
     Tell { mission: u64, intent: Intent },
     /// Show the mission's tab in the browser, where its run goes on.
     OpenTab { mission: u64 },
+    /// Show the page of a piece of its task: the tab the piece is worked on in or was left open in, when `piece` says
+    /// which that is, else the page at `page`.
+    OpenPiece {
+        mission: u64,
+        piece: Option<PieceId>,
+        page: String,
+    },
     /// Take the mission's card away; its chat stays with its tab.
     Dismiss { mission: u64 },
     /// Open a page an answer drew on, in the browser.
@@ -182,6 +189,36 @@ impl AgentHome {
 
     pub(crate) fn open_tab(&mut self, mission: u64, cx: &mut Context<Self>) {
         cx.emit(LiveRequest::OpenTab { mission });
+    }
+
+    pub(crate) fn open_piece(
+        &mut self,
+        mission: u64,
+        piece: Option<PieceId>,
+        page: String,
+        cx: &mut Context<Self>,
+    ) {
+        cx.emit(LiveRequest::OpenPiece {
+            mission,
+            piece,
+            page,
+        });
+    }
+
+    /// Opens or folds the list of the pieces at this line of the mission.
+    pub(crate) fn open_crew(
+        &mut self,
+        mission: u64,
+        line: usize,
+        open: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if open {
+            self.open_crews.insert((mission, line));
+        } else {
+            self.open_crews.remove(&(mission, line));
+        }
+        cx.notify();
     }
 
     pub(crate) fn dismiss(&mut self, mission: u64, cx: &mut Context<Self>) {

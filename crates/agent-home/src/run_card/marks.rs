@@ -48,7 +48,7 @@ impl Mark {
     }
 
     /// Its colour on the bar.
-    fn segment(self, dark: bool) -> Rgba {
+    pub(super) fn segment(self, dark: bool) -> Rgba {
         let (t, own) = (Tokens::of(dark), run::Colors::of(dark));
         match self {
             Self::Done => t.success_dot,

@@ -184,6 +184,7 @@ impl Sidebar {
             Entry::Ask(ask) => ask.render(palette, vault, self.run.is_some(), inner, cx),
             Entry::Offer(offer) => offer.render(palette, cx),
             Entry::Fact(fact) => fact.render(palette, vault, self.working(), cx),
+            Entry::Crew { crew, open } => self.crew(index, crew, *open, palette, cx),
             Entry::Remembered(memories) => {
                 super::super::ask::remembered(memories, index, palette, cx)
             }

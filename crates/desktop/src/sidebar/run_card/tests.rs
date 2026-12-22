@@ -451,3 +451,22 @@ fn what_is_open_on_a_card_goes_with_its_chat() {
         assert!(sidebar.opened.is_empty());
     });
 }
+
+/// The pieces of a task that are worked on side by side are a card of their own, right under the card of their run, and
+/// no line of its record.
+#[test]
+fn the_pieces_of_a_run_stand_under_its_card() {
+    in_a_panel(|sidebar, cx| {
+        begin(sidebar, cx);
+        let crew = sid_harness::mission::Crew::default();
+        show(sidebar, Change::Crew { crew }, cx);
+        hear(sidebar, Told::Progress("Reading the first".into()), cx);
+        for on in [Some(Stands::Working), None] {
+            let shown = shown(sidebar, on);
+            let [Block::Entry(0), Block::Run(run), Block::Entry(2)] = &shown[..] else {
+                panic!("a request, a card and the pieces");
+            };
+            assert_eq!(run.record, [1, 3]);
+        }
+    });
+}

@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use sid_harness::{
-    mission::board::Stage,
+    mission::{Crew, board::Stage},
     resource::{ResourceKind, ResourceStatus},
 };
 
@@ -48,6 +48,11 @@ pub(super) enum Entry {
     Offer(ask::Offer),
     /// The yes or no a run stopped on.
     Fact(ask::Fact),
+    /// The pieces of a run's task that are worked on side by side, and whether the person opened the whole list.
+    Crew {
+        crew: Crew,
+        open: bool,
+    },
     /// What the Memory Vault's writer changed after a run.
     Remembered(Vec<sid_harness::mission::MemoryLine>),
     /// The pages an answer drew on: a label and an address each.
@@ -79,7 +84,7 @@ impl Entry {
     pub(super) fn is_for_the_person(&self) -> bool {
         !matches!(
             self,
-            Self::Worked { .. } | Self::Note { .. } | Self::Remembered(_)
+            Self::Worked { .. } | Self::Note { .. } | Self::Crew { .. } | Self::Remembered(_)
         )
     }
 }

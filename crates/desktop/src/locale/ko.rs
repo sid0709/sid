@@ -9,6 +9,7 @@ mod ask_anywhere;
 mod chrome_along;
 mod copy_and_time;
 mod crash_reports;
+mod crew;
 mod devtools;
 mod dock_menu;
 mod downloads;
@@ -340,6 +341,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| webdriver::word(english))
                 .or_else(|| devtools::word(english))
                 .or_else(|| crash_reports::word(english))
+                .or_else(|| crew::word(english))
                 .or_else(|| aliases::word(english))
                 .or_else(|| ip_protection::word(english))
                 .or_else(|| account::word(english))

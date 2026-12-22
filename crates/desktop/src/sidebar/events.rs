@@ -258,11 +258,13 @@ impl Sidebar {
                     sidebar.append(Entry::Picture(Picture { image, path }));
                 }
             }
-            // Files, and pieces the run works on side by side: not drawn here yet.
-            Change::Given { .. }
-            | Change::File { .. }
-            | Change::Crew { .. }
-            | Change::Piece { .. } => {}
+            Change::Crew { crew } => sidebar.append(Entry::Crew {
+                crew: crew.clone(),
+                open: false,
+            }),
+            Change::Piece { id, piece } => sidebar.piece(*id, piece),
+            // Files: not drawn here yet.
+            Change::Given { .. } | Change::File { .. } => {}
             Change::Draft { note } => sidebar.show_draft(note),
             Change::Finished {
                 answered,

@@ -95,8 +95,18 @@ fn status(
     } else {
         Says::Stands(stands)
     };
-    let status = div()
-        .named(move || format!("run-{key}-status"))
+    Some(label(
+        format!("run-{key}-status"),
+        (draw.say)(says),
+        color,
+        wash,
+    ))
+}
+
+/// Words in a box of their own at the end of the title's line.
+pub(super) fn label(name: String, words: String, color: Rgba, wash: Rgba) -> Div {
+    div()
+        .named(move || name)
         .flex_none()
         .h(run::STATUS_HEIGHT)
         .px(px(8.))
@@ -109,18 +119,23 @@ fn status(
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(color)
         .whitespace_nowrap()
-        .child((draw.say)(says));
-    Some(status)
+        .child(words)
+}
+
+/// How strong the words of a step with this mark are.
+pub(super) fn weight(mark: Mark, dark: bool) -> (FontWeight, Rgba) {
+    let t = Tokens::of(dark);
+    match mark {
+        Mark::Now | Mark::Waiting | Mark::Failed => (FontWeight::SEMIBOLD, t.ink),
+        Mark::ToCome => (FontWeight::MEDIUM, t.ink_tertiary),
+        Mark::Done | Mark::Held | Mark::Stopped => (FontWeight::MEDIUM, t.ink),
+    }
 }
 
 /// A step: its mark, its words, and what stands under them. `whole`: its words are not cut to two lines.
 pub(super) fn row(row: Row<'_>, whole: bool, draw: &Draw<'_>, dark: bool) -> Div {
     let t = Tokens::of(dark);
-    let (weight, color) = match row.mark {
-        Mark::Now | Mark::Waiting | Mark::Failed => (FontWeight::SEMIBOLD, t.ink),
-        Mark::ToCome => (FontWeight::MEDIUM, t.ink_tertiary),
-        Mark::Done | Mark::Held | Mark::Stopped => (FontWeight::MEDIUM, t.ink),
-    };
+    let (weight, color) = weight(row.mark, dark);
     let words = |text: &str, whole: bool, line: Pixels| {
         let words = (!text.is_empty()).then(|| (draw.words)(text))?;
         let words = if whole {

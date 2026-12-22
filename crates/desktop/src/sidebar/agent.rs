@@ -147,7 +147,7 @@ impl Run {
 
     /// A run that works in `tab` and in tabs it opens: heard on `events`, told through `commands`, stopped by `cancelled`,
     /// and held while the person has it in `hand`.
-    fn on(
+    pub(super) fn on(
         tab: TabId,
         events: Receiver<Event>,
         commands: Sender<RunCommand>,

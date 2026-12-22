@@ -3,6 +3,7 @@
 //! run as `blocks` grouped it out of the record, the words in the person's language, and what a press does. What the
 //! card shows, and when, is decided here.
 
+mod crew;
 mod cut;
 mod group;
 mod marks;
@@ -17,6 +18,7 @@ use design_tokens::{Tokens, run, shadow};
 use gpui::{AnyElement, ClickEvent, Context, Div, SharedString, Window, div, prelude::*, px};
 use sid_harness::mission::How;
 
+pub use crew::{CrewCard, CrewPress, CrewSays, crew_card};
 pub use group::{Block, Chip, End, Line, On, RunCard, Step, blocks};
 
 use crate::named::Named as _;

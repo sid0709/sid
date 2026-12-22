@@ -73,6 +73,7 @@ fn line<'a>(entry: &'a Entry, next: Option<&Entry>) -> Line<'a> {
         | Entry::Ask(_)
         | Entry::Offer(_)
         | Entry::Fact(_)
+        | Entry::Crew { .. }
         | Entry::Remembered(_)
         | Entry::Sources(_) => Line::Other,
     }

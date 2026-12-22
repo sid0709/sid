@@ -6,6 +6,7 @@
 mod answers;
 mod asks;
 mod board;
+mod crew;
 mod drop;
 mod layout;
 mod missions;

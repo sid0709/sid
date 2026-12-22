@@ -1,9 +1,9 @@
 //! What a chat's file keeps of the panel's record, entry by entry.
 
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
-use sid_harness::mission::board::Stage;
+use sid_harness::mission::{Crew, board::Stage};
 
-use super::super::{Entry, entry::Work, timer};
+use super::super::{Entry, crew, entry::Work, timer};
 
 /// What of an entry of the panel a file keeps.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -22,6 +22,14 @@ pub(in crate::sidebar) enum Kept {
             skip_serializing_if = "Option::is_none"
         )]
         kind: Option<Work>,
+        /// The pieces of a task worked on side by side, which `text` says in a line: all that an
+        /// older build shows of them.
+        #[serde(
+            default,
+            deserialize_with = "or_none",
+            skip_serializing_if = "Option::is_none"
+        )]
+        crew: Option<Crew>,
     },
     Note {
         text: String,
@@ -68,13 +76,16 @@ impl Entry {
     pub(in crate::sidebar) fn kept(&self) -> Option<Kept> {
         Some(match self {
             Self::User(text) => Kept::User { text: text.clone() },
-            Self::Activity(text) => Kept::Activity {
-                text: text.clone(),
-                kind: None,
-            },
+            Self::Activity(text) => Kept::line(text.clone()),
             Self::Worked { text, kind } => Kept::Activity {
                 text: text.clone(),
                 kind: Some(kind.clone()),
+                crew: None,
+            },
+            Self::Crew { crew, .. } => Kept::Activity {
+                text: crew::line(crew),
+                kind: None,
+                crew: Some(crew.clone()),
             },
             Self::Note { text, detail } => Kept::Note {
                 text: text.clone(),
@@ -95,10 +106,7 @@ impl Entry {
                 cost: *cost,
                 stages: stages.clone(),
             },
-            Self::Draft(draft) => Kept::Activity {
-                text: draft.kept_text(),
-                kind: None,
-            },
+            Self::Draft(draft) => Kept::line(draft.kept_text()),
             Self::Picture(_)
             | Self::NeedsKey { .. }
             | Self::Ask(_)
@@ -110,14 +118,31 @@ impl Entry {
 }
 
 impl Kept {
+    fn line(text: String) -> Self {
+        Self::Activity {
+            text,
+            kind: None,
+            crew: None,
+        }
+    }
+
     pub(in crate::sidebar) fn entry(self) -> Entry {
         match self {
             Self::User { text } => Entry::User(text),
-            Self::Activity { text, kind: None } => Entry::Activity(text),
+            Self::Activity {
+                crew: Some(mut crew),
+                ..
+            } => {
+                // The run of a chat that is read from its file is over, however it ended.
+                crew.end();
+                Entry::Crew { crew, open: false }
+            }
             Self::Activity {
                 text,
                 kind: Some(kind),
+                ..
             } => Entry::Worked { text, kind },
+            Self::Activity { text, .. } => Entry::Activity(text),
             Self::Note { text, detail } => Entry::Note { text, detail },
             Self::Reply { text } => Entry::Reply(text),
             Self::Sources { pages } => Entry::Sources(pages),

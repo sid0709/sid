@@ -1,8 +1,8 @@
 //! The conversation (docs/full-agent-harness.md): the lines of the mission picked, as the harness keeps them
 //! in its snapshot, as the panel draws them. The person's words in a bubble, Sid's beside his mark, each question
 //! (its card while it is open, Sid's words once it is not), an answer offered to keep, a yes-or-no, a picture, the
-//! answer a search drafted, the pages an answer drew on. The lines of a run's work are on its card (`run.rs`),
-//! which comes after the person's first words.
+//! answer a search drafted, the pages an answer drew on, the pieces worked on side by side (`crew.rs`). The lines of a
+//! run's work are on its card (`run.rs`), which comes after the person's first words.
 
 use std::{collections::HashMap, rc::Rc};
 
@@ -114,8 +114,13 @@ pub(super) fn entries(
             }
             // A run's work is on its card, and how long it took is the card's too.
             Line::Step { .. } | Line::Note { .. } | Line::Resource { .. } | Line::Took { .. } => {}
-            // Files, and pieces the run works on side by side: not drawn here yet.
-            Line::Given { .. } | Line::File { .. } | Line::Crew { .. } => {}
+            Line::Crew { crew } => {
+                out.push(
+                    super::crew::render(home, mission, at, crew, theme, cx).into_any_element(),
+                );
+            }
+            // Files: not drawn here yet.
+            Line::Given { .. } | Line::File { .. } => {}
         }
     }
     if !ran && run::wanted(mission) {

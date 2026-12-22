@@ -9,6 +9,7 @@ use gpui::{
     AnyElement, Context, Div, FontWeight, Pixels, Rgba, SharedString, Stateful, Window, div,
     prelude::*, px,
 };
+use sid_harness::mission::Crew;
 
 use super::super::{Sidebar, timer::Count};
 use super::spend::{SpendShown, spend_chip};
@@ -102,10 +103,10 @@ impl Sidebar {
     /// What the line says of the run that is on. What it has come to so far stands beside "Working":
     /// the other words are long, and the count is in the chat besides.
     fn says_of_run(&self, tokens: Tokens) -> (Line, Rgba) {
-        if self.waiting {
+        if self.waiting || self.crew_on().is_some_and(Crew::waits) {
             (Line::Words(t("Needs your input").into()), tokens.waiting)
-        } else if let Some(status) = &self.status {
-            (Line::Words(status.clone().into()), tokens.waiting)
+        } else if let Some(held) = self.held() {
+            (Line::Words(held.to_owned().into()), tokens.waiting)
         } else {
             let line = match self.count() {
                 Some(count) => Line::Working(count),
@@ -283,6 +284,7 @@ fn button(id: &'static str, glyph: &'static str, size: f32, palette: Palette) ->
 #[cfg(test)]
 mod tests {
     use gpui::{Entity, TestAppContext, VisualTestContext};
+    use sid_harness::mission::{Change, Piece, PieceState};
 
     use super::{
         super::stage::{Stage, measured, place, press, staged},
@@ -291,7 +293,7 @@ mod tests {
     use crate::{
         lively::LIGHT,
         locale::testing::drawn_in,
-        sidebar::entry::tests::{begin, in_a_panel},
+        sidebar::entry::tests::{begin, in_a_panel, show},
     };
 
     /// The header of a panel 400 wide that says `line`, with a chip `money` wide.
@@ -374,8 +376,24 @@ mod tests {
             let held = Line::Words("The model is slow to answer".into());
             assert_eq!(sidebar.says_of_run(tokens), (held, tokens.waiting));
             sidebar.waiting = true;
-            let asks = Line::Words("Needs your input".into());
-            assert_eq!(sidebar.says_of_run(tokens), (asks, tokens.waiting));
+            let asks = (Line::Words("Needs your input".into()), tokens.waiting);
+            assert_eq!(sidebar.says_of_run(tokens), asks);
+            // Parts of the task worked on side by side say how far they are, which holds nothing up. One of them that
+            // waits for the person is what the run needs them for.
+            sidebar.waiting = false;
+            let piece = Piece {
+                state: PieceState::Working,
+                ..Piece::default()
+            };
+            let mut crew = Crew {
+                pieces: vec![piece; 2],
+                ..Crew::default()
+            };
+            show(sidebar, Change::Crew { crew: crew.clone() }, cx);
+            assert_eq!(sidebar.says_of_run(tokens), working);
+            crew.pieces[1].waits = true;
+            show(sidebar, Change::Crew { crew }, cx);
+            assert_eq!(sidebar.says_of_run(tokens), asks);
         });
     }
 
