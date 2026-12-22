@@ -368,11 +368,7 @@ fn a_run_stands_as_what_it_needs_of_the_person() {
 #[test]
 fn the_card_says_all_in_the_language_of_the_screens() {
     let all = [
-        (
-            Says::Stands(Stands::Working),
-            "Working · 1:20",
-            "작업 중 · 1:20",
-        ),
+        (Says::Stands(Stands::Working), "Working", "작업 중"),
         (
             Says::Stands(Stands::Answer),
             "Needs your answer",
@@ -434,14 +430,11 @@ fn the_card_says_all_in_the_language_of_the_screens() {
     ];
     for korean in [false, true] {
         for (what, english, translated) in all {
-            let (said, untold) = drawn_in(korean, || says::says(what, Some("1:20")));
+            let (said, untold) = drawn_in(korean, || says::says(what));
             assert_eq!(said, if korean { translated } else { english });
             assert_eq!(untold, Vec::<&str>::new());
         }
     }
-    // The count is known a moment after the run is on.
-    let working = says::says(Says::Stands(Stands::Working), None);
-    assert_eq!(working, t("Working"));
 }
 
 #[test]

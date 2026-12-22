@@ -14,7 +14,7 @@ use design_tokens::{Tokens, agent, run::PAD};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, Window, div, img, prelude::*, px};
 use sid_harness::mission::{AskKind, AskState, Intent, MissionSnapshot, RunState};
 
-use super::{Entry, Sidebar, composer::site_name, view::site_tile};
+use super::{Entry, Sidebar, composer::site_name, timer::live_row, view::site_tile};
 use crate::{chrome::KeepsPress, lively::Palette, locale::t, window::BrowserWindow};
 
 /// What the chat shows of the run that is on.
@@ -57,7 +57,11 @@ impl Sidebar {
                 }
                 Block::Quiet { on: true, now, .. } => {
                     shown = Shown::Row;
-                    self.quiet_run(now, palette)
+                    flow = flow.child(self.quiet_run(now, palette));
+                    match self.count() {
+                        Some(count) => live_row(palette, count),
+                        None => continue,
+                    }
                 }
                 Block::Quiet { on: false, .. } => continue,
             };
@@ -101,20 +105,24 @@ impl Sidebar {
                 .into_any_element()
         };
         let ended = |at: &usize| matches!(self.transcript[*at], Entry::Took { .. });
-        let took = run.record.last().copied().filter(ended);
-        let count = self.count();
+        let took = match live {
+            Some(_) => self
+                .count()
+                .map(|count| live_row(palette, count).into_any_element()),
+            None => run.record.last().copied().filter(ended).map(entry),
+        };
         let card = Card {
             key: request,
             run,
             open: self.opened.get(&request).copied().unwrap_or_default(),
             live,
-            took: took.map(entry),
+            took,
             dark: palette.dark,
         };
         let draw = Draw {
             words: &|text| self.words.text(text.to_owned()),
             entry: &entry,
-            say: &|says| says::says(says, count.as_deref()),
+            say: &says::says,
         };
         run_card(
             card,

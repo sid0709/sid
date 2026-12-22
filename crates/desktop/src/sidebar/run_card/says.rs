@@ -4,27 +4,21 @@ use agent_home::run_card::{Act, Says, Stands};
 
 use crate::locale::{phrase, t};
 
-/// `count`: how long the run that is on has been at work.
-pub(super) fn says(says: Says<'_>, count: Option<&str>) -> String {
+pub(super) fn says(says: Says<'_>) -> String {
     match says {
-        Says::Stands(stands) => {
-            let words = t(match stands {
-                Stands::Working => "Working",
-                Stands::Answer => "Needs your answer",
-                Stands::Leave => "Needs your permission",
-                Stands::Hand => "Your turn",
-                Stands::Taken => "You have the tab",
-                Stands::Done => "Done",
-                Stands::Stopped => "Stopped",
-                Stands::Failed => "Couldn’t finish",
-                // The card says nothing of a run when nobody knows how it ended.
-                Stands::Over => "",
-            });
-            match count.filter(|_| stands == Stands::Working) {
-                Some(count) => format!("{words} · {count}"),
-                None => words.to_owned(),
-            }
-        }
+        Says::Stands(stands) => t(match stands {
+            Stands::Working => "Working",
+            Stands::Answer => "Needs your answer",
+            Stands::Leave => "Needs your permission",
+            Stands::Hand => "Your turn",
+            Stands::Taken => "You have the tab",
+            Stands::Done => "Done",
+            Stands::Stopped => "Stopped",
+            Stands::Failed => "Couldn’t finish",
+            // The card says nothing of a run when nobody knows how it ended.
+            Stands::Over => "",
+        })
+        .to_owned(),
         Says::Stage(stage, of) => phrase("Working · step {} of {}", &[&stage, &of]),
         Says::Act(act) => t(match act {
             Act::TakeOver => "Take over",

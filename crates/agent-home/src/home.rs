@@ -58,6 +58,8 @@ pub struct LiveMission {
     pub page_css: Option<(f32, f32)>,
     /// Where its run last moved the cursor the person sees it by on its tab.
     pub pointer: Option<Pointer>,
+    /// How long its run has gone and what it has cost, in figures: so far while it is on, else in all.
+    pub count: Option<SharedString>,
 }
 
 /// A mission as the view draws it: the snapshot, and the card the harness makes of it.
@@ -69,6 +71,7 @@ pub(crate) struct Shown {
     pub page: Option<Arc<RenderImage>>,
     pub page_css: Option<(f32, f32)>,
     pub pointer: Option<Pointer>,
+    pub count: Option<SharedString>,
 }
 
 impl Shown {
@@ -228,6 +231,7 @@ impl AgentHome {
                 page: mission.page,
                 page_css: mission.page_css,
                 pointer: mission.pointer,
+                count: mission.count,
             })
             .collect();
         self.pictures = pictures;

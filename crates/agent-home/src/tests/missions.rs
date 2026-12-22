@@ -50,6 +50,33 @@ fn the_first_state_is_sid_and_the_composer_and_words_begin_a_mission() {
     assert_eq!(stage.asked(), [start]);
 }
 
+/// The window counts, and the card of the mission's run says it: while it works, and once it is over.
+#[test]
+fn a_mission_says_how_long_it_has_gone_and_what_it_has_cost() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    let key = stage.begin(FLIGHT);
+    let step = Change::Step {
+        text: "Opening the list of flights".into(),
+    };
+    stage.run_says(key, step);
+    assert!(!stage.shows("fa-count-1"), "nothing was counted yet");
+    stage.count = Some("0:42 · $0.04");
+    stage.hand_in();
+    // At the right end of the card's first row.
+    let count = stage.at("fa-count-1").expect("the count is on the card");
+    let panel = stage.at("fa-panel").expect("the panel is drawn");
+    assert!(count.left() > panel.center().x && count.right() < panel.right());
+    let answer = Change::Finished {
+        answered: true,
+        text: "The first one leaves at 6:30.".into(),
+        sources: Vec::new(),
+    };
+    stage.count = Some("1:05 · $0.06");
+    stage.run_says(key, answer);
+    assert!(stage.shows("fa-count-1"));
+}
+
 #[test]
 fn a_mission_at_work_has_its_card_and_the_person_takes_its_tab_and_gives_it_back() {
     let mut app = TestAppContext::single();

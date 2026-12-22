@@ -87,10 +87,10 @@ impl Render for Panel {
             can_take_over,
             behind,
         });
-        let took = self
-            .on
-            .is_none()
-            .then(|| div().child("Took 1m 23s").into_any_element());
+        let took = match self.on {
+            Some(_) => "0:42",
+            None => "Took 1m 23s",
+        };
         // As wide as the panel's chat.
         div().w(px(356.)).children(card.map(|card| {
             let card = Card {
@@ -98,7 +98,7 @@ impl Render for Panel {
                 run: &card,
                 open: self.open,
                 live,
-                took,
+                took: Some(div().child(took).into_any_element()),
                 dark: false,
             };
             run_card(card, &draw, cx, |panel: &mut Self, press, _, cx| {

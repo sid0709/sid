@@ -67,6 +67,8 @@ struct Stage<'a> {
     /// The window's missions, the newest first: the number the view knows each by, and its id in the host.
     missions: Vec<(u64, String)>,
     begun: u64,
+    /// What the window counted of its missions' runs.
+    count: Option<&'static str>,
     asked: Rc<RefCell<Vec<LiveRequest>>>,
 }
 
@@ -89,6 +91,7 @@ impl<'a> Stage<'a> {
             host: MissionHost::new(None),
             missions: Vec::new(),
             begun: 0,
+            count: None,
             asked,
         }
     }
@@ -114,6 +117,7 @@ impl<'a> Stage<'a> {
                 page: None,
                 page_css: None,
                 pointer: None,
+                count: self.count.map(Into::into),
             })
             .collect();
         self.home.update(self.cx, |home, cx| {

@@ -1,5 +1,5 @@
 //! The end of the chat while a task is on that has no card (`run_card.rs`), as a question about words the person picked:
-//! how long it has taken, and the buttons that go on with a run or hand its tab over.
+//! what it has come to so far, and the buttons that go on with a run or hand its tab over.
 
 use gpui::{Context, Div, prelude::*};
 
@@ -16,8 +16,8 @@ impl Sidebar {
         palette: Palette,
         cx: &Context<BrowserWindow>,
     ) -> Div {
-        if let Some(length) = self.timer.elapsed().filter(|_| self.timer.running()) {
-            flow = flow.child(live_row(palette, length));
+        if let Some(count) = self.count() {
+            flow = flow.child(live_row(palette, count));
         }
         if self.waiting && !self.awaiting && self.questions.is_empty() {
             flow = flow.child(

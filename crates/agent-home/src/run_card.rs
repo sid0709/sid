@@ -117,7 +117,8 @@ pub struct Card<'a> {
     pub open: Open,
     /// What the panel knows of the run while it is on; none once it is over.
     pub live: Option<Live<'a>>,
-    /// The row of how long it took and what it cost, once that is known.
+    /// The row at its foot: how long it took and what it cost, and while it is on how long it has gone and what it has
+    /// cost so far.
     pub took: Option<AnyElement>,
     pub dark: bool,
 }
@@ -265,9 +266,9 @@ pub fn run_card<V: 'static>(
             })
             .children(run.record[earlier..].iter().map(|at| (draw.entry)(*at)))
     });
-    // The record ends with the row of how long the run took.
+    // The record of a run that is over ends with this row itself.
     let took = took
-        .filter(|_| first.is_none())
+        .filter(|_| on || first.is_none())
         .map(|took| div().named(move || format!("run-{key}-took")).child(took));
 
     div()

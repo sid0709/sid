@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "account"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "account-web"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "account",
  "getrandom 0.4.3",
@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "agent-home"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "design-tokens",
  "design-ui",
@@ -1068,7 +1068,7 @@ dependencies = [
 
 [[package]]
 name = "browser-core"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1984,14 +1984,14 @@ dependencies = [
 
 [[package]]
 name = "design-tokens"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "gpui",
 ]
 
 [[package]]
 name = "design-ui"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "design-tokens",
  "gpui",
@@ -2000,7 +2000,7 @@ dependencies = [
 
 [[package]]
 name = "desktop"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "account",
  "aes",
@@ -2293,7 +2293,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine-cef"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "adblock",
  "base64 0.22.1",
@@ -3522,7 +3522,7 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
 name = "hutchpet"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "image",
 ]
@@ -4302,7 +4302,7 @@ dependencies = [
 
 [[package]]
 name = "memory-vault"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "icu_normalizer",
  "ring",
@@ -4389,7 +4389,7 @@ dependencies = [
 
 [[package]]
 name = "mobile-bridge"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "account",
  "adblock",
@@ -5154,14 +5154,14 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "platform-linux"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "zbus",
 ]
 
 [[package]]
 name = "platform-windows"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "windows 0.61.3",
  "windows-core 0.61.2",
@@ -5337,7 +5337,7 @@ dependencies = [
 
 [[package]]
 name = "profile-sync"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "account",
  "browser-core",
@@ -5365,7 +5365,7 @@ dependencies = [
 
 [[package]]
 name = "proxy-relay"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "rustls",
  "serde",
@@ -6401,7 +6401,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sid-bench"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "libc",
  "serde",
@@ -7335,7 +7335,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tor-host"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",

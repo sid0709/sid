@@ -412,9 +412,7 @@ impl BrowserWindow {
         self.sync_full_missions(cx);
         // The Full Agent's Today rail, while it is shown.
         self.poll_today(cx);
-        if self.sidebar.tick() {
-            cx.notify();
-        }
+        self.tick_agent(cx);
         self.sync_lasso_watch(window, cx);
         #[cfg(target_os = "linux")]
         {

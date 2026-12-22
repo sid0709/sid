@@ -1,7 +1,7 @@
 //! The foot of the expanded sidebar, as the canvas draws it: the agent's button, the card of what
 //! plays, and the row with the history, the bookmarks and the spaces.
 
-use design_tokens::{Fills, Tokens, radius, rail, shadow};
+use design_tokens::{Fills, Tokens, radius, rail, shadow, text};
 
 use super::*;
 use crate::{app::media::MediaCommand, hint::hint, sidebar::Pulse};
@@ -80,7 +80,7 @@ pub(super) fn agent(
                             .child(name),
                     )
                     .child(
-                        div()
+                        text::steady(div())
                             .truncate()
                             .text_size(px(12.))
                             .line_height(px(16.))

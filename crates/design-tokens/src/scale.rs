@@ -126,9 +126,9 @@ pub mod switch {
 
 /// Type: Figtree, which comes with Sid, on a scale of sizes with their line heights.
 pub mod text {
-    use std::borrow::Cow;
+    use std::{borrow::Cow, sync::Arc};
 
-    use gpui::{App, FontWeight, Pixels, px};
+    use gpui::{App, FontFeatures, FontWeight, Pixels, Styled, px};
 
     pub const FAMILY: &str = "Figtree";
     /// The system's face, as Sid's other GPUI views name it.
@@ -159,6 +159,13 @@ pub mod text {
         } else {
             SYSTEM_FAMILY
         }
+    }
+
+    /// The words of `element` with digits of one width, so that a count in them does not shift as it goes on.
+    pub fn steady<E: Styled>(mut element: E) -> E {
+        let style = element.text_style().get_or_insert_with(Default::default);
+        style.font_features = Some(FontFeatures(Arc::new(vec![("tnum".into(), 1)])));
+        element
     }
 
     /// A size and its line height.
@@ -204,6 +211,25 @@ pub mod text {
             FontWeight(520.)
         } else {
             FontWeight::MEDIUM
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use gpui::div;
+
+        use super::*;
+
+        #[test]
+        fn a_count_has_digits_of_one_width_whatever_else_is_said_of_its_words() {
+            let mut count = steady(div()).text_size(px(12.)).font_weight(SEMIBOLD);
+            let style = count.text_style().clone().expect("the words have a style");
+            let features = style.font_features.expect("the digits are asked for");
+            assert_eq!(features.0.as_slice(), [("tnum".to_owned(), 1)]);
+            // Figtree's own digits differ in width, and each of its faces has these besides.
+            for font in FONTS {
+                assert!(font.windows(4).any(|tag| tag == b"tnum"));
+            }
         }
     }
 }

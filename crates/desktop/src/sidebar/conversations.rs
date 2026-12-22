@@ -266,6 +266,23 @@ impl Sidebar {
             .chain(self.parked.iter_mut().filter_map(|chat| chat.run.as_mut()))
     }
 
+    /// What the task of the chat numbered `serial`, on screen or waiting, has come to, or came to once it is over.
+    pub(super) fn count_of(&self, serial: u64) -> Option<timer::Count> {
+        let mut waiting = self.parked.iter();
+        let timer = match self.serial == serial {
+            true => &self.timer,
+            false => &waiting.find(|chat| chat.serial == serial)?.timer,
+        };
+        timer.count()
+    }
+
+    /// The timer of each of the window's chats and the thread of that chat, the one on screen first.
+    pub(super) fn every_timer(&mut self) -> impl Iterator<Item = (&mut timer::TaskTimer, &Chat)> {
+        let waiting = self.parked.iter_mut();
+        std::iter::once((&mut self.timer, &self.chat))
+            .chain(waiting.map(|chat| (&mut chat.timer, &chat.chat)))
+    }
+
     /// How many of the window's chats have a task going on: a run, or a question about words
     /// picked on a page.
     pub(crate) fn tasks_on(&self) -> usize {

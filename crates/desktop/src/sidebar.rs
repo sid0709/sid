@@ -21,6 +21,7 @@ mod scroll;
 mod selection;
 mod sent;
 mod sources;
+mod spent;
 mod submit;
 #[cfg(test)]
 mod tests;

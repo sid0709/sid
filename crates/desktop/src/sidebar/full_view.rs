@@ -1,9 +1,10 @@
 //! The Full Agent is a second view of the panel's chats, not a second agent (docs/full-agent-harness.md). A
 //! mission begun there is the chat of a tab of its own, begun as the panel begins a task (`submit.rs`), and the
 //! panel's pump hears its run (`events.rs`). The view is handed each of its missions as the harness keeps it: its
-//! snapshot, its tab as its run last saw it, and the pictures its run made (`sync_full_missions`). What the person
-//! does there comes back as the harness's intent for one mission and goes through the one rule of both views
-//! (`mission.rs`). The window's own part is the tabs: where a mission begins, and which tab the person is shown.
+//! snapshot, its tab as its run last saw it, how long the run has gone and what it has cost, and the pictures it made
+//! (`sync_full_missions`). What the person does there comes back as the harness's intent for one mission and goes
+//! through the one rule of both views (`mission.rs`). The window's own part is the tabs: where a mission begins, and
+//! which tab the person is shown.
 
 mod live;
 
@@ -14,7 +15,8 @@ use browser_core::{AgentSettings, NEW_TAB};
 use gpui::{Context, Window};
 use sid_harness::mission::{Intent, Line};
 
-use crate::{agent_settings::AgentHub, locale::t, sidebar::agent::Preview, window::BrowserWindow};
+use super::{agent::Preview, timer::Count};
+use crate::{agent_settings::AgentHub, locale::t, window::BrowserWindow};
 
 /// How much the person takes part, as the app's agent settings have it: the panel's pill and the Full Agent's show the
 /// same.
@@ -46,11 +48,11 @@ pub(crate) struct FullMissions {
     moves: u64,
     live: live::Capture,
     /// What the view was last handed: each mission's number, how far its snapshot was and when it last changed,
-    /// the look its preview was, and the move of its cursor.
+    /// the look its preview was, the move of its cursor, and what its run had come to.
     shown: Vec<Shown>,
 }
 
-type Shown = (u64, u64, u64, u64, u64);
+type Shown = (u64, u64, u64, u64, u64, Option<Count>);
 
 impl FullMissions {
     pub(super) fn has(&self, serial: u64) -> bool {
@@ -135,11 +137,15 @@ impl BrowserWindow {
             .cursors
             .retain(|serial, _| sidebar.chat_running(*serial));
         let (previews, cursors) = (&self.full.previews, &self.full.cursors);
+        // A count goes on every second: the view is handed it while the person sees the view.
+        let seen = self.full_agent;
+        let count = |serial: &u64| sidebar.count_of(*serial).filter(|_| seen);
         let stand = |serial: &u64| -> Option<Shown> {
             let mission = sidebar.snapshot_of(*serial)?;
             let look = previews.get(serial).map_or(0, |(_, look)| *look);
             let moved = cursors.get(serial).map_or(0, |pointer| pointer.moved);
-            Some((*serial, mission.seq, mission.updated_ms, look, moved))
+            let (seq, updated) = (mission.seq, mission.updated_ms);
+            Some((*serial, seq, updated, look, moved, count(serial)))
         };
         if self
             .full
@@ -167,6 +173,7 @@ impl BrowserWindow {
                         .map(|(preview, _)| preview.page.clone()),
                     page_css: previews.get(serial).map(|(preview, _)| preview.css),
                     pointer: cursors.get(serial).copied(),
+                    count: count(serial).map(|count| count.words().into()),
                 })
             })
             .collect();

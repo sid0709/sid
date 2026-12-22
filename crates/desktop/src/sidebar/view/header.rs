@@ -3,13 +3,14 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use design_tokens::{Fills, Tokens, agent};
+use design_tokens::{Fills, Tokens, agent, text};
 use engine_cef::OverlayRect;
 use gpui::{
-    AnyElement, Context, Div, FontWeight, Rgba, SharedString, Stateful, Window, div, prelude::*, px,
+    AnyElement, Context, Div, FontWeight, Pixels, Rgba, SharedString, Stateful, Window, div,
+    prelude::*, px,
 };
 
-use super::super::{Entry, Sidebar};
+use super::super::{Sidebar, timer::Count};
 use super::spend::{SpendShown, spend_chip};
 use crate::{
     agent_settings::{
@@ -79,34 +80,11 @@ impl Sidebar {
         )
     }
 
-    /// What the tasks of the chat on screen cost, as their runs counted it.
-    fn chat_cost(&self) -> f64 {
-        self.transcript
-            .iter()
-            .map(|entry| match entry {
-                Entry::Took { cost, .. } => *cost,
-                _ => 0.,
-            })
-            .sum()
-    }
-
     /// The line under the agent's name, and its colour: what a run is doing, or what it is held up
     /// by, or else what the agent sees.
-    fn says(&self, browser: &BrowserWindow, tokens: Tokens) -> (SharedString, Rgba) {
+    fn says(&self, browser: &BrowserWindow, tokens: Tokens) -> (Line, Rgba) {
         if self.has_run() {
-            // The count of the task, as it runs, beside "Working". The other words are long, and
-            // the count is at the end of the chat besides.
-            return if self.waiting {
-                (t("Needs your input").into(), tokens.waiting)
-            } else if let Some(status) = &self.status {
-                (status.clone().into(), tokens.waiting)
-            } else {
-                let working = match self.count() {
-                    Some(count) => format!("{} · {count}", t("Working")),
-                    None => t("Working").to_owned(),
-                };
-                (working.into(), tokens.ink_secondary)
-            };
+            return self.says_of_run(tokens);
         }
         // The start page has no title of its own to say.
         let sees = match browser
@@ -118,14 +96,76 @@ impl Sidebar {
             Some(title) if !title.is_empty() => format!("{} {title}", t("Sees")),
             _ => t("Sees this tab").to_owned(),
         };
-        (sees.into(), tokens.ink_secondary)
+        (Line::Words(sees.into()), tokens.ink_secondary)
     }
+
+    /// What the line says of the run that is on. What it has come to so far stands beside "Working":
+    /// the other words are long, and the count is in the chat besides.
+    fn says_of_run(&self, tokens: Tokens) -> (Line, Rgba) {
+        if self.waiting {
+            (Line::Words(t("Needs your input").into()), tokens.waiting)
+        } else if let Some(status) = &self.status {
+            (Line::Words(status.clone().into()), tokens.waiting)
+        } else {
+            let line = match self.count() {
+                Some(count) => Line::Working(count),
+                None => Line::Words(t("Working").into()),
+            };
+            (line, tokens.ink_secondary)
+        }
+    }
+}
+
+/// The room of a space between two words of the line under the agent's name.
+const SPACE: Pixels = px(3.);
+
+/// The line under the agent's name.
+#[derive(Clone, Debug, PartialEq)]
+enum Line {
+    /// Words, cut where the room for them ends.
+    Words(SharedString),
+    /// A task at work, and what it has come to so far.
+    Working(Count),
+}
+
+impl Line {
+    fn draw(self) -> Div {
+        match self {
+            Self::Words(words) => div().truncate().child(words),
+            // Laid from its end, so that where there is no room for all of it, as beside the chip about the money, the
+            // word is what goes to a second line, which is not seen: figures that run say that it works.
+            Self::Working(count) => text::steady(div())
+                .h(px(16.))
+                .overflow_hidden()
+                .flex()
+                .flex_row_reverse()
+                .flex_wrap()
+                .justify_start()
+                .gap_x(SPACE)
+                .children(
+                    count
+                        .money()
+                        .map(|money| part("header cost", format!("· {money}"))),
+                )
+                .child(part("header time", count.time()))
+                .child(part("header working", format!("{} ·", t("Working")))),
+        }
+    }
+}
+
+/// Words of the line that are there whole or not at all.
+fn part(name: &'static str, words: String) -> Div {
+    div()
+        .flex_none()
+        .whitespace_nowrap()
+        .debug_selector(move || name.into())
+        .child(words)
 }
 
 /// What the header is drawn from.
 struct Header<'a> {
     /// The line under the agent's name, and its colour.
-    line: SharedString,
+    line: Line,
     color: Rgba,
     /// The chip about the OpenRouter key, while there is something to say of it.
     money: Option<AnyElement>,
@@ -196,12 +236,11 @@ impl Header<'_> {
                             .child(t("Agent")),
                     )
                     .child(
-                        div()
-                            .truncate()
+                        self.line
+                            .draw()
                             .text_size(px(12.))
                             .line_height(px(16.))
-                            .text_color(self.color)
-                            .child(self.line),
+                            .text_color(self.color),
                     ),
             )
             .children(self.money)
@@ -249,19 +288,23 @@ mod tests {
         super::stage::{Stage, measured, place, press, staged},
         *,
     };
-    use crate::{lively::LIGHT, locale::testing::drawn_in};
+    use crate::{
+        lively::LIGHT,
+        locale::testing::drawn_in,
+        sidebar::entry::tests::{begin, in_a_panel},
+    };
 
     /// The header of a panel 400 wide that says `line`, with a chip `money` wide.
     fn header<'a>(
         app: &'a mut TestAppContext,
-        line: &'static str,
+        line: Line,
         money: Option<f32>,
         openers: &Openers,
     ) -> (Entity<Stage<Press>>, &'a mut VisualTestContext) {
         let openers = openers.clone();
         staged(app, 400., move |_, cx| {
             let header = Header {
-                line: line.into(),
+                line: line.clone(),
                 color: Tokens::of(false).ink_secondary,
                 money: money.map(|width| {
                     div()
@@ -287,7 +330,8 @@ mod tests {
     fn the_header_has_the_measures_of_the_canvas() {
         let mut app = TestAppContext::single();
         let openers = Openers::default();
-        let (_, cx) = header(&mut app, "Sees a page", None, &openers);
+        let line = Line::Words("Sees a page".into());
+        let (_, cx) = header(&mut app, line, None, &openers);
         assert_eq!(measured(cx, "header"), [0., 0., 400., 52.]);
         assert_eq!(measured(cx, "header mark"), [14., 12., 28., 28.]);
         // The name on 18 and the line under it on 16, in the middle of the header.
@@ -310,7 +354,8 @@ mod tests {
         let mut app = TestAppContext::single();
         let title =
             "Sees a page whose title goes on for much longer than any header has the room to say";
-        let (_, cx) = header(&mut app, title, Some(66.), &Openers::default());
+        let line = Line::Words(title.into());
+        let (_, cx) = header(&mut app, line, Some(66.), &Openers::default());
         assert_eq!(measured(cx, "header words"), [52., 9., 138., 34.]);
         assert_eq!(measured(cx, "money"), [200., 14., 66., 24.]);
         assert_eq!(measured(cx, "header More")[0], 276.);
@@ -318,9 +363,57 @@ mod tests {
     }
 
     #[test]
+    fn the_line_says_what_a_run_has_come_to_unless_something_holds_it_up() {
+        in_a_panel(|sidebar, cx| {
+            let tokens = Tokens::of(false);
+            begin(sidebar, cx);
+            let count = sidebar.count().expect("the task is counted");
+            let working = (Line::Working(count), tokens.ink_secondary);
+            assert_eq!(sidebar.says_of_run(tokens), working);
+            sidebar.status = Some("The model is slow to answer".into());
+            let held = Line::Words("The model is slow to answer".into());
+            assert_eq!(sidebar.says_of_run(tokens), (held, tokens.waiting));
+            sidebar.waiting = true;
+            let asks = Line::Words("Needs your input".into());
+            assert_eq!(sidebar.says_of_run(tokens), (asks, tokens.waiting));
+        });
+    }
+
+    /// The time and the cost are what a line about a task at work is for: the word goes first when room is short.
+    #[test]
+    fn the_time_and_the_cost_of_a_task_have_room_beside_the_money() {
+        let line = |cost| Line::Working(Count { seconds: 276, cost });
+        let (working, time, cost) = ("header working", "header time", "header cost");
+        for (spent, money, seen) in [
+            (
+                0.1158,
+                None,
+                vec![(working, 52.), (time, 120.), (cost, 152.)],
+            ),
+            (0.1158, Some(66.), vec![(time, 52.), (cost, 84.)]),
+            (0., Some(66.), vec![(working, 52.), (time, 120.)]),
+        ] {
+            let mut app = TestAppContext::single();
+            let (_, cx) = header(&mut app, line(spent), money, &Openers::default());
+            // What went to a second line is out of the line's own height.
+            let mut left = |name| {
+                let at = cx.debug_bounds(name)?;
+                (at.top() == px(27.)).then(|| (name, f32::from(at.left())))
+            };
+            let on_the_line: Vec<_> = [working, time, cost]
+                .into_iter()
+                .filter_map(&mut left)
+                .collect();
+            assert_eq!(on_the_line, seen, "cost {spent}, a chip {money:?} wide");
+            assert_eq!(measured(cx, "header words")[3], 34.);
+        }
+    }
+
+    #[test]
     fn each_button_is_pressed_for_itself() {
         let mut app = TestAppContext::single();
-        let (stage, cx) = header(&mut app, "Sees a page", None, &Openers::default());
+        let line = Line::Words("Sees a page".into());
+        let (stage, cx) = header(&mut app, line, None, &Openers::default());
         for button in ["header More", "header FullAgent", "header Close"] {
             press(cx, button);
         }

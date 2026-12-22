@@ -2,7 +2,7 @@
 //! transcript was when a question was sent, and then what came of it (`app::ask_anywhere`).
 //! Nothing here changes a run or the chat.
 
-use super::{Entry, Sidebar};
+use super::{Entry, Sidebar, timer::Count};
 
 /// What came of a question so far.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,9 +66,11 @@ impl Sidebar {
             .then(|| ending.text.clone())
     }
 
-    /// What a run that is on says of itself in a line: what holds it up, or how long it has gone on.
+    /// What a run that is on says of itself in a line: what holds it up, or how long it has gone on and what it has
+    /// cost.
     pub(crate) fn pulse_detail(&self) -> Option<String> {
-        self.status.clone().or_else(|| self.count())
+        let count = || self.count().map(Count::words);
+        self.status.clone().or_else(count)
     }
 
     /// Where the chat on screen is now, for `glance` to read on from.

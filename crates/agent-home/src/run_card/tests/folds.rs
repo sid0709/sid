@@ -52,6 +52,24 @@ fn a_run_at_work_shows_its_last_steps_and_the_ones_before_them_at_a_press() {
     assert_eq!((shown.steps(), shown.at("-steps")), (4, None));
 }
 
+/// How long it has gone and what it has cost so far stand where what it took will.
+#[test]
+fn a_run_at_work_has_its_count_over_its_buttons_whatever_is_open() {
+    let mut app = TestAppContext::single();
+    let mut shown = Shown::new(&mut app, &at_work(), AT_WORK);
+    for open in [Open::Folded, Open::Steps(0), Open::Record(0)] {
+        shown.change(|panel| panel.open = open);
+        let count = shown.at("-took").expect("the count is there");
+        let stop = shown.at("-Stop").expect("the run can be stopped");
+        assert!(count.bottom() <= stop.top(), "{open:?}");
+        let above = match open {
+            Open::Record(_) => shown.at("-lines"),
+            Open::Folded | Open::Steps(_) => shown.at("-step-1"),
+        };
+        assert!(above.unwrap().bottom() <= count.top(), "{open:?}");
+    }
+}
+
 #[test]
 fn a_run_that_is_over_is_folded_to_its_title_and_its_time() {
     let mut app = TestAppContext::single();

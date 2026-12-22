@@ -381,6 +381,10 @@ fn the_empty_field_asks_for_what_words_would_do() {
         assert_eq!(asks(sidebar, true), BUSY);
         show(sidebar, answered("l1"), cx);
         assert_eq!(asks(sidebar, true), ASKED);
+        // Nor is a question of a run before this one what words answer, as the harness has it.
+        let mut later = sidebar.missions.snapshot(&sidebar.mission).cloned();
+        later.as_mut().expect("the mission is held").leg += 1;
+        assert_eq!(asks_for(true, later.as_ref()), BUSY);
         show(sidebar, answered("q1"), cx);
         assert_eq!(asks(sidebar, true), BUSY);
         // With no run on, words begin one, whatever is still open.
