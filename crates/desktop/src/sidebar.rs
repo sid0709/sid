@@ -16,6 +16,7 @@ mod relay;
 mod reminders;
 mod remembered;
 mod saved;
+mod scroll;
 mod selection;
 mod sent;
 mod sources;
@@ -29,7 +30,7 @@ mod view;
 pub(crate) mod words;
 
 use browser_core::TabId;
-use gpui::{App, AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
+use gpui::{App, AppContext as _, Context, Entity, Focusable as _, Window};
 use sid_harness::{
     mission::{Change, MissionHost},
     run::Question,
@@ -111,7 +112,7 @@ pub(crate) struct Sidebar {
     started: u64,
     /// A task ended since the header last asked what the OpenRouter key spent.
     spend_due: std::cell::Cell<bool>,
-    scroll: ScrollHandle,
+    scroll: scroll::Scroll,
     composer: composer::Composer,
     /// Whether there is a key to call a model with, as last looked.
     has_key: bool,
@@ -170,7 +171,7 @@ impl Sidebar {
             chat_id: None,
             started: 0,
             spend_due: std::cell::Cell::new(false),
-            scroll: ScrollHandle::new(),
+            scroll: scroll::Scroll::default(),
             composer: composer::Composer::new(cx),
             has_key: false,
             words: words::Words::new(cx),
@@ -286,8 +287,16 @@ impl Sidebar {
             entry,
             Entry::User(_) | Entry::Reply(_) | Entry::Sources(_) | Entry::Took { .. }
         );
+        // What a run tells of its work moves nobody who reads something above it. What the person
+        // says, is told or is asked is shown to them.
+        let work = matches!(
+            entry,
+            Entry::Worked { .. } | Entry::Note { .. } | Entry::Remembered(_)
+        );
         self.transcript.push(entry);
-        self.scroll.scroll_to_bottom();
+        if !work {
+            self.scroll.to_end();
+        }
         if kept {
             self.keep();
         }
@@ -382,7 +391,7 @@ impl Sidebar {
         self.started = loaded.started;
         self.history_open = false;
         self.refresh_history();
-        self.scroll.scroll_to_bottom();
+        self.scroll.to_end();
     }
 
     fn cleanup(&mut self, engine: &mut engine_cef::Engine, tabs: &mut browser_core::Tabs) {

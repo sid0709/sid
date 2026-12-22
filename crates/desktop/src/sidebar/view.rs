@@ -56,7 +56,10 @@ impl Sidebar {
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scroll()
-                        .track_scroll(&self.scroll)
+                        .track_scroll(self.scroll.drawn(self.transcript.is_empty()))
+                        .on_scroll_wheel(cx.listener(|browser, _, _, _| {
+                            browser.sidebar.scroll.moved();
+                        }))
                         .px(agent::FLOW_PAD_X)
                         .pt(agent::FLOW_PAD_TOP)
                         .pb(agent::FLOW_PAD_BOTTOM)
@@ -113,9 +116,30 @@ impl Sidebar {
         // What a card's words and buttons have: the panel's width less its margins and theirs.
         let inner = expanded - CARD_INSET;
         self.words.begin();
-        // The words can be selected by dragging across them. Once a press has been on them they
-        // have the keyboard, and a copy takes what is selected.
-        let flow = div()
+        if self.transcript.is_empty() {
+            return self.empty_chat(self.flow(cx), browser, palette, cx);
+        }
+        let chat = || {
+            let entries = self.transcript.iter().enumerate();
+            let flow = self.flow(cx).children(
+                entries.map(|(index, entry)| self.entry(index, entry, vault, inner, palette, cx)),
+            );
+            let flow = self.open_questions(flow, palette, cx);
+            self.run_controls(flow, palette, cx)
+        };
+        let drawn = chat();
+        if !self.words.follow() {
+            return drawn;
+        }
+        // What is selected stands elsewhere among the words now: they are made again, marked there.
+        self.words.begin();
+        chat()
+    }
+
+    /// What the chat's words stand in. They can be selected by dragging across them. Once a press
+    /// has been on them they have the keyboard, and a copy takes what is selected.
+    fn flow(&self, cx: &Context<BrowserWindow>) -> Div {
+        div()
             .flex()
             .flex_col()
             .gap(agent::FLOW_GAP)
@@ -148,17 +172,6 @@ impl Sidebar {
                     browser.sidebar.words.select_all();
                     cx.notify();
                 }),
-            );
-        if self.transcript.is_empty() {
-            return self.empty_chat(flow, browser, palette, cx);
-        }
-        let flow = flow.children(
-            self.transcript
-                .iter()
-                .enumerate()
-                .map(|(index, entry)| self.entry(index, entry, vault, inner, palette, cx)),
-        );
-        let flow = self.open_questions(flow, palette, cx);
-        self.run_controls(flow, palette, cx)
+            )
     }
 }

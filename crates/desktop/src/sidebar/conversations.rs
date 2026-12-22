@@ -7,10 +7,10 @@
 //! `Conversation`s, and are swapped in to be shown, or for a moment to hear what their run says.
 
 use browser_core::TabId;
-use gpui::{Context, ScrollHandle, Task};
+use gpui::{Context, Task};
 use sid_harness::run::Question;
 
-use super::{Chat, Entry, Run, Sidebar, timer};
+use super::{Chat, Entry, Run, Sidebar, scroll::Scroll, timer};
 use crate::window::BrowserWindow;
 
 /// A chat that is not on screen, with everything the panel would show of it.
@@ -31,7 +31,7 @@ pub(super) struct Conversation {
     chat_id: Option<String>,
     started: u64,
     timer: timer::TaskTimer,
-    scroll: ScrollHandle,
+    scroll: Scroll,
     /// Its mission in the window's host (`mission.rs`).
     mission: String,
 }

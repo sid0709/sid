@@ -25,6 +25,8 @@ use crate::{
     window::BrowserWindow,
 };
 
+mod follow;
+
 actions!(sid_words, [CopyWords, SelectAllWords]);
 
 /// A place in the words: which block, and how far into its text, in bytes.
@@ -131,6 +133,8 @@ impl Block {
 struct State {
     /// The blocks of the frame, top to bottom.
     blocks: RefCell<Vec<Block>>,
+    /// The words of the frame before it, while something is selected (`follow`).
+    before: RefCell<Vec<SharedString>>,
     selection: Cell<Option<Selection>>,
     dragging: Cell<bool>,
     /// The link in an answer a press began on.
@@ -157,9 +161,15 @@ impl Words {
         &self.focus
     }
 
-    /// A frame begins: the blocks are drawn again, and each says where it is.
+    /// A frame begins: the blocks are drawn again, and each says where it is. Once all its words were asked for,
+    /// `follow` is to be asked where those that are selected are.
     pub(crate) fn begin(&self) {
-        self.state.blocks.borrow_mut().clear();
+        let blocks = self.state.blocks.take();
+        let selected = self.state.selection.get().is_some();
+        let kept = blocks.into_iter().filter(|_| selected);
+        self.state
+            .before
+            .replace(kept.map(|block| block.text).collect());
     }
 
     /// Nothing is selected.

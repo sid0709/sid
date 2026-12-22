@@ -165,7 +165,7 @@ impl Sidebar {
             Change::Asked { question } => {
                 if !sidebar.questions.iter().any(|item| item.id == question.id) {
                     sidebar.questions.push(question.clone());
-                    sidebar.scroll.scroll_to_bottom();
+                    sidebar.scroll.to_end();
                 }
             }
             Change::Awaiting { ask } => sidebar.await_answer(&ask.id),
@@ -179,6 +179,7 @@ impl Sidebar {
             Change::Handoff { message } => {
                 sidebar.waiting = true;
                 sidebar.awaiting = false;
+                sidebar.scroll.to_end();
                 if !message.is_empty() {
                     sidebar.append(Entry::Reply(message.clone()));
                 }
