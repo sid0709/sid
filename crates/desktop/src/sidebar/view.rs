@@ -1,37 +1,25 @@
-use design_tokens::{Tokens, agent, radius, shadow};
-use gpui::{
-    Context, Div, Focusable as _, FontWeight, MouseButton, Window, div, prelude::*, px, relative,
-    rgb,
-};
+use design_tokens::{Tokens, agent, shadow};
+use gpui::{Context, Div, MouseButton, Window, div, prelude::*, px};
 
 use crate::{
     chrome::{KeepsPress, drag_under},
-    icons::site_tone,
     lively::{DARK, LIGHT, Palette},
     window::BrowserWindow,
 };
 
 pub(super) mod choice;
+mod controls;
+mod empty;
+mod entries;
 mod header;
 mod parts;
+mod questions;
 mod spend;
 
 use super::{
-    Entry, Sidebar, ask,
-    copy::copy_button,
-    key_card::key_card,
-    sent,
-    timer::{live_row, took_row},
-    words::{CopyWords, SelectAllWords, Words},
+    Sidebar,
+    words::{CopyWords, SelectAllWords},
 };
-pub(super) use parts::text_button;
-use parts::{activity, suggestion};
-
-/// The letter and the tone of the tile that stands for the site an address is of.
-fn site_letter(address: &str, dark: bool) -> (String, design_tokens::Tone) {
-    let (letter, tone) = site_tone(address, dark);
-    (letter.to_string(), tone)
-}
 
 /// What of the panel's width a card of the chat leaves to its margins, edges and padding.
 const CARD_INSET: f32 = 72.;
@@ -161,301 +149,16 @@ impl Sidebar {
                     cx.notify();
                 }),
             );
-        let tokens = Tokens::of(palette.dark);
         if self.transcript.is_empty() {
-            return flow
-                .child(
-                    div()
-                        .keeps_press()
-                        .flex()
-                        .flex_col()
-                        .gap(px(6.))
-                        .px(px(2.))
-                        .pt(px(6.))
-                        .pb(px(2.))
-                        .child(
-                            div()
-                                .text_size(px(20.))
-                                .line_height(px(28.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(crate::locale::t("What should I do in this tab?")),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(13.))
-                                .line_height(px(20.))
-                                .text_color(tokens.ink_secondary)
-                                .child(crate::locale::t(
-                                    "Watch Sid work on the page and stop it anytime.",
-                                )),
-                        ),
-                )
-                .child(
-                    div().flex().flex_col().gap(px(6.)).children(
-                        sent::suggestions(browser.kind.is_private())
-                            .into_iter()
-                            .enumerate()
-                            .map(|(index, way)| {
-                                suggestion(
-                                    ("sid-suggestion", index).into(),
-                                    way.glyph,
-                                    way.words,
-                                    palette,
-                                )
-                                .on_click(cx.listener(
-                                    move |browser, _, window, cx| {
-                                        browser
-                                            .sidebar
-                                            .input
-                                            .update(cx, |input, cx| input.set_text(way.fills, cx));
-                                        window.focus(
-                                            &browser.sidebar.input.read(cx).focus_handle(cx),
-                                        );
-                                    },
-                                ))
-                            }),
-                    ),
-                );
+            return self.empty_chat(flow, browser, palette, cx);
         }
-
-        let mut flow =
-            flow.children(self.transcript.iter().enumerate().map(|(index, entry)| {
-                match entry {
-                    // What the person said: a bubble at the right, which takes as much of the width as
-                    // its words need, up to most of it.
-                    Entry::User(message) => div()
-                        .flex()
-                        .flex_col()
-                        .items_end()
-                        .gap(px(2.))
-                        .child(
-                            div()
-                                .keeps_press()
-                                .max_w(relative(agent::BUBBLE_MAX))
-                                .px(px(14.))
-                                .py(px(9.))
-                                .rounded(agent::BUBBLE_RADIUS)
-                                .bg(tokens.fill_track)
-                                .text_size(px(14.))
-                                .line_height(px(20.))
-                                .child(self.words.text(message.clone())),
-                        )
-                        .child(copy_button(index, self.copied(index), palette, cx)),
-                    // What the agent said: its mark, and the words as it wrote them.
-                    Entry::Reply(message) => div()
-                        .flex()
-                        .gap(agent::REPLY_GAP)
-                        .child(
-                            div()
-                                .flex_none()
-                                .mt(px(1.))
-                                .child(design_ui::agent_mark(agent::REPLY_MARK)),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .flex()
-                                .flex_col()
-                                .gap(px(4.))
-                                .child(self.words.answer(message, palette, Words::opener(cx)))
-                                .child(div().flex().child(copy_button(
-                                    index,
-                                    self.copied(index),
-                                    palette,
-                                    cx,
-                                ))),
-                        ),
-                    Entry::Took { millis, how, cost } => took_row(
-                        palette,
-                        std::time::Duration::from_millis(*millis),
-                        *how,
-                        *cost,
-                    ),
-                    // The pages an answer drew on, as small buttons with the first letter of each site.
-                    Entry::Sources(sources) => div().flex().flex_wrap().gap(px(6.)).children(
-                        sources.iter().enumerate().map(|(index, (label, address))| {
-                            let (letter, tile) = site_letter(address, palette.dark);
-                            let address = address.clone();
-                            div()
-                                .id(("answer-source", index))
-                                .keeps_press()
-                                .max_w_full()
-                                .h(px(26.))
-                                .pl(px(5.))
-                                .pr(px(10.))
-                                .flex()
-                                .items_center()
-                                .gap(px(6.))
-                                .rounded(radius::button(26.))
-                                .border_1()
-                                .border_color(tokens.hairline_control)
-                                .text_size(px(12.))
-                                .line_height(px(16.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .cursor_pointer()
-                                .hover(move |style| style.bg(tokens.hover_ghost))
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .size(px(15.))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .rounded(px(4.))
-                                        .bg(tile.tray)
-                                        .text_color(tile.ink)
-                                        .text_size(px(9.))
-                                        .line_height(px(9.))
-                                        .font_weight(FontWeight::BOLD)
-                                        .child(letter),
-                                )
-                                .child(div().min_w_0().truncate().child(label.clone()))
-                                .on_click(cx.listener(move |view, _, window, cx| {
-                                    view.open_url(address.clone(), true, window, cx)
-                                }))
-                        }),
-                    ),
-                    Entry::Picture(picture) => {
-                        let address = url::Url::from_file_path(&picture.path).ok();
-                        div().child(
-                            div()
-                                .id(gpui::SharedString::from(picture.path.display().to_string()))
-                                .keeps_press()
-                                .child(
-                                    gpui::img(picture.image.clone())
-                                        .w_full()
-                                        .max_h(px(300.))
-                                        .object_fit(gpui::ObjectFit::Contain),
-                                )
-                                .when_some(address, |image, address| {
-                                    image
-                                        .cursor_pointer()
-                                        .on_click(move |_, _, cx| cx.open_url(address.as_str()))
-                                }),
-                        )
-                    }
-                    Entry::Activity(message) => activity(palette, self.words.text(message.clone())),
-                    Entry::Note { text, detail } => {
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(2.))
-                            .child(activity(palette, self.words.text(text.clone())))
-                            .when(!detail.is_empty(), |note| {
-                                note.child(
-                                    div()
-                                        .pl(px(14.))
-                                        .text_size(px(12.))
-                                        .line_height(px(17.))
-                                        .text_color(rgb(palette.muted))
-                                        .children(detail.lines().map(|line| {
-                                            div().child(self.words.text(line.to_owned()))
-                                        })),
-                                )
-                            })
-                    }
-                    Entry::Draft(draft) => draft.card(
-                        index,
-                        palette,
-                        !self.has_run(),
-                        &self.words,
-                        self.copied(index),
-                        cx,
-                    ),
-                    Entry::NeedsKey { task } => {
-                        key_card(index, task, self.has_key, self.has_run(), palette, cx)
-                    }
-                    Entry::Ask(ask) => ask.render(palette, vault, self.run.is_some(), inner, cx),
-                    Entry::Offer(offer) => offer.render(palette, cx),
-                    Entry::Fact(fact) => fact.render(palette, vault, self.working(), cx),
-                    Entry::Remembered(memories) => {
-                        super::ask::remembered(memories, index, palette, cx)
-                    }
-                }
-            }));
-        for question in &self.questions {
-            let id = &question.id;
-            if question.needs_decision() {
-                let controls = sent::permission_answers(question.tool);
-                flow = flow.child(
-                    ask::card(palette, true)
-                        .child(ask::kind("shield", crate::locale::t("Permission"), palette))
-                        .child(ask::question(question.text.clone(), palette.ink))
-                        .child(div().flex().flex_wrap().gap(px(8.)).children(controls.map(
-                            |(answer, allow)| {
-                                let id = id.clone();
-                                let key = format!("{id}-{}", if allow { "yes" } else { "no" });
-                                ask::pill(
-                                    gpui::SharedString::from(key),
-                                    answer,
-                                    allow,
-                                    36.,
-                                    None,
-                                    true,
-                                    palette,
-                                )
-                                .on_click(cx.listener(
-                                    move |browser, _, _, cx| {
-                                        browser.answer_agent(
-                                            &id,
-                                            answer.to_owned(),
-                                            Some(allow),
-                                            cx,
-                                        );
-                                    },
-                                ))
-                            },
-                        ))),
-                );
-            } else {
-                // The card both views draw: the run's answers, the one it recommends first, and
-                // the person's own words.
-                let typing = self.answering.as_deref() == Some(id.as_str());
-                flow = flow.child(
-                    ask::card(palette, true).child(choice::card(question, typing, palette, cx)),
-                );
-            }
-        }
-        if let Some(length) = self.timer.elapsed().filter(|_| self.timer.running()) {
-            flow = flow.child(live_row(palette, length));
-        }
-        if self.waiting && !self.awaiting && self.questions.is_empty() {
-            flow = flow.child(
-                text_button(
-                    "sid-resume".into(),
-                    crate::locale::t("Continue").into(),
-                    palette,
-                )
-                .on_click(cx.listener(|browser, _, _, cx| {
-                    browser.act_on_mission(sid_harness::mission::Intent::Continue, cx);
-                })),
-            );
-        }
-        // The person's hand on the run's tab (docs/full-agent-harness.md): they take it
-        // over while the run works, and give it back once they are done with the page.
-        let mission = self.missions.snapshot(&self.mission);
-        if mission.is_some_and(|mission| mission.taken) {
-            flow = flow.child(
-                text_button(
-                    "sid-give-back".into(),
-                    crate::locale::t("Give back to Sid").into(),
-                    palette,
-                )
-                .on_click(cx.listener(|browser, _, _, cx| {
-                    browser.act_on_mission(sid_harness::mission::Intent::GiveBack, cx);
-                })),
-            );
-        } else if self.run.is_some() && mission.is_some_and(|mission| mission.can_take_over()) {
-            flow = flow.child(
-                text_button(
-                    "sid-take-over".into(),
-                    crate::locale::t("Take over").into(),
-                    palette,
-                )
-                .on_click(cx.listener(|browser, _, window, cx| browser.take_over(window, cx))),
-            );
-        }
-        flow
+        let flow = flow.children(
+            self.transcript
+                .iter()
+                .enumerate()
+                .map(|(index, entry)| self.entry(index, entry, vault, inner, palette, cx)),
+        );
+        let flow = self.open_questions(flow, palette, cx);
+        self.run_controls(flow, palette, cx)
     }
 }
