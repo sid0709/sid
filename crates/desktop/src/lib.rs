@@ -19,10 +19,6 @@ mod panic_log;
 mod private_data;
 mod profile_picker;
 mod profile_transfer;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the agent's runs call it from the next change on")
-)]
 mod programs;
 mod relative;
 mod services;

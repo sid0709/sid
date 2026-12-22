@@ -16,6 +16,7 @@ use sid_harness::{
     browse::Hand,
     conduct::{Beside, RunBrowser, RunHost},
     mission::PieceId,
+    work::Workshop,
 };
 
 use super::{
@@ -23,6 +24,7 @@ use super::{
     browser::{Gate, tab_browser},
     parts::NewPart,
     tab_state, tools,
+    workshop::Desk,
 };
 use crate::{private_data::Store, vault::Kit};
 
@@ -84,6 +86,10 @@ impl RunHost for TabHost {
     /// By the rule the scheduled run's gate holds its browser to (`browser_core::judge`).
     fn on_sites(&self, sites: &[String], address: &str) -> bool {
         browser_core::address_allowed(sites, address)
+    }
+
+    fn workshop(&self) -> Option<Arc<dyn Workshop>> {
+        Some(Arc::new(Desk))
     }
 
     fn carries(&self) -> usize {

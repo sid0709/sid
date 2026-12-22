@@ -19,6 +19,7 @@ mod talk;
 #[cfg(test)]
 mod tests;
 mod tools;
+mod workshop;
 
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
@@ -106,6 +107,7 @@ impl Run {
         let stop = cancelled.clone();
         let hand = Hand::default();
         let browser_hand = hand.clone();
+        workshop::get_ready();
         thread::Builder::new()
             .name("sid-agent".into())
             .spawn(move || {
