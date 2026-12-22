@@ -4,20 +4,17 @@ use std::{
 };
 
 use browser_core::TabId;
-use gpui::{
-    Context, Div, Focusable as _, PromptLevel, Stateful, Timer, Window, div, prelude::*, px, rgb,
-};
+use gpui::{Context, Div, Focusable as _, PromptLevel, Timer, Window, div, prelude::*, px, rgb};
 
 use crate::{
     app::{permission_guide, system_pane::SystemPane},
-    icons::icon,
     lively::Palette,
     locale::{is_korean, t},
     speech::{self, Event, Mode},
     window::BrowserWindow,
 };
 
-use super::{super::tools::SideTool, tip};
+use super::super::tools::SideTool;
 
 const POLL: Duration = Duration::from_millis(40);
 const MAX_STARTING: Duration = Duration::from_secs(60);
@@ -109,39 +106,12 @@ impl Voice {
         self.confirming = false;
     }
 
-    pub(super) fn button(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
-        let recording = self.capture.is_some();
-        let label = if recording {
-            t("Stop voice input")
-        } else {
-            t("Start voice input")
-        };
-        div()
-            .id("sid-composer-voice")
-            .size(px(28.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(9.))
-            .cursor_pointer()
-            .hover(move |button| button.bg(design_tokens::Tokens::of(palette.dark).hover_ghost))
-            .when(recording, |button| {
-                button.bg(design_tokens::Tokens::of(palette.dark).fill_hover)
-            })
-            .child(icon(
-                "mic",
-                16.,
-                if recording {
-                    palette.amber
-                } else {
-                    palette.muted
-                },
-            ))
-            .tooltip(tip(label, palette))
-            .on_click(cx.listener(|browser, _, window, cx| browser.toggle_voice(window, cx)))
+    /// Whether it listens, or is about to or was just told to stop.
+    pub(super) fn listens(&self) -> bool {
+        self.capture.is_some()
     }
 
+    /// What the microphone does, or why it does not, for a line of its own.
     pub(super) fn status(&self, palette: Palette) -> Option<Div> {
         let label = self
             .capture
@@ -154,8 +124,10 @@ impl Voice {
             .or(self.notice)?;
         Some(
             div()
-                .px(px(2.))
-                .text_size(px(11.))
+                .px(px(10.))
+                .pt(px(4.))
+                .text_size(px(12.))
+                .line_height(px(16.))
                 .text_color(rgb(palette.muted))
                 .child(label),
         )
@@ -163,7 +135,7 @@ impl Voice {
 }
 
 impl BrowserWindow {
-    fn toggle_voice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_voice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !can_dictate(self) || !self.sidebar.open || self.sidebar.tool != SideTool::Chat {
             return;
         }

@@ -44,10 +44,6 @@ use entry::Entry;
 pub(crate) use full_view::{FullMissions, full_participation};
 pub(crate) use glance::{Glance, Pulse};
 
-/// What the empty field asks for, and while a run is on.
-const IDLE: &str = "Ask Sid to do something on this page";
-const BUSY: &str = "Tell Sid something while it works";
-
 /// The room the panel takes when it is open: the canvas's card, 400 px wide while the window has
 /// room for it, and the room its box keeps round it on both sides.
 fn box_width(window_width: f32) -> f32 {
@@ -152,9 +148,7 @@ impl Sidebar {
             open: false,
             reveal: Default::default(),
             // Up to eight lines, as many as the composer shows before it scrolls.
-            input: cx.new(|cx| {
-                AddressBar::with_placeholder(cx, "", crate::locale::t(IDLE)).multiline(8)
-            }),
+            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "").multiline(8)),
             run: None,
             selection: None,
             transcript: Vec::new(),
@@ -201,9 +195,6 @@ impl Sidebar {
     ) {
         self.has_key = has_key;
         self.composer.picker.listed(listed_models, cx);
-        let placeholder = crate::locale::t(if self.run.is_some() { BUSY } else { IDLE });
-        self.input
-            .update(cx, |input, cx| input.set_placeholder(placeholder, cx));
     }
 
     pub(crate) fn set_open(&mut self, open: bool) {

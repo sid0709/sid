@@ -277,11 +277,7 @@ impl Element for Rows {
         };
         let empty = input.content.is_empty();
         let (text, color) = if empty {
-            let faint = field.faint.get().unwrap_or(Hsla {
-                a: input.placeholder_strength,
-                ..ink
-            });
-            (input.placeholder.clone(), faint)
+            input.empty_words(ink)
         } else {
             (input.content.clone(), ink)
         };

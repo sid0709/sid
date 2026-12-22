@@ -422,14 +422,6 @@ impl BrowserWindow {
             return;
         };
         if self.sidebar.follow_tab(tab) {
-            let placeholder = crate::locale::t(if self.sidebar.run.is_some() {
-                super::BUSY
-            } else {
-                super::IDLE
-            });
-            self.sidebar
-                .input
-                .update(cx, |input, cx| input.set_placeholder(placeholder, cx));
             cx.notify();
         }
     }

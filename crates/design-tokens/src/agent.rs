@@ -1,7 +1,9 @@
 //! The agent's panel beside the page, as the canvas draws it: a white card, its header with the
 //! mark, the row of its tools, the conversation, and the composer at its foot.
 
-use gpui::{Pixels, px};
+use gpui::{Pixels, Rgba, px};
+
+use crate::themes::rgba;
 
 /// The card's width at most.
 pub const WIDTH: Pixels = px(400.);
@@ -34,8 +36,8 @@ pub const BUBBLE_MAX: f32 = 0.88;
 /// What the agent says: its mark at the start of a line, then the words.
 pub const REPLY_MARK: Pixels = px(22.);
 pub const REPLY_GAP: Pixels = px(10.);
-/// The composer at the foot: a pill with the field and the button that sends, and under it a
-/// line of what the agent sees.
+/// The composer at the foot: the field with the button that sends in it, and under it one line of
+/// how the agent works.
 pub const COMPOSER_PAD_TOP: Pixels = px(8.);
 pub const COMPOSER_PAD_X: Pixels = px(12.);
 pub const COMPOSER_PAD_BOTTOM: Pixels = px(12.);
@@ -45,3 +47,26 @@ pub const INPUT_RADIUS: Pixels = px(28.);
 pub const INPUT_PAD_LEFT: Pixels = px(16.);
 pub const INPUT_PAD_OTHER: Pixels = px(6.);
 pub const SEND: Pixels = px(38.);
+
+/// The line round the field, which takes no room, while the field does not have the keyboard.
+pub const fn input_line(dark: bool) -> Rgba {
+    if dark {
+        rgba(0xE1EBF5, 0.138)
+    } else {
+        rgba(0x053659, 0.12)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::run::Colors;
+
+    /// The canvas has one line round what stands on a card: the field, and a chip of a run's card.
+    #[test]
+    fn the_line_round_the_field_is_that_of_a_chip() {
+        for dark in [false, true] {
+            assert_eq!(input_line(dark), Colors::of(dark).chip_line);
+        }
+    }
+}

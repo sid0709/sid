@@ -23,6 +23,7 @@ pub(super) use entries::site_tile;
 
 use super::{
     Sidebar,
+    run_card::Shown,
     words::{CopyWords, SelectAllWords},
 };
 
@@ -54,6 +55,7 @@ impl Sidebar {
             .child(self.header(browser, palette, cx))
             .child(self.tools_row(palette, cx));
         panel = if self.tool == super::tools::SideTool::Chat {
+            let (content, card) = self.content(browser, expanded, palette, cx);
             panel
                 .child(
                     div()
@@ -68,9 +70,9 @@ impl Sidebar {
                         .px(agent::FLOW_PAD_X)
                         .pt(agent::FLOW_PAD_TOP)
                         .pb(agent::FLOW_PAD_BOTTOM)
-                        .child(self.content(browser, expanded, palette, cx)),
+                        .child(content),
                 )
-                .child(self.composer(browser, expanded, palette, window, cx))
+                .child(self.composer(browser, card, palette, window, cx))
         } else {
             panel.child(
                 div()
@@ -112,29 +114,31 @@ impl Sidebar {
             )
     }
 
+    /// What the chat shows, and whether a card stands in it for the run that is on.
     fn content(
         &self,
         browser: &BrowserWindow,
         expanded: f32,
         palette: Palette,
         cx: &Context<BrowserWindow>,
-    ) -> Div {
+    ) -> (Div, bool) {
         let vault = browser.keeps_vault();
         // What a card's words and buttons have: the panel's width less its margins and theirs.
         let inner = expanded - CARD_INSET;
         self.words.begin();
         if self.transcript.is_empty() {
-            return self.empty_chat(self.flow(cx), browser, palette, cx);
+            return (self.empty_chat(self.flow(cx), browser, palette, cx), false);
         }
         let chat = || {
             let (flow, shown) = self.record(self.flow(cx), browser, vault, inner, palette, cx);
             let flow = self.open_questions(flow, palette, cx);
-            // A task that no card stands for has its count and its buttons at the end of the chat.
-            if shown {
-                flow
-            } else {
+            // A task that is no run of the record has its count and its buttons at the end of the chat.
+            let flow = if shown == Shown::Nothing {
                 self.run_controls(flow, palette, cx)
-            }
+            } else {
+                flow
+            };
+            (flow, shown == Shown::Card)
         };
         let drawn = chat();
         if !self.words.follow() {

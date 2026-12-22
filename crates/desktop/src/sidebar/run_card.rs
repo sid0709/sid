@@ -17,9 +17,19 @@ use sid_harness::mission::{AskKind, AskState, Intent, MissionSnapshot, RunState}
 use super::{Entry, Sidebar, composer::site_name, view::site_tile};
 use crate::{chrome::KeepsPress, lively::Palette, locale::t, window::BrowserWindow};
 
+/// What the chat shows of the run that is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shown {
+    /// None is on, or what is on is no run of the record, as a question about words the person picked.
+    Nothing,
+    /// A row, which has no buttons.
+    Row,
+    Card,
+}
+
 impl Sidebar {
     /// The chat's record on its `flow`: each run as its card, after what the person asked, and every other entry by
-    /// itself. Also whether a run that is on is among them. `vault` and `inner` as for `entry`.
+    /// itself. Also what it shows of the run that is on. `vault` and `inner` as for `entry`.
     pub(super) fn record(
         &self,
         mut flow: Div,
@@ -28,23 +38,25 @@ impl Sidebar {
         inner: f32,
         palette: Palette,
         cx: &Context<BrowserWindow>,
-    ) -> (Div, bool) {
+    ) -> (Div, Shown) {
         let mut live = self.live(browser, palette.dark);
         let on = live.as_ref().map(|live| On {
             stages: self.timer.stages(),
             waits: live.stands != Stands::Working,
         });
-        let mut shown = false;
+        let mut shown = Shown::Nothing;
         for block in blocks(&lines::lines(&self.transcript), on) {
             let drawn = match block {
                 Block::Entry(at) => self.entry(at, &self.transcript[at], vault, inner, palette, cx),
                 Block::Run(run) => {
                     let live = live.take_if(|_| run.end.is_none());
-                    shown |= live.is_some();
+                    if live.is_some() {
+                        shown = Shown::Card;
+                    }
                     self.run_card(&run, live, vault, inner, palette, cx)
                 }
                 Block::Quiet { on: true, now, .. } => {
-                    shown = true;
+                    shown = Shown::Row;
                     self.quiet_run(now, palette)
                 }
                 Block::Quiet { on: false, .. } => continue,

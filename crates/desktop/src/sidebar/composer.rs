@@ -1,39 +1,47 @@
-//! The field a task is written in, with the tab the task goes to over it, and under it how the
-//! agent works: how it sees the page, the model that drives, how much it asks, and Send.
+//! The field a task is written in, with Send in it (`buttons.rs`), and under it one quiet line about how the agent
+//! works (`row.rs`).
 
 mod buttons;
 mod hints;
 mod menus;
 mod picker;
+mod row;
 mod voice;
 
 pub(crate) use hints::tip;
 pub(crate) use menus::overlay;
 pub(crate) use picker::Picker;
 
-use buttons::{send_button, stop_button, tab_chip};
+use buttons::{send_button, shown, stop_button};
 use hints::{model_help, model_warning};
+use row::Line;
 
 use std::{cell::Cell, rc::Rc};
 
 use browser_core::AgentViewMode;
-use design_tokens::{Tokens, agent, radius, shadow};
+use design_tokens::{Layer, Tokens, agent, shadow};
 use gpui::{
-    AnyView, App, AppContext as _, Bounds, Context, Div, Focusable as _, FontWeight, IntoElement,
-    Pixels, Render, SharedString, Stateful, TextRun, Window, canvas, div, prelude::*, px, rgb,
+    AnyElement, AnyView, App, AppContext as _, Bounds, ClickEvent, Context, CursorStyle, Div,
+    Focusable as _, FontWeight, IntoElement, Pixels, Render, SharedString, Stateful, TextRun,
+    Window, canvas, div, prelude::*, px, rgb,
 };
+use sid_harness::mission::{AskKind, AskState, MissionSnapshot};
 
 use crate::{
     agent_settings::{AgentHub, CatalogModel, Subscription},
     chrome::{KeepsPress, popup::Popup},
     icons::icon,
-    lively::{MEDIUM, Palette},
+    lively::Palette,
     locale::{phrase, t},
     window::BrowserWindow,
 };
 
-use super::Sidebar;
+use super::{Sidebar, full_participation};
 
+/// What the empty field asks for: with no run on, while one is on, and while one waits for an answer in words.
+const IDLE: &str = "Ask about this tab, or give a task";
+const BUSY: &str = "Tell Sid something while it works";
+const ASKED: &str = "Type an answer, or ask something else";
 /// How strongly a control that cannot be pressed shows.
 const HELD: f32 = 0.5;
 const BLIND: &str = "This model does not read images, and the agent sends it a screenshot every step. Switch to Page, which sends none.";
@@ -97,22 +105,36 @@ impl Anchors {
     }
 }
 
-/// What the composer draws with.
-#[derive(Clone, Copy)]
-struct Row {
-    palette: Palette,
-    /// A run is on: what is picked drives the next one, so it is held.
-    locked: bool,
-    /// Too narrow for the whole row: the model shows its symbol only, and the asking its short
-    /// name.
-    compact: bool,
+/// What of the composer is pressed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Press {
+    /// The field, beside its words.
+    Field,
+    Send,
+    Stop,
+    /// One of the menus that hang over the line.
+    Menu(Popup),
+    Voice,
+}
+
+/// What the field is drawn from.
+struct Field {
+    input: AnyElement,
+    focused: bool,
+    /// It holds words that can be sent.
+    ready: bool,
+    /// Something is on that can be stopped.
+    on: bool,
+    /// The chat shows a card for that, which has a Stop.
+    card: bool,
 }
 
 impl Sidebar {
+    /// The composer, under a chat that shows a card for the run that is on when `card` says so.
     pub(super) fn composer(
         &self,
         browser: &BrowserWindow,
-        width: f32,
+        card: bool,
         palette: Palette,
         window: &Window,
         cx: &Context<BrowserWindow>,
@@ -128,244 +150,151 @@ impl Sidebar {
             .iter()
             .find(|listed| listed.id == model && plan.is_none_or(|plan| plan.runs(&model)))
             .cloned();
-        let locked = self.has_run();
-        let voice = voice::can_dictate(browser);
-        let name = picker::driving_label(plan, &model, &settings.effort);
-        let asking = settings.permission();
-        let row = Row {
-            palette,
-            locked,
-            compact: row_width(
-                text_width(window, &name, 12., MEDIUM),
-                text_width(window, t(asking), 12., MEDIUM),
-                locked,
-            ) + if voice { 32. } else { 0. }
-                > width - COMPOSER_INSET,
+        let input = self.input.read(cx);
+        input.ask_for(
+            asks_for(self.run.is_some(), self.missions.snapshot(&self.mission)),
+            rgb(palette.tertiary()).into(),
+        );
+        let field = Field {
+            input: self.input.clone().into_any_element(),
+            focused: input.focus_handle(cx).is_focused(window),
+            ready: self.selection.is_none() && !input.text().trim().is_empty(),
+            on: self.has_run(),
+            card,
         };
-        let focused = self.input.read(cx).focus_handle(cx).is_focused(window);
-        self.input
-            .read(cx)
-            .tint_placeholder(rgb(palette.tertiary()).into());
-        let tab = self
-            .run
-            .as_ref()
-            .and_then(|run| browser.tabs.iter().find(|tab| tab.id == run.tab))
-            .or_else(|| browser.tabs.active());
-        let working = self.run.is_some();
-        let can_send = self.selection.is_none() && !self.input.read(cx).text().trim().is_empty();
-        let warning = model_warning(described.as_ref(), settings.view);
-        let controls = div()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .child(self.options_button(row, browser.popup, warning, cx))
-            .child(self.model_chip(row, name, model_help(described.as_ref(), plan), cx))
-            .child(div().flex_1())
-            .child(self.autonomy_pill(
-                row,
-                (settings.read_only, settings.decides, settings.steps),
-                cx,
-            ))
-            .when(locked, |controls| controls.child(stop_button(palette, cx)))
-            .when(voice, |controls| {
-                controls.child(self.composer.voice.button(palette, cx))
-            })
-            .child(send_button(palette, can_send, working, cx));
+        let name = picker::driving_label(plan, &model, &settings.effort);
+        let line = Line {
+            part: full_participation(cx),
+            held: self.has_run(),
+            open: browser.popup,
+            anchors: &self.composer.anchors,
+            warning: model_warning(described.as_ref(), settings.view),
+            model: format!("{name}\n{}", model_help(described.as_ref(), plan)),
+            listens: voice::can_dictate(browser).then(|| self.composer.voice.listens()),
+        };
+        let status = self.composer.voice.status(palette);
+        composed(
+            field,
+            status,
+            line,
+            palette,
+            cx,
+            BrowserWindow::press_composer,
+        )
+    }
+}
+
+/// The field, what the microphone does under it, and the line. `act` does what a press is for.
+fn composed<V: 'static>(
+    field: Field,
+    status: Option<Div>,
+    line: Line<'_>,
+    palette: Palette,
+    cx: &Context<V>,
+    act: impl Fn(&mut V, Press, &mut Window, &mut Context<V>) + Clone + 'static,
+) -> Div {
+    div()
+        .flex_none()
+        .px(agent::COMPOSER_PAD_X)
+        .pt(agent::COMPOSER_PAD_TOP)
+        // The line's buttons are higher than its words, which stand where the canvas has them.
+        .pb(agent::COMPOSER_PAD_BOTTOM - row::OVER)
+        .flex()
+        .flex_col()
+        .gap(agent::COMPOSER_GAP - row::OVER)
+        .debug_selector(|| "composer".into())
+        .child(field.draw(palette, cx, act.clone()))
+        // Over the line, so that the microphone stays under the pointer that pressed it.
+        .children(status)
+        .child(line.draw(palette, cx, act))
+}
+
+impl Field {
+    fn draw<V: 'static>(
+        self,
+        palette: Palette,
+        cx: &Context<V>,
+        act: impl Fn(&mut V, Press, &mut Window, &mut Context<V>) + Clone + 'static,
+    ) -> Stateful<Div> {
         let tokens = Tokens::of(palette.dark);
+        // The line takes no room; the focus makes it ink, as it does for the fields of Settings.
+        let mut edge = shadow(&[Layer {
+            y: 0.,
+            blur: 0.,
+            spread: 1.,
+            color: if self.focused {
+                tokens.ink
+            } else {
+                agent::input_line(palette.dark)
+            },
+        }]);
+        edge.extend(shadow(tokens.shadow_field));
+        let (stop, send) = shown(self.ready, self.on, self.card);
+        let press = act.clone();
         div()
-            .flex_none()
-            .px(agent::COMPOSER_PAD_X)
-            .pt(agent::COMPOSER_PAD_TOP)
-            .pb(agent::COMPOSER_PAD_BOTTOM)
+            .id("sid-composer")
+            // The field is pressed for itself; the room round it moves the window.
+            .keeps_press()
+            .min_h(agent::INPUT_MIN_HEIGHT)
+            .flex()
+            // The buttons stay at the foot as the field grows with its lines.
+            .items_end()
+            .rounded(agent::INPUT_RADIUS)
+            .bg(tokens.card)
+            .shadow(edge)
+            .debug_selector(|| "field".into())
             .child(
                 div()
-                    .id("sid-composer")
-                    // The field and its controls are pressed for themselves; the room round the
-                    // field moves the window.
-                    .keeps_press()
+                    .id("sid-composer-field")
+                    .flex_1()
+                    .min_w_0()
                     .flex()
-                    .flex_col()
+                    .pl(agent::INPUT_PAD_LEFT)
+                    // One row stands in the middle of the field, level with the button's middle.
+                    .py(px(15.))
+                    .text_size(px(15.))
+                    .line_height(px(22.))
+                    .text_color(tokens.ink)
+                    .cursor(CursorStyle::IBeam)
+                    .debug_selector(|| "words".into())
+                    .tooltip(tip(
+                        t("Return sends. Shift+Return starts a new line."),
+                        palette,
+                    ))
+                    .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
+                        press(view, Press::Field, window, cx);
+                    }))
+                    .child(self.input),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
                     .gap(px(8.))
-                    .rounded(px(22.))
-                    .bg(tokens.card)
-                    // The line is drawn inside the plane, so the padding gives it its room; the
-                    // focus makes it ink, as it does for the fields of Settings.
-                    .border_1()
-                    .border_color(if focused {
-                        tokens.ink
-                    } else {
-                        tokens.hairline_control
-                    })
-                    .pt(px(9.))
-                    .pb(px(9.))
-                    .pl(px(13.))
-                    .pr(px(9.))
-                    .shadow(shadow(tokens.shadow_field))
-                    .children(tab.and_then(|tab| tab_chip(browser, tab, working, palette)))
-                    .child(
-                        div()
-                            .id("sid-composer-field")
-                            .flex()
-                            .px(px(2.))
-                            .text_size(px(14.))
-                            .line_height(px(18.))
-                            .text_color(tokens.ink)
-                            .tooltip(tip(
-                                t("Return sends. Shift+Return starts a new line."),
-                                palette,
-                            ))
-                            .child(self.input.clone()),
-                    )
-                    .child(controls)
-                    .children(self.composer.voice.status(palette)),
+                    .pl(px(8.))
+                    .pr(agent::INPUT_PAD_OTHER)
+                    .pb(px(7.))
+                    .when(stop, |row| row.child(stop_button(palette, cx, act.clone())))
+                    .when(send, |row| {
+                        row.child(send_button(palette, self.ready, self.on, cx, act))
+                    }),
             )
     }
+}
 
-    fn options_button(
-        &self,
-        row: Row,
-        open: Option<Popup>,
-        warning: Option<&'static str>,
-        cx: &Context<BrowserWindow>,
-    ) -> Stateful<Div> {
-        let palette = row.palette;
-        let tokens = Tokens::of(palette.dark);
-        let color = if warning.is_some() {
-            palette.amber
-        } else {
-            palette.icon
-        };
-        div()
-            .id("sid-options")
-            .relative()
-            .size(px(28.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(9.))
-            .cursor_pointer()
-            .hover(move |style| style.bg(tokens.hover_ghost))
-            .when(open == Some(Popup::SidOptions), |button| {
-                button.bg(tokens.fill_hover)
-            })
-            .child(self.composer.anchors.mark(Popup::SidOptions))
-            .child(icon("sliders", 15., color))
-            .tooltip(tip(warning.unwrap_or(t("How I see the page")), palette))
-            .on_click(cx.listener(|browser, _, window, cx| {
-                browser.toggle_composer_menu(Popup::SidOptions, window, cx)
-            }))
-    }
-
-    fn model_chip(
-        &self,
-        row: Row,
-        name: String,
-        help: String,
-        cx: &Context<BrowserWindow>,
-    ) -> Stateful<Div> {
-        let palette = row.palette;
-        let color = if row.locked {
-            palette.tertiary()
-        } else {
-            palette.ink
-        };
-        div()
-            .id("sid-model")
-            .relative()
-            .h(px(28.))
-            .min_w_0()
-            .flex()
-            .items_center()
-            .gap(px(5.))
-            .pl(px(8.))
-            .pr(px(9.))
-            .rounded(radius::button(28.))
-            .bg(Tokens::of(palette.dark).fill_chip)
-            .text_color(rgb(color))
-            .when(row.locked, |chip| chip.opacity(HELD))
-            .child(self.composer.anchors.mark(Popup::SidModel))
-            .child(symbol("cpu", 13., 13.6, color))
-            .when(!row.compact, |chip| {
-                chip.child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .text_size(px(12.))
-                        .font_weight(MEDIUM)
-                        .child(name),
-                )
-            })
-            .when(!row.locked, |chip| {
-                chip.cursor_pointer()
-                    .child(chevron(palette))
-                    .on_click(cx.listener(|browser, _, window, cx| {
-                        browser.toggle_composer_menu(Popup::SidModel, window, cx)
-                    }))
-            })
-            .tooltip(tip(help, palette))
-    }
-
-    fn autonomy_pill(
-        &self,
-        row: Row,
-        (read_only, decides, steps): (bool, bool, bool),
-        cx: &Context<BrowserWindow>,
-    ) -> Stateful<Div> {
-        let palette = row.palette;
-        let (mark, tone, help) = if read_only {
-            ("shield-check-fill", palette.muted, READS)
-        } else if decides {
-            ("bolt-fill", palette.amber, DECIDES)
-        } else if steps {
-            ("shield-check-fill", palette.mint(), CHECKS)
-        } else {
-            ("shield-check-fill", palette.mint(), ASKS)
-        };
-        let label = match (read_only, decides, steps, row.compact) {
-            (true, _, _, true) => t("Read"),
-            (true, _, _, false) => t("Read only"),
-            (false, true, _, _) => t("Auto"),
-            (false, false, true, true) => t("Steps"),
-            (false, false, true, false) => t("Step by step"),
-            (false, false, false, true) => t("Ask"),
-            (false, false, false, false) => t("Ask first"),
-        };
-        let (tone, ink, line) = if row.locked {
-            (palette.tertiary(), palette.tertiary(), palette.line)
-        } else {
-            (tone, palette.ink, palette.outline)
-        };
-        div()
-            .id("sid-autonomy")
-            .relative()
-            .h(px(28.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(5.))
-            .pl(px(7.))
-            .pr(px(8.))
-            .rounded(radius::button(28.))
-            .border_1()
-            .border_color(rgb(line))
-            .bg(Tokens::of(palette.dark).card)
-            .text_color(rgb(ink))
-            .text_size(px(12.))
-            .font_weight(MEDIUM)
-            .when(row.locked, |pill| pill.opacity(HELD))
-            .child(self.composer.anchors.mark(Popup::SidAutonomy))
-            .child(symbol(mark, 13., 11.5, tone))
-            .child(label)
-            .when(!row.locked, |pill| {
-                pill.cursor_pointer()
-                    .child(chevron(palette))
-                    .on_click(cx.listener(|browser, _, window, cx| {
-                        browser.toggle_composer_menu(Popup::SidAutonomy, window, cx)
-                    }))
-            })
-            .tooltip(tip(t(help), palette))
-    }
+/// What the empty field asks for: words typed in it begin a run, or go to the one that is on, as the answer to a
+/// question of `mission` that words can answer when that is the first one open.
+fn asks_for(on: bool, mission: Option<&MissionSnapshot>) -> &'static str {
+    let first = mission.and_then(|mission| {
+        mission.asks.iter().find(|ask| {
+            ask.id.leg == mission.leg && ask.state == AskState::Open && !ask.kind.is_detail()
+        })
+    });
+    t(match first {
+        _ if !on => IDLE,
+        Some(ask) if ask.kind == AskKind::Reply => ASKED,
+        _ => BUSY,
+    })
 }
 
 /// A symbol in the room the reference gives it, which is not the width of the square it is drawn
@@ -385,6 +314,16 @@ fn chevron(palette: Palette) -> Div {
 }
 
 impl BrowserWindow {
+    fn press_composer(&mut self, press: Press, window: &mut Window, cx: &mut Context<Self>) {
+        match press {
+            Press::Field => window.focus(&self.sidebar.input.read(cx).focus_handle(cx)),
+            Press::Send => self.submit_agent(window, cx),
+            Press::Stop => self.stop_agent(t("Stopped."), cx),
+            Press::Menu(menu) => self.toggle_composer_menu(menu, window, cx),
+            Press::Voice => self.toggle_voice(window, cx),
+        }
+    }
+
     /// Opens a menu of the composer, or shuts it when it is the one open.
     pub(crate) fn toggle_composer_menu(
         &mut self,
@@ -418,20 +357,6 @@ impl BrowserWindow {
         }
         cx.notify();
     }
-}
-
-/// What a sidebar's width leaves to the controls: the margins and padding round them.
-const COMPOSER_INSET: f32 = 58.;
-
-/// The width the controls take with the model's name and the asking's, whole.
-fn row_width(model: f32, asking: f32, locked: bool) -> f32 {
-    let chevron = if locked { 0. } else { 14. };
-    let chip = 8. + 13.6 + 5. + model + chevron + 9.;
-    let pill = 8. + 11.5 + 5. + asking + chevron + 9.;
-    // The options, the chip, the pill, Send and, while a run is on, Stop, with 4 between
-    // each and the space that parts the two sides.
-    let (stop, gaps) = if locked { (32., 5.) } else { (0., 4.) };
-    28. + chip + pill + stop + 32. + 4. * gaps
 }
 
 pub(super) fn text_width(window: &Window, text: &str, size: f32, weight: FontWeight) -> f32 {

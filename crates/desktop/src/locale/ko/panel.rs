@@ -4,7 +4,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
     Some(match english {
         // The panel: its field, its empty page and its menu of chats.
         "Sid" => "Sid",
-        "Ask Sid to do something on this page" => "이 페이지에서 Sid에게 할 일을 요청하세요",
+        "Ask about this tab, or give a task" => "이 탭에 대해 묻거나 할 일 맡기기",
+        "Type an answer, or ask something else" => "답을 입력하거나 다른 것 묻기",
         "Tell Sid something while it works" => "Sid가 작업하는 동안 전달할 말을 입력하세요",
         "Ask about this tab, or hand me a task." => "이 탭에 대해 묻거나 할 일을 맡겨 주세요.",
         // The menu of a tab group's label in the strip of tabs.
@@ -58,7 +59,6 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Send" => "보내기",
         "Send to Sid while it works" => "작업 중인 Sid에게 보내기",
         "Stop Sid" => "Sid 중지",
-        "Working in {}" => "{} 작업 중",
         "The model that drives the page. The checks between its batches use the runner's decision model." => {
             "페이지를 조작하는 모델입니다. 작업 묶음 사이의 확인에는 실행기의 판단 모델을 사용합니다."
         }
@@ -95,7 +95,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Ask" => "묻기",
         "Ask first" => "먼저 묻기",
         "Auto" => "자동",
-        "Steps" => "단계",
+        "Asks before it agrees, submits or signs up for you" => "동의, 제출, 가입 전에 먼저 물어봄",
+        "Decides by itself. What you write is the only limit" => {
+            "스스로 결정함. 적은 내용만이 한계"
+        }
+        "Reads and searches. Never clicks or types" => "읽고 검색만 함. 클릭과 입력은 안 함",
+        "Checks with you before each important step" => "중요한 단계마다 먼저 확인함",
         "Step by step" => "단계마다 확인",
         "Step by step: the agent checks with you before each important step, and every time before it agrees, submits or signs up for you." => {
             "단계마다 확인: 에이전트가 중요한 단계마다 먼저 확인하고, 대신 동의하거나 제출하거나 가입하기 전에는 매번 묻습니다."
