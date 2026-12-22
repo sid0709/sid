@@ -134,6 +134,7 @@ impl BrowserWindow {
             ),
             None => text.clone(),
         };
+        self.sidebar.keep_files();
         match Run::start(
             tab,
             goal,

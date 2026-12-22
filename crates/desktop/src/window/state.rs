@@ -32,6 +32,7 @@ impl BrowserWindow {
                 .stop_all(&mut self.engine, &mut self.tabs, "Browser window closed.");
             self.runs.stop(&mut self.engine, &mut self.tabs);
             self.stop_scheduled_on_close(cx);
+            self.sidebar.forget_files();
             // A web app's window is not one the profile restores.
             if !self.kind.is_private()
                 && self.web_app.is_none()

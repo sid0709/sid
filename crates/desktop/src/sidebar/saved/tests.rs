@@ -149,3 +149,77 @@ fn the_list_keeps_what_was_first_asked_whole_for_its_copy_button() {
     assert_eq!(chats[0].title, "Find the cheapest flight to Busan…");
     assert_eq!(chats[0].first, first);
 }
+
+/// The chat has one file, and what is there of it last changed `ago`.
+fn with_a_file(folder: &Path, id: &str, ago: Duration) {
+    let files = files_of(folder, id).unwrap();
+    fs::create_dir(&files).unwrap();
+    fs::write(files.join("notes.txt"), "words").unwrap();
+    for path in [files, file_of(folder, id)] {
+        if let Ok(file) = fs::File::open(path) {
+            file.set_modified(SystemTime::now() - ago).unwrap();
+        }
+    }
+}
+
+const HOUR: Duration = Duration::from_secs(60 * 60);
+
+#[test]
+fn a_chats_files_go_with_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = |id: &str| folder.path().join(id).join("notes.txt");
+    for (id, ago) in [("1-aaaa", 3 * HOUR), ("2-bbbb", 2 * HOUR)] {
+        save(folder.path(), &chat(id, 10, "Task")).unwrap();
+        with_a_file(folder.path(), id, ago);
+    }
+    delete(folder.path(), "2-bbbb");
+    assert!(place("1-aaaa").exists() && !folder.path().join("2-bbbb").exists());
+    assert!(load(folder.path(), "2-bbbb").is_none());
+    // The chat that falls off the end of the kept ones takes its files along.
+    for index in 3..KEPT + 3 {
+        save(folder.path(), &chat(&format!("{index}-cc"), 10, "Task")).unwrap();
+    }
+    assert!(load(folder.path(), "1-aaaa").is_none());
+    assert!(!folder.path().join("1-aaaa").exists());
+    // A name that leads out of the folder is nobody's.
+    fs::create_dir(folder.path().join("inner")).unwrap();
+    delete(&folder.path().join("inner"), "../3-cc");
+    assert!(load(folder.path(), "3-cc").is_some());
+}
+
+#[test]
+fn a_chat_whose_run_still_makes_files_is_not_the_one_that_goes() {
+    let folder = tempfile::tempdir().unwrap();
+    let old = |id: &str| {
+        save(folder.path(), &chat(id, 10, "Task")).unwrap();
+        with_a_file(folder.path(), id, 5 * HOUR);
+    };
+    old("1-aaaa");
+    old("2-bbbb");
+    // The run of the older one wrote another file: nothing was said meanwhile, so its own file is as it was.
+    fs::write(folder.path().join("1-aaaa/table.csv"), "a,b").unwrap();
+    for index in 3..KEPT + 2 {
+        save(folder.path(), &chat(&format!("{index}-cc"), 10, "Task")).unwrap();
+    }
+    assert!(folder.path().join("1-aaaa/table.csv").exists());
+    assert!(load(folder.path(), "2-bbbb").is_none());
+}
+
+#[test]
+fn files_whose_chat_never_came_are_let_go_of_after_a_day() {
+    let folder = tempfile::tempdir().unwrap();
+    // One waits for its message, one waited in vain, and one is nothing `new_id` could have made.
+    with_a_file(folder.path(), "1766400000-ab12", HOUR);
+    with_a_file(folder.path(), "1766300000-cd34", 25 * HOUR);
+    with_a_file(folder.path(), "notes", 25 * HOUR);
+    save(folder.path(), &chat("1766200000-ef56", 10, "Task")).unwrap();
+    with_a_file(folder.path(), "1766200000-ef56", 25 * HOUR);
+    save(folder.path(), &chat("1766400500-ab12", 20, "Task")).unwrap();
+    let there = |id: &str| folder.path().join(id).join("notes.txt").exists();
+    assert!(there("1766400000-ab12") && there("notes") && there("1766200000-ef56"));
+    assert!(!folder.path().join("1766300000-cd34").exists());
+    assert_eq!(
+        began(&new_id()).map(|at| at.abs_diff(now()) < 5),
+        Some(true)
+    );
+}

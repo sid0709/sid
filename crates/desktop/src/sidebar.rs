@@ -7,6 +7,7 @@ mod copy;
 mod draft;
 mod entry;
 mod events;
+mod files;
 mod full_view;
 mod glance;
 mod key_card;
@@ -104,8 +105,10 @@ pub(crate) struct Sidebar {
     history_open: bool,
     /// Where this profile keeps its chats; none in a private window, which keeps nothing.
     chats: Option<std::path::PathBuf>,
-    /// The file of the chat on screen, once it has one.
+    /// The name of the chat on screen, once it has a file or its files have a folder.
     chat_id: Option<String>,
+    /// Where the files of the window's chats stand when no profile keeps the chats.
+    passing: Option<tempfile::TempDir>,
     /// When the chat on screen began, in seconds since 1970; zero while it is empty.
     started: u64,
     /// A task ended since the header last asked what the OpenRouter key spent.
@@ -167,6 +170,7 @@ impl Sidebar {
             history_open: false,
             chats: None,
             chat_id: None,
+            passing: None,
             started: 0,
             spend_due: std::cell::Cell::new(false),
             scroll: scroll::Scroll::default(),
@@ -380,6 +384,7 @@ impl Sidebar {
         self.chat = Chat::restored(loaded.lines.into_iter().map(Into::into).collect());
         self.new_mission();
         self.chat_id = Some(loaded.id);
+        self.keep_files();
         self.started = loaded.started;
         self.history_open = false;
         self.refresh_history();
