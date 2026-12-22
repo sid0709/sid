@@ -8,7 +8,7 @@ This file holds all of it, so that the work can be taken up from here alone.
 
 | Section | What it holds |
 | --- | --- |
-| 1 | The situation: what is wrong today and why, and how this plan was reached |
+| 1 | The situation before S1: what was wrong and why, and how this plan was reached |
 | 2, 3 | The rule, and every way the sidebar could reach the agent |
 | 4 | What of the canvas will be there, what is moved, what is left out |
 | 5 | The canvas measured: colours, sizes, words, motion |
@@ -18,9 +18,9 @@ This file holds all of it, so that the work can be taken up from here alone.
 | 9 | How "no effect on the agent" is shown |
 | 10, 11, 12 | What will still look different, rules for whoever builds it, what is open or not verified |
 
-**Status on 2026-12-22: S0 is built, S1 to S6 are not.** The plan was written from the code, from the canvas's source,
-and from the runs and chats saved on the development Mac, of which only numbers are given here. Nothing was run for
-it. Line numbers are of Sid 2.16.5, which has S0, and of `sid-harness` 66e63e9.
+**Status on 2026-12-22: S0 and S1 are built, S2 to S6 are not.** The plan was written from the code, from the canvas's
+source, and from the runs and chats saved on the development Mac, of which only numbers are given here. Nothing was run
+for it, and S1 was not seen in the app yet. Line numbers are of Sid 2.17.0 and of `sid-harness` 66e63e9.
 
 Words used here:
 
@@ -37,10 +37,10 @@ Words used here:
 
 The owner put two pictures of the canvas beside two of the app. On the canvas a mission is one card that changes in
 place: its title, how it stands, its steps with a mark each, the one it is at, and a card with a question when the
-person is needed. In the app the same place is a list that only grows: sentences of the agent and labels of its tools,
+person is needed. In the app the same place was a list that only grew: sentences of the agent and labels of its tools,
 one under the other, below a header whose line is cut after a few letters.
 
-### 1.2 What a run looks like in the sidebar today
+### 1.2 What a run looked like before S1
 
 Made up, with the real labels:
 
@@ -69,20 +69,20 @@ Five causes, the heaviest first.
    colours and prices are typed into the canvas's own code. A run does not tell such things: a question carries a
    label, a detail and whether it is recommended for each answer (`sid-harness/src/engine/run/question.rs:61`), and
    nothing else.
-2. **Everything told becomes a line.** `Told::change` (`sid-harness/src/mission/told.rs:48`) turns the agent's words
-   (`Progress`) and the tool's label (`Action`) into the same change, `Step`. `Sidebar::show`
-   (`sidebar/events.rs:125`) adds a line for each, and `append` (`sidebar.rs:313`) drops one only when it is the same
-   as the line right before it. So most actions show twice, and scrolling a page ten times is twenty lines.
-3. **The plan of a run is thrown away.** `Change::Plan { .. } => {}` (`sidebar/events.rs:147`). There is seldom one:
-   `sid-harness/src/start/prompts/intake.md` asks for stages only when what one stage finds decides what the next
-   does.
-4. **The other view has a card, this one does not.** Full Agent draws a run from `mission::board::card`
+2. **Everything told became a line.** `Told::change` (`sid-harness/src/mission/told.rs:48`) turns the agent's words
+   (`Progress`) and the tool's label (`Action`) into the same change, `Step`. The panel added a line for each, and
+   dropped one only when it was the same as the line right before it. So most actions showed twice, and scrolling a page
+   ten times was twenty lines.
+3. **The panel threw the plan of a run away.** There is seldom one: `sid-harness/src/start/prompts/intake.md` asks for
+   stages only when what one stage finds decides what the next does.
+4. **The other view had a card, this one did not.** Full Agent draws a run from `mission::board::card`
    (`sid-harness/src/mission/board.rs:150`) with `agent-home/src/view/run.rs`: stages, one line for what it does now,
-   and the lines behind "Show the trail". The sidebar lists its own record.
+   and the lines behind "Show the trail". The sidebar listed its own record.
 5. **What the canvas does not have is in the way.** The header holds the money left and up to five buttons
    (`sidebar/view/header.rs:27`): by the sizes in the code, about 60 px are left for the line under the name, where
-   the canvas has about 256. Text for looking into a run is in the chat: "Starting at…" and "Done when…"
-   (`sid-harness/src/conduct/steps.rs:59`), a Copy button under every message, the folder of a saved log.
+   the canvas has about 256. Text for looking into a run was in the chat: "Starting at…" and "Done when…"
+   (`sid-harness/src/conduct/steps.rs:59`), which stand under the card's title now, and what is still there, a Copy
+   button under every message and the folder of a saved log.
 
 From the runs and chats saved on the development Mac:
 
@@ -97,7 +97,7 @@ From the runs and chats saved on the development Mac:
 | Length of the line that says what was understood | 98 characters at the median, 139 at the ninetieth percentile, 185 at most |
 | How long a task takes | 111 s at the median |
 
-So it is not a matter of fonts or colours. The canvas shows a few chosen things that change in place; the app shows
+So it was not a matter of fonts or colours. The canvas shows a few chosen things that change in place; the app showed
 everything, in the order it came.
 
 ### 1.4 How this plan was reached
@@ -128,7 +128,7 @@ The sidebar reads what a run tells. It adds nothing to what a run is told, asked
   - `crates/desktop/src/sidebar/mission.rs`: how an answer, a stop and a take-over reach the run.
   - `crates/desktop/src/agent_settings.rs` and `agent_settings/`, `crates/engine-cef`, `crates/browser-core`.
   - Two functions in files that are edited: `poll_chat_run` (`sidebar/events.rs:29`) and `box_width`
-    (`sidebar.rs:50`).
+    (`sidebar.rs:53`).
 
 ## 3. Every way from the sidebar to the agent
 
@@ -142,7 +142,7 @@ ways that do exist.
 | What a button says | `Intent` → `intend` → `RunCommand`. An answer goes to the run word for word. **The permission buttons send their own words** (`answer_agent(&id, answer, allow)`, `sidebar/view/questions.rs`), so rewording one changes what the run hears | Intents and words stay. What a button sends stands apart from how it is drawn, in `sidebar/sent.rs`, and S0's tests pin it |
 | The request itself | A suggestion's text is put in the field and becomes the request when the person sends it | The four texts stay as they are |
 | The size of the page | The panel's width (400 px and 8 px of room on each side) sets the page's viewport | The canvas's panel is 400 px too. `box_width` is not touched; its test stays |
-| How soon a page request is answered | The window's thread answers them, once a tick (every 10 ms while a run works, `window/poll_pace.rs`). Drawing uses the same thread | §7.6: fewer rows than today, and nothing that moves draws the window again. Measured (§9) |
+| How soon a page request is answered | The window's thread answers them, once a tick (every 10 ms while a run works, `window/poll_pace.rs`). Drawing uses the same thread | §7.6: fewer rows than before S1, and nothing that moves draws the window again. Measured (§9) |
 | The keyboard | A field that takes it blurs the page (`Engine::focus(false)`) | No card takes the keyboard by itself, as today |
 | Whether the run's tab is in front | Decides whether the cursor is drawn on the page | The sidebar never changes the tab by itself. "Show its tab" is a press, the same as a click on the tab |
 | Holding a run | Take over holds it. Give back also tells the model that the page may have changed | The same two buttons. The canvas's Pause is not built |
@@ -156,7 +156,7 @@ ways that do exist.
 | --- | --- | --- |
 | Header, tabs, bubbles, composer | What the panel has | Same |
 | Run card: title | The line the run already writes about what it understood (§7.4). Without one, the first line of the request | Same look, longer words: two lines while the card is closed, whole when it is open |
-| Run card: status | `board::Card::standing`, the question that is open, and the time | Same |
+| Run card: status | How the run stands in its snapshot, the question that is open, and the time | Same |
 | Run card: steps | The stages of a real plan. Without one, what the run says as it works. The same line again is the same step | Same look, in the agent's own words |
 | Run card: what it does now | The last label under the step it is at, replaced in place | Same |
 | Run card: site chip | The address and icon of the run's tab in the window's tab strip. Nothing is asked of the page | Same |
@@ -230,23 +230,24 @@ number.
 | Lines | .08, .1, .14, .16 | .092, .115, .161, .184 | `hairline`, `hairline_card`, `hairline_control`, `hairline_strong` |
 | Colours of the mark and of the turning ring | `#F5C451` `#F29B7B` `#8D9CE8` `#5B9BFF` | the same | `AGENT_MARK` |
 
-These have no token yet. S1 to S4 add each with the step that first needs it, in both themes.
+These are not among the tokens of the whole app. Those of the run card are in `design_tokens::run::Colors`. S2 to S4 add
+each of the others with the step that first needs it, in both themes.
 
-| Where | Light | Dark |
-| --- | --- | --- |
-| Tick of a finished step, "Done in 42 s" | `#09441F` | `#A6E6B7` |
-| Circle behind that tick | green .18 | green .243 |
-| Segment that is running | `#5B9BFF` | `#82B3FF` |
-| Ring of a card that works, 1.5 px | `#A9B5EE` | the same (the canvas does not change it) |
-| Glow under it, `0 4px 16px` | `rgba(91,111,216,.12)` | `rgba(145,159,241,.168)` |
-| Ring of a card that waits, 1.5 px; its glow | amber .6; .12 | amber .78; .156 |
-| Ring of a card that failed, 1.5 px; its glow | red .45; .1 | red .608; .135 |
-| Circle of a step that waits; that failed | amber .22; red .12 | amber .286; red .162 |
-| Segment and step to come; count of the reminders | ink .1; .08 | ink .14; .114 |
-| Line round a chip, a source or an offer | line .12 | line .138 |
-| A piece of the page the person quoted | `#FFF6D6` | `#3E3519` |
-| "Saved as a routine" | `#3B1D9E` | `#CBBCFF` |
-| Tile of a routine | `#E5EFFC` with `#042F97` | `#1F2C3D` with `#B0CCFF` |
+| Where | Light | Dark | Of the run card |
+| --- | --- | --- | --- |
+| Tick of a finished step, "Done in 42 s" | `#09441F` | `#A6E6B7` | `tick` |
+| Circle behind that tick | green .18 | green .243 | `tick_wash` |
+| Segment that is running | `#5B9BFF` | `#82B3FF` | `running` |
+| Ring of a card that works, 1.5 px | `#A9B5EE` | the same (the canvas does not change it) | `edge_working` |
+| Glow under it, `0 4px 16px` | `rgba(91,111,216,.12)` | `rgba(145,159,241,.168)` | `edge_working` |
+| Ring of a card that waits, 1.5 px; its glow | amber .6; .12 | amber .78; .156 | `edge_waiting` |
+| Ring of a card that failed, 1.5 px; its glow | red .45; .1 | red .608; .135 | `edge_failed` |
+| Circle of a step that waits; that failed | amber .22; red .12 | amber .286; red .162 | `waiting_wash`; `failed_wash` |
+| Segment and step to come; count of the reminders | ink .1; .08 | ink .14; .114 | `to_come`; none |
+| Line round a chip, a source or an offer | line .12 | line .138 | `chip_line` |
+| A piece of the page the person quoted | `#FFF6D6` | `#3E3519` | none |
+| "Saved as a routine" | `#3B1D9E` | `#CBBCFF` | none |
+| Tile of a routine | `#E5EFFC` with `#042F97` | `#1F2C3D` with `#B0CCFF` | none |
 
 Amber is `226,164,0` (dark `238,182,63`), red `180,35,24` (dark `255,147,138`), green `36,187,94` (dark `69,208,123`),
 ink `21,17,12` (dark `242,237,230`), line `5,54,89` (dark `225,235,245`).
@@ -276,6 +277,8 @@ ink `21,17,12` (dark `242,237,230`), line `5,54,89` (dark `225,235,245`).
 | Button under an answer | 32 high, 14 at the sides, 13 medium, white on ink |
 
 ### 5.4 The run card
+
+Its sizes are constants of `design_tokens::run`.
 
 | Part | Measure |
 | --- | --- |
@@ -361,11 +364,11 @@ Told ───channel──▶ poll_agent ▶ poll_chat_run ▶ Run::dispatch   
 ```
 
 - The browser window is one cached part (`window/init.rs:66`, `window/view.rs:72`). A notify draws all of it again:
-  tabs, toolbar, bars, and every line of the chat. Between two notifies the part is kept, and only what turns is drawn
+  tabs, toolbar, bars, and what the chat shows. Between two notifies the part is kept, and only what turns is drawn
   over it by the motion layer (`chrome/rings.rs`, `docs/ui-cpu.md`).
 - A run exists twice: as entries of the record (the sidebar) and as a `MissionSnapshot` (Full Agent, through
   `board::card`). **A chat opened again from disk has its record and no snapshot of its past runs**: `restore_chat`
-  (`sidebar.rs:393`) begins a new mission. So a card of a past run can be drawn from the record alone.
+  (`sidebar.rs:367`) begins a new mission. So a card of a past run can be drawn from the record alone.
 - The panel shows the chat of the tab in front. A run goes on out of sight in its own tab when the person leaves it,
   and its chat hears it there (`sidebar/conversations.rs`).
 - The chat's file is written when the person or the agent has said something (`keep`), not at every line. When Sid is
@@ -373,34 +376,38 @@ Told ───channel──▶ poll_agent ▶ poll_chat_run ▶ Run::dispatch   
 
 ### 6.2 The files
 
-In `crates/desktop/src/sidebar/`, with their lines of code. The limit is 500.
+In `crates/desktop/src/sidebar/`, with their lines. The limit is 500.
 
-| File | Lines | What it does | Changed by |
+| File | Lines | What it does | Still changed by |
 | --- | --- | --- | --- |
-| `../sidebar.rs` | **489** | The panel's state, `Entry` (:66), `append` (:313), `keep` (:350), `restore_chat` (:393), `box_width` (:50, frozen) | S1, S2 |
+| `../sidebar.rs` | 464 | The panel's state, `append` (:284), `keep` (:323), `restore_chat` (:367), `box_width` (:53, frozen) | S2 |
+| `entry.rs` | 128 | `Entry`; what a line that a run told was, `Work` (§7.2); which entries take the chat to its end | none |
+| `run_card.rs`, `run_card/lines.rs`, `run_card/says.rs` | 216, 154, 62 | What the panel knows of a run for its card, and what a press on it does; the record as the grouping reads it; the card's words | S3, S5 |
+| `scroll.rs`, `words/follow.rs` | 206, 213 | Where the chat stands as it grows; a selection that goes with its words (§7.5) | none |
 | `sent.rs` | 53 | What the buttons send: the two answers of a permission, and the suggestions | none |
-| `view.rs` | 164 | The panel, and the flow of the chat | S1 |
-| `view/empty.rs`, `entries.rs`, `questions.rs`, `controls.rs` | 72, 190, 64, 60 | The empty chat; one entry of the record; the open questions; the count, Continue, Give back and Take over at the end | S1, S2, S3 |
+| `view.rs` | 181 | The panel, and the flow of the chat | S3 |
+| `view/empty.rs`, `entries.rs`, `questions.rs`, `controls.rs` | 72, 192, 64, 60 | The empty chat; one entry of the record; the open questions; the count and the buttons of a task that has no card | S2, S3 |
 | `view/header.rs` | 226 | Mark, name, line, money, buttons. Asks what the key spent while it is drawn, so that must stay in the header | S2 |
-| `view/parts.rs` | 169 | The menu of earlier chats, a line of activity, a text button, a suggestion | S1, S2 |
+| `view/parts.rs` | 169 | The menu of earlier chats, a line of activity, a text button, a suggestion | S2 |
 | `view/spend.rs` | 158 | The money chip | none |
 | `view/choice.rs` | 64 | A question with answers, through `agent_home::choice_card` | S3 |
-| `events.rs` | 228 | `poll_chat_run` (:29, frozen), `hear` (:64), `show_in_panel` (:106), and `Sidebar::show` (:117): what a change leaves in the chat, with no window | S1 |
+| `events.rs` | 243 | `poll_chat_run` (:29, frozen), `hear` (:64), `show_in_panel` (:109), and `Sidebar::show` (:120): what a change leaves in the chat, with no window | none |
 | `mission.rs`, `submit.rs`, `agent.rs` | 357, 261, 499 | Frozen | none |
 | `tools.rs` | 212 | The tabs Chat, History, Runs, and the history list | S4 |
 | `composer.rs` | 471 | The field, the tab chip, the row of controls, and where their menus hang (`Anchors`) | S2 splits it |
 | `composer/buttons.rs`, `hints.rs`, `menus.rs`, `picker.rs`, `voice.rs` | 147, 63, 374, 445, 407 | Send and Stop, help, the menus over the page, the models, the microphone | S2 |
 | `ask.rs`, `ask/cards.rs`, `ask/cards/offers.rs`, `ask/cards/remembered.rs` | 380, 436, 121, 48 | Questions for a detail, the look of a card that waits, offers, what was remembered | S3 |
-| `saved.rs` | 440 | Chats on disk, 50 for each profile | S1 |
-| `timer.rs` | 341 | The count, "Took…", its row | S1 |
-| `glance.rs`, `logs.rs`, `copy.rs` | 209, 346, 256 | HutchPet's line, `conversation.md`, Copy | S1, for the new kind of entry |
-| `conversations.rs` | 481 | A chat for each tab: what belongs to a chat is swapped when another comes in front | S1, S3: a field each |
-| `words.rs`, `draft.rs`, `selection.rs` | 465, 222, 240 | Selectable words, a draft from a web search, selected text | none |
+| `saved.rs` | **500** | Chats on disk, 50 for each profile. Before a line is added, its tests move to `saved/tests.rs` | none |
+| `timer.rs` | 376 | The count and the stages of the run that is on, "Took…", its row | none |
+| `glance.rs`, `logs.rs`, `copy.rs` | 222, 350, 257 | HutchPet's line, `conversation.md`, Copy | none |
+| `conversations.rs` | 486 | A chat for each tab: what belongs to a chat is swapped when another comes in front | S3: a field |
+| `words.rs`, `draft.rs`, `selection.rs` | 475, 222, 240 | Selectable words, a draft from a web search, selected text | none |
 | `today.rs`, `reminders.rs`, `full_view.rs`, `relay.rs` | 324, 170, 378, 121 | Full Agent's day rail and reminders, its view, the debug relay | read by S4 |
 | `tests.rs`, `tests/{sent,record,kept}.rs` | 47, 168, 496, 173 | S0's tests | none: they are not edited |
 
-Outside it: `agent-home/src/cards.rs` (286) and `view/run.rs` (270), `design-tokens/src/agent.rs` (47) and `full.rs`
-(32), `app/schedules.rs` (471), `viewport/native_settings/agent/schedules.rs` (484), `locale/ko/panel.rs` (449).
+Outside it: `agent-home/src/run_card.rs` (317) with `run_card/{group,steps,marks,parts,cut}.rs` (386, 115, 160, 317,
+115), `cards.rs` (286) and `view/run.rs` (270), `design-tokens/src/agent.rs` (47), `run.rs` (196) and `full.rs` (32),
+`app/schedules.rs` (471), `viewport/native_settings/agent/schedules.rs` (484), `locale/ko/panel.rs` (449).
 
 ### 6.3 Everything that reads the record
 
@@ -409,23 +416,25 @@ The card must not change what any of these gives.
 | Reader | What it takes | What must stay |
 | --- | --- | --- |
 | `Sidebar::append` | The entry before | The same line twice in a row is kept once |
-| `Sidebar::last_line` | The last `Activity` or `Reply` | Why a task could not begin |
-| `glance_of` (`glance.rs`) | The last `Activity` or `Note` | What HutchPet says the agent does |
+| `Sidebar::last_line` | The last line or `Reply` | Why a task could not begin |
+| `glance_of` (`glance.rs`) | The last line or `Note` | What HutchPet says the agent does |
 | `conversation_text` (`logs.rs`) | Every entry | `conversation.md`, word for word |
 | `Entry::copyable` (`copy.rs`) | What has a Copy button | The words that are copied |
 | `Entry::kept`, `Kept::entry` (`saved.rs`) | Every entry but the cards and pictures | Chats on disk, both ways |
-| `Sidebar::show`, at `Change::Finished` (`events.rs:203`) | The last entry | An answer that repeats the last line is not added |
+| `Sidebar::show`, at `Change::Finished` (`events.rs:218`) | The last entry | An answer that repeats the last line is not added |
 | `begin_run` (`submit.rs:177`, frozen) | The last `Reply` | An error is not said twice |
 | `chat_cost` (`view/header.rs`) | Every `Took` | The money of the chat |
 | `ask.rs`, `draft.rs`, `remembered.rs` | Their own entries, some by index | The record is never put in another order |
 
-`last_line`, `glance_of` and `copyable` end in a `_` arm: the compiler does not point at them when a kind of entry is
-added. S0 has a test for each, which holds what they give for the kinds there are now.
+`Entry::line` gives the words of a line, whoever told it, and `append`, `last_line` and `glance_of` ask it. It and
+`copyable` end in a `_` arm: the compiler does not point at them when a kind of entry is added. S0 has a test for each
+reader, which holds what it gives.
 
 ### 6.4 What is there to build with
 
-- `agent_home::choice_card`: a card both desktop views draw, given values and handing back what was pressed. The run
-  card is made the same way. `agent-home` depends on no engine, run, key or profile.
+- `agent_home::choice_card` and `agent_home::run_card`: cards that are given values and hand back what was pressed.
+  `agent-home` depends on no engine, run, key or profile. What stands in the run card and is not its own, a question or
+  the result, is drawn by the panel and given to it, as the entries of its record are.
 - `agent-home/src/tests.rs` (`Stage`): draws a view in a window that is never shown, finds things by name (`shows`)
   and presses them (`click`).
 - `history_menu` (`view/parts.rs:17`): a menu drawn inside the panel, over the flow. The ⋯ menu is made the same way.
@@ -439,29 +448,25 @@ added. S0 has a test for each, which holds what they give for the kinds there ar
 
 ### 6.5 What GPUI 0.2.2 can draw
 
-It can: straight gradients of two colours, an icon that turns or grows, a limit of lines with an ellipsis, opacity,
-animations. It cannot: a gradient round a centre, letters filled with a gradient, a box that is scaled or moved by a
-transform. So a ring of four colours is four arcs, and a light over words is a colour for each letter.
+It can: straight gradients of two colours, an icon that turns or grows, a line cut with an ellipsis, opacity,
+animations. It cannot: words cut after two lines (§11), a gradient round a centre, letters filled with a gradient, a
+box that is scaled or moved by a transform. So a ring of four colours is four arcs, and a light over words is a colour
+for each letter.
 
 ## 7. How it is built
 
 ### 7.1 The record stays; the card is a way to draw it
 
 The record keeps its order and its words. `conversation.md`, the debug relay, HutchPet and the saved chats read it as
-today. A pure function in `agent-home` groups the entries of a run into a card, and the card's view is there too,
+before. A pure function in `agent-home` groups the entries of a run into a card, and the card's view is there too,
 beside `choice_card`. The panel gives it the record, what the snapshot of the run that is on knows (how it stands,
 which buttons can be pressed), and the stages of its plan, which the panel keeps itself (§7.4, rule 12).
 
 ### 7.2 What each line is
 
 The agent's words and the tool's label become the same `Change::Step`. The window still sees which it was when it
-hears the event, so the record can keep it. A new kind of entry holds it:
-
-```rust
-// sidebar.rs, beside Activity
-/// A line a run told, with what it was.
-Worked { text: String, kind: Work },
-```
+hears the event, so the record keeps it, in an entry of its own: `Entry::Worked { text, kind: Work }`
+(`sidebar/entry.rs`).
 
 | Kind | Comes from | On the card |
 | --- | --- | --- |
@@ -469,85 +474,81 @@ Worked { text: String, kind: Work },
 | `Said` | `Told::Progress`, but for the three lines below | A step |
 | `Did` | `Told::Action` | What it does now, replaced in place |
 | `State` | Three lines of `Told::Progress` that are the same in every run | What it does now |
-| `Used` | `Change::Resources`; it also keeps the resource's kind, its title and whether it failed | A chip under the step, one for each resource |
+| `Used` | `Change::Resources`; it also keeps the resource's kind, its title and how it went | A chip under the step, one for each resource |
 
-- **It is a new entry, not a field of `Entry::Activity`.** `mission.rs:167` and `submit.rs:109` build `Activity` from
-  one string, and both are frozen. `Activity` stays for the window's own words (a tab taken over, a chat that could
-  not be read, a selection that is read) and for chats saved before.
-- **How the kind gets there.** `hear` notes in a field of `Sidebar` what the event was, before it calls `show_change`,
+- **It is an entry of its own, not a field of `Entry::Activity`.** `mission.rs:167` and `submit.rs:109` build
+  `Activity` from one string, and both are frozen. `Activity` stays for the window's own words (a tab taken over, a
+  chat that could not be read, a selection that is read) and for chats saved before.
+- **How the kind gets there.** `hear` notes in `Sidebar::telling` what the event was, before it calls `show_change`,
   and clears it after. `Sidebar::show` reads it at `Change::Step`. A `Step` without a note is one `begin_run` told by
   itself: `Start`. `poll_chat_run`, which answers the run, is not edited.
 - **The three lines** are "Waiting for the page to load" (`browse/look.rs:362`, `conduct/execution.rs:74`), "Writing a
   reply" (`conduct/mod.rs:235`) and "Drawing the picture" (`conduct/mod.rs:271`). The harness takes its words from the
   app's own table (`sid_harness::words::set`, `app.rs:217`), so comparing with `t("…")` holds in both languages.
-- **On disk** `Kept::Activity { text }` gets `kind` with a default and is written only when there is one. An older
-  build ignores it, and an older chat opens without it. There is no new tag: `Kept` is told apart by its tag, and a
-  build that does not know one cannot open the chat at all. The release and a development build may share a profile.
+- **On disk** `Kept::Activity { text }` has a `kind` with a default, written only when there is one. An older build
+  ignores it, and an older chat opens without it. There is no new tag: `Kept` is told apart by its tag, and a build
+  that does not know one cannot open the chat at all. The release and a development build may share a profile.
 - **The words stay**: a `Used` line still reads "{title} · Opened" in the record. `append` compares the words alone,
-  so the record has exactly the lines it has today.
+  so the record has exactly the lines it had before.
+- **What has no kind is known by its words** (`sidebar/run_card/lines.rs`): the window's first lines, the three lines,
+  what stands under what was understood, "Stopped.", and "Reading your selection". Each is looked for in both
+  languages, because a chat can have been kept while the screens were in the other one.
 
 ### 7.3 What the grouping gives
 
-A sketch; names may change. What matters is that it borrows, has no clock and no window, and answers with indexes into
-the record, which it never changes.
-
 ```rust
 // agent-home/src/run_card/group.rs
-pub enum Line<'a> {
-    Person(&'a str),
-    Worked { text: &'a str, kind: Work<'a> },
-    /// The window's own words, or a line of a chat saved before lines had a kind.
-    Plain(&'a str),
-    Note { text: &'a str, detail: &'a str },
-    Ended { how: How, millis: u64, cost: f64, stages: &'a [Stage] },
-    /// Drawn by itself: an answer, its sources, a card, a picture.
-    Other,
-}
-
+pub enum Line<'a> { Person, Aside, Start, Said, Did, State, Used, Understood, Plain, Reply, Draft, Other, Ended }
+pub struct On<'a> { stages: &'a [Stage], waits: bool }     // the run that is on
 pub enum Block<'a> {
-    Entry(usize),
+    Entry(usize),                                          // drawn by itself, as before
     Run(RunCard<'a>),
+    Quiet { on, now, lines },                              // no card (rule 4)
 }
+pub fn blocks<'a>(lines: &[Line<'a>], on: Option<On<'a>>) -> Vec<Block<'a>>
 
-pub struct RunCard<'a> {
-    pub request: &'a str,
-    pub title: &'a str,
-    pub detail: &'a str,
-    pub steps: Vec<Step<'a>>,       // words, what was used, what the person said meanwhile
-    pub now: Option<&'a str>,
-    pub record: Vec<usize>,         // every line, for "Show the record"
-    pub sorted: bool,               // false for a chat saved before
-    pub ended: Option<Ended<'a>>,   // none while it is on
-}
-
-pub fn blocks<'a>(lines: &[Line<'a>]) -> Vec<Block<'a>>
+// agent-home/src/run_card.rs
+pub fn run_card(card: Card, draw: &Draw, cx, press: impl Fn(&mut V, Press, ..)) -> Div
+pub struct Card<'a> { key, run: &'a RunCard, open: Open, live: Option<Live<'a>>, took, dark }
+pub struct Live<'a> { stands: Stands, held, site, can_take_over, behind }
+pub struct Draw<'a> { words, entry, say }                  // what the panel draws in it
+pub enum Open { Folded, Steps(usize), Record(usize) }      // kept by the panel, from this step or line on
+pub enum Press { Act(Act), Open(Open) }
 ```
+
+`blocks` borrows, has no clock and no window, and answers with places in the record, which it never changes. **Each
+place is in it once**: a test makes up 20,000 records and finds no entry lost or twice. The card decides what is shown
+and which buttons there are; the panel says how the run stands and what a press does.
 
 ### 7.4 The rules of the grouping
 
 1. **A run begins** at what the person said when the window's own first lines come right after it (`Start`; in a chat
-   saved before, the same words). It ends at the next `Took`. Where the next run begins without one, Sid was closed in
-   the middle of it: it shows as stopped.
-2. What the person said that begins no run and stands in none is a bubble alone, and what follows it is drawn as
-   today: a request that waits for a key, a question about selected words, a saved script.
+   saved before, the same words). It ends at the next `Took`. When there is none before the next request or the end of
+   the record, Sid was closed in the middle of it: it shows as stopped, and what the window said after the run's last
+   line is not of it. With an answer and no `Took` it is older than `Took` is, and its card does not say how it ended.
+2. What the person said that no run took is a bubble alone, and what follows it is drawn as before: a request that
+   waits for a key, a question about selected words, and a saved script, which can come in the middle of a run too.
 3. The request stays its own bubble. The card comes right after it.
-4. **A run gets a card** when it has a note of what was understood, a `Said`, a `Did` or a `Used` line. Until then,
-   and for a request answered in words alone, the panel shows the canvas's "before the first word" row with the last
-   `Start` or `State` line in it, and in the end only the answer, with the time and cost under it.
+4. **A run gets a card** as soon as it told anything but where it is (`Start`, `State`), or waits for the person. Until
+   then the panel shows the canvas's "before the first word" row with the last of those lines in it. A request that was
+   answered in words alone leaves only the answer, with the time and cost under it.
 5. **The title** is the note whose detail has a "Starting at" or "Done when" line, known by the same templates of the
    table (the fixed words stand first in Korean too). It is not simply the first note: of 101 saved requests that got
-   one, it came first in 92, and the others began with a web search or a model that did not answer. Should the harness
-   ever word it another way, the title is the request's first line and nothing breaks.
+   one, it came first in 92, and the others began with a web search or a model that did not answer. Where the note only
+   says "Understood.", and should the harness ever word it another way, the title is the request's first line.
 6. Any other note (a model that failed, a chat made shorter, a page found by a search) counts as `State`.
-7. **A step** is a `Said` line that is not the same as the step before it.
-8. `Did` and `State` are what it does now. Only the last one is shown; all are in the record.
-9. `Used` goes under the step it came after, once for a resource. One that failed says so.
+7. **A step** is a `Said` line that is not the same as the step before it. So is what Sid told the person in the middle
+   of a run, which is why it stops for them.
+8. `Did` and `State` are what it does now, until the next step. Only the last one is shown; all are in the record.
+9. `Used` goes under the step it came after, once for a resource, with how that went last. One that failed says so.
 10. What the person says to a run that is on, or answers, is a chip under the step, "You said {x}", cut to one line.
     So the card stays the last thing of the chat while the run is on.
-11. An answer, its sources, a card, a picture and a draft keep their own place after the card, in their order.
+11. **The answer** is what Sid told last, and keeps its own place after the card, as its sources, a card, a picture and
+    a draft do, in their order. An answer that the run had said already is not told twice (`Sidebar::show`), so that
+    line is it.
 12. **A run with a plan** lists its stages in place of its steps, and under the one it is at the last thing it said.
-    The harness's `Waiting` is to come, `Now` is the one it is at (amber while a question is open), `Done` and
-    `Failed` are what they say.
+    When it is at none, that stands as a step of its own before those to come. The harness's `Waiting` is to come,
+    `Now` is the one it is at (amber while a question is open), `Done` and `Failed` are what they say.
     - **The stages are those told since the run began.** The panel keeps the last `Change::Plan` in the run's
       `TaskTimer`, which begins empty with each run and goes with its chat from tab to tab.
     - They are not taken from the snapshot. It keeps the plan of the run before (`begin` in
@@ -565,40 +566,47 @@ pub fn blocks<'a>(lines: &[Line<'a>]) -> Vec<Block<'a>>
 | --- | --- | --- | --- | --- |
 | At work | Blue ring, dot of four colours | "Working · 0:42"; with a plan "Working · step 2 of 3" | The last 3 steps, the one it is at, what it does now, site chip | Take over, Stop, Show its tab, Watch in Full Agent |
 | Held up by a slow model | The same | The same | What it does now is `sidebar.status`, in the waiting colour | The same |
-| An answer is needed | Amber | "Needs your answer" | The same, and the question's card (S3) | Stop |
-| Leave is needed | Amber | "Needs your permission" | The same, and its card | Stop |
-| The person's hand is needed on the page | Amber | "Your turn" | What the run asks for | Continue, Stop, Show its tab |
-| The person has the tab | Plain ring, grey dot | "You have the tab" | The steps | Give back to Sid, Stop |
+| An answer is needed | Amber | "Needs your answer" | The same; the question's card is at the end of the chat until S3 | Stop, Show its tab; Take over while the run can go on without the answer |
+| Leave is needed | Amber | "Needs your permission" | The same | The same |
+| The person's hand is needed on the page, for a value they enter there too | Amber | "Your turn" | The same; what the run asks for is its last step | Continue, Stop, Show its tab |
+| The person has the tab | Plain ring, grey dot | "You have the tab" | The steps | Give back to Sid, Stop, Show its tab |
 | Done | Plain ring, green dot | "Done" | Folded: "Show all {n} steps" | Run again (S3), Make it a routine (S4) |
-| Stopped | Plain ring, grey dot | "Stopped" | Folded | Run again |
-| Failed | Red | "Couldn’t finish" | Folded; the reason is the answer under it | Run again |
+| Stopped | Plain ring, grey dot | "Stopped" | Folded | Run again (S3) |
+| Failed | Red | "Couldn’t finish" | Folded; the reason is the answer under it | Run again (S3) |
 
-- "{n} earlier steps" stands over the last 3 and opens the rest, 50 at a time. "Show the record" gives every line as
-  today's list has it, 50 at a time too.
-- Open or closed is kept by the panel for each run by the index of its request, not on disk. It belongs to the chat,
-  so it is swapped with it (`swap_conversation` in `conversations.rs`) and emptied with a new or a restored one.
+- "Show its tab" is there while the run's tab is not in front. Both panes of a split are in front.
+- **One part is open at a time**, the steps or in their place the record: every line as the list had it. A run at work
+  that is folded has "{n} earlier steps" over its last ones. Each opens 50 more at a press. What is open begins at the
+  same step or line until the next press, so that nothing moves over what the person reads while the run goes on.
+- What is open is kept by the panel for each run by the place of its request, not on disk. It belongs to the chat, so
+  it is swapped with it (`conversations.rs`) and emptied with a new or a restored one.
 - The foot of a card that is over: time and cost, as `took_text` says them.
+- **The chat stays where the person reads** (`scroll.rs`). At its end it stays at its end. What the person said, is
+  told or is asked takes it there; a line of a run's work does not, and a part that is opened is read from its start.
+- **A selection goes with its words** (`words/follow.rs`): blocks of words are known by their number, and the card
+  changes how many there are over them.
+- "Select All" takes what is on the screen. The whole record is in "Show the record" and in the logs.
 - The line of the header stays: "Needs your input", or "Working · 0:42".
+- Nothing on the card moves until S5.
 
 ### 7.6 What it costs the window's thread
 
-Today each thing a run tells draws the whole window again, with every line of the chat: 25 rows at the median, 158 at
-the ninetieth percentile, 482 at most in the saved chats.
+Each thing a run tells draws the whole window again. Before S1 that was with every line of the chat: 25 rows at the
+median, 158 at the ninetieth percentile, 482 at most in the saved chats. Grouped, the same chats are 3 things one under
+the other at the median, 6 at the ninetieth percentile and 13 at most.
 
-- A run at work shows about 10 rows whatever its length, and a finished one its title, its answer and one line. So
-  what is drawn no longer grows with the run.
-- The grouping walks the record once for each drawing and copies no words. S1 has a test with 2,000 entries that
-  counts what is made for the screen.
+- A run at work shows about 10 rows whatever its length, and one that is over its title, a line to open it, its time
+  and its answer. A test draws a run of 2,000 entries and counts what is made for the screen.
+- The grouping walks the record once for each drawing and copies no words.
 - Everything that moves is drawn by the motion layer, 30 times a second, over a window that is kept (S5).
-- Between two things a run tells, the window is drawn once a second for the count, as today.
+- Between two things a run tells, the window is drawn once a second for the count, as before.
 
 ### 7.7 Where the code goes
 
+What is there stands in §6.2. To come:
+
 | New file | What it holds | Step |
 | --- | --- | --- |
-| `agent-home/src/run_card.rs`, `run_card/group.rs`, `run_card/tests.rs` | The card, the grouping, their tests | S1 |
-| `sidebar/run_card.rs` | Gives the card the record, the words and what its buttons do | S1 |
-| `locale/ko/run_card.rs` | The new Korean words; `panel.rs` is at 449 lines | S1 |
 | `sidebar/view/more.rs` | The ⋯ menu | S2 |
 | `sidebar/composer/row.rs` | The line under the field | S2 |
 | `sidebar/view/result.rs` | The result and its two buttons | S3 |
@@ -639,56 +647,26 @@ steps build on these:
 They need no change for what the later steps add, a kind of entry and fields in the chat's file: a run that ended is
 made from the JSON of such a file, and no test lists every kind.
 
-### S1. The run card
+### S1. The run card (built)
 
-One card for a run in place of its lines.
+One card for a run in place of its lines, as §7 has it. The later steps build on these:
 
-**Changes**: `sidebar.rs`, `sidebar/{events,saved,timer,glance,logs,copy,conversations}.rs`,
-`sidebar/view/entries.rs`, `view/controls.rs`, `view/parts.rs`. **New**: `agent-home/src/run_card.rs` with `group.rs`
-and `tests.rs`, `sidebar/run_card.rs`, `locale/ko/run_card.rs`.
+- **What the card holds left the flow**: the count at the end (`live_row`), the `Took` row, and the buttons Continue,
+  Give back and Take over. `view/controls.rs` still draws them for a task that has no card, a question about selected
+  words.
+- **The card asks the panel for its words in the order they stand** (`Draw::words`), so that they are selected with the
+  rest of the chat. The panel wraps it in `keeps_press()`, so that a press on it does not move the window.
+- **Its buttons call what the panel had** (`press_run` in `sidebar/run_card.rs`): `take_over`, `Intent::GiveBack`,
+  `Intent::Continue`, `stop_agent(t("Stopped."))`, `activate_search_result`, `show_full_agent`.
+- A question still stands at the end of the chat, until S3.
 
-**Work**
-
-1. `Entry::Worked { text, kind }` (§7.2). Every reader in §6.3 takes it as it takes `Activity`: `append`, `last_line`,
-   `glance_of`, `conversation_text`, `copyable`, `kept`, and the comparison at `Change::Finished`.
-2. A function from an event to its kind. `hear` notes it, `Sidebar::show` uses it at `Step`, and makes `Used` itself
-   at `Resources`.
-3. `Kept::Activity` gets `kind` and `Took` gets the stages of the plan, both with a default. `TaskTimer` holds the
-   stages while the run is on: `start` empties them, `Change::Plan` in `Sidebar::show` sets them, `took` hands them
-   on.
-4. The grouping (§7.4), its tests first.
-5. The view of the card (§5.4, §7.5). Its words are made by a closure the panel gives, so that they can be selected as
-   now. The panel wraps it in `keeps_press()`, so that a press on it does not move the window.
-6. The panel's side: the record as `Line`s, the snapshot of the run that is on, and the buttons. Stop is
-   `stop_agent(t("Stopped."))`, Take over `take_over`, Give back `Intent::GiveBack`, Continue `Intent::Continue`,
-   Watch `show_full_agent`, Show its tab `activate`.
-7. The row before the first word (§7.4, rule 4).
-8. **The chat stays where the person reads.** Today `append` goes to the end at every line. With the card it goes
-   there for what the person says, for an answer and for a card that waits, and otherwise only when the chat was at
-   its end (`ScrollHandle::offset` against `max_offset`).
-9. What the card holds leaves the flow: the count at the end (`live_row`), the `Took` row of a run that has a card,
-   and the text buttons Continue, Give back and Take over.
-10. The colours that have no token yet (§5.1), and the new words (§8.8).
-
-**Tests**
-
-- The grouping on fixed lists: the run of §1.2 (its steps are "Opening the list of lamps" and "Scrolling down to see
-  the rest of the list", each once, and "Scrolling" is what it does now); no note of what was understood; the three
-  lines that are a state; a resource used twice, and one that failed; something said and something answered in the
-  middle; stopped; failed; a plan; a run without a plan after one that had one; two runs in a chat; a run cut off by
-  closing Sid with another after it; a chat saved before; a request that waits for a key and a question about selected
-  words, which begin no run.
-- **No entry is lost**: each index of the record is in exactly one block, or in the `record` of exactly one card.
-- A record of 2,000 entries with the run on makes no more rows than one of 20.
-- The kind of `Progress`, of `Action`, of each of the three lines in both languages, and of the window's own first
-  lines.
-- Each button gives back its own press, once. Those that a state does not have are not there.
-- S0's tests, unchanged. A chat saved by this build and read as today's build reads it has the same entries.
-
-**Done when** a run is one card, nothing in it is doubled, and `conversation.md` of a run is what it was before.
-
-**Risks**: a line in no block would be gone from the screen (the test above). "Select All" takes what is on the
-screen, so folded lines are not in it: the whole record is in "Show the record" and in the logs.
+| Tests | What they pin |
+| --- | --- |
+| `agent-home/src/run_card/group/tests.rs`, `group/tests/ends.rs` | The rules of §7.4 on made-up records, and that no entry is lost or drawn twice |
+| `agent-home/src/run_card/tests.rs`, `tests/folds.rs` | The card drawn in a window: how it stands, its marks, its places as the canvas has them, each button and its own press, what is folded, a run of 2,000 entries |
+| `sidebar/entry/tests.rs` | The kind of each event in both languages; the stages of a run's own plan; both on disk, read by this build and as a build from before S1 reads them |
+| `sidebar/run_card/tests.rs`, `run_card/lines.rs` | What the record makes of a run, one kept before kinds too; how a run stands; every sentence of the card in both languages; what is open goes with its chat |
+| `sidebar/scroll.rs`, `sidebar/words/follow.rs` | Where the chat stands as it grows; where a selection goes |
 
 ### S2. Header, ⋯ menu, empty chat, composer
 
@@ -828,7 +806,9 @@ presses; a form that is refused says why.
 ### S5. Motion
 
 **Changes**: `chrome/rings.rs`, `run_card.rs`, `view/entries.rs`. **New**: `chrome/rings/kinds.rs`.
-A quarter of a ring is there already, the icon `loading-arc`.
+A quarter of a ring is there already, the icon `loading-arc`. The marks of the card are drawn in
+`agent-home/src/run_card/marks.rs`, which knows no motion layer: what moves there is given to it by the panel, as its
+words are (`Draw`).
 
 **Work**
 
@@ -874,22 +854,11 @@ a view.
 
 Every word goes through `t` or `phrase` and has its Korean, which a test asks for (`every_text_has_its_korean`). The
 Korean here is a first draft for the owner. A text that has its Korean already keeps it: "Done" is 완료됨, "Stopped" 중지됨,
-"Memory" 메모리, "Used {} times" {}번 사용됨; so do "Run now", "Allow once", "Skip" and "Kept by Sid".
+"Memory" 메모리, "Used {} times" {}번 사용됨; so do "Run now", "Allow once", "Skip" and "Kept by Sid". Those of S1 are in
+`locale/ko/run_card.rs`, for the owner to look at too.
 
 | English | Korean | Step |
 | --- | --- | --- |
-| Working · step {} of {} | 작업 중 · {}/{}단계 | S1 |
-| Needs your answer | 답변 필요 | S1 |
-| Needs your permission | 허용 필요 | S1 |
-| Your turn | 직접 할 차례 | S1 |
-| You have the tab | 직접 조작하는 중 | S1 |
-| Couldn’t finish | 끝내지 못함 | S1 |
-| {} earlier steps | 이전 단계 {}개 | S1 |
-| Show all {} steps / Hide the steps | 단계 {}개 모두 보기 / 단계 접기 | S1 |
-| Show the record / Hide the record | 전체 기록 보기 / 전체 기록 접기 | S1 |
-| You said {} | 내가 한 말: {} | S1 |
-| Show its tab | 작업 중인 탭 보기 | S1 |
-| Watch in Full Agent | 풀 에이전트에서 보기 | S1 |
 | More | 더 보기 | S2 |
 | Ask about this tab, or hand me a task. | 이 탭에 대해 묻거나 할 일을 맡겨 주세요. | S2 |
 | Ask about this tab, or give a task | 이 탭에 대해 묻거나 할 일 맡기기 | S2 |
@@ -977,6 +946,10 @@ tests changed, or when a run hears or is asked anything it was not before.
     inside a drawing asks for no frame (`docs/ui-cpu.md`).
   - `design_tokens::shadow` is given the canvas's blur and halves it. A blur given to GPUI directly is twice as wide.
   - What is drawn with `deferred` begins without a text style: give it its size and line.
+  - `line_clamp` does not cut words after two lines. With an ellipsis too, GPUI cuts them to one line; without it the
+    last line stops in the middle of a letter; and it keeps the lines it made of a text without how many they were cut
+    to, so that words once cut stay cut when they are to be whole. `agent-home/src/run_card/cut.rs` cuts them.
+  - In a test's window every letter is as wide as every other, so a test cannot say where real words break.
   - A card keeps its press with `keeps_press()`. Stopping the event does not keep the window from moving.
 - After each step, correct here what turned out to be different, and cut what is built down to what was decided. No
   list of commits and no record of a build goes into this file. A comment in the code names this file, not a section
@@ -997,7 +970,8 @@ What the owner may want otherwise, and what the plan does as long as nothing els
 
 Not verified:
 
-- Of S1 to S6 nothing was built, and no run was made, S0 included. That holds for every design here, and most for S5.
+- The card was not seen in the app, and no run was made with it. Of S2 to S6 nothing was built. That holds for every
+  design here, and most for S5.
 - That a form of Settings can be sent with a web page in front, and leaves a run alone, is read from the code and was
   not tried. S4 begins with that.
 - How much of a title two lines hold beside the status. By estimate about 60 characters, where the median is 98.
