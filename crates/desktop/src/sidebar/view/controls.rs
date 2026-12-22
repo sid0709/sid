@@ -1,5 +1,5 @@
-//! The end of the chat while a run is on: how long it has taken, and the buttons that go on with it or hand its tab
-//! over.
+//! The end of the chat while a task is on that has no card (`run_card.rs`), as a question about words the person picked:
+//! how long it has taken, and the buttons that go on with a run or hand its tab over.
 
 use gpui::{Context, Div, prelude::*};
 

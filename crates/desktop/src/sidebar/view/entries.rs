@@ -9,17 +9,29 @@ use super::{
 };
 use crate::{chrome::KeepsPress, icons::site_tone, lively::Palette, window::BrowserWindow};
 
-/// The letter and the tone of the tile that stands for the site an address is of.
-fn site_letter(address: &str, dark: bool) -> (String, design_tokens::Tone) {
-    let (letter, tone) = site_tone(address, dark);
-    (letter.to_string(), tone)
+/// The tile that stands for the site an address is of: the first letter of its name.
+pub(in crate::sidebar) fn site_tile(address: &str, dark: bool) -> Div {
+    let (letter, tile) = site_tone(address, dark);
+    div()
+        .flex_none()
+        .size(px(15.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.))
+        .bg(tile.tray)
+        .text_color(tile.ink)
+        .text_size(px(9.))
+        .line_height(px(9.))
+        .font_weight(FontWeight::BOLD)
+        .child(letter.to_string())
 }
 
 impl Sidebar {
     /// The entry at `index`. `vault`: whether the vault can keep an answer; `inner`: how wide the words and buttons of a
     /// card can be. Its words are counted as they are drawn (`Words::begin`), so the entries are asked for in the order
     /// of the record.
-    pub(super) fn entry(
+    pub(in crate::sidebar) fn entry(
         &self,
         index: usize,
         entry: &Entry,
@@ -90,7 +102,7 @@ impl Sidebar {
                     .flex_wrap()
                     .gap(px(6.))
                     .children(sources.iter().enumerate().map(|(index, (label, address))| {
-                        let (letter, tile) = site_letter(address, palette.dark);
+                        let tile = site_tile(address, palette.dark);
                         let address = address.clone();
                         div()
                             .id(("answer-source", index))
@@ -110,21 +122,7 @@ impl Sidebar {
                             .font_weight(FontWeight::MEDIUM)
                             .cursor_pointer()
                             .hover(move |style| style.bg(tokens.hover_ghost))
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .size(px(15.))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(4.))
-                                    .bg(tile.tray)
-                                    .text_color(tile.ink)
-                                    .text_size(px(9.))
-                                    .line_height(px(9.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(letter),
-                            )
+                            .child(tile)
                             .child(div().min_w_0().truncate().child(label.clone()))
                             .on_click(cx.listener(move |view, _, window, cx| {
                                 view.open_url(address.clone(), true, window, cx)

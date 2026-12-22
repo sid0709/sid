@@ -16,6 +16,8 @@ mod parts;
 mod questions;
 mod spend;
 
+pub(super) use entries::site_tile;
+
 use super::{
     Sidebar,
     words::{CopyWords, SelectAllWords},
@@ -120,12 +122,14 @@ impl Sidebar {
             return self.empty_chat(self.flow(cx), browser, palette, cx);
         }
         let chat = || {
-            let entries = self.transcript.iter().enumerate();
-            let flow = self.flow(cx).children(
-                entries.map(|(index, entry)| self.entry(index, entry, vault, inner, palette, cx)),
-            );
+            let (flow, shown) = self.record(self.flow(cx), browser, vault, inner, palette, cx);
             let flow = self.open_questions(flow, palette, cx);
-            self.run_controls(flow, palette, cx)
+            // A task that no card stands for has its count and its buttons at the end of the chat.
+            if shown {
+                flow
+            } else {
+                self.run_controls(flow, palette, cx)
+            }
         };
         let drawn = chat();
         if !self.words.follow() {

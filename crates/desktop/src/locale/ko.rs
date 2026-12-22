@@ -19,13 +19,14 @@ mod gestures;
 mod history_text;
 mod hutchpet;
 mod ip_protection;
-mod panel;
 mod palette;
+mod panel;
 mod parallel_runs;
 mod passkeys;
 mod permission_guide;
 mod platform;
 mod puzzle_menu;
+mod run_card;
 mod run_history;
 mod script;
 mod send_tab_fill;
@@ -363,7 +364,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| forms::word(english))
                 .or_else(|| agent::word(english))
                 .or_else(|| task_manager::word(english))
-                .or_else(|| workspaces::word(english));
+                .or_else(|| workspaces::word(english))
+                .or_else(|| run_card::word(english));
         }
     })
 }

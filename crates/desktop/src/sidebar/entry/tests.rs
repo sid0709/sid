@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// `act` done in a panel with no window round it, with Sid's screens in English.
-fn in_a_panel<R>(act: impl FnOnce(&mut Sidebar, &mut App) -> R) -> R {
+pub(in crate::sidebar) fn in_a_panel<R>(act: impl FnOnce(&mut Sidebar, &mut App) -> R) -> R {
     TestAppContext::single().update(|cx| {
         let mut sidebar = Sidebar::new(cx);
         drawn_in(false, || act(&mut sidebar, cx)).0
@@ -29,7 +29,7 @@ fn in_a_panel<R>(act: impl FnOnce(&mut Sidebar, &mut App) -> R) -> R {
 }
 
 /// Tells the panel what a run tells, as the window hears it: what the line is beside the change that says it.
-fn hear(sidebar: &mut Sidebar, told: Told, cx: &mut App) {
+pub(in crate::sidebar) fn hear(sidebar: &mut Sidebar, told: Told, cx: &mut App) {
     let change = told.change(sidebar.leg());
     sidebar.telling = Work::of(&Event::Told(told));
     show(sidebar, change, cx);
@@ -37,14 +37,14 @@ fn hear(sidebar: &mut Sidebar, told: Told, cx: &mut App) {
 }
 
 /// A change that no run told.
-fn show(sidebar: &mut Sidebar, change: Change, cx: &mut App) {
+pub(in crate::sidebar) fn show(sidebar: &mut Sidebar, change: Change, cx: &mut App) {
     let mission = sidebar.mission.clone();
     let event = sidebar.missions.record(&mission, change);
     sidebar.show(&event.expect("the chat has a mission").change, cx);
 }
 
 /// A run begins, with the window's own first line.
-fn begin(sidebar: &mut Sidebar, cx: &mut App) {
+pub(in crate::sidebar) fn begin(sidebar: &mut Sidebar, cx: &mut App) {
     let goal = "Find a desk lamp under $80".to_owned();
     show(sidebar, Change::Begun { goal }, cx);
     sidebar.begin_task();
@@ -52,7 +52,7 @@ fn begin(sidebar: &mut Sidebar, cx: &mut App) {
     show(sidebar, Change::Step { text }, cx);
 }
 
-fn finished(text: &str) -> Change {
+pub(in crate::sidebar) fn finished(text: &str) -> Change {
     Change::Finished {
         answered: true,
         text: text.into(),
@@ -60,7 +60,11 @@ fn finished(text: &str) -> Change {
     }
 }
 
-fn used(kind: ResourceKind, title: &str, status: ResourceStatus) -> ResourceEvent {
+pub(in crate::sidebar) fn used(
+    kind: ResourceKind,
+    title: &str,
+    status: ResourceStatus,
+) -> ResourceEvent {
     ResourceEvent {
         run_id: "r1".into(),
         step: 1,
@@ -74,7 +78,7 @@ fn used(kind: ResourceKind, title: &str, status: ResourceStatus) -> ResourceEven
     }
 }
 
-fn plan(states: &[(&str, State)]) -> Milestones {
+pub(in crate::sidebar) fn plan(states: &[(&str, State)]) -> Milestones {
     let stages: Vec<_> = states
         .iter()
         .map(|(title, _)| Milestone {
@@ -169,6 +173,35 @@ fn the_record_keeps_what_each_line_of_a_run_was() {
             sidebar.transcript.last(),
             Some(Entry::Activity(_))
         ));
+    });
+}
+
+#[test]
+fn what_a_run_tells_of_its_work_does_not_take_the_chat_to_its_end() {
+    in_a_panel(|sidebar, cx| {
+        begin(sidebar, cx);
+        let skill = used(ResourceKind::Skill, "Shopping", ResourceStatus::Opened);
+        hear(sidebar, Told::Resources(vec![skill]), cx);
+        hear(sidebar, Told::Progress("Opening the list".into()), cx);
+        hear(sidebar, Told::Action("Opening a page".into()), cx);
+        let (text, detail) = ("A blue desk lamp".into(), String::new());
+        hear(sidebar, Told::Note { text, detail }, cx);
+        // The window's own word, a word of the person's, and the end with its answer.
+        show(sidebar, Change::TakenOver, cx);
+        let text = "Blue, please".into();
+        show(sidebar, Change::Said { text }, cx);
+        show(sidebar, finished("The second one."), cx);
+        let moves: Vec<_> = sidebar
+            .transcript
+            .iter()
+            .map(Entry::is_for_the_person)
+            .collect();
+        assert_eq!(
+            moves,
+            [
+                true, false, false, false, false, false, true, true, true, true
+            ]
+        );
     });
 }
 

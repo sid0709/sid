@@ -33,7 +33,7 @@ pub enum Line<'a> {
         title: &'a str,
         failed: bool,
     },
-    /// What it understood of the request, with where it starts and when it is done.
+    /// What it understood of the request, empty when it did not say, with where it starts and when it is done.
     Understood { text: &'a str, detail: &'a str },
     /// A line of the window's own, or any line of a chat kept before lines had a kind.
     Plain(&'a str),
@@ -301,7 +301,9 @@ impl<'a> Building<'a> {
         match line {
             Line::Said(text) | Line::Reply(text) => self.step(text),
             Line::Understood { text, detail } if self.card.detail.is_empty() => {
-                self.card.title = text;
+                if !text.is_empty() {
+                    self.card.title = text;
+                }
                 self.card.detail = detail;
             }
             Line::Start(text)

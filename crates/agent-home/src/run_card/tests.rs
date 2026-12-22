@@ -103,8 +103,8 @@ impl Render for Panel {
             };
             run_card(card, &draw, cx, |panel: &mut Self, press, _, cx| {
                 panel.pressed.push(press);
-                if let Press::Fold(fold) = press {
-                    panel.open.press(fold);
+                if let Press::Open(open) = press {
+                    panel.open = open;
                 }
                 cx.notify();
             })
@@ -438,7 +438,7 @@ fn the_parts_of_the_card_stand_where_the_canvas_has_them() {
     assert_eq!(last.top() - first.bottom(), px(9.));
     assert_eq!((first.left(), first.right()), (px(14.), px(342.)));
     // The folds, then the buttons at the foot, 6 between two.
-    let record = shown.at("-Record").expect("a fold");
+    let record = shown.at("-record").expect("a fold");
     assert_eq!((record.left(), record.size.height), (px(6.), px(26.)));
     let (over, stop) = (shown.at("-TakeOver").unwrap(), shown.at("-Stop").unwrap());
     assert_eq!((over.left(), over.size.height), (px(14.), px(30.)));
@@ -468,10 +468,17 @@ fn a_long_title_takes_two_lines_until_the_card_is_open() {
     // Of the steps only the one it is at is whole.
     assert_eq!(tall("-step-0"), px(40.));
     assert!(tall("-step-2") > px(80.));
-    shown.press("-Record");
+    shown.press("-record");
+    assert!(shown.at("-title").expect("drawn").size.height > px(80.));
+    shown.press("-record");
+    assert_eq!(shown.at("-title").expect("drawn").size.height, px(40.));
+    // Steps that the person opened are whole, and so is the title over them.
+    shown.change(|panel| {
+        panel.on = None;
+        panel.lines.extend([ANSWER, ended(How::Done)]);
+    });
+    assert_eq!(shown.at("-title").expect("drawn").size.height, px(40.));
+    shown.press("-steps");
     let mut tall = |name: &str| shown.at(name).expect("drawn").size.height;
     assert!(tall("-title") > px(80.) && tall("-step-0") > px(80.));
-    shown.press("-Record");
-    let mut tall = |name: &str| shown.at(name).expect("drawn").size.height;
-    assert_eq!((tall("-title"), tall("-step-0")), (px(40.), px(40.)));
 }

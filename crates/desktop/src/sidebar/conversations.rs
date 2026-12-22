@@ -6,6 +6,9 @@
 //! The chat on screen lives in the fields of `Sidebar` that the panel draws. The others wait as
 //! `Conversation`s, and are swapped in to be shown, or for a moment to hear what their run says.
 
+use std::collections::HashMap;
+
+use agent_home::run_card::Open;
 use browser_core::TabId;
 use gpui::{Context, Task};
 use sid_harness::run::Question;
@@ -31,6 +34,7 @@ pub(super) struct Conversation {
     chat_id: Option<String>,
     started: u64,
     timer: timer::TaskTimer,
+    opened: HashMap<usize, Open>,
     scroll: Scroll,
     /// Its mission in the window's host (`mission.rs`).
     mission: String,
@@ -90,6 +94,7 @@ impl Sidebar {
         swap(&mut self.chat_id, &mut other.chat_id);
         swap(&mut self.started, &mut other.started);
         swap(&mut self.timer, &mut other.timer);
+        swap(&mut self.opened, &mut other.opened);
         swap(&mut self.scroll, &mut other.scroll);
         swap(&mut self.mission, &mut other.mission);
     }

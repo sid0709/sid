@@ -15,6 +15,7 @@ mod mission;
 mod relay;
 mod reminders;
 mod remembered;
+mod run_card;
 mod saved;
 mod scroll;
 mod selection;
@@ -120,6 +121,8 @@ pub(crate) struct Sidebar {
     words: words::Words,
     /// The count of the task that is on, or of the one that ended last.
     timer: timer::TaskTimer,
+    /// What the person opened of the chat's runs, by the place of each one's request in the record.
+    opened: std::collections::HashMap<usize, agent_home::run_card::Open>,
     /// The message whose copy button was pressed last, for the moment it says so.
     copied: Option<copy::Copied>,
     /// The number of the chat on screen (`conversations`), and the last number given to one.
@@ -176,6 +179,7 @@ impl Sidebar {
             has_key: false,
             words: words::Words::new(cx),
             timer: timer::TaskTimer::default(),
+            opened: Default::default(),
             copied: None,
             serial: 0,
             next_serial: 0,
@@ -287,16 +291,10 @@ impl Sidebar {
             entry,
             Entry::User(_) | Entry::Reply(_) | Entry::Sources(_) | Entry::Took { .. }
         );
-        // What a run tells of its work moves nobody who reads something above it. What the person
-        // says, is told or is asked is shown to them.
-        let work = matches!(
-            entry,
-            Entry::Worked { .. } | Entry::Note { .. } | Entry::Remembered(_)
-        );
-        self.transcript.push(entry);
-        if !work {
+        if entry.is_for_the_person() {
             self.scroll.to_end();
         }
+        self.transcript.push(entry);
         if kept {
             self.keep();
         }
@@ -351,6 +349,7 @@ impl Sidebar {
 
     fn new_chat(&mut self) {
         self.words.clear();
+        self.opened.clear();
         self.copied = None;
         self.timer = timer::TaskTimer::default();
         self.composer.cancel_voice();
@@ -382,6 +381,7 @@ impl Sidebar {
             return;
         };
         self.words.clear();
+        self.opened.clear();
         self.copied = None;
         self.timer = timer::TaskTimer::default();
         self.transcript = loaded.entries.into_iter().map(saved::Kept::entry).collect();

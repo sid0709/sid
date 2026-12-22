@@ -16,7 +16,7 @@ use super::{
 use crate::locale::t;
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 #[derive(Clone)]
 pub(super) enum Entry {
@@ -73,6 +73,15 @@ impl Entry {
             _ => None,
         }
     }
+
+    /// Whether the chat goes to its end to show it: what the person said, is told or is asked. What a
+    /// run tells of its work moves nobody who reads something further up.
+    pub(super) fn is_for_the_person(&self) -> bool {
+        !matches!(
+            self,
+            Self::Worked { .. } | Self::Note { .. } | Self::Remembered(_)
+        )
+    }
 }
 
 /// What a line that a run told was.
@@ -97,7 +106,7 @@ pub(super) enum Work {
 
 /// The lines of a run's progress that are the same in every run. The harness takes its words from
 /// the app's own table (`sid_harness::words`), so they are those of `t`.
-const STATES: [&str; 3] = [
+pub(super) const STATES: [&str; 3] = [
     "Waiting for the page to load",
     "Writing a reply",
     "Drawing the picture",

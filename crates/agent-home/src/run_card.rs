@@ -65,23 +65,12 @@ pub enum Act {
     Watch,
 }
 
-/// A part of the card that is folded, or not.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fold {
-    Steps,
-    /// Steps from before those shown.
-    MoreSteps,
-    /// Every line of the run, as the record has them.
-    Record,
-    /// Lines from before those shown.
-    MoreLines,
-}
-
 /// A press on the card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Press {
     Act(Act),
-    Fold(Fold),
+    /// The person opened or folded a part of it: how much of it is open from now on.
+    Open(Open),
 }
 
 /// How many steps a run at work shows before the one it is at.
@@ -89,29 +78,16 @@ const LAST: usize = 3;
 /// How many more steps or lines a press shows.
 const PAGE: usize = 50;
 
-/// How much of a run the person opened, which the panel keeps for each run of its chat.
+/// What of a run the person opened, which the panel keeps for each run of its chat: one thing at a time, so that nothing
+/// changes above what they read while the run goes on. It begins at the same place however much the run adds at its end.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Open {
-    steps: usize,
-    lines: usize,
-}
-
-impl Open {
-    /// What a press on a fold makes of it.
-    pub fn press(&mut self, fold: Fold) {
-        let turned = |shown: usize| if shown == 0 { PAGE } else { 0 };
-        match fold {
-            Fold::Steps => self.steps = turned(self.steps),
-            Fold::MoreSteps => self.steps += PAGE,
-            Fold::Record => self.lines = turned(self.lines),
-            Fold::MoreLines => self.lines += PAGE,
-        }
-    }
-
-    /// Whether the card is open at all: its title is whole then, and what the run understood stands under it.
-    fn is_open(self) -> bool {
-        self != Self::default()
-    }
+pub enum Open {
+    #[default]
+    Folded,
+    /// Its steps, from this one on.
+    Steps(usize),
+    /// Every line it told, as the record has them, from this one on. They stand in place of the steps.
+    Record(usize),
 }
 
 /// What the card says in the person's language. The run's own words are in the language it told them in.
@@ -194,9 +170,10 @@ pub fn run_card<V: 'static>(
         parts::button(format!("run-{key}-{act:?}"), words, main, dark)
             .on_click(pressed(Press::Act(act)))
     };
-    let fold = |fold: Fold, says: Says<'_>, up: bool| {
-        parts::fold(format!("run-{key}-{fold:?}"), (draw.say)(says), up, dark)
-            .on_click(pressed(Press::Fold(fold)))
+    // Words that fold or open a part, pointing up while they fold it or stand over it. `to`: what is open once pressed.
+    let fold = |name: &str, says: Says<'_>, up: bool, to: Open| {
+        parts::fold(format!("run-{key}-{name}"), (draw.say)(says), up, dark)
+            .on_click(pressed(Press::Open(to)))
     };
 
     let on = live.is_some();
@@ -212,25 +189,23 @@ pub fn run_card<V: 'static>(
         Stands::Taken | Stands::Done | Stands::Stopped | Stands::Over => own.edge,
     };
     let acts = live.as_ref().map(acts).unwrap_or_default();
-    let head = parts::head(key, run, stands, open.is_open(), draw, dark);
+    // The title of an open card is whole, and what the run understood stands under it.
+    let is_open = open != Open::Folded;
+    let head = parts::head(key, run, stands, is_open, draw, dark);
 
     // At work it shows the step it is at and the last before it, and once it is over those the person opened. The
     // stages of a plan are few: they are all there or none.
     let count = steps::count(run);
-    let shown = if on {
-        LAST + 1 + open.steps
-    } else {
-        open.steps
+    let rows = match open {
+        Open::Folded if !on => Vec::new(),
+        Open::Record(_) => Vec::new(),
+        Open::Folded | Open::Steps(_) => steps::rows(run, stands, live),
     };
-    let rows = if shown > 0 {
-        steps::rows(run, stands, live)
-    } else {
-        Vec::new()
-    };
-    let earlier = if run.stages.is_empty() {
-        rows.len().saturating_sub(shown)
-    } else {
-        0
+    let last = rows.len().saturating_sub(LAST + 1);
+    let earlier = match open {
+        _ if !run.stages.is_empty() => 0,
+        Open::Steps(first) => first.min(last),
+        Open::Folded | Open::Record(_) => last,
     };
     let steps = (!rows.is_empty()).then(|| {
         let last = rows.len() - 1;
@@ -241,33 +216,42 @@ pub fn run_card<V: 'static>(
             .gap(run::STEP_GAP)
             .when(earlier > 0, |steps| {
                 let says = Says::EarlierSteps(earlier);
-                steps.child(parts::folds().child(fold(Fold::MoreSteps, says, true)))
+                let to = Open::Steps(earlier.saturating_sub(PAGE));
+                steps.child(parts::folds().child(fold("more-steps", says, true, to)))
             })
             .children(rows.map(|(at, row)| {
-                parts::row(row, open.is_open() || at == last, draw, dark)
+                parts::row(row, is_open || at == last, draw, dark)
                     .named(move || format!("run-{key}-step-{at}"))
             }))
     });
 
-    let steps_fold = if count == 0 {
-        None
-    } else if open.steps > 0 {
-        Some(fold(Fold::Steps, Says::HideSteps, true))
-    } else {
-        (!on).then(|| fold(Fold::Steps, Says::ShowSteps(count), false))
+    let steps_fold = match open {
+        _ if count == 0 => None,
+        Open::Steps(_) => Some(fold("steps", Says::HideSteps, true, Open::Folded)),
+        // At work they are there unless the record is in their place, and come back when it is folded.
+        _ if on => None,
+        Open::Folded | Open::Record(_) => {
+            let to = Open::Steps(count.saturating_sub(PAGE));
+            Some(fold("steps", Says::ShowSteps(count), false, to))
+        }
     };
     // The record is a step further than the steps: a run that is over offers it once those are open, or are none.
-    let lines = open.lines.min(run.record.len());
-    let record_fold = if lines > 0 {
-        Some(fold(Fold::Record, Says::HideRecord, true))
-    } else {
-        (on || open.steps > 0 || count == 0).then(|| fold(Fold::Record, Says::ShowRecord, false))
+    let record_fold = match open {
+        Open::Record(_) => Some(fold("record", Says::HideRecord, true, Open::Folded)),
+        Open::Folded if !on && count > 0 => None,
+        Open::Folded | Open::Steps(_) => {
+            let to = Open::Record(run.record.len().saturating_sub(PAGE));
+            Some(fold("record", Says::ShowRecord, false, to))
+        }
     };
     let folds = parts::folds().children(steps_fold).children(record_fold);
-    let record = (lines > 0).then(|| {
-        let earlier = run.record.len() - lines;
+    let first = match open {
+        Open::Record(first) => Some(first.min(run.record.len())),
+        Open::Folded | Open::Steps(_) => None,
+    };
+    let record = first.map(|earlier| {
         div()
-            .named(move || format!("run-{key}-record"))
+            .named(move || format!("run-{key}-lines"))
             .flex()
             .flex_col()
             .gap(px(8.))
@@ -276,13 +260,14 @@ pub fn run_card<V: 'static>(
             .border_color(Tokens::of(dark).hairline)
             .when(earlier > 0, |record| {
                 let says = Says::EarlierLines(earlier);
-                record.child(parts::folds().child(fold(Fold::MoreLines, says, true)))
+                let to = Open::Record(earlier.saturating_sub(PAGE));
+                record.child(parts::folds().child(fold("more-lines", says, true, to)))
             })
             .children(run.record[earlier..].iter().map(|at| (draw.entry)(*at)))
     });
     // The record ends with the row of how long the run took.
     let took = took
-        .filter(|_| lines == 0)
+        .filter(|_| first.is_none())
         .map(|took| div().named(move || format!("run-{key}-took")).child(took));
 
     div()

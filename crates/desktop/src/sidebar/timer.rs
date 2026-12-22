@@ -73,6 +73,11 @@ impl TaskTimer {
         self.stages = stages.collect();
     }
 
+    /// The stages of the plan of the run that is on.
+    pub(super) fn stages(&self) -> &[Stage] {
+        &self.stages
+    }
+
     /// Whether a task is being counted.
     pub(super) fn running(&self) -> bool {
         self.began.is_some() && self.ended.is_none()
@@ -243,7 +248,9 @@ impl Sidebar {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use sid_harness::milestones::State;
+
+    use super::{super::entry::tests::plan, *};
 
     #[test]
     fn a_task_costs_what_the_endings_of_its_own_runs_say() {
@@ -301,6 +308,16 @@ mod tests {
         timer.start(0);
         assert!(timer.elapsed().unwrap() < length + Duration::from_secs(1));
         assert!(timer.running());
+    }
+
+    #[test]
+    fn a_task_begins_without_a_plan_however_the_one_before_it_went() {
+        let mut timer = TaskTimer::default();
+        timer.start(0);
+        timer.plan(&plan(&[("Find lamps", State::Now)]));
+        assert_eq!(timer.stages().len(), 1);
+        timer.start(0);
+        assert!(timer.stages().is_empty());
     }
 
     #[test]

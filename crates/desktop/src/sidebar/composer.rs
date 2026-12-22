@@ -458,7 +458,7 @@ fn short_name(id: &str) -> &str {
 }
 
 /// "https://www.example.com/page" as "example.com"; none for a page that is not of the web.
-fn site_name(address: &str) -> Option<String> {
+pub(super) fn site_name(address: &str) -> Option<String> {
     let url = url::Url::parse(address).ok()?;
     if !matches!(url.scheme(), "http" | "https") {
         return None;
