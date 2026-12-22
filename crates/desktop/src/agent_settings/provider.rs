@@ -2,6 +2,7 @@
 
 use std::{env, path::Path, time::Duration};
 
+use browser_core::{DEFAULT_AGENT_MODEL, OPENAI_AGENT_MODEL};
 use sid_harness::{
     openrouter::{OpenRouter, Transport, UreqTransport},
     ports::{Error, Model, ModelRequest, ModelResponse},
@@ -193,7 +194,7 @@ impl ProviderConfig {
     ) -> OpenRouter {
         let client = OpenRouter::new(
             self.key.as_str(),
-            model,
+            self.served(model),
             self.endpoint(),
             reasoning,
             transport,
@@ -202,6 +203,13 @@ impl ProviderConfig {
             KeyProvider::OpenRouter => client,
             KeyProvider::OpenAi => client.for_openai(),
         }
+    }
+
+    /// The model a call asks for. A key of OpenAI's runs OpenAI's models alone, and Sid's default is of another company:
+    /// on that key the one Sid has for OpenAI takes its place. Any other model is asked for by its name.
+    fn served<'a>(&self, model: &'a str) -> &'a str {
+        let openai = self.provider == KeyProvider::OpenAi && self.server.is_none();
+        if openai && model == DEFAULT_AGENT_MODEL { OPENAI_AGENT_MODEL } else { model }
     }
 
     pub(crate) fn bearer(&self) -> Zeroizing<String> {
@@ -268,6 +276,25 @@ mod tests {
                 .keyed()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn a_key_of_openais_runs_openais_model_in_place_of_the_default() {
+        let key = |provider, name: &str| {
+            let temp = tempfile::tempdir().unwrap();
+            let file = temp.path().join(".env");
+            model_key::keep(Some("sk-kept"), provider, &file).unwrap();
+            let config = ProviderConfig::choose(&model_key::kept(&file), |_| None).unwrap();
+            config.model(name).name().to_owned()
+        };
+        assert_eq!(key(KeyProvider::OpenAi, DEFAULT_AGENT_MODEL), OPENAI_AGENT_MODEL);
+        // What the person chose is asked for as it is, also when that key cannot run it: they are told so.
+        assert_eq!(key(KeyProvider::OpenAi, "openai/gpt-x"), "openai/gpt-x");
+        assert_eq!(key(KeyProvider::OpenAi, "another/model"), "another/model");
+        assert_eq!(key(KeyProvider::OpenRouter, DEFAULT_AGENT_MODEL), DEFAULT_AGENT_MODEL);
+        // A server of the person's own names its models as it likes.
+        let local = ProviderConfig::local("http://localhost:11434/v1").unwrap();
+        assert_eq!(local.model(DEFAULT_AGENT_MODEL).name(), DEFAULT_AGENT_MODEL);
     }
 
     #[test]

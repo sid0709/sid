@@ -9,8 +9,11 @@ use serde_json::Value;
 use super::{AgentViewMode, AnswerDepth};
 use crate::session::{load_json, save_json};
 
-/// The model that drives the page when none is chosen.
-pub const DEFAULT_AGENT_MODEL: &str = "openai/gpt-6-luna";
+/// The model that drives the page when none is chosen: OpenRouter's name for the newest of DeepSeek's quick ones.
+pub const DEFAULT_AGENT_MODEL: &str = "~deepseek/deepseek-flash-latest";
+
+/// The model in its place on a key of OpenAI's, which runs OpenAI's models alone.
+pub const OPENAI_AGENT_MODEL: &str = "openai/gpt-6-luna";
 
 /// The model that reads a CAPTCHA check when the agent solves one in Auto mode and none was chosen.
 pub const DEFAULT_CAPTCHA_MODEL: &str = "google/gemini-4-neon";

@@ -245,6 +245,29 @@ fn a_mission_with_no_key_ends_saying_so_the_app_hears_each_change_and_it_is_kept
 }
 
 #[test]
+fn a_blank_driving_model_is_the_default_that_the_persons_key_can_run() {
+    let driving = |provider, server: Option<&str>, model: &str| {
+        let phone = Phone {
+            settings: Mutex::new(MobileAgentSettings {
+                provider,
+                server: server.map(str::to_owned),
+                driving_model: model.into(),
+                ..settings("key")
+            }),
+            page: Arc::new(Scripted::default()),
+            app: Arc::new(NoPage),
+            runs: PathBuf::new(),
+        };
+        phone.job("Read it.", Chat::default()).unwrap().options.models.driving
+    };
+    use MobileKeyProvider::{OpenAi, OpenRouter};
+    assert_eq!(driving(OpenRouter, None, " "), browser_core::DEFAULT_AGENT_MODEL);
+    assert_eq!(driving(OpenAi, None, ""), browser_core::OPENAI_AGENT_MODEL);
+    assert_eq!(driving(OpenAi, None, "openai/gpt-x"), "openai/gpt-x");
+    assert_eq!(driving(OpenAi, Some("http://127.0.0.1:8080/v1"), ""), browser_core::DEFAULT_AGENT_MODEL);
+}
+
+#[test]
 fn the_web_view_is_asked_as_the_harness_asks_a_page() {
     let page = Arc::new(Scripted::default());
     let app = Arc::new(Previewed::default());

@@ -21,7 +21,7 @@ use std::{
     time::Duration,
 };
 
-use browser_core::AgentSettings;
+use browser_core::{AgentSettings, DEFAULT_AGENT_MODEL, OPENAI_AGENT_MODEL};
 use zeroize::Zeroizing;
 
 pub(crate) use catalog::CatalogModel;
@@ -304,13 +304,11 @@ impl AgentHub {
                     })
                 });
                 let (ok, message) = match outcome {
-                    Ok(()) => (
-                        true,
-                        format!(
-                            "{title} took the key, and it is kept: {}.",
-                            model_key::masked(&key)
-                        ),
-                    ),
+                    Ok(()) => {
+                        hub.suit_key();
+                        let kept = model_key::masked(&key);
+                        (true, format!("{title} took the key, and it is kept: {kept}."))
+                    }
                     Err(message) => (false, message),
                 };
                 hub.tell_key(asked, ok, message);
@@ -321,6 +319,15 @@ impl AgentHub {
                 false,
                 format!("The key could not be checked: {error}"),
             );
+        }
+    }
+
+    /// With OpenAI's key alone, the model Sid has for it takes the place of the default, which that key cannot run: the
+    /// panel names the model that does drive. A model the person chose is left as it is.
+    fn suit_key(&self) {
+        let openai = self.keys().in_use() == Some(KeyProvider::OpenAi);
+        if openai && self.settings().driving_model() == DEFAULT_AGENT_MODEL {
+            self.change(|settings| settings.driving = OPENAI_AGENT_MODEL.into());
         }
     }
 
