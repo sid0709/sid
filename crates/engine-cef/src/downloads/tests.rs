@@ -12,6 +12,7 @@ fn entry(id: u32, state: DownloadState, paused: bool) -> Download {
         received: 0,
         total: 0,
         speed: 0,
+        browser: 0,
         started_at: None,
         finished_at: None,
     }
@@ -85,4 +86,34 @@ fn a_percentage_over_a_hundred_counts_as_a_hundred() {
         .entries
         .insert(1, entry(1, DownloadState::Receiving(250), false));
     assert_eq!(downloads.progress().percent_sum, 100);
+}
+
+#[test]
+fn a_page_is_given_its_own_downloads_only() {
+    let downloads = Downloads::default();
+    for (id, browser) in [(1, 5), (2, 6), (3, 5), (4, 0)] {
+        let mut item = entry(id, DownloadState::Complete, false);
+        item.browser = browser;
+        downloads.lock().entries.insert(id, item);
+    }
+    let of = |browser: i32| downloads.of(|id| id == browser).iter().map(|item| item.id).collect::<Vec<_>>();
+    assert_eq!((of(5), of(6), of(7)), (vec![1, 3], vec![2], vec![]));
+    assert!(downloads.of(|_| true).iter().all(|item| item.id != 4), "one whose page is not known is nobody's");
+}
+
+#[test]
+fn a_download_is_asked_where_to_go_by_the_preference_unless_it_was_said_otherwise() {
+    let address = "https://files.example/report.pdf";
+    for prefers in [false, true] {
+        let downloads = Downloads::default();
+        downloads.set_preferences(&DownloadPreferences { prompt: prefers, ..Default::default() });
+        let asks = || downloads.lock().asks(address);
+        assert_eq!(asks(), prefers);
+        downloads.prompt_for(address, !prefers);
+        assert_eq!(asks(), !prefers);
+        assert_eq!(asks(), prefers, "said for one download");
+        downloads.prompt_for(address, !prefers);
+        downloads.clear_prompt(address);
+        assert_eq!(asks(), prefers);
+    }
 }

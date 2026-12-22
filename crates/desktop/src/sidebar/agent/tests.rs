@@ -165,6 +165,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             | Event::BrowserData(_, _)
             | Event::TabState(_)
             | Event::TabAction(_, _)
+            | Event::Downloads(_, _)
             | Event::TabPreload(_, _)
             | Event::OpenResearch(_, _)
             | Event::SitePage(_, _, _)

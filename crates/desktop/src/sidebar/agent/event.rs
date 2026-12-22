@@ -31,6 +31,8 @@ pub(crate) enum Event {
     /// unanswered on web pages, and every look waited out the 10 seconds a page request is given.
     TabState(Sender<PageReply>),
     TabAction(Kind, Sender<PageReply>),
+    /// The files the run's tabs gave the browser (`cef_page/downloads.rs`); with an address, that file is downloaded first.
+    Downloads(Option<String>, Sender<PageReply>),
     OpenResearch(Vec<String>, Sender<PageReply>),
     /// A request on the page of a site the run's skills reach, kept out of sight (`site_pages.rs`):
     /// the site's origin, the address on it to open first, and the request.
@@ -71,6 +73,7 @@ impl Event {
             Self::BrowserData(..) => "browser_data",
             Self::TabState(..) => "tab_state",
             Self::TabAction(..) => "tab_action",
+            Self::Downloads(..) => "downloads",
             Self::OpenResearch(..) => "open_research",
             Self::SitePage(..) => "site_page",
             Self::ResearchPage(..) => "research_page",

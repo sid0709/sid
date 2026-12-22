@@ -30,6 +30,8 @@ pub struct Download {
     pub total: i64,
     /// Bytes a second now, while it is under way.
     pub speed: i64,
+    /// The page it is of, by its browser's id; none while that is not known.
+    browser: i32,
     started_at: Option<u64>,
     finished_at: Option<u64>,
 }
@@ -48,6 +50,7 @@ impl Download {
             received: 0,
             total: 0,
             speed: 0,
+            browser: 0,
             started_at: None,
             finished_at: None,
         }
@@ -95,7 +98,8 @@ struct State {
     targets: BTreeMap<u32, PathBuf>,
     preferences: DownloadPreferences,
     completed: completion::Completions,
-    prompt_urls: BTreeMap<String, std::time::Instant>,
+    /// The addresses about to be downloaded that do not go by the person's preference: whether each is asked where to go.
+    prompt_urls: BTreeMap<String, (std::time::Instant, bool)>,
     /// The handles of the downloads under way, to pause, resume or cancel them.
     controls: BTreeMap<u32, DownloadItemCallback>,
     /// The downloads held for an answer.
@@ -103,6 +107,16 @@ struct State {
     /// The pages (browser ids) that started a download since their window last asked, for the
     /// window to show its downloads as Chrome opens its bubble.
     started: Vec<i32>,
+}
+
+impl State {
+    /// Whether the download of `address` asks where to go: as was said for it (`prompt_for`), or by the person's preference.
+    fn asks(&mut self, address: &str) -> bool {
+        self.prompt_urls
+            .remove(address)
+            .filter(|(since, _)| since.elapsed().as_secs() < 30)
+            .map_or(self.preferences.prompt, |(_, asks)| asks)
+    }
 }
 
 impl Downloads {
@@ -143,14 +157,16 @@ impl Downloads {
             .take(owns)
     }
 
-    pub(crate) fn prompt_for(&self, address: &str) {
+    /// The download of `address` that is about to begin asks where to go, or goes to the downloads folder with no question,
+    /// whatever the person's preference says.
+    pub(crate) fn prompt_for(&self, address: &str, asks: bool) {
         let mut state = self.0.lock().unwrap_or_else(|error| error.into_inner());
         state
             .prompt_urls
-            .retain(|_, since| since.elapsed().as_secs() < 30);
+            .retain(|_, (since, _)| since.elapsed().as_secs() < 30);
         state
             .prompt_urls
-            .insert(address.into(), std::time::Instant::now());
+            .insert(address.into(), (std::time::Instant::now(), asks));
     }
 
     pub(crate) fn clear_prompt(&self, address: &str) {
@@ -177,11 +193,7 @@ impl Downloads {
             .filter(|name| !name.is_empty() && !matches!(*name, "." | "..") && !name.contains(':'))
             .unwrap_or("download");
         let mut target = directory.join(leaf);
-        let forced = state
-            .prompt_urls
-            .remove(address)
-            .is_some_and(|since| since.elapsed().as_secs() < 30);
-        let prompt = forced || state.preferences.prompt || !directory.is_dir();
+        let prompt = state.asks(address) || !directory.is_dir();
         if !prompt {
             let base = Path::new(leaf);
             let stem = base
@@ -250,6 +262,13 @@ impl Downloads {
             .collect()
     }
 
+    /// The downloads of the pages that `owns` names, the oldest first.
+    pub(crate) fn of(&self, owns: impl Fn(i32) -> bool) -> Vec<Download> {
+        let state = self.lock();
+        let of_theirs = state.entries.values().filter(|entry| entry.browser != 0 && owns(entry.browser));
+        of_theirs.cloned().collect()
+    }
+
     fn update(&self, browser: i32, item: &DownloadItem, suggested: Option<&CefString>) {
         if item.is_valid() == 0 {
             return;
@@ -288,9 +307,13 @@ impl Downloads {
                 received: 0,
                 total: 0,
                 speed: 0,
+                browser,
                 started_at: unix_seconds(),
                 finished_at: None,
             });
+        if entry.browser == 0 {
+            entry.browser = browser;
+        }
         entry.received = item.received_bytes();
         entry.total = item.total_bytes();
         entry.speed = if state == DownloadState::Complete {

@@ -203,6 +203,18 @@ fn the_kinds_the_browser_refuses_itself_are_not_judged() {
 }
 
 #[test]
+fn a_file_is_downloaded_only_from_the_tasks_sites() {
+    let from = |url: &str| Action::new("a", Kind::Download { url: url.into() });
+    assert_eq!(verdict(&from("https://W.example/a.pdf"), "https://w.example/", &["w.example"]), Verdict::Allow);
+    assert!(matches!(verdict(&from("https://evil.example/a.pdf"), "https://w.example/", &["w.example"]), Verdict::Refuse(Refusal::OutsideSites)));
+    assert!(matches!(verdict(&from("file:///etc/hosts"), "https://w.example/", &["w.example"]), Verdict::Refuse(Refusal::NotWeb)));
+    // By a link it is no click: where the link leads is what is judged.
+    let mut link = click("link", "Price list");
+    link.kind = Kind::Download { url: "https://evil.example/list.pdf".into() };
+    assert!(matches!(verdict(&link, "https://w.example/", &["w.example"]), Verdict::Refuse(Refusal::OutsideSites)));
+}
+
+#[test]
 fn a_picture_of_a_page_the_task_reads_is_kept() {
     let keep = Action::new("a", Kind::Capture { name: "seoul.png".into(), whole: true });
     assert_eq!(verdict(&keep, "", &["w.example"]), Verdict::Allow);

@@ -182,7 +182,7 @@ fn judge_action(action: &Action, page: &str, sites: &[String]) -> Option<Verdict
         return Some(verdict);
     }
     let address = match &action.kind {
-        Kind::Navigate { url } => match web_address(url) {
+        Kind::Navigate { url } | Kind::Download { url } => match web_address(url) {
             Some(address) => Some(address),
             None => return Some(Verdict::Refuse(browser_core::Refusal::NotWeb)),
         },
@@ -214,7 +214,8 @@ fn step_of<'a>(action: &'a Action, address: Option<&'a str>) -> Option<Step<'a>>
         // A script reaches its origin as opening it would, so it is held to the task's sites; its
         // requests that could change something wait for the person's leave (`Kind::Eval::write`).
         Kind::Eval { origin, .. } => Step::Navigate { url: origin },
-        Kind::Navigate { url } => Step::Navigate {
+        // A file at an address is held to the task's sites as a page there is.
+        Kind::Navigate { url } | Kind::Download { url } => Step::Navigate {
             url: address.unwrap_or(url),
         },
         Kind::Search { .. } => Step::Search {

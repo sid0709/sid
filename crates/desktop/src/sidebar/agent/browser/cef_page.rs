@@ -18,13 +18,14 @@ use serde_json::{Value, json};
 use sid_harness::{
     action::Kind,
     browse::{
-        ChildFrame, FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace,
+        ChildFrame, Download, FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace,
         Page, PageError, PageId, SessionFetch, Shot, SitePage,
     },
 };
 
 use super::{super::input, Event};
 
+pub(in crate::sidebar::agent) mod downloads;
 mod frames;
 mod shot;
 
@@ -262,6 +263,14 @@ impl Page for CefPage {
 
     fn shot(&self, shot: Shot) -> Result<Vec<u8>, PageError> {
         self.keep(shot)
+    }
+
+    fn downloads(&self) -> Result<Vec<Download>, PageError> {
+        self.listed(None)
+    }
+
+    fn download(&self, url: &str) -> Result<(), PageError> {
+        self.listed(Some(url.to_owned())).map(|_| ())
     }
 
     fn real_input(&self) -> bool {

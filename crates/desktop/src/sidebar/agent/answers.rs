@@ -7,7 +7,7 @@ use browser_core::{EngineEvent, NEW_TAB, NavigationCommand, Tabs};
 use engine_cef::{Engine, PageRequest};
 use serde_json::json;
 
-use super::{Event, Run, Told, sight};
+use super::{Event, Run, Told, browser, sight};
 
 impl Run {
     pub(crate) fn dispatch(
@@ -78,6 +78,15 @@ impl Run {
                 let _ = reply.send(state.ok_or_else(|| "The run's tab is closed.".to_owned()));
             }
             Event::TabAction(kind, reply) => return self.tab_action(kind, reply, engine, tabs),
+            Event::Downloads(address, reply) => {
+                // One the run asked for goes to the downloads folder with no question: nobody may be there to answer it.
+                let begun = address.is_none_or(|address| engine.download(self.tab, &address, false));
+                let _ = reply.send(if begun {
+                    Ok(browser::downloads::told(&engine.downloads_of(|tab| self.owns(tab))))
+                } else {
+                    Err("The browser could not download from this page.".into())
+                });
+            }
             Event::SessionFetch(request, reply) => engine.session_fetch(self.tab, request, reply),
             Event::SessionLogin(url, reply) => engine.cookie_names(self.tab, &[url], reply),
             Event::Page(PageRequest::Frame, reply) => {
