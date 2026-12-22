@@ -114,8 +114,8 @@ pub(super) fn entries(
             }
             // A run's work is on its card, and how long it took is the card's too.
             Line::Step { .. } | Line::Note { .. } | Line::Resource { .. } | Line::Took { .. } => {}
-            // Files the run made and pieces it works on side by side: not drawn here yet.
-            Line::File { .. } | Line::Crew { .. } => {}
+            // Files, and pieces the run works on side by side: not drawn here yet.
+            Line::Given { .. } | Line::File { .. } | Line::Crew { .. } => {}
         }
     }
     if !ran && run::wanted(mission) {

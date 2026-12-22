@@ -12,7 +12,7 @@ use serde_json::json;
 use sid_harness::{
     action::{Action, Kind},
     image,
-    mission::{Change, MissionHost, Source},
+    mission::{Change, MadeFile, MissionHost, Source},
     page::SCRIPT,
     run::{Choice, Question},
 };
@@ -330,6 +330,49 @@ fn a_script_call_returns_its_value_as_json_text_or_nothing() {
     assert!(body.contains("(\"target\", [3,true])"), "{body}");
     assert!(body.ends_with("return value === undefined ? undefined : JSON.stringify(value);"));
     assert!(body.starts_with("const value = await ("));
+}
+
+#[test]
+fn the_files_of_a_mission_are_told_by_their_names() {
+    let file = |name: &str, note: &str| MadeFile {
+        name: name.into(),
+        note: note.into(),
+        ..MadeFile::default()
+    };
+    let mut host = MissionHost::new(None);
+    let id = host.open();
+    let given = vec![file("cv.pdf", ""), file("photo.png", "")];
+    host.record(
+        &id,
+        Change::Given {
+            files: given,
+            alone: false,
+        },
+    );
+    host.record(
+        &id,
+        Change::Begun {
+            goal: "Write the letter".into(),
+        },
+    );
+    let made = file("letter.docx", "The letter");
+    host.record(&id, Change::File { file: made });
+    let drawn = view::mission(&id, host.snapshot(&id).unwrap());
+    let note = |text: &str, detail: &str| MobileLine::Note {
+        text: text.into(),
+        detail: detail.into(),
+    };
+    let asked = MobileLine::Person {
+        text: "Write the letter".into(),
+    };
+    assert_eq!(
+        drawn.lines,
+        [
+            note("cv.pdf, photo.png", ""),
+            asked,
+            note("letter.docx", "The letter")
+        ]
+    );
 }
 
 #[test]

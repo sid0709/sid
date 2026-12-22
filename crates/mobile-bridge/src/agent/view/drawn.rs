@@ -105,11 +105,19 @@ fn line(line: &Line) -> MobileLine {
             millis: *millis,
             how: how_of(*how),
         },
-        // A file the run made, and the pieces it works on side by side: notes, as the iPhone has no
-        // workspace and no tabs for them yet.
+        // A file the run made, files the person handed over, and the pieces it works on side by side:
+        // notes, as the iPhone has no workspace and no tabs for them yet.
         Line::File { file } => MobileLine::Note {
             text: file.name.clone(),
             detail: file.note.clone(),
+        },
+        Line::Given { files, .. } => MobileLine::Note {
+            text: files
+                .iter()
+                .map(|file| file.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            detail: String::new(),
         },
         Line::Crew { crew } => MobileLine::Note {
             text: crew.title.clone(),
