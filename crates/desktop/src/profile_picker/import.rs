@@ -118,9 +118,12 @@ impl ProfilePicker {
         self.error = None;
         cx.notify();
         let generation = self.imports.generation;
-        let done = cx
-            .background_executor()
-            .spawn(async move { source.read(bookmarks, history) });
+        let folder = app::profile_folder(id, cx);
+        let done = cx.background_executor().spawn(async move {
+            let imported = source.read(bookmarks, history);
+            crate::icons::bring_site_icons(&folder, &imported.icons);
+            imported
+        });
         cx.spawn_in(window, async move |view, cx| {
             let imported = done.await;
             let _ = view.update_in(cx, |picker, _, cx| {
@@ -140,6 +143,7 @@ impl ProfilePicker {
             bookmarks,
             history,
             errors,
+            ..
         } = imported;
         if bookmarks.is_empty() && history.is_empty() && !errors.is_empty() {
             self.error = Some(errors.join("\n").into());

@@ -24,6 +24,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Model that drives the page" => "페이지를 조작하는 모델",
         "The driving model" => "조작을 맡는 모델",
         "Use the driving model" => "조작을 맡는 모델 사용",
+        "CAPTCHA reader" => "CAPTCHA 판독 모델",
+        "Reads a CAPTCHA picture when the agent solves a human check in Auto mode: the characters of an image, or what its pictures show. The driving model still ticks, types and clicks. Choose a model that reads images. Unset, Gemini 4 Neon reads it." => {
+            "Auto 모드에서 에이전트가 사람 인증을 풀 때 CAPTCHA 그림을 읽습니다. 이미지의 문자 또는 그림이 무엇을 보여 주는지 읽어 줍니다. 체크박스 누르기, 입력, 클릭은 조작 모델이 계속 맡습니다. 이미지를 읽을 수 있는 모델을 선택하세요. 설정하지 않으면 Gemini 4 Neon이 읽습니다."
+        }
+        "Gemini 4 Neon" => "Gemini 4 Neon",
+        "Use Gemini 4 Neon" => "Gemini 4 Neon 사용",
         "Writes the plan before each run (where it starts, when it is done, its milestones), the chat's answers and the plan of a web search. Every run waits for it before it starts, so a fast model is best. Unset, the driving model does it." => {
             "각 실행 전의 계획(시작 위치, 완료 조건, 중간 목표), 채팅 답변, 웹 검색 계획을 작성합니다. 모든 실행은 이 모델의 작업이 끝나야 시작되므로 빠른 모델이 가장 좋습니다. 설정하지 않으면 조작을 맡는 모델이 작성합니다."
         }
@@ -126,7 +132,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sync" => "동기화",
         // Memory Vault.
         "Memory vault" => "메모리 보관함",
-        // The Memory Vault's memories (docs/diary-memory-keys.md §5.4).
+        // The Memory Vault's memories (docs/diary-memory-keys.md).
         "Memories" => "메모리",
         "What the agent remembers for you, and keeps to in every task." => {
             "에이전트가 당신에 대해 기억하고 모든 작업에서 따르는 것입니다."
@@ -163,7 +169,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "The Memory Vault is full. Delete a memory first." => {
             "메모리 보관함이 가득 찼습니다. 먼저 메모리를 삭제하세요."
         }
-        // The Key Vault (docs/diary-memory-keys.md §6).
+        // The Key Vault (docs/diary-memory-keys.md).
         "The Key Vault belongs to regular profiles." => "키 보관함은 일반 프로필에만 있습니다.",
         "Values Sid uses for you without ever reading them: each key is a tool of the agent's, typed into a page only on the sites you name, and asked about as you choose. The values stay in this computer's keychain and are never shown here." => {
             "Sid가 값을 읽지 않고 대신 사용하는 값입니다. 키마다 에이전트의 도구가 되어, 지정한 사이트에서만 페이지에 입력되고, 정한 대로 먼저 묻습니다. 값은 이 컴퓨터의 키체인에만 있고 여기에는 표시되지 않습니다."

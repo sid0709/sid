@@ -43,7 +43,7 @@ impl PageHost {
             let _: () = msg_send![layer, setMasksToBounds: YES];
             let _: () = msg_send![parent, addSubview: container];
             if self.overlay.is_some() {
-                overlay::apply(container, viewport, self.overlay);
+                overlay::apply(container, viewport, self.overlay, None);
             }
             Ok(InspectorHost {
                 container,
@@ -77,7 +77,7 @@ impl InspectorHost {
             }
         }
         if self.overlay.is_some() {
-            overlay::apply(self.container, self.viewport, self.overlay);
+            overlay::apply(self.container, self.viewport, self.overlay, None);
         }
     }
 
@@ -89,7 +89,7 @@ impl InspectorHost {
     ) {
         if self.overlay != overlay {
             self.overlay = overlay;
-            overlay::apply(self.container, self.viewport, self.overlay);
+            overlay::apply(self.container, self.viewport, self.overlay, None);
         }
     }
 

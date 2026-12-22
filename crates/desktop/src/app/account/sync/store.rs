@@ -169,8 +169,14 @@ impl Store {
                 .is_some_and(|entry| !entry.record.deleted && entry.record.data == record.data);
             if !already_applied && rows.observed.get(&record.id) != Some(&mark) {
                 // An initial import should not replace another device's version just because a
-                // new installation has never seen the record before.
-                if !initial || collection == Collection::Tabs {
+                // new installation has never seen the record before. Nor should an icon kept
+                // here since before this device had its bookmark.
+                let yields = match collection {
+                    Collection::Tabs => false,
+                    Collection::SiteIcons => !rows.entries.contains_key(&record.id),
+                    _ => initial,
+                };
+                if !yields {
                     record.updated_at = now.max(
                         rows.entries
                             .get(&record.id)

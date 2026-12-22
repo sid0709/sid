@@ -1,13 +1,20 @@
 //! The panel's header, as the canvas draws it: the agent's mark, its name with what it sees or
 //! does under it, and the buttons.
 
+use std::time::Duration;
+
 use design_tokens::{Fills, Tokens, agent};
 use gpui::{
     Context, Div, Focusable as _, FontWeight, Rgba, SharedString, Stateful, div, prelude::*, px,
 };
 
-use super::super::Sidebar;
+use super::super::{Entry, Sidebar};
+use super::spend::{SpendShown, spend_chip};
 use crate::{
+    agent_settings::{
+        AgentHub,
+        spend::{ACTIVITY, CREDITS},
+    },
     chrome::{KeepsPress, drag_handle},
     hint::hint,
     icons::icon,
@@ -24,6 +31,19 @@ impl Sidebar {
         cx: &Context<BrowserWindow>,
     ) -> Div {
         let (line, color) = self.says(browser, Tokens::of(palette.dark));
+        // What the OpenRouter key spent: asked again a moment after a task ends, else every two
+        // minutes while the panel is drawn.
+        let hub = cx.global::<AgentHub>();
+        if self.spend_due.take() {
+            hub.refresh_spend(true, Duration::from_secs(4));
+        } else {
+            hub.refresh_spend(false, Duration::ZERO);
+        }
+        let spend = SpendShown {
+            spend: hub.spend(),
+            credit: hub.credit(),
+            balance: hub.settings().show_balance,
+        };
         // The header takes the window by a press, as the title bar of a window does: the mark, the
         // name and what is said under it, and the room round them and between the buttons. The
         // buttons keep their presses.
@@ -66,6 +86,17 @@ impl Sidebar {
                             ),
                     ),
             )
+            .when_some(spend.words(), |row, (words, out)| {
+                // With no money left, a press goes where credit is bought.
+                let page = if out { CREDITS } else { ACTIVITY };
+                row.child(
+                    spend_chip(&spend, words, out, self.chat_cost(), browser, palette).on_click(
+                        cx.listener(move |browser, _, window, cx| {
+                            browser.open_url(page.into(), true, window, cx);
+                        }),
+                    ),
+                )
+            })
             // What went wrong is most often looked for while a run is on or just after it failed,
             // so the logs can be taken at any time.
             .child(
@@ -123,6 +154,17 @@ impl Sidebar {
                     cx.listener(|browser, _, window, cx| browser.toggle_agent(window, cx)),
                 ),
             )
+    }
+
+    /// What the tasks of the chat on screen cost, as their runs counted it.
+    fn chat_cost(&self) -> f64 {
+        self.transcript
+            .iter()
+            .map(|entry| match entry {
+                Entry::Took { cost, .. } => *cost,
+                _ => 0.,
+            })
+            .sum()
     }
 
     /// The line under the agent's name, and its colour: what a run is doing, or what it is held up

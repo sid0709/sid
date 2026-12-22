@@ -14,6 +14,7 @@ use crate::{
 pub(super) mod choice;
 mod header;
 mod parts;
+mod spend;
 
 use super::{
     Entry, Sidebar, ask,
@@ -293,9 +294,12 @@ impl Sidebar {
                                     cx,
                                 ))),
                         ),
-                    Entry::Took { millis, how } => {
-                        took_row(palette, std::time::Duration::from_millis(*millis), *how)
-                    }
+                    Entry::Took { millis, how, cost } => took_row(
+                        palette,
+                        std::time::Duration::from_millis(*millis),
+                        *how,
+                        *cost,
+                    ),
                     // The pages an answer drew on, as small buttons with the first letter of each site.
                     Entry::Sources(sources) => div().flex().flex_wrap().gap(px(6.)).children(
                         sources.iter().enumerate().map(|(index, (label, address))| {
@@ -467,7 +471,7 @@ impl Sidebar {
                 })),
             );
         }
-        // The person's hand on the run's tab (docs/full-agent-harness.md §11 W4b): they take it
+        // The person's hand on the run's tab (docs/full-agent-harness.md): they take it
         // over while the run works, and give it back once they are done with the page.
         let mission = self.missions.snapshot(&self.mission);
         if mission.is_some_and(|mission| mission.taken) {

@@ -1,4 +1,4 @@
-//! The resources the wires show (docs/full-agent-harness.md §12.4): the profile's memories, skills, apps and tools
+//! The resources the wires show (docs/full-agent-harness.md): the profile's memories, skills, apps and tools
 //! the mission shown has to do with, named as the window lists them and each with how it stands, as the harness
 //! says (`board::Wire`). Which resource a mission uses is the agent's choice: a node shows it and is no control.
 
@@ -87,7 +87,7 @@ pub(crate) fn nodes(catalog: &[ResourceInfo], wires: &[Wire]) -> Vec<Node> {
         ResourceKind::Memory => Shape::Memory,
         ResourceKind::Skill => Shape::Skill,
         ResourceKind::App => Shape::App,
-        // A key of the Key Vault is a tool of its own (docs/diary-memory-keys.md §6.3).
+        // A key of the Key Vault is a tool of its own (docs/diary-memory-keys.md).
         ResourceKind::Mcp | ResourceKind::Plugin | ResourceKind::Key => Shape::Tool,
     };
     wires

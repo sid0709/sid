@@ -1,4 +1,4 @@
-//! The words and the buttons of the Today rail's lines (docs/full-agent-harness.md §3.2, §11.3 W5): each line of the
+//! The words and the buttons of the Today rail's lines (docs/full-agent-harness.md): each line of the
 //! day the harness ordered (`sid_harness::mission::agenda`) says when it is and offers what its section and its source
 //! are for.
 

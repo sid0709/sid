@@ -230,7 +230,7 @@ impl BrowserWindow {
 
     /// Once a window has its private store: the Google accounts connected with OAuth before
     /// Google's apps were read with the browser's sign-in are revoked at Google and forgotten
-    /// (docs/connected-apps.md §8), on a thread of its own.
+    /// (docs/connected-apps.md), on a thread of its own.
     fn retire_google_grants(&mut self, cx: &mut Context<Self>) {
         if self.connections.retired {
             return;

@@ -49,6 +49,24 @@ fn a_chosen_plan_carries_the_agent_unless_a_server_of_their_own_is_set() {
 }
 
 #[test]
+fn openais_key_alone_drives_with_openais_model_unless_the_person_chose_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+    let keep = |provider, key| model_key::keep(Some(key), provider, &hub.env_file()).unwrap();
+    keep(KeyProvider::OpenAi, "sk-test-key-1234");
+    hub.suit_key();
+    assert_eq!(hub.settings().driving, OPENAI_AGENT_MODEL);
+    hub.change(|settings| settings.driving = "openai/gpt-x".into());
+    hub.suit_key();
+    assert_eq!(hub.settings().driving, "openai/gpt-x");
+    // OpenRouter's key comes before OpenAI's, and runs the default.
+    hub.change(|settings| settings.driving = DEFAULT_AGENT_MODEL.into());
+    keep(KeyProvider::OpenRouter, "sk-or-v1-abcdefbeef");
+    hub.suit_key();
+    assert_eq!(hub.settings().driving, DEFAULT_AGENT_MODEL);
+}
+
+#[test]
 fn a_plan_that_carries_the_agent_has_the_key_kept_beside_it_for_the_checks() {
     let temp = tempfile::tempdir().unwrap();
     let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();

@@ -33,6 +33,28 @@ pub mod row {
     pub const LIT_INSET_Y: Pixels = px(4.);
 }
 
+/// A card that stays in a corner of the page and asks one thing, as the default-browser card does:
+/// a mark on a tile, what it asks and why, a quiet way to say never, and the button.
+pub mod prompt {
+    use gpui::{Pixels, px};
+
+    pub const WIDTH: Pixels = px(344.);
+    /// In from the page's right and bottom edges.
+    pub const MARGIN: Pixels = px(16.);
+    pub const PAD: Pixels = px(18.);
+    /// How round it is, as a number, since the cut of the page behind it takes it.
+    pub const RADIUS: f32 = 20.;
+    pub const TILE: Pixels = px(40.);
+    pub const TILE_RADIUS: Pixels = px(12.);
+    pub const MARK: Pixels = px(24.);
+    /// Between the tile and the words, and the words' two lines.
+    pub const GAP: Pixels = px(12.);
+    pub const TEXT_GAP: Pixels = px(4.);
+    pub const ACTIONS_TOP: Pixels = px(16.);
+    /// The button that closes it, in from its top right.
+    pub const CLOSE_INSET: Pixels = px(10.);
+}
+
 /// A group of rows under a heading of its own, inside a section.
 pub mod group {
     use gpui::{Pixels, px};

@@ -52,6 +52,9 @@ pub(crate) struct ViewportState {
     /// yet: half).
     split_ratio: Cell<f32>,
     overlay: Rc<Cell<Option<OverlayRect>>>,
+    /// A card that stays over the page (the default-browser card), which the engine cuts apart from
+    /// `overlay`: a form of Sid's and the card stand over the page at once.
+    card: Rc<Cell<Option<OverlayRect>>>,
     /// Developer Tools docked beside the page: each tab's width for them, and where they are.
     devtools: devtools::DevToolsLayout,
     /// An extension's side panel at the right of the page: its width, and where it is.
@@ -69,6 +72,17 @@ impl ViewportState {
 
     pub(crate) fn capture_overlay(&self, radius: i32) -> impl IntoElement {
         capture(self.overlay.clone(), radius)
+    }
+
+    /// Cuts the page open where the element holding this is drawn, to stay: the page takes the
+    /// mouse only while the pointer is not over it.
+    pub(crate) fn capture_card(&self, radius: i32) -> impl IntoElement {
+        capture(self.card.clone(), radius)
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub(crate) fn card(&self) -> Option<OverlayRect> {
+        self.card.get()
     }
 
     /// The page's cutout, for what draws over the page from outside the window's own tree.
@@ -107,6 +121,8 @@ impl ViewportState {
         window: &Window,
         cx: &Context<BrowserWindow>,
     ) -> impl IntoElement {
+        // The card says where it is as it is drawn; a layout without it has none.
+        self.card.set(None);
         if let Some((left, right)) = browser.tabs.active_split() {
             return self
                 .render_split(browser, left, right, page_width, palette, window, cx)
@@ -180,6 +196,7 @@ impl ViewportState {
         {
             root = root.child(renderer_exit_page(tab.id, reason, palette, cx));
         }
+        root = root.children(browser.default_browser_card(palette, cx));
         #[cfg(target_os = "linux")]
         let root = if browser.shows_native_page() || browser.shows_renderer_exit_page() {
             root

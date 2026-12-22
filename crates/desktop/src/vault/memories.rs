@@ -1,4 +1,4 @@
-//! Today's open notes become memories (docs/diary-memory-keys.md §5.5): each note the person wrote, and each answer
+//! Today's open notes become memories (docs/diary-memory-keys.md): each note the person wrote, and each answer
 //! kept under `Answers/`, is moved into the Memory Vault as a pinned fact (`sid_harness::memories`), so that a run reads
 //! it once, among the memories, and no longer as a detail of the vault. The vault's file is copied aside first, once,
 //! as a backup. A note that looks like a secret stays where it is, and a private note is the Key Vault's.

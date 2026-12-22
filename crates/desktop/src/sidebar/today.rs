@@ -1,4 +1,4 @@
-//! The Full Agent's Today rail (docs/full-agent-harness.md §3.2, §11.3 W5). The harness merges this window's
+//! The Full Agent's Today rail (docs/full-agent-harness.md). The harness merges this window's
 //! missions with what the app says comes up (`sid_harness::mission::agenda`); here the profile's scheduled tasks and
 //! what their runs do are handed in as plain items, and what the person does with a line is done as the panel and
 //! Settings do it.

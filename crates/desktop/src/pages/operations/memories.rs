@@ -1,4 +1,4 @@
-//! The forms of the memories on Settings > Memory Vault (docs/diary-memory-keys.md §5.4): a memory added, edited,
+//! The forms of the memories on Settings > Memory Vault (docs/diary-memory-keys.md): a memory added, edited,
 //! pinned, unpinned or deleted by the person, and the writer turned on or off. The Memory Vault's file is changed
 //! before the page comes back, so the page drawn next shows it.
 

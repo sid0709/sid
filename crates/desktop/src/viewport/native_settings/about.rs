@@ -114,7 +114,7 @@ pub(super) fn render(
         ));
     }
     if !snap.guest {
-        let looks = "Looks for a newer release every few hours, through the profile’s proxy if it has one, downloads and checks it, and puts it in place when you quit Sid. Nothing is asked.";
+        let looks = "Looks for a newer release when Sid starts and every few hours after that, through the profile’s proxy if it has one, downloads and checks it, and puts it in place when you quit Sid. Nothing is asked.";
         let detail: SharedString = match notice.checked {
             Some(checked) => phrase(
                 "{} Last checked {}.",

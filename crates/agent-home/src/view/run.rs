@@ -1,4 +1,4 @@
-//! A mission's run, as a card in the conversation (docs/full-agent-harness.md §12.4), drawn from what the harness says
+//! A mission's run, as a card in the conversation (docs/full-agent-harness.md), drawn from what the harness says
 //! of it (`board::Card`): the stages of its plan with the one it is at, what it does now, and the trail of its work
 //! with what was used at each line. A mission of words alone has none.
 

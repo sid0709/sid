@@ -18,8 +18,8 @@ hand and packaging/release-mac.sh share. Only the names that came from it are pr
     SID_SERVER_URL                optional: the account server the build offers by default
     SID_SIGNIN_MICROSOFT_CLIENT_ID  optional: Sid's Microsoft Entra app registration, for Continue with Microsoft
     SID_CRASH_URL, SID_CRASH_KEY  optional, both or neither: where the app sends the crash reports a person agrees to send
-                                  (https://helpmesid.com/crash/submit) and its public ingest key (sid-server's
-                                  docs/deploy-vps.md, "Crash reports")
+                                  (https://helpmesid.com/crash/submit) and its public ingest key
+                                  (sid-server/docs/deploy-vps.md, "Crash reports")
     SID_PROVISIONING_PROFILE      optional: the Developer ID provisioning profile that grants the browser passkey
                                   entitlement (packaging/macos/passkeys.py, docs/passkeys.md)
     SID_RELEASES_REPO             optional: where releases go (default sid0709/sid-releases)

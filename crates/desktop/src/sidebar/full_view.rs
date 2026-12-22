@@ -1,4 +1,4 @@
-//! The Full Agent is a second view of the panel's chats, not a second agent (docs/full-agent-harness.md §12). A
+//! The Full Agent is a second view of the panel's chats, not a second agent (docs/full-agent-harness.md). A
 //! mission begun there is the chat of a tab of its own, begun as the panel begins a task (`submit.rs`), and the
 //! panel's pump hears its run (`events.rs`). The view is handed each of its missions as the harness keeps it: its
 //! snapshot, its tab as its run last saw it, and the pictures its run made (`sync_full_missions`). What the person

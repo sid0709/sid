@@ -1,4 +1,4 @@
-//! The page (docs/full-agent-harness.md §12.4): the card in the middle of the screen. While a mission is shown it
+//! The page (docs/full-agent-harness.md): the card in the middle of the screen. While a mission is shown it
 //! holds the mission's tab as its run last saw it, with what the agent is doing said over it, and a ring in the
 //! mark's colours round it while the mission works. Before any mission is shown it is the desk: what comes next in the
 //! person's day, and a few things to begin with.

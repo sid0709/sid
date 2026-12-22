@@ -4,7 +4,7 @@
 A branch may build against the sibling checkout while the harness change it needs is not published yet: the root
 Cargo.toml's `[patch.crates-io]` then has `sid-harness = { path = "../sid-harness" }`, and Cargo.lock gives the crate
 no registry source. Before the branch goes into main, that release is published, the patch line goes and Cargo.lock
-pins the registry again. CI runs this on every pull request into main and every push to it.
+pins the registry again. CI runs this on every pull request into main.
 
     python3 packaging/harness_pin.py              exit 1, saying what to do, when the checkout builds another harness
     python3 packaging/harness_pin.py --root DIR   look at another checkout

@@ -50,7 +50,9 @@ impl Sidebar {
                 Entry::Ask(ask) => format!("- {}", ask.log_text()),
                 Entry::Offer(offer) => format!("- {}", offer.log_text()),
                 Entry::Fact(fact) => format!("- {}", fact.log_text()),
-                Entry::Remembered(memories) => format!("- {}", super::remembered::log_text(memories)),
+                Entry::Remembered(memories) => {
+                    format!("- {}", super::remembered::log_text(memories))
+                }
                 Entry::Sources(pages) => {
                     let mut lines = String::from("Sources:");
                     for (label, address) in pages {
@@ -58,7 +60,12 @@ impl Sidebar {
                     }
                     lines
                 }
-                Entry::Took { millis, how } => {
+                Entry::Took { millis, how, cost } if *cost > 0. => format!(
+                    "- Task {how:?} in {:.1} s, {}",
+                    *millis as f64 / 1000.,
+                    crate::agent_settings::spend::dollars(*cost)
+                ),
+                Entry::Took { millis, how, .. } => {
                     format!("- Task {how:?} in {:.1} s", *millis as f64 / 1000.)
                 }
             };
@@ -137,7 +144,7 @@ impl BrowserWindow {
         let hub = cx.global::<AgentHub>().clone();
         let settings = hub.settings();
         let info = format!(
-            "Sid {}\nSystem: {} {}\nDriving model: {}\nPlanning model: {}\nDecision model: {}\n\
+            "Sid {}\nSystem: {} {}\nDriving model: {}\nCAPTCHA model: {}\nPlanning model: {}\nDecision model: {}\n\
              Decides on its own: {}\nRead only: {}\nRun in progress: {}\nPrivate window: {}\nView at export: {}\nRun diagnostics: diagnostics.jsonl (v1) and diagnostics-summary.json\n\n\
              The folder holds the page text and pictures the agent saw, so look it over before \
              you send it to anyone. Keys are never written to it.\n",
@@ -145,6 +152,7 @@ impl BrowserWindow {
             std::env::consts::OS,
             std::env::consts::ARCH,
             settings.driving,
+            settings.captcha_model(),
             settings.planning,
             settings.decider,
             settings.decides,

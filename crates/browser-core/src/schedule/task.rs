@@ -1,6 +1,6 @@
 //! A scheduled task: a prompt the agent runs by itself, or a reminder for the person, with when it comes up
-//! (`Repeat`). Moved from `repeat.rs` as it was; reminders are the app's docs/full-agent-harness.md §4.6 (the owner's
-//! decision of 2026-12-15, §10.1).
+//! (`Repeat`). Moved from `repeat.rs` as it was; reminders are the app's docs/full-agent-harness.md (the owner's
+//! decision of 2026-12-15).
 
 use serde::{Deserialize, Serialize};
 

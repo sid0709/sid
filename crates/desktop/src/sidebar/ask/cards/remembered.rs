@@ -1,4 +1,4 @@
-//! The card of what the Memory Vault's writer changed after a run (docs/diary-memory-keys.md §5.2): a quiet line for
+//! The card of what the Memory Vault's writer changed after a run (docs/diary-memory-keys.md): a quiet line for
 //! each change, with Undo on a memory it added.
 
 use sid_harness::{memories::writer::How, mission::MemoryLine};

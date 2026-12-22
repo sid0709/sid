@@ -1,5 +1,5 @@
-//! The window's answers to a run's reminder tools (`sid_harness::conduct::toolbox`, docs/full-agent-harness.md
-//! §4.6): the profile's reminders, and one added as Settings adds it, after the person allowed it.
+//! The window's answers to a run's reminder tools (`sid_harness::conduct::toolbox`, docs/full-agent-harness.md):
+//! the profile's reminders, and one added as Settings adds it, after the person allowed it.
 
 use browser_core::{
     MAX_SCHEDULES, Moment, Schedule, ScheduleForm, ScheduleKind, ScheduleState, Weekday,

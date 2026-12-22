@@ -22,6 +22,13 @@ fn the_page_changes_only_the_models_it_names() {
         )
         .is_some()
     );
+    assert!(
+        apply(
+            "model",
+            &[("role", "captcha"), ("value", "google/gemini-4-neon")]
+        )
+        .is_some()
+    );
     assert!(apply("model", &[("role", "deep"), ("value", "a b")]).is_none());
     assert!(apply("model", &[("role", "driving"), ("value", "")]).is_none());
     assert!(apply("model", &[("role", "other"), ("value", "x/y")]).is_none());
@@ -36,6 +43,7 @@ fn the_page_changes_only_the_models_it_names() {
     assert!(apply("theme", &[]).is_none());
     let settings = hub.settings();
     assert_eq!(settings.quick, "openai/gpt-6-mini");
+    assert_eq!(settings.captcha, "google/gemini-4-neon");
     assert_eq!(settings.decider, "~typesafe/jev-latest");
     assert_eq!(settings.deep, "");
     assert!(apply("model", &[("role", "quick"), ("value", "")]).is_some());

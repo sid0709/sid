@@ -1,4 +1,4 @@
-//! Full Agent's screen (docs/full-agent-harness.md §12.4), as the canvas draws the browser in Full Agent mode: the
+//! Full Agent's screen (docs/full-agent-harness.md), as the canvas draws the browser in Full Agent mode: the
 //! rail of the day at the left, the agent's panel at the right, and between them, from the top, the mission shown and
 //! what may be done with it, the wires of what it uses, the page, and the row of missions. A window too narrow for
 //! the rail has none; the button back to the tabs is then at the left of the header.

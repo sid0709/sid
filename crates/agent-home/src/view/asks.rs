@@ -1,4 +1,4 @@
-//! What Sid asks in the conversation, each as a card (docs/full-agent-harness.md §3.5, §12.4): a question with its
+//! What Sid asks in the conversation, each as a card (docs/full-agent-harness.md): a question with its
 //! answers (the card the panel draws too, `cards::choice_card`), leave for something, a detail of the person's with a
 //! field of its own, a value to enter on the page, an answer offered to keep, a yes-or-no. Each answer goes back as
 //! the harness's intent for that question, and the harness decides what it means; an answered question is one line.

@@ -109,7 +109,7 @@ extension SidModel {
         }
         switch mission.run {
         case .working where mission.taken:
-            // The person has the tab (docs/full-agent-harness.md §11 W4b): the run waits for it back.
+            // The person has the tab (docs/full-agent-harness.md): the run waits for it back.
             out.append(Self.said(
                 mission.lines.count, t("sid_agent_taken"), role: .sid,
                 choices: [SidChoice(id: "give-back", label: t("sid_agent_give_back"), intent: .giveBack)]))

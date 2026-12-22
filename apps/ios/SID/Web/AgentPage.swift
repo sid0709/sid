@@ -184,7 +184,7 @@ final class AgentPage: MobilePage, @unchecked Sendable {
         }
     }
 
-    /// A skill's function in a page of its site, kept out of sight (docs/skills.md in the harness): `origin` + `path` is
+    /// A skill's function in a page of its site, kept out of sight (sid-harness/docs/skills.md): `origin` + `path` is
     /// opened once in a web view of its own, kept for the next ask of the same address, with the run's tab's data store so
     /// the person's login holds there, and `body` runs in the agent's content world when it has loaded. What the site's
     /// page holds for its requests stays in it.

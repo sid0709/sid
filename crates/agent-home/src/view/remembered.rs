@@ -1,5 +1,5 @@
-//! What the Memory Vault's writer changed after a run, as a line of the chat (the app's docs/diary-memory-keys.md
-//! §5.2): one quiet line for each change, with Undo on a memory it added.
+//! What the Memory Vault's writer changed after a run, as a line of the chat (the app's docs/diary-memory-keys.md):
+//! one quiet line for each change, with Undo on a memory it added.
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, SharedString, div, prelude::*, px};
 use sid_harness::{

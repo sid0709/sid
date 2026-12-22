@@ -1,4 +1,4 @@
-//! The day the Today rail shows (docs/full-agent-harness.md §3.2, §11.3 W5): the app hands in the lines the harness
+//! The day the Today rail shows (docs/full-agent-harness.md): the app hands in the lines the harness
 //! ordered (`sid_harness::mission::agenda::today`) and asks again while the view is shown; what the person does with
 //! a line goes back to the app as a `LiveRequest`.
 

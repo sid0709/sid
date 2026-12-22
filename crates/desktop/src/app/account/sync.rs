@@ -4,6 +4,7 @@
 mod bookmarks;
 pub(crate) mod extension_settings;
 mod extensions;
+mod icons;
 mod links;
 mod look;
 mod settings;
@@ -286,6 +287,7 @@ pub(super) fn run(
     let mut engine = SyncEngine::new(account.clone(), store);
     let mut incoming = BTreeMap::new();
     let mut error = None;
+    let mut stopped = false;
     let syncs_extensions = enabled.contains(&Collection::Extensions);
     for collection in enabled {
         if !has_consent() {
@@ -315,9 +317,20 @@ pub(super) fn run(
             let stop = reason.is_transient() || matches!(reason, Error::SignedOut);
             error.get_or_insert(reason);
             if stop {
+                stopped = true;
                 break;
             }
         }
+    }
+    // The icons of the account's bookmarks go after everything else. They are an extra: a server
+    // from before them refuses them, and that is no failed sync.
+    if let Some(records) = incoming.get(&Collection::Bookmarks)
+        && !stopped
+        && has_consent()
+        && let bookmarks = bookmarks::materialize(records, &input.profile.bookmarks)
+        && let Err(reason) = icons::sync(account, folder, &bookmarks, now)
+    {
+        eprintln!("Sid: the bookmarks' icons did not sync: {reason}");
     }
     let extension_settings = if syncs_extensions && has_consent() {
         extension_settings::changes(&input.extension_settings, &ids, engine.store())

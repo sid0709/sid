@@ -40,6 +40,7 @@ pub(super) fn change(hub: &AgentHub, name: &str, field: &dyn Fn(&str) -> String)
             }
             let slot: fn(&mut AgentSettings) -> &mut String = match role.as_str() {
                 "driving" => |settings| &mut settings.driving,
+                "captcha" => |settings| &mut settings.captcha,
                 "planning" => |settings| &mut settings.planning,
                 "quick" => |settings| &mut settings.quick,
                 "deep" => |settings| &mut settings.deep,
@@ -60,6 +61,15 @@ pub(super) fn change(hub: &AgentHub, name: &str, field: &dyn Fn(&str) -> String)
                 .find(|effort| *effort == value.trim())?;
             hub.change(|settings| settings.effort = effort.to_owned());
         }
+        "balance" => {
+            let show = match field("value").as_str() {
+                "on" => true,
+                "off" => false,
+                _ => return None,
+            };
+            hub.change(|settings| settings.show_balance = show);
+        }
+        "balance-check" => hub.refresh_spend(true, std::time::Duration::ZERO),
         "subscription" => {
             let value = field("value");
             let plan = match value.trim() {

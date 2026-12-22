@@ -12,7 +12,7 @@ mod process;
 mod prompt;
 mod status;
 
-use browser_core::DEFAULT_AGENT_MODEL;
+use browser_core::OPENAI_AGENT_MODEL;
 
 use crate::locale::{phrase, t};
 
@@ -212,11 +212,12 @@ impl Subscription {
     /// The name the program takes for a model id of the settings, or none to leave the model to
     /// the program: OpenRouter's `anthropic/claude-sonnet-5.5` is Claude Code's
     /// `claude-sonnet-5-5`, and `openai/gpt-x` is Codex's `gpt-x`. An id of another company
-    /// cannot run here, and so is answered by the standard model of this one.
+    /// cannot run here, and so is answered by the standard model of this one. Codex's own choice stands before the
+    /// one Sid has for OpenAI, which no person chose.
     pub(crate) fn program_model(self, id: &str) -> Option<String> {
         let id = id.trim();
         let id = id.split(':').next().unwrap_or(id);
-        if id.is_empty() || (self == Self::ChatGpt && id == DEFAULT_AGENT_MODEL) {
+        if id.is_empty() || (self == Self::ChatGpt && id == OPENAI_AGENT_MODEL) {
             return self.standard().map(str::to_owned);
         }
         let name = match id.strip_prefix(self.vendor()) {
@@ -249,6 +250,8 @@ impl Subscription {
 
 #[cfg(test)]
 mod tests {
+    use browser_core::DEFAULT_AGENT_MODEL;
+
     use super::*;
 
     #[test]
@@ -306,7 +309,7 @@ mod tests {
             claude.program_model("claude-opus-5-5").as_deref(),
             Some("claude-opus-5-5")
         );
-        // The app's default model is OpenAI's: Claude answers with its standard one instead.
+        // The app's default model is another company's: Claude answers with its standard one instead.
         assert_eq!(
             claude.program_model(DEFAULT_AGENT_MODEL).as_deref(),
             Some("sonnet")
@@ -322,6 +325,7 @@ mod tests {
     fn chatgpt_leaves_the_model_to_codex_unless_an_openai_one_is_chosen() {
         let chatgpt = Subscription::ChatGpt;
         assert_eq!(chatgpt.program_model(DEFAULT_AGENT_MODEL), None);
+        assert_eq!(chatgpt.program_model(OPENAI_AGENT_MODEL), None);
         assert_eq!(chatgpt.program_model(""), None);
         assert_eq!(chatgpt.program_model("anthropic/claude-x"), None);
         assert_eq!(

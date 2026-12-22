@@ -5,14 +5,13 @@ name: CI
 # (docs/release.md), so no workflow of this repository makes installers or publishes a release. Formatting, lints and
 # tests are run on the owner's machine before a commit.
 #
-# What is compiled: the shared crates with their tests (the ones the iPhone and Android apps use too), and `desktop`
-# with `engine-cef` on Ubuntu, where GPUI's system libraries and the CEF SDK can be had. Code that exists on one
-# system only (macOS, Windows) is compiled by the Mac build that comes before every commit, not here.
+# What is compiled: the desktop app and the crates it is made of, on Ubuntu, where GPUI's system libraries and the CEF
+# SDK can be had. Code that exists on one system only (macOS, Windows) is compiled by the Mac build that comes before
+# every commit, not here. Nothing of the phones is built on GitHub (the owner, 2026-12-21: the desktop comes first).
 
-# A pull request is checked only when it targets main: merging one feature branch into another is not.
+# Only a pull request into main is checked: merging one feature branch into another is not, and neither is the push to
+# main that a merge makes, since the pull request just compiled it.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -63,5 +62,6 @@ jobs:
       # go before it merges. A runner cannot reach ../sid-harness, so the compile below would fail on it as well, only
       # with a worse message.
       - run: python3 packaging/harness_pin.py
-      - run: cargo check --locked -p browser-core -p hutchpet -p mobile-bridge -p memory-vault -p proxy-relay --all-targets
-      - run: cargo check --locked -p desktop -p engine-cef --all-targets
+      - run: >-
+          cargo check --locked --all-targets
+          -p desktop -p engine-cef -p browser-core -p hutchpet -p memory-vault -p proxy-relay

@@ -285,6 +285,16 @@ impl Engine {
         }
     }
 
+    /// The page in front is cut open where a card of Sid's stays over it (the default-browser
+    /// card), and no other page is. Said again as `set_overlay` is; what has not changed costs
+    /// nothing.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub fn set_card(&mut self, card: Option<crate::OverlayRect>) {
+        for (id, page) in &mut self.pages {
+            page.set_card(card.filter(|_| self.active == Some(*id)));
+        }
+    }
+
     /// The pages of `notches` give up their bottom right corner from where each is told, and no
     /// other page gives up any: the chip of a split view's pane stands in it (a Mac cuts the
     /// page's window so). Said again each time the window is laid out; what has not changed costs

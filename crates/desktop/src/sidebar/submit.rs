@@ -94,7 +94,7 @@ impl BrowserWindow {
     /// Begins a run of `text` in the tab's chat, or says there why it cannot: the one way a task
     /// begins, in the panel and in the Full Agent alike. `with_references`: the tabs the person
     /// gave the panel as reference go with it; the Full Agent gives none (its default context,
-    /// docs/full-agent-harness.md §3.0). Whether the chat took the task.
+    /// docs/full-agent-harness.md). Whether the chat took the task.
     pub(super) fn begin_run(
         &mut self,
         tab: TabId,

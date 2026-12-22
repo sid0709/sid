@@ -1,5 +1,5 @@
 //! The harness's keeper of the person's diary and Memory Vault, as a window hands it what it needs
-//! (`sid_harness::mission::Keeper`, docs/diary-memory-keys.md §3): the profile's folder, the
+//! (`sid_harness::mission::Keeper`, docs/diary-memory-keys.md): the profile's folder, the
 //! language answers are written in, and the person's provider with the models they chose. The
 //! keeper decides what is kept, by which model and when; the window only tells it what happened and
 //! draws what it hands back. A window that keeps nothing (a guest's, a private one) has none.

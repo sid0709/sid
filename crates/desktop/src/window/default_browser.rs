@@ -1,4 +1,7 @@
-use gpui::{AppContext as _, Context, Div, Window, div, prelude::*, px, rgb};
+mod card;
+
+use design_tokens::prompt;
+use gpui::{AppContext as _, Context, Div, Global, Stateful, Window, prelude::*};
 
 use super::BrowserWindow;
 use crate::{app::default_browser, lively::Palette};
@@ -73,54 +76,50 @@ impl BrowserWindow {
         }
     }
 
-    pub(super) fn default_browser_bar(&self, palette: Palette, cx: &Context<Self>) -> Option<Div> {
-        if self.default_browser_status != Some(false)
-            || self.profile.preferences.default_browser_dismissed
-            || self.full_agent
-        {
+    /// The card that offers to make Sid the default browser, in the page's bottom right corner: none
+    /// where Sid is it already, the person said never to ask, or has passed it over until Sid starts
+    /// again.
+    pub(crate) fn default_browser_card(
+        &self,
+        palette: Palette,
+        cx: &Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        let offered = card::offered(
+            self.default_browser_status,
+            self.profile.preferences.default_browser_dismissed,
+            cx.has_global::<PassedOver>(),
+        );
+        if !offered || self.web_app.is_some() || self.full_agent {
             return None;
         }
-        Some(
-            div()
-                .mx(px(8.))
-                .mb(px(4.))
-                .rounded(px(8.))
-                .h(px(36.))
-                .px(px(12.))
-                .flex()
-                .gap(px(8.))
-                .items_center()
-                .bg(rgb(palette.plate))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child("Sid isn’t your default browser."),
-                )
-                .child(
-                    crate::toolbar::round_button("make-default-browser", 24., palette, false)
-                        .w(px(100.))
-                        .bg(rgb(crate::lively::ACCENT))
-                        .text_color(rgb(0xffffff))
-                        .child("Make Default")
-                        .on_click(
-                            cx.listener(|view, _, window, cx| {
-                                view.make_default_browser(window, cx)
-                            }),
-                        ),
-                )
-                .child(
-                    crate::toolbar::round_button("dismiss-default-browser", 24., palette, true)
-                        .w(px(118.))
-                        .child("Don’t Ask Again")
-                        .on_click(cx.listener(|view, _, _, cx| {
-                            view.profile.preferences.default_browser_dismissed = true;
-                            view.save_profile();
-                            view.publish_internal_pages(cx);
-                            cx.notify();
-                        })),
-                ),
-        )
+        let cut = self.viewport.capture_card(prompt::RADIUS as i32);
+        Some(card::card(
+            palette,
+            cut.into_any_element(),
+            card::Presses {
+                never: Box::new(cx.listener(|view, _, _, cx| {
+                    view.profile.preferences.default_browser_dismissed = true;
+                    view.save_profile();
+                    view.publish_internal_pages(cx);
+                    cx.notify();
+                })),
+                make: Box::new(cx.listener(|view, _, window, cx| {
+                    view.make_default_browser(window, cx);
+                    pass_over(cx);
+                })),
+                close: Box::new(cx.listener(|_, _, _, cx| pass_over(cx))),
+            },
+        ))
     }
+}
+
+/// The card was passed over (its cross, or its button): no window shows it again until Sid starts
+/// again.
+struct PassedOver;
+
+impl Global for PassedOver {}
+
+fn pass_over(cx: &mut Context<BrowserWindow>) {
+    cx.set_global(PassedOver);
+    cx.refresh_windows();
 }

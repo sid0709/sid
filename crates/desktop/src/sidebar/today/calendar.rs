@@ -1,7 +1,7 @@
-//! The calendar events the Today rail shows (docs/full-agent-harness.md §4.6): the next two days of
+//! The calendar events the Today rail shows (docs/full-agent-harness.md): the next two days of
 //! the own calendar of each Google account signed in to the profile. The harness reads them through
 //! the calendar skill with the browser's sign-in and no page (`sid_harness::connect::agenda`,
-//! docs/connected-apps.md §10.2), on a thread of its own, while a Full Agent shows the rail: every
+//! docs/connected-apps.md), on a thread of its own, while a Full Agent shows the rail: every
 //! fifteen minutes (two after a read failed). They are kept in memory only, once for each profile. A
 //! private window reads none, and none is read while the person has the calendar skill off.
 

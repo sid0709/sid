@@ -1,6 +1,7 @@
 //! What the page shows of the agent's settings, and how it tells it to the page's script.
 
 use super::*;
+use crate::agent_settings::spend::Credit;
 
 /// What the page shows.
 #[derive(Clone, Default)]
@@ -15,6 +16,8 @@ pub(crate) struct AgentView {
     /// The provider whose key the agent runs on.
     pub in_use: Option<KeyProvider>,
     pub key_result: Option<KeyResult>,
+    /// Whether the OpenRouter key can be used, and the money left for it.
+    pub credit: Credit,
     /// The plan the person chose to run the agent on, in place of a key.
     pub subscription: Option<Subscription>,
     /// What the program of each plan said when it was last asked.
@@ -57,6 +60,7 @@ impl AgentView {
             kept,
             in_use: keys.in_use(),
             key_result: hub.key_result(),
+            credit: hub.credit(),
             catalog: CatalogSummary {
                 version: catalog.version,
                 loading: catalog.loading,
@@ -126,6 +130,7 @@ impl AgentView {
         json!({
             "models": {
                 "driving": settings.driving_model(),
+                "captcha": settings.captcha_model(),
                 "planning": settings.planning,
                 "quick": settings.quick,
                 "deep": settings.deep,

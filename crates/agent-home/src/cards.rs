@@ -1,4 +1,4 @@
-//! The card of a question that offers answers, as both desktop views draw it (docs/full-agent-harness.md §11 W3): the
+//! The card of a question that offers answers, as both desktop views draw it (docs/full-agent-harness.md): the
 //! question, why the run asks, its answers with the one it recommends first, and a row for the person's own words. The
 //! panel and Full Agent each put it on their own surface, in their own colours and words, and send its answer their own
 //! way; what it shows, and in what order, is the same in both.

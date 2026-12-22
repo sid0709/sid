@@ -45,6 +45,7 @@ pub(crate) mod drag;
 mod navigation;
 pub(crate) mod navigation_lists;
 mod page_capture;
+mod page_icons;
 mod page_popups;
 mod popup;
 mod rail_peek;

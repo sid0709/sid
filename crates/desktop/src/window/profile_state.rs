@@ -12,7 +12,18 @@ impl BrowserWindow {
             );
             before.sync != now.sync || before.sync_everything != now.sync_everything
         });
+        let bookmarked = self
+            .profile_baseline
+            .as_ref()
+            .is_some_and(|(_, previous)| previous.bookmarks != self.profile.bookmarks);
         self.commit_profile_changes();
+        // A page that sent its icon before it was bookmarked has it for its bookmark.
+        if bookmarked
+            && !self.kind.is_private()
+            && let Some(disk) = &self.disk
+        {
+            disk.icons().bookmarked(&self.profile.bookmarks);
+        }
         let changed = before != self.disk.as_ref().map(crate::app::ProfileWindow::revision);
         if changed && let Some(account) = &self.account {
             if consent_changed {

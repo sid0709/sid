@@ -249,13 +249,11 @@ readable form; the open web the person browses is not the app's collection.
    owner's step.
 2. `apps/ios/tools/archive.sh --upload` sends the build to App Store Connect. After Apple's processing it shows in
    TestFlight: internal testers (the team) install it at once, external testers after a beta review.
-   - **Automatically**: `.github/workflows/testflight.yml` does this on the release Mac after a merge to `main` that
-     changes the iPhone app (its code, `crates/mobile-bridge`, `crates/account`, `crates/browser-core`,
-     `crates/profile-sync`). The owner agreed on 2026-12-13 that the yes to the merge is the yes to that upload. It
-     needs a Sid-only App Store Connect API key on the runner (`docs/release-runner.md`); it fails, uploading nothing,
-     without one. A build number App Store Connect has had fails the job too: every product commit raises
-     `CURRENT_PROJECT_VERSION`, so a new merge has a new one.
-   - **By hand**: the owner's go-ahead each time.
+   It is done by hand, with the owner's go-ahead each time: no workflow uploads the iPhone app (the one that did was
+   removed on 2026-12-21). App Store Connect refuses a build number it has had; every product commit raises
+   `CURRENT_PROJECT_VERSION`. An App Store Connect key for it is Sid's own, made by the Account Holder or an Admin
+   (role Admin, or App Manager with access to certificates, identifiers and profiles): keep the `.p8` outside every
+   repository, mode 600, and never use the key another app shares.
 3. Submit for review with the listing, the privacy answers and the notes above: always by hand in App Store Connect,
    with the owner's go-ahead.
 4. **Before the first submission: Sign in with Apple** (owner's decision, 2026-12-13). App Review guideline 4.8 asks an

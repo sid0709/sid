@@ -1,5 +1,6 @@
 //! What looking for an update found, kept between launches in `updates/last-check.json`, and the
-//! limit on looking in the background: one answered check every few hours.
+//! limit on looking in the background: one look each time Sid starts, then one answered check every
+//! few hours.
 
 use std::{
     fs,
@@ -14,8 +15,12 @@ const FILE: &str = "last-check.json";
 /// An answered check holds off the next background check for this long, in seconds. Chrome looks
 /// about as often: a release reaches a running Sid the same day it is published.
 const INTERVAL: u64 = 5 * 3_600;
-/// After a check that failed, offline or refused, the next try waits this long, in seconds.
-const RETRY: u64 = 6 * 3_600;
+/// After a check that got no answer, offline or refused, the next try waits this long, in seconds.
+/// The question is a small file, so a short time without a network costs little time.
+const RETRY: u64 = 30 * 60;
+/// After a release that was found but could not be fetched, the next try waits this long, in
+/// seconds: it may download the whole archive again.
+const FETCH_RETRY: u64 = 6 * 3_600;
 
 /// The last check, by seconds since 1970. Every field has a default so an older or damaged file
 /// reads as a check that never happened.
@@ -47,13 +52,13 @@ impl Record {
         Ok(())
     }
 
-    /// Whether a background check may look at `now`: the interval has passed since the last answer, and
+    /// Whether a background check may look at `now`, once Sid has looked since it started: the interval has passed since the last answer, and
     /// a failed try is not too recent. A time in the future means the clock was set back; it
     /// holds nothing off.
     pub(crate) fn due(&self, now: u64) -> bool {
         let answered_long_ago = now.saturating_sub(self.checked) >= INTERVAL
             || self.checked > now.saturating_add(INTERVAL);
-        let waiting = self.retry_after > now && self.retry_after <= now.saturating_add(RETRY);
+        let waiting = self.retry_after > now && self.retry_after <= now.saturating_add(FETCH_RETRY);
         answered_long_ago && !waiting
     }
 
@@ -65,10 +70,10 @@ impl Record {
     }
 
     /// The check was answered with a release that could not be fetched: it is shown as found, and
-    /// the next try waits as after a check that got no answer.
+    /// the next try waits longer than after a check that got no answer.
     pub(crate) fn fetch_failed(&mut self, newest: Option<&Version>, now: u64) {
         self.newer = newest.map(Version::to_string);
-        self.retry_after = now.saturating_add(RETRY);
+        self.retry_after = now.saturating_add(FETCH_RETRY);
     }
 
     /// The check got no answer.
@@ -154,6 +159,15 @@ mod tests {
         record.answered(None, later + RETRY);
         assert_eq!(record.retry_after, 0);
         assert_eq!(record.newer, None);
+    }
+
+    #[test]
+    fn a_failed_download_waits_longer_than_a_check_without_an_answer() {
+        let mut record = Record::default();
+        record.fetch_failed(Some(&version("0.2.0")), NOW);
+        assert!(!record.due(NOW + RETRY));
+        assert!(!record.due(NOW + FETCH_RETRY - 1));
+        assert!(record.due(NOW + FETCH_RETRY));
     }
 
     #[test]

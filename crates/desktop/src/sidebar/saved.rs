@@ -51,6 +51,9 @@ pub(super) enum Kept {
         millis: u64,
         #[serde(default)]
         how: super::timer::How,
+        /// In dollars; nought in a file kept before costs were.
+        #[serde(default)]
+        cost: f64,
     },
 }
 
@@ -68,9 +71,10 @@ impl Entry {
             Self::Sources(pages) => Kept::Sources {
                 pages: pages.clone(),
             },
-            Self::Took { millis, how } => Kept::Took {
+            Self::Took { millis, how, cost } => Kept::Took {
                 millis: *millis,
                 how: *how,
+                cost: *cost,
             },
             Self::Draft(draft) => Kept::Activity {
                 text: draft.kept_text(),
@@ -93,7 +97,7 @@ impl Kept {
             Self::Note { text, detail } => Entry::Note { text, detail },
             Self::Reply { text } => Entry::Reply(text),
             Self::Sources { pages } => Entry::Sources(pages),
-            Self::Took { millis, how } => Entry::Took { millis, how },
+            Self::Took { millis, how, cost } => Entry::Took { millis, how, cost },
         }
     }
 }
@@ -395,17 +399,22 @@ mod tests {
         let took = Entry::Took {
             millis: 83_400,
             how: super::super::timer::How::Failed,
+            cost: 0.0125,
         };
         let kept = took.kept().expect("the length of a task is kept");
         let json = serde_json::to_string(&kept).unwrap();
-        assert_eq!(json, r#"{"t":"took","millis":83400,"how":"failed"}"#);
+        assert_eq!(
+            json,
+            r#"{"t":"took","millis":83400,"how":"failed","cost":0.0125}"#
+        );
         let back: Kept = serde_json::from_str(&json).unwrap();
         assert!(matches!(
             back.entry(),
             Entry::Took {
                 millis: 83_400,
-                how: super::super::timer::How::Failed
-            }
+                how: super::super::timer::How::Failed,
+                cost,
+            } if cost == 0.0125
         ));
         // A line written with no word of how the task ended is one of a task that finished.
         let plain: Kept = serde_json::from_str(r#"{"t":"took","millis":900}"#).unwrap();
@@ -413,8 +422,9 @@ mod tests {
             plain.entry(),
             Entry::Took {
                 millis: 900,
-                how: super::super::timer::How::Done
-            }
+                how: super::super::timer::How::Done,
+                cost,
+            } if cost == 0.
         ));
     }
 

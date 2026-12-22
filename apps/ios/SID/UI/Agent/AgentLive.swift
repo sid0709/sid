@@ -258,7 +258,7 @@ extension AgentState {
         hub?.send(m.id, .continue)
     }
 
-    /// The person takes the mission's tab over (docs/full-agent-harness.md §11 W4b): the run waits, and the home
+    /// The person takes the mission's tab over (docs/full-agent-harness.md): the run waits, and the home
     /// closes onto the tab it works in.
     func liveTakeOver(_ m: AgMission) {
         hub?.send(m.id, .takeOver)

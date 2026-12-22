@@ -190,6 +190,7 @@ impl Onboarding {
 
     fn save_setup(&self, skip: bool, cx: &mut App) -> io::Result<()> {
         let store = profile_store(0, cx);
+        let folder = super::profile_folder(0, cx);
         let mut profile = store.profile();
         if !skip {
             profile.theme = self.theme;
@@ -200,6 +201,7 @@ impl Onboarding {
                     imported.bookmarks.clone(),
                     Vec::new(),
                 );
+                crate::icons::bring_site_icons(&folder, &imported.icons);
             }
         }
         store.finish_setup(profile)?;

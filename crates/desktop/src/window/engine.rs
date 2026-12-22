@@ -195,13 +195,7 @@ impl BrowserWindow {
                     background,
                 } => self.adopt_popup(opener, tab, address, background, window, cx),
                 EngineEvent::Favicon { tab, address, png } => {
-                    // Taken while the tab is still on the site the icon came from.
-                    if self.tabs.iter().any(|item| {
-                        item.id == tab && super::favicons::same_site(&item.address, &address)
-                    }) && self.favicons.update(tab, address, &png, window)
-                    {
-                        cx.notify();
-                    }
+                    self.page_sent_icon(tab, address, &png, window, cx);
                 }
                 EngineEvent::LoadFailed(id, reason) => {
                     self.sidebar.report_load_failure(id, &reason);
@@ -370,7 +364,10 @@ impl BrowserWindow {
                 Err(error) => Some(SharedString::from(error.to_string())),
             };
             #[cfg(any(target_os = "macos", target_os = "windows"))]
-            self.engine.set_overlay(self.viewport.overlay());
+            {
+                self.engine.set_overlay(self.viewport.overlay());
+                self.engine.set_card(self.viewport.card());
+            }
             if self.error != error {
                 self.error = error;
                 cx.notify();

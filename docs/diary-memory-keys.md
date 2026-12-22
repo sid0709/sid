@@ -1,6 +1,6 @@
 # Diary, Memory Vault and Key Vault
 
-**Status (2026-12-17):** agreed, and built (§7.1). The owner said yes to the plan with every recommendation of §8
+**Status (2026-12-17):** agreed, and built. The owner said yes to the plan with every recommendation of §8
 ("추천안대로 진행"), and asked while it was built for the harness to own the parts' decisions (§3).
 
 The owner said Sid's agent has the wrong idea of its diary and its Memory Vault, and asked for a third part, a Key
@@ -268,52 +268,11 @@ Vault end to end encrypted, as passwords are, needs a collection on sid-server);
 through `sid mcp`; the agent typing the saved passwords of Settings > Passwords; payment networks' tokens in place of
 a card's number.
 
-## 7. Steps
+## 7. Where the build differs from the plan
 
-Each step is built and unit tested before the next. The app is not run by an agent: the owner tries it by hand.
-Harness commits come first, on `sid-harness`'s local `main`; the app's are on `sid`'s current branch, which builds the
-sibling harness, each with its version bump.
-
-| Step | What | Tests |
-|---|---|---|
-| D1 | Harness: `person/diary` (order, day, file, redaction, due days, the summary's request and reading); `Effects::order` in `intend` | which intents are orders; a card number is redacted; a past day is due, today only when asked; a day with orders after its summary is due again; a summary's request holds that day's orders only, and the language |
-| D2 | App: orders recorded from the effects (not from a private window or a guest), summaries in the background, Settings > Diary, `DiaryEntry` no longer written, the Korean words | the page from a fixture diary; no order from a private window; the locale tests |
-| M1 | Harness: `person/memories` (record, file, add, update, remove, pin, use), the prompt block with its budget and order, `memory:` references | the block's order and budget; pinned first; a reference counts as a use |
-| M2 | Harness: the writer (the owner's words only, the request, the changes, the guards), `Told::Remembered`, `Change::Remembered`, `Intent::Forget` | with a scripted model: an add, an update, a remove; a pinned memory untouched; a secret dropped; no page word read; at most 3 |
-| M3 | App: Settings > Memory Vault, the chat's line in both views, runs given their memories, the move out of `vault.json` | the page; the move on a folder holding today's vault; the line's intent |
-| K1 | Harness: `person/keys` (entry, file, port), a tool for each entry, the checks, the ask and the typing where it is used | a call off its sites is refused unasked; asked once per task; the typed action carries the key and no value; neither the tool's answer nor the trace holds a value |
-| K2 | Harness: the scrubber's other spellings, and the painting over | a spaced card number is taken out; the boxes are painted and the rest of the picture is not |
-| K3 | App: the credential store for keys, Settings > Key Vault, the move of the private notes, *Save to Key Vault*, runs reading a value where it is used | the store behind a fake; the move on a test folder; the page; no value in the run's kit |
-| K4 | Harness: requests with a token (§6.5) | another host refused; the value in no answer |
-
-### 7.1 What was built (2026-12-17)
-
-Built and unit tested; nothing was run in the app (the owner tries it by hand). Commits stopped after M3 at the owner's
-word ("Never ever commit until this work is completed"), and the rest was committed when the work was done and the
-owner said to: harness 4f77486, app 1.91.0.
-
-| Step | Where | State |
-|---|---|---|
-| D1 | harness `person/diary`, `Effects::order` | committed a86d418 |
-| D2 | app Diary page, orders, summaries | committed 8a7fe92 (1.89.0) |
-| M1 | harness `person/memories`, the prompt block, `memory:` references | committed ac2f4c0 |
-| M2 | harness `memories::writer` | committed f892684 |
-| M3 | harness mission line and Undo (703e75c), `answer_sent` (fc21b08); app page, line, move (6c5212b, 1.90.0) | committed |
-| R | harness `mission::Keeper`, `RunOptions::keeping`, `MissionVault::keeps_memories`, no Keep offers; app hands the keeper the folder, clients and events (§3) | committed 4f77486; app 1.91.0 |
-| K1 | harness `person/keys` (entry, file, port, tools), a key's call as a click and typing (`engine/run/keyed.rs`), the gate's sites and asking, `Secrets::with_keys`, uses counted | committed 4f77486 |
-| K2 | harness other spellings (`secrets/spellings.rs`), painting over (`secrets/paint.rs`), `focusBox` in `page.js` | committed 4f77486 |
-| K3 | app Keychain port with Touch ID for cards (`vault/keys.rs`), Settings > Key Vault, private notes moved in | committed (1.91.0) |
-| K4 | harness a token's request to its hosts (`keys/request.rs`, `conduct/key_tools.rs`), `RunOptions::key_values` | committed 4f77486 |
-
-Tests: harness 739 unit tests, 729 pass; the same 10 that failed before this work still fail (verification and intake tests
-of other work, `scripts_see_every_document` with no `app/` beside it), none new; its integration tests and
-`page.test.mjs` pass. App: desktop 834, agent-home 55, browser-core 309, memory-vault 51 pass; mobile-bridge's
-`the_web_view_is_asked_as_the_harness_asks_a_page` fails on the harness's browse changes of other work (7c8c024 and
-before), as it did before this work.
-
-Where the build differs from the plan above: a private detail answered on a Secret card is kept as a private note for
-the run that asked, as before, and moves to the Key Vault when the vault is next handed to a run or shown; a key with no
-sites is used on any https page and asked about every time; a token is sent in a request only when it names hosts.
+- A private detail answered on a Secret card is kept as a private note for the run that asked, as before, and moves to the Key Vault when the vault is next handed to a run or shown.
+- A key with no sites is used on any https page and asked about every time.
+- A token is sent in a request only when it names hosts.
 
 ## 8. For the owner to decide
 
@@ -326,5 +285,5 @@ The recommendation comes first in each.
 4. **Files** stay beside the memories, as Files; the Keep card goes.
 5. **Asking**: a card, a number and a text every time, a token once per task; and Touch ID on the Mac before a card is
    typed.
-6. **Requests with a token (K4)**: now, with the rest.
+6. **Requests with a token**: now, with the rest.
 7. **Later, as plans of their own**: sync, `sid mcp`, saved passwords for the agent, payment tokens.

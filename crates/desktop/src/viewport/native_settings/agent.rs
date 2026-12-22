@@ -4,6 +4,8 @@
 //! (`agent/schedules.rs`) and the recorded routines (`agent/routines.rs`). The agent's own
 //! changes go through `Pages::change_agent`.
 
+mod credit;
+mod model_rows;
 mod models;
 mod routines;
 mod schedules;
@@ -223,6 +225,9 @@ fn key_card(view: &AgentView, look: &Look, cx: &Context<BrowserWindow>) -> AnyEl
     ];
     if let Some(result) = view.key_result.as_ref() {
         rows.push(Notice::new(plain(tk), result.message.clone(), !result.ok).into_any_element());
+    }
+    if view.keeps(KeyProvider::OpenRouter) {
+        rows.extend(credit::rows(view, look, cx));
     }
     let foot = phrase(
         "The key is checked with {} once, then kept in Sid's .env file on this {}, where the agent reads it. Nothing goes to a server of Sid's.",

@@ -1,4 +1,4 @@
-//! The agent's panel (docs/full-agent-harness.md §12.4), as the canvas has it in Full Agent: the same card the
+//! The agent's panel (docs/full-agent-harness.md), as the canvas has it in Full Agent: the same card the
 //! browser's side has, 420 wide. Its header says whom it is about and goes back to the side; the conversation of the
 //! mission shown fills it, with the run's card after the person's first words; the composer is at its foot. Before
 //! any mission is shown, it says what it is for.

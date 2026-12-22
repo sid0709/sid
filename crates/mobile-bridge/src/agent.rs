@@ -110,7 +110,7 @@ pub trait MobileAgentApp: Send + Sync {
     /// The page the person has open.
     fn page_in_view(&self) -> Option<MobilePageInView>;
     /// The preview of mission `mission`'s tab: the picture its run's last look took (a JPEG or PNG), for the mission's
-    /// card (docs/full-agent-harness.md §11 W4). Told from the run's thread, once a look.
+    /// card (docs/full-agent-harness.md). Told from the run's thread, once a look.
     fn preview(&self, mission: String, picture: Vec<u8>);
 }
 
@@ -237,11 +237,11 @@ impl Platform for Phone {
         };
         let (mut tools, mut catalog) = Toolbox::new(None, Box::new(PhoneTools));
         catalog.push(tools.with_clock());
-        // A blank driving model is Sid's default on every platform.
-        let driving = if settings.driving_model.trim().is_empty() {
-            browser_core::DEFAULT_AGENT_MODEL.to_owned()
-        } else {
-            settings.driving_model
+        // A blank driving model is Sid's default on every platform, and on a key of OpenAI's the one Sid has for it.
+        let driving = match (settings.driving_model.trim(), &settings.server) {
+            ("", None) if settings.provider == MobileKeyProvider::OpenAi => browser_core::OPENAI_AGENT_MODEL.to_owned(),
+            ("", _) => browser_core::DEFAULT_AGENT_MODEL.to_owned(),
+            _ => settings.driving_model,
         };
         // A server of the person's own has no provider's decision model: with none named, its driving model decides.
         let decider = if settings.server.is_some() && settings.decision_model.trim().is_empty() {

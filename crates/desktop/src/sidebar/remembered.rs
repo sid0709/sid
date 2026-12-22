@@ -1,4 +1,4 @@
-//! The Memory Vault's lines in the panel's chat (docs/diary-memory-keys.md §5.2): what the harness's keeper changed
+//! The Memory Vault's lines in the panel's chat (docs/diary-memory-keys.md): what the harness's keeper changed
 //! after a run of a chat's mission is a change of that mission, shown in both views, and Undo takes a memory it added
 //! back out (`Intent::Forget`, kept by the keeper). A window that keeps nothing (a guest's, a private one) keeps no
 //! memory.

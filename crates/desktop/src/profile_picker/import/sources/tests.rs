@@ -124,3 +124,52 @@ fn visit_times_of_each_browser_become_seconds_since_1970() {
     assert_eq!(visit_seconds(Format::Chromium, 0), None);
     assert_eq!(visit_seconds(Format::Arc, 5), None);
 }
+
+#[test]
+fn chromium_bookmarks_bring_their_icons() {
+    let folder = tempfile::tempdir().unwrap();
+    let bookmarks = folder.path().join("Bookmarks");
+    std::fs::write(
+        &bookmarks,
+        r#"{"roots":{"bookmark_bar":{"type":"folder","name":"Bar","children":[
+            {"type":"url","name":"Opened","url":"https://opened.example/page"},
+            {"type":"folder","name":"Inside","children":[
+                {"type":"url","name":"Never opened","url":"https://site.example/never"},
+                {"type":"url","name":"No icon","url":"https://bare.example/"}]}]}}}"#,
+    )
+    .unwrap();
+    let db = Connection::open(folder.path().join("Favicons")).unwrap();
+    db.execute_batch(
+        "CREATE TABLE icon_mapping (id INTEGER PRIMARY KEY, page_url TEXT, icon_id INTEGER);
+         CREATE TABLE favicon_bitmaps (id INTEGER PRIMARY KEY, icon_id INTEGER, image_data BLOB, width INTEGER, height INTEGER);
+         INSERT INTO icon_mapping VALUES (1, 'https://opened.example/page', 1);
+         INSERT INTO icon_mapping VALUES (2, 'https://site.example/a/long/way/in', 3);
+         INSERT INTO icon_mapping VALUES (3, 'https://site.example/', 2);
+         INSERT INTO icon_mapping VALUES (4, 'https://site.example.other/', 3);
+         INSERT INTO favicon_bitmaps VALUES (1, 1, x'10', 16, 16);
+         INSERT INTO favicon_bitmaps VALUES (2, 1, x'32', 32, 32);
+         INSERT INTO favicon_bitmaps VALUES (3, 2, x'22', 16, 16);
+         INSERT INTO favicon_bitmaps VALUES (4, 3, x'33', 32, 32);",
+    )
+    .unwrap();
+    drop(db);
+
+    let imported = Source::from_file(bookmarks.clone()).read(true, false);
+    assert!(imported.errors.is_empty(), "{:?}", imported.errors);
+    // The page's own, at 32 px; else that of the site's page with the shortest address; and
+    // none where the browser has none.
+    assert_eq!(
+        imported.icons,
+        [
+            ("https://opened.example/page".to_owned(), vec![0x32]),
+            ("https://site.example/never".into(), vec![0x22]),
+        ]
+    );
+    // Bookmarks that are not taken take no icons.
+    assert!(
+        Source::from_file(bookmarks)
+            .read(false, false)
+            .icons
+            .is_empty()
+    );
+}

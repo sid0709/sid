@@ -19,6 +19,8 @@ pub(crate) struct PageHost {
     parent: cef::sys::HWND,
     viewport: Viewport,
     overlay: Option<OverlayRect>,
+    /// A card of Sid's that stays over the page (`set_card`).
+    card: Option<OverlayRect>,
 }
 
 impl PageHost {
@@ -30,6 +32,7 @@ impl PageHost {
             parent: cef::sys::HWND(parent.hwnd.get() as _),
             viewport,
             overlay: None,
+            card: None,
         })
     }
 
@@ -107,13 +110,22 @@ impl PageHost {
                 SWP_NOACTIVATE | SWP_NOZORDER,
             );
         }
-        if self.overlay.is_some() {
+        if self.overlay.is_some() || self.card.is_some() {
             self.apply_overlay(host);
         }
     }
     pub(crate) fn set_overlay(&mut self, host: &BrowserHost, overlay: Option<OverlayRect>) {
         if self.overlay != overlay {
             self.overlay = overlay;
+            self.apply_overlay(host);
+        }
+    }
+
+    /// A card of Sid's stays over the page at `card`, or no longer does. What is cut out of the
+    /// page's window is not the page's to be pressed, so its clicks go to the card.
+    pub(crate) fn set_card(&mut self, host: &BrowserHost, card: Option<OverlayRect>) {
+        if self.card != card {
+            self.card = card;
             self.apply_overlay(host);
         }
     }
@@ -126,34 +138,41 @@ impl PageHost {
         // SAFETY: CEF provides a live HWND on the UI thread. SetWindowRgn takes ownership
         // of the destination region on success and leaves ownership with us on failure.
         unsafe {
-            let Some(rect) = self.overlay else {
+            if self.overlay.is_none() && self.card.is_none() {
                 SetWindowRgn(window, std::ptr::null_mut(), 1);
                 return;
-            };
+            }
             let bounds = physical_rect(self.viewport);
             let scale = |value| (value as f32 * self.viewport.scale).round() as i32;
-            let left = scale(rect.x - self.viewport.x);
-            let top = scale(rect.y - self.viewport.y);
-            let diameter = scale(rect.radius * 2);
-            let cutout = CreateRoundRectRgn(
-                left,
-                top,
-                left + scale(rect.width),
-                top + scale(rect.height),
-                diameter,
-                diameter,
-            );
             let region = CreateRectRgn(0, 0, bounds.width, bounds.height);
-            if !region.is_null() {
-                if cutout.is_null()
-                    || CombineRgn(region, region, cutout, RGN_DIFF) == 0
-                    || SetWindowRgn(window, region, 1) == 0
-                {
+            if region.is_null() {
+                return;
+            }
+            for rect in [self.overlay, self.card].into_iter().flatten() {
+                let left = scale(rect.x - self.viewport.x);
+                let top = scale(rect.y - self.viewport.y);
+                let diameter = scale(rect.radius * 2);
+                let cutout = CreateRoundRectRgn(
+                    left,
+                    top,
+                    left + scale(rect.width),
+                    top + scale(rect.height),
+                    diameter,
+                    diameter,
+                );
+                if cutout.is_null() {
                     DeleteObject(region);
+                    return;
+                }
+                let combined = CombineRgn(region, region, cutout, RGN_DIFF);
+                DeleteObject(cutout);
+                if combined == 0 {
+                    DeleteObject(region);
+                    return;
                 }
             }
-            if !cutout.is_null() {
-                DeleteObject(cutout);
+            if SetWindowRgn(window, region, 1) == 0 {
+                DeleteObject(region);
             }
         }
     }

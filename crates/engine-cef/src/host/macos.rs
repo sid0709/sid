@@ -2,6 +2,7 @@
 
 mod application;
 pub(crate) mod capture;
+mod card;
 pub(crate) mod chrome;
 mod download_drag;
 mod inspector;
@@ -54,6 +55,8 @@ pub(crate) struct PageHost {
     overlay: Option<OverlayRect>,
     /// The corner the page gives up, when it gives one.
     notch: Option<Notch>,
+    /// A card of Sid's that stays over the page (`set_card`).
+    card: Option<OverlayRect>,
     /// The page's window when it is of Chrome style: kept over the container, which stays
     /// hidden and measures where the page is.
     chrome: Option<chrome::ChromeWindow>,
@@ -97,6 +100,7 @@ impl PageHost {
                 viewport,
                 overlay: None,
                 notch: None,
+                card: None,
                 chrome: None,
             })
         }
@@ -303,22 +307,36 @@ impl PageHost {
             let parent: id = msg_send![self.container, superview];
             let _: () = msg_send![self.container, setFrame: frame(parent, viewport)];
         }
-        if self.overlay.is_some() {
-            overlay::apply(self.container, self.viewport, self.overlay);
+        if self.overlay.is_some() || self.card.is_some() {
+            overlay::apply(self.container, self.viewport, self.overlay, self.card);
         }
         if let Some(chrome) = &self.chrome {
             self.sync_chrome();
-            chrome.set_cutout(self.viewport, self.overlay, self.notch);
+            chrome.set_cutout(self.viewport, self.overlay, self.notch, self.card);
         }
         true
     }
     pub(crate) fn set_overlay(&mut self, _host: &BrowserHost, rect: Option<OverlayRect>) {
         if self.overlay != rect {
             self.overlay = rect;
-            overlay::apply(self.container, self.viewport, self.overlay);
-            if let Some(chrome) = &self.chrome {
-                chrome.set_cutout(self.viewport, self.overlay, self.notch);
-            }
+            self.cut();
+        }
+    }
+
+    /// A card of Sid's stays over the page at `card`, or no longer does. The page is cut open
+    /// there and shaded round it, and takes the mouse only while the pointer is not over the card.
+    pub(crate) fn set_card(&mut self, card: Option<OverlayRect>) {
+        if self.card != card {
+            self.card = card;
+            self.cut();
+        }
+    }
+
+    /// Cuts the page where Sid draws over it.
+    fn cut(&self) {
+        overlay::apply(self.container, self.viewport, self.overlay, self.card);
+        if let Some(chrome) = &self.chrome {
+            chrome.set_cutout(self.viewport, self.overlay, self.notch, self.card);
         }
     }
 
@@ -327,7 +345,7 @@ impl PageHost {
         if self.notch != notch {
             self.notch = notch;
             if let Some(chrome) = &self.chrome {
-                chrome.set_cutout(self.viewport, self.overlay, self.notch);
+                chrome.set_cutout(self.viewport, self.overlay, self.notch, self.card);
             }
         }
     }

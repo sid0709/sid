@@ -1,4 +1,4 @@
-//! A server's sign-in, as the window runs it (docs/connected-apps.md §7.1). A server added by its
+//! A server's sign-in, as the window runs it (docs/connected-apps.md). A server added by its
 //! address with no key is asked whether it wants a sign-in; when it does, Sid registers with it and
 //! opens its sign-in page in a tab in front, the code is waited for at Sid's listener on this
 //! computer, and the server is kept with its sign-in and its tools. Closing the tab gives the

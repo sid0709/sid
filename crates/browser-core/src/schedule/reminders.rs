@@ -1,4 +1,4 @@
-//! The reminders whose time came (docs/full-agent-harness.md §4.6 in the app): each is told to the person once, and
+//! The reminders whose time came (docs/full-agent-harness.md in the app): each is told to the person once, and
 //! waits until they mark it done or snooze it; a snoozed one is told again at the time it was put off to. A reminder is
 //! a `Schedule` of kind `Reminder`, which comes up as tasks do (`due`) and never runs.
 

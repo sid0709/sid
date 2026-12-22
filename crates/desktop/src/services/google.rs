@@ -1,7 +1,7 @@
 //! Google: Sid account sign-in with Google (`identity.rs`), the listener a sign-in's code comes back
 //! to (`loopback.rs`), and what is left of the accounts once connected with OAuth for Gmail,
 //! Calendar and Sheets. Google's apps are read with the browser's own sign-in now
-//! (docs/connected-apps.md §8): such an account is only read, to be revoked and forgotten
+//! (docs/connected-apps.md): such an account is only read, to be revoked and forgotten
 //! (`retire`).
 
 mod identity;

@@ -1,8 +1,7 @@
 # Connected Apps: the browser's sign-ins and MCP apps on one page
 
-**Status (2026-12-17):** agreed, and built, G4 included (§10.1). The owner set the rules of §1 and said yes to the
-plan with every recommendation of §11 ("추천안대로 진행"), then to G4 at once, before a run of the calendar skill with
-a login ("지금 바로 진행").
+**Status (2026-12-17):** agreed, and built. The owner set the rules of §1 and said yes to the
+plan with every recommendation of §11 ("추천안대로 진행").
 
 The owner asked for a "Connect apps" page like the ones other assistants have: a list of apps, each connected in a
 click. Sid has the parts but not the page. Its agent already uses Gmail, Google Docs and Sheets, Slack, X, Notion and
@@ -45,7 +44,7 @@ No assistant signs a contract for each app. Four routes carry their lists:
   permission prompts, with no server at all.
 
 Sid has a fifth route that none of them has: the browser is already signed in. Its skills call a site with the session
-the person's tabs use. They need no client, no review and no token (`skills.md` §1). This plan puts that route first,
+the person's tabs use. They need no client, no review and no token (`sid-harness/docs/skills.md`). This plan puts that route first,
 and uses the first route for apps that have no skill. It takes neither the second route (§8) nor the third: an
 integration company would hold the person's tokens on its servers, and Sid keeps them on the Mac.
 
@@ -146,7 +145,7 @@ Each skill that needs a sign-in gets two new fields on `SiteSkill`. They are the
 still names no site (`no_skill_site_in_the_agents_logic`):
 
 - `signed_in`: the cookies whose presence shows that Sid holds a login, as a host and a name. Examples: Google's
-  `SAPISID`, Slack's `d`, X's `auth_token`, Notion's `token_v2`. Step A1 confirms each one against the site. The port
+  `SAPISID`, Slack's `d`, X's `auth_token`, Notion's `token_v2`. The port
   answers with the names it finds, never a value.
 - `account`: the function that names who is signed in, where one works with no page. Today that is Google's list of
   accounts (`googleAccounts.list`) and Notion's accounts (`notion.listAccounts`). Slack's workspaces and X's handle need
@@ -158,21 +157,21 @@ skill is turned off; the app is listed with its switch off.
 
 ### 6.2 Google Workspace
 
-| App | Skill | What it does today | Step |
-|---|---|---|---|
-| Gmail | `gmail` | search, the inbox, threads; writing happens in a tab | A2 |
-| Google Calendar | `google-calendar` (new) | nothing without the OAuth tool | G1 |
-| Google Drive | `google-drive` (new) | nothing | G2 |
-| Google Docs | `google-docs` | reads documents; editing happens in a tab | A2 |
-| Google Sheets | `google-sheets` | reads, creates and writes | A2 |
-| Google Slides | `google-slides` (new) | nothing | G3 |
-| Google Contacts | `google-people` | looks people up | A2 |
-| YouTube | `youtube` | search, details, transcripts, comments | A2 |
+| App | Skill | What it does |
+|---|---|---|
+| Gmail | `gmail` | search, the inbox, threads; writing happens in a tab |
+| Google Calendar | `google-calendar` | the day's and the next events, a search; an event is saved in a tab |
+| Google Drive | `google-drive` | search, recent files, a folder |
+| Google Docs | `google-docs` | reads documents; editing happens in a tab |
+| Google Sheets | `google-sheets` | reads, creates and writes |
+| Google Slides | `google-slides` | a presentation's text, slide by slide |
+| Google Contacts | `google-people` | looks people up |
+| YouTube | `youtube` | search, details, transcripts, comments |
 
 The group's header lists the accounts (`google-accounts`). Meet, Chat, Keep, Tasks, Forms and Photos are not listed
 until each has a skill (§11.3).
 
-The new skills are built the way `skills.md` describes. Their functions read with no tab: with no page where the site
+The new skills are built the way `sid-harness/docs/skills.md` describes. Their functions read with no tab: with no page where the site
 allows it, else with a page out of sight. Each declares its sites, pages and sign-in. The calls are found in each
 site's own web app during its step, and tested on sites made of recorded answers. The owner's own runs are the real
 check.
@@ -225,7 +224,7 @@ description, a group, its server's address, the site whose favicon is its icon, 
 (with a client id for one registered by hand). An app ships only after its entry was checked against the vendor's own
 documentation and a sign-in was tried. The step's commit lists each check.
 
-Candidates, to check in M3: Linear, Jira and Confluence (Atlassian), Asana, monday.com, Figma, Canva, HubSpot, Intercom,
+Candidates that were looked at: Linear, Jira and Confluence (Atlassian), Asana, monday.com, Figma, Canva, HubSpot, Intercom,
 Stripe, Sentry, Vercel, Cloudflare, Box, Zapier and GitHub. Apps Sid has a skill for (Notion, Slack) are not in the
 catalog (§11.1).
 
@@ -245,9 +244,8 @@ This is harness work, in `conduct/toolbox` and `start/intake`:
 ## 8. Google's OAuth connection is taken out
 
 With Google's apps signed in through the browser, Sid needs no OAuth client of its own for them. That means no
-verification, no security assessment, no test-user list and no new sign-in every 7 days. Step G4 comes after Calendar
-has its skill (G1) and Sheets' writes go through the page (the `google-sheets` skill's write without the native
-provider). G4 takes out:
+verification, no security assessment, no test-user list and no new sign-in every 7 days. Sheets'
+writes go through the page (the `google-sheets` skill's write without the native provider). What came out:
 
 - the Google row of the page;
 - the data, calendar and sheets parts of `services/google`;
@@ -255,7 +253,9 @@ provider). G4 takes out:
 - `Connected::Google` and its two tools;
 - the Gmail client's part of `google-client.md`.
 
-Kept Google tokens are revoked and forgotten the first time a G4 build opens. The Sid Account's Continue with Google
+Kept Google tokens are revoked and forgotten the first time a build without the connection opens. The Today rail reads
+the calendar through the calendar skill (`connect::agenda`); a timed event shows an hour long, since the agenda gives no
+end. The Sid Account's Continue with Google
 uses another client, and it stays.
 
 ## 9. Not in this plan
@@ -267,41 +267,7 @@ uses another client, and it stays.
 - A catalog fetched from Sid's server, and syncing connections between devices: later plans (§11.5, §11.8).
 - Integration companies: not used (§2).
 
-## 10. Steps
-
-Each step is built and unit tested before the next. The app is not run by an agent: the owner tries it by hand.
-Harness commits come first, on `sid-harness`'s local `main`. The app's commits are on `sid`'s current branch, which
-builds the sibling harness, each with its version bump. The website's change is deployed only on the owner's yes.
-
-| Step | What | Tests |
-|---|---|---|
-| A1 | Harness: `SiteSkill::signed_in` and `account` for the skills that sign in; `connect` with the apps, groups, states, snapshot and intents (sign in, the agent's switch) | A profile with Google's cookies: every Google app is Connected, with the accounts. No cookies: each app shows Sign in with its skill's address. A skill that is off shows off. No cookie value leaves the port. The guard test still passes |
-| A2 | App: the port (names only from CEF's cookie manager; the account calls with no page, outside a run), the page drawn from the snapshot, the sign-in tab and its guide, the check when that tab moves on or closes, the switch writing the skill's setting, and the Korean words | The page from a fixture snapshot. The port gives names only. The locale tests |
-| G1 | Harness: `google-calendar` | On a site made of recorded answers: a day's events, the next events, a search. An event is made only with leave |
-| G2 | Harness: `google-drive` | Search, recent files, a folder; a file's text through its export |
-| G3 | Harness: `google-slides` | A presentation's text, slide by slide |
-| M1 | App: the MCP sign-in of §7.1, and the tools' annotations | Against a fixture server: the 401, the metadata, the metadata document, the code caught in the tab, the token. Dynamic registration when there is no metadata document. A refresh. A wrong `state` is refused. No token appears in a log |
-| M2 | Website: `oauth/client.json` and `oauth/callback` (sid-server) | The document's fields. The page keeps no query |
-| M3 | Harness: the catalog, checked entry by entry, and MCP apps in the snapshot (Connect, Reconnect, Disconnect). App: their rows and their tools' switches; servers added by address move here | The catalog parses. Each state. The page |
-| H1 | Harness: §7.3 | A run about Linear gets Linear's tools and no others. A read-only call goes unasked; a change is asked about once a task. A server added by address asks as today |
-| G4 | App and harness: §8 | No Google row. Sheets writes go through the page. Old tokens are revoked once |
-
-### 10.1 What was built
-
-Built and unit tested; nothing was run in the app (the owner tries it by hand).
-
-| Step | Where | State |
-|---|---|---|
-| A1 | harness `skillset/app.rs` (`SiteSkill::app`), `connect` (`check`, `Port`, `snapshot`, `intend`) | committed cf436b1, 50afa87 |
-| A2 | app `pages/settings/connected_apps.rs`, `pages/operations/connect.rs`, `window/settings/connections.rs`, the Korean words | committed (1.92.0) |
-| G1–G3 | harness `skillset/google_calendar.rs`, `google_drive.rs`, `google_slides.rs` and their texts; app the Korean of their lines | committed 93e8f71; app 1.93.0 |
-| M1 | app `services/mcp/oauth.rs` (and `oauth/discover.rs`), the grant kept with the server (`services/mcp.rs`), `window/settings/mcp_sign_in.rs`, tools' hints | committed (1.94.0) |
-| M2 | sid-server `web/public/oauth/client.json` | merged in sid-server PR #10 (4ae906e) at the owner's yes and deployed 2026-12-18; `https://helpmesid.com/oauth/client.json` answers 200 as JSON |
-| M3 | harness `connect/catalog.json`, `connect/catalog.rs`, the catalog's part of the page and its intents; app the rows, their buttons, servers added by address moved here | committed 6b5ee10; app 1.95.0 |
-| H1 | harness `conduct/toolbox` (the hints weighed, `toolbox/servers.rs`); app each server's address and hints handed to the harness | committed 725a9d6; app 1.96.0 |
-| G4 | harness `connect/agenda.rs` (e2ca17c, bbe771d), the OAuth tools and the Sheets provider gone (bdcb8cd); app the Today rail on the agenda (1.97.0), the OAuth connection gone and its grants revoked once (1.98.0); `google-client.md`, `release.py` | committed |
-
-Where the build differs from the plan above:
+## 10. Where the build differs from the plan
 
 - The two fields of §6.1 are one, `SiteSkill::app`, which also holds the app's name, line, group, category and icon
   page. A check asks the platform through `connect::Port`, in the shapes `browse::Page` already answers
@@ -312,7 +278,6 @@ Where the build differs from the plan above:
 - An app's icon is a tile with its first letter. A settings page cannot show the favicons Sid keeps, and loading one
   from the site would be a request the page makes on its own. The snapshot still names the icon's page, for a view
   that can draw it.
-- The older Google OAuth row stays below the apps, titled "Google API access", until G4 takes it out.
 - Calendar reads the agenda Calendar serves for embedding a calendar (`htmlembed`), and making an event is
   `createUrl`: Calendar's own editor with the event filled in, which the person saves in a tab. The skill itself
   changes nothing, so it asks no leave.
@@ -321,8 +286,7 @@ Where the build differs from the plan above:
 - The shapes of Calendar, Drive and Slides were read from what Google serves without a login on 2026-12-17 (a public
   calendar, a public folder, a public presentation). What only a login shows is the owner's runs to check.
 - The MCP sign-in's code comes back to Sid's listener on this computer (`http://127.0.0.1:<port>/callback`, as Google's
-  sign-in does), not to `helpmesid.com/oauth/callback` (§7.1 step 4, §11.6). This works before the website has its
-  pages (M2 was deployed after the sign-in was built), and the code never leaves the Mac: a tab caught at the website's
+  sign-in does), not to `helpmesid.com/oauth/callback` (§7.1 step 4, §11.6). The code never leaves the Mac: a tab caught at the website's
   address would have sent it there first. The server's sign-in page still opens in a Sid tab, and closing the tab gives
   the sign-in up. Sid's client ID metadata document lists that address, and is used only when a server takes such
   documents and the document is on the website; otherwise Sid registers dynamically, with the listener's exact address.
@@ -333,38 +297,19 @@ Where the build differs from the plan above:
   in to in a tab, and kept with its grant; one that answers is kept as before. A tool call renews an access token that
   runs out, and once more when the server answers 401; a renewed token is saved with the server. Removing a server
   revokes its grant where the server offers that.
-- Each tool's `readOnlyHint` and `destructiveHint` are kept with the server; H1 hands them to the harness.
+- Each tool's `readOnlyHint` and `destructiveHint` are kept with the server and handed to the harness.
 - The catalog's sixteen apps were checked on 2026-12-17 without signing in: each server answers a request with no
   token by 401, names its sign-in, does PKCE with S256 and registers Sid by itself. Asana, HubSpot, Box and GitHub
   register no client by themselves, so they are not in it (a client registered by hand would bring them in: the
   catalog has a field for one). A sign-in to each is the owner's run to try.
-- The apps that move money (Stripe, PayPal, Square) are marked in the catalog to ask about each change (H1).
-- The website keeps no callback page: the Mac's code comes back to its listener. `client.json` is all M2 adds.
-- H1 asks with the grants the harness already has: a catalog app's tool that changes something is asked about once a
+- The apps that move money (Stripe, PayPal, Square) are marked in the catalog to ask about each change.
+- The website keeps no callback page: the Mac's code comes back to its listener. `client.json` is all it holds for this.
+- A run asks with the grants the harness already has: a catalog app's tool that changes something is asked about once a
   task for that tool (not once for the whole app), and an app that moves money, or a server added by its address, is
   asked about each call. The router reads a line for each server. A run is not yet given an app's tools only when it
   asks for them: when a run would get more than forty servers' tools, it gets those of the servers its request names
   (all of them when it names none, as before). Giving a run an app's tools on its asking needs the engine's grants to
   know the tool a call is for, and is left for a later step.
-
-### 10.2 G4, as it was built
-
-The Google OAuth connection had one more user the plan missed: the Full Agent's Today rail read the next two days of
-each account's calendar through it. G4 went in two parts:
-
-1. The Today rail reads the agenda through the calendar skill, with the browser's sign-in and no page
-   (`connect::agenda`, asked through the window's `session_port`, as Connected Apps' check is). A timed event shows
-   an hour long, since the agenda gives no end; nothing is read while the person has the calendar skill off.
-2. The connection came out as §8 says: the "Google API access" row and its actions, `services/google`'s data, calendar
-   and sheets parts and its Gmail client, the Sheets provider, `Connected::Google` and its two tools, the router's
-   mail and calendar lines of those tools, and the Gmail client of `google-client.md` and `release.py`. An account
-   connected that way is revoked at Google and forgotten the first time a window of the new build opens its private
-   store (`services::google::retire`). The Sid Account's Google sign-in and the listener (`google/loopback.rs`, which
-   the MCP sign-in uses too) stay.
-
-The owner asked for G4 before a run of the calendar skill with a login: whether Calendar's agenda for embedding gives a
-signed-in account its own calendar is still the owner's run to see. If it does not, the rail shows no events and
-Connected Apps still shows Google Calendar connected; the skill's error then says to read Calendar in a tab.
 
 ## 11. For the owner to decide
 
@@ -383,4 +328,3 @@ The recommendation comes first in each.
 7. **Servers added by address move to Connected Apps**, and Plugins & MCPs keeps the skills.
 8. **Tokens stay on this Mac** for now. Syncing connections with the Sid account (the "sync everything" rule) is a
    later plan.
-9. **Order**: A1, A2, G1–G3, M1–M3, H1, G4.

@@ -93,6 +93,9 @@ enum Entry {
     Took {
         millis: u64,
         how: timer::How,
+        /// What the task's run counted it cost on OpenRouter, in dollars; nought when it
+        /// counted nothing (a plan, a model server of the person's own, a stop before it ended).
+        cost: f64,
     },
 }
 
@@ -140,6 +143,8 @@ pub(crate) struct Sidebar {
     chat_id: Option<String>,
     /// When the chat on screen began, in seconds since 1970; zero while it is empty.
     started: u64,
+    /// A task ended since the header last asked what the OpenRouter key spent.
+    spend_due: std::cell::Cell<bool>,
     scroll: ScrollHandle,
     composer: composer::Composer,
     /// Whether there is a key to call a model with, as last looked.
@@ -197,6 +202,7 @@ impl Sidebar {
             chats: None,
             chat_id: None,
             started: 0,
+            spend_due: std::cell::Cell::new(false),
             scroll: ScrollHandle::new(),
             composer: composer::Composer::new(cx),
             has_key: false,

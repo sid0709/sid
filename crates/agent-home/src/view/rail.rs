@@ -1,4 +1,4 @@
-//! The day, at the left (docs/full-agent-harness.md §3.2, §11.3 W5, §12.4): the rail the canvas draws on the ground
+//! The day, at the left (docs/full-agent-harness.md): the rail the canvas draws on the ground
 //! itself. Its head says which day it is, three counts say what is left of it, and the lines of the day the harness
 //! ordered follow section by section, each with its hour, a mark of what sort it is and what it offers (`lines.rs`);
 //! where now is, a line says so. An empty section says how to fill it.

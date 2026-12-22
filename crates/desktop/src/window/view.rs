@@ -416,7 +416,6 @@ impl BrowserWindow {
             .children(debugging_banner())
             .children(self.tor_bar(palette, cx))
             .children(self.find_bar(palette, cx))
-            .children(self.default_browser_bar(palette, cx))
             .children(self.https_fallback_bar(palette, cx))
             .children(self.control_bar_shown(palette, cx))
             .children(self.fill_bar(palette, cx))

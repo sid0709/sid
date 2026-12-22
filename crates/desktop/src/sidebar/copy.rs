@@ -246,7 +246,8 @@ mod tests {
         assert_eq!(
             Entry::Took {
                 millis: 1200,
-                how: super::super::timer::How::Done
+                how: super::super::timer::How::Done,
+                cost: 0.,
             }
             .copyable(),
             None

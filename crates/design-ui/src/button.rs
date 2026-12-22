@@ -3,7 +3,7 @@
 //! is for; a button with an icon; and the link at the end of a row, what it leads to and a
 //! chevron. Every one has the corners of a dropdown (`radius::BUTTON`), never a pill's.
 
-use design_tokens::{control, radius, text};
+use design_tokens::{SID_BLUE, brand, control, radius, shadow, text};
 use gpui::{App, ClickEvent, Div, ElementId, Rgba, SharedString, Window, div, prelude::*};
 
 use crate::{
@@ -23,13 +23,15 @@ pub(crate) fn ring(color: Rgba) -> Div {
 }
 
 /// A button: a hairline round it and a wash under the pointer; or, [`Button::primary`], ink with
-/// the card's colour on it, grey while it cannot be pressed.
+/// the card's colour on it, grey while it cannot be pressed; or, [`Button::brand`], Sid's blue,
+/// for what Sid asks the person to do.
 #[derive(IntoElement)]
 pub struct Button {
     ui: Ui,
     id: ElementId,
     label: SharedString,
     primary: bool,
+    brand: bool,
     color: Option<Rgba>,
     disabled: bool,
     press: Option<Press>,
@@ -42,6 +44,7 @@ impl Button {
             id: id.into(),
             label: label.into(),
             primary: false,
+            brand: false,
             color: None,
             disabled: false,
             press: None,
@@ -50,6 +53,11 @@ impl Button {
 
     pub fn primary(mut self) -> Self {
         self.primary = true;
+        self
+    }
+
+    pub fn brand(mut self) -> Self {
+        self.brand = true;
         self
     }
 
@@ -92,7 +100,13 @@ impl RenderOnce for Button {
             .line_height(text::BODY.line_height)
             .font_weight(medium)
             .whitespace_nowrap();
-        let button = if self.primary {
+        let button = if self.brand {
+            button
+                .bg(mix(SID_BLUE, brand::HOVER, hover))
+                .text_color(brand::ON)
+                .shadow(shadow(brand::GLOW))
+                .child(self.label)
+        } else if self.primary {
             button
                 .bg(if self.disabled {
                     tk.primary_disabled

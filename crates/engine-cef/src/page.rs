@@ -329,6 +329,19 @@ impl Page {
         self.docked.set_overlay(overlay);
     }
 
+    /// A card of Sid's stays over the page at `card`, or no longer does.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn set_card(&mut self, card: Option<crate::OverlayRect>) {
+        self.platform.set_card(card);
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn set_card(&mut self, card: Option<crate::OverlayRect>) {
+        if let Some(host) = self.host() {
+            self.platform.set_card(&host, card);
+        }
+    }
+
     /// The page gives up its bottom right corner from `notch`, or no longer does.
     #[cfg(target_os = "macos")]
     pub(crate) fn set_notch(&mut self, notch: Option<crate::Notch>) {

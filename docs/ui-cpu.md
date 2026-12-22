@@ -103,19 +103,7 @@ Chromium's and does not change.
 - The owner checks by hand in Activity Monitor: a loading tab, Full Agent idle and working, tab
   drag, toolbar menus, the address bar, hovering tabs.
 
-## Status
-
-Built on 2026-12-16, on `feat/helpmesid-domain`, not pushed. Not yet checked in the running app.
-
-| Step | Version | What |
-| --- | --- | --- |
-| 1 | 1.84.2 | `agent_home::frame`: rings turn 30 times a second on a timer |
-| 1, 2 | 1.84.3 | Full Agent still with nothing at work (`home/motion.rs`); board strokes kept (`paint/strokes.rs`) |
-| 3 | 1.85.0 | Site icon with an arc while a tab loads; icons kept per site (`window/favicons.rs`) |
-| 4 | 1.85.1 | `agent_home::part::Part`; the browser view cached, rings on the motion layer (`chrome/rings.rs`) |
-| 4 | 1.85.2 | Full Agent: backdrop (ground, board, Sid) behind a cached content part; a minute beat for "how long ago" |
-
-Two things learned on the way:
+## Two things learned about GPUI
 
 - A part made while a frame is drawn is never drawn again for its owner: GPUI records a cached view for
   invalidation only when its own drawing is the first thing in the frame to touch it. Parts are made with their
@@ -125,7 +113,7 @@ Two things learned on the way:
 
 ## Update 2026-12-18 (1.130.0): Full Agent no longer moves
 
-Full Agent was drawn again as the Astryx canvas draws it (`docs/full-agent-harness.md` §13). Nothing in
+Full Agent was drawn again as the Astryx canvas draws it (`docs/full-agent-harness.md`). Nothing in
 it turns, drifts, flows or slides now: its ring and its wires stand still. So the pieces above that
 served the board are gone: the backdrop part, the content part, the board's strokes (`paint/strokes.rs`),
 the sliding panels and Calm. The view is drawn when something changes, when a note's time is over and

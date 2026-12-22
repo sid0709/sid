@@ -84,6 +84,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Could not share this page" => "이 페이지를 공유할 수 없습니다",
         "OK" => "확인",
         "Cancel" => "취소",
+        // The card that offers to make Sid the default browser.
+        "Make Sid your default browser" => "Sid를 기본 브라우저로 설정하세요",
+        "Links from other apps will open here, ready for Sid to work on." => {
+            "다른 앱에서 연 링크가 여기에서 열리고, Sid가 바로 이어서 작업할 수 있습니다."
+        }
+        "Don’t ask again" => "다시 묻지 않기",
         // The default browser and the keyring, as the platform crates word them.
         "Sid runs in a sandbox, so it cannot set the default browser itself: choose Sid in your desktop's Default Applications settings." => {
             "Sid가 샌드박스에서 실행 중이라 기본 브라우저를 직접 설정할 수 없습니다. 데스크톱의 기본 애플리케이션 설정에서 Sid를 선택하세요."
