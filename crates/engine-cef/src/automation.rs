@@ -27,6 +27,8 @@ use std::{
 use cef::*;
 use serde_json::{Value, json};
 
+use crate::runtime::Awaited;
+
 pub type PageReply = Result<Value, String>;
 
 pub enum PageRequest {
@@ -133,7 +135,9 @@ pub enum FileTarget {
     Node(i64),
 }
 
-type Pending = Rc<RefCell<HashMap<i32, (Instant, Sender<PageReply>)>>>;
+/// The requests whose answer is waited for: when each was sent, who hears the answer, and that Chromium's work is done as
+/// it comes until then.
+type Pending = Rc<RefCell<HashMap<i32, (Instant, Sender<PageReply>, Awaited)>>>;
 /// What the last file picker held back asked for.
 type Chooser = Rc<RefCell<Option<Value>>>;
 
@@ -295,12 +299,12 @@ impl DevTools {
         let (id, message) = self.frames.borrow_mut().message(session, call);
         {
             let mut pending = self.pending.borrow_mut();
-            pending.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(40));
-            pending.insert(id, (Instant::now(), reply));
+            pending.retain(|_, (at, ..)| at.elapsed() < Duration::from_secs(40));
+            pending.insert(id, (Instant::now(), reply, Awaited::new()));
         }
         if host.send_dev_tools_message(Some(message.as_bytes())) == 0 {
             let waiting = self.pending.borrow_mut().remove(&id);
-            if let Some((_, reply)) = waiting {
+            if let Some((_, reply, _)) = waiting {
                 let _ = reply.send(Err("Chromium could not reach the frame.".into()));
             }
         }
@@ -332,8 +336,8 @@ impl DevTools {
             let _ = reply.send(answers::reply(success, result.as_deref()));
         } else {
             let mut pending = self.pending.borrow_mut();
-            pending.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(40));
-            pending.insert(id, (Instant::now(), reply));
+            pending.retain(|_, (at, ..)| at.elapsed() < Duration::from_secs(40));
+            pending.insert(id, (Instant::now(), reply, Awaited::new()));
         }
     }
 }
@@ -347,7 +351,7 @@ wrap_dev_tools_message_observer! {
             let Some(found) = message.and_then(frames::answer) else { return 0 };
             if let Some((id, reply)) = found {
                 let waiting = self.pending.borrow_mut().remove(&id);
-                if let Some((_, waiting)) = waiting {
+                if let Some((_, waiting, _)) = waiting {
                     let _ = waiting.send(reply);
                 }
             }
@@ -402,7 +406,7 @@ wrap_dev_tools_message_observer! {
             }
             let waiting = self.pending.borrow_mut().remove(&id);
             match waiting {
-                Some((_, reply)) => { let _ = reply.send(answers::reply(success, result)); }
+                Some((_, reply, _)) => { let _ = reply.send(answers::reply(success, result)); }
                 // Answered while its request was still being sent: its caller takes it when the call returns.
                 None => self.early.borrow_mut().keep(id, success, result),
             }
@@ -410,7 +414,7 @@ wrap_dev_tools_message_observer! {
 
         fn on_dev_tools_agent_detached(&self, _browser: Option<&mut Browser>) {
             self.frames.borrow_mut().forget();
-            for (_, (_, reply)) in self.pending.borrow_mut().drain() {
+            for (_, (_, reply, _)) in self.pending.borrow_mut().drain() {
                 let _ = reply.send(Err("Chromium closed the page connection.".into()));
             }
         }

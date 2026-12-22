@@ -65,6 +65,7 @@ use crate::{
     scheme::{InternalPages, PageProvider},
 };
 
+pub(crate) use pump_schedule::Awaited;
 pub use shutdown::MessagePump;
 
 pub struct Engine {
