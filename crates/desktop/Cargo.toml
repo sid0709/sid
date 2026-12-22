@@ -39,6 +39,8 @@ getrandom = "0.4"
 ring = "0.17"
 zeroize = "1"
 hutchpet.workspace = true
+# Letters written in parts or joined signs, put together as one sign each: a PDF gives them either way.
+icu_normalizer = "2"
 image.workspace = true
 raw-window-handle.workspace = true
 semver = "1"

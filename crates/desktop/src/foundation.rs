@@ -33,14 +33,16 @@ impl Drop for Pool {
 
 /// # Safety
 /// An autorelease pool is in place.
+pub(crate) unsafe fn nsstring(text: &str) -> id {
+    // SAFETY: a Foundation string, autoreleased.
+    unsafe { NSString::alloc(nil).init_str(text).autorelease() }
+}
+
+/// # Safety
+/// An autorelease pool is in place.
 pub(crate) unsafe fn file_url(path: &Path) -> id {
-    // SAFETY: a Foundation string and URL, autoreleased.
-    unsafe {
-        let path = NSString::alloc(nil)
-            .init_str(&path.to_string_lossy())
-            .autorelease();
-        msg_send![class!(NSURL), fileURLWithPath: path]
-    }
+    // SAFETY: a Foundation URL, autoreleased.
+    unsafe { msg_send![class!(NSURL), fileURLWithPath: nsstring(&path.to_string_lossy())] }
 }
 
 /// # Safety
