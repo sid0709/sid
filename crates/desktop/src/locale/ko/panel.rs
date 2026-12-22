@@ -6,7 +6,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sid" => "Sid",
         "Ask Sid to do something on this page" => "이 페이지에서 Sid에게 할 일을 요청하세요",
         "Tell Sid something while it works" => "Sid가 작업하는 동안 전달할 말을 입력하세요",
-        "What should I do in this tab?" => "이 탭에서 무엇을 할까요?",
+        "Ask about this tab, or hand me a task." => "이 탭에 대해 묻거나 할 일을 맡겨 주세요.",
         // The menu of a tab group's label in the strip of tabs.
         "New Tab in Group" => "그룹에 새 탭",
         "Expand Group" => "그룹 펼치기",

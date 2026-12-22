@@ -21,6 +21,8 @@ pub(super) struct Suggestion {
     pub(super) words: &'static str,
     /// What a press on it puts in the field, for the person to send or to go on from.
     pub(super) fills: &'static str,
+    /// It has Sid act on the page. The others have it read, and answer.
+    pub(super) acts: bool,
 }
 
 /// The ways to begin in an empty chat, in the person's language. The browsing history is asked with `@history`, as the
@@ -30,16 +32,20 @@ pub(super) fn suggestions(private: bool) -> Vec<Suggestion> {
         glyph,
         words,
         fills: words,
+        acts: false,
     };
     let mut ways = vec![
         itself(
             "star",
             t("Find the best-reviewed option on this page and explain why."),
         ),
-        itself(
-            "compose",
-            t("Fill in this form with placeholder details and stop before submitting."),
-        ),
+        Suggestion {
+            acts: true,
+            ..itself(
+                "compose",
+                t("Fill in this form with placeholder details and stop before submitting."),
+            )
+        },
         itself("document", t("Summarize the key facts on this page.")),
     ];
     if !private {
@@ -47,6 +53,7 @@ pub(super) fn suggestions(private: bool) -> Vec<Suggestion> {
             glyph: "history",
             words: t("Find a page you visited before: start with @history"),
             fills: "@history ",
+            acts: false,
         });
     }
     ways

@@ -4,6 +4,7 @@
 use design_tokens::{Tokens, radius};
 use gpui::{Div, ElementId, FontWeight, Stateful, div, prelude::*, px, rgb};
 
+use super::super::sent::Suggestion;
 use crate::{
     chrome::KeepsPress,
     icons::icon,
@@ -52,20 +53,22 @@ pub(in crate::sidebar) fn text_button(
         .keeps_press()
 }
 
-/// A way to begin in an empty chat: a tile with a mark, and the words that go to the field.
-pub(super) fn suggestion(
-    id: ElementId,
-    glyph: &'static str,
-    words: &'static str,
-    palette: Palette,
-) -> Stateful<Div> {
+/// A way to begin in an empty chat: a tile with its mark, in ink where Sid is to act on the page, and the words that go
+/// to the field.
+pub(super) fn suggestion(id: ElementId, way: &Suggestion, palette: Palette) -> Stateful<Div> {
     let tokens = Tokens::of(palette.dark);
+    let (ground, mark) = if way.acts {
+        (tokens.primary, icon(way.glyph, 14., palette.surface))
+    } else {
+        (tokens.hover_ghost, icon(way.glyph, 16., palette.ink))
+    };
     div()
         .id(id)
         .w_full()
         .min_h(px(52.))
-        .px(px(12.))
-        .py(px(8.))
+        // The line is drawn inside the row and has its point of the room in it.
+        .px(px(11.))
+        .py(px(7.))
         .flex()
         .items_center()
         .gap(px(12.))
@@ -83,8 +86,9 @@ pub(super) fn suggestion(
                 .items_center()
                 .justify_center()
                 .rounded(px(9.))
-                .bg(tokens.fill_chip)
-                .child(icon(glyph, 16., palette.ink)),
+                .bg(ground)
+                .debug_selector(|| format!("tile {}", way.glyph))
+                .child(mark),
         )
         .child(
             div()
@@ -93,6 +97,7 @@ pub(super) fn suggestion(
                 .text_size(px(13.))
                 .line_height(px(18.))
                 .font_weight(FontWeight::MEDIUM)
-                .child(words),
+                .debug_selector(|| format!("words {}", way.glyph))
+                .child(way.words),
         )
 }
