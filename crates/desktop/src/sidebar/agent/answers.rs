@@ -7,7 +7,7 @@ use browser_core::{EngineEvent, NEW_TAB, NavigationCommand, Tabs};
 use engine_cef::{Engine, PageRequest};
 use serde_json::json;
 
-use super::{Event, Run, Told, browser, sight};
+use super::{Event, Run, Told, browser, parts, sight};
 
 impl Run {
     pub(crate) fn dispatch(
@@ -60,10 +60,11 @@ impl Run {
             }
             Event::Tabs(reply) => {
                 let current = self.tab;
+                let taken = self.tabs_of_parts();
                 let list = self
                     .tab_set
                     .as_mut()
-                    .map_or_else(Vec::new, |set| set.list(tabs, current));
+                    .map_or_else(Vec::new, |set| set.list(tabs, current, &taken));
                 let _ = reply.send(serde_json::to_value(list).map_err(|error| error.to_string()));
             }
             Event::TabState(reply) => {
@@ -78,11 +79,18 @@ impl Run {
                 let _ = reply.send(state.ok_or_else(|| "The run's tab is closed.".to_owned()));
             }
             Event::TabAction(kind, reply) => return self.tab_action(kind, reply, engine, tabs),
+            Event::Beside(part) => {
+                let has_room = parts::has_room(self.part_runs().count());
+                let id = self.begin_part(part, has_room, tabs)?;
+                let tab = tabs.iter().find(|tab| tab.id == id);
+                engine.set_container(id, tab.and_then(|tab| tab.container.as_deref()));
+                return Some(Event::TabChanged);
+            }
             Event::Downloads(address, reply) => {
                 // One the run asked for goes to the downloads folder with no question: nobody may be there to answer it.
                 let begun = address.is_none_or(|address| engine.download(self.tab, &address, false));
                 let _ = reply.send(if begun {
-                    Ok(browser::downloads::told(&engine.downloads_of(|tab| self.owns(tab))))
+                    Ok(browser::downloads::told(&engine.downloads_of(|tab| self.works_in(tab))))
                 } else {
                     Err("The browser could not download from this page.".into())
                 });

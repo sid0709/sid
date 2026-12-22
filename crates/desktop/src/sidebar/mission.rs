@@ -176,7 +176,7 @@ impl BrowserWindow {
         if effects.taken == Some(true)
             && let Some(run) = &self.sidebar.run
         {
-            run.hand().take();
+            run.take();
         }
         for command in effects.commands.iter().cloned() {
             if !self.tell_agent(command, cx) {
@@ -186,7 +186,7 @@ impl BrowserWindow {
         if effects.taken == Some(false)
             && let Some(run) = &self.sidebar.run
         {
-            run.hand().give_back();
+            run.give_back();
         }
         // A run begins in the chat's own tab: the one in front in the panel, the mission's in the Full Agent.
         let began = effects.begin.clone().map(|goal| {
@@ -208,9 +208,13 @@ impl BrowserWindow {
 
 impl BrowserWindow {
     /// The person takes the run's tab over from the panel: the run waits, and its tab comes to
-    /// the front for them.
+    /// the front for them. One of its tabs that is in front already stays there.
     pub(super) fn take_over(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        let tab = self.sidebar.run.as_ref().map(|run| run.tab);
+        let front = self.tabs.active().map(|tab| tab.id);
+        let run = self.sidebar.run.as_ref();
+        let tab = run
+            .filter(|run| front.is_none_or(|tab| !run.owns(tab)))
+            .map(|run| run.tab);
         self.act_on_mission(Intent::TakeOver, cx);
         if let Some(tab) = tab {
             self.activate(tab, window, cx);

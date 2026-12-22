@@ -130,6 +130,8 @@ pub(crate) struct Sidebar {
     next_serial: u64,
     /// The tabs the chat on screen belongs to: the one it began in, and those its runs went to.
     belongs: Vec<TabId>,
+    /// The tabs that parts of the task left open for the person when its last run ended, each with its piece.
+    left_open: Vec<(sid_harness::mission::PieceId, TabId)>,
     /// The chats of the window's other tabs, their runs going on out of sight.
     parked: Vec<conversations::Conversation>,
     /// A waiting chat is swapped in for a moment (`BrowserWindow::with_chat`).
@@ -183,6 +185,7 @@ impl Sidebar {
             serial: 0,
             next_serial: 0,
             belongs: Vec::new(),
+            left_open: Vec::new(),
             parked: Vec::new(),
             holding: false,
             missions,
@@ -394,9 +397,21 @@ impl Sidebar {
     fn cleanup(&mut self, engine: &mut engine_cef::Engine, tabs: &mut browser_core::Tabs) {
         self.selection.take();
         if let Some(run) = self.run.take() {
-            run.cleanup(engine, tabs);
+            let left = run.cleanup(engine, tabs);
+            self.take_back(left);
         }
         self.end_run();
+    }
+
+    /// The tabs parts of the task left open for the person stay the chat's: before the others, since a next run begins in
+    /// the last of its tabs, and in one of these the person has something to do.
+    fn take_back(&mut self, left: Vec<(sid_harness::mission::PieceId, TabId)>) {
+        for (_, tab) in &left {
+            if !self.belongs.contains(tab) {
+                self.belongs.insert(0, *tab);
+            }
+        }
+        self.left_open.extend(left);
     }
 
     /// What the end of a run leaves in the chat on screen: no question open, no wait, no status
@@ -449,6 +464,8 @@ impl Sidebar {
         // A run that waits for the person said so in its chat, on screen or not.
         (!self.waiting && self.run.as_ref().is_some_and(|run| run.follows_popup(tab)))
             || self.parked_follows_popup(tab)
+            // While the person is waited for on one part of a task, the others go on.
+            || self.every_run().any(|run| run.part_follows_popup(tab))
     }
 
     pub(crate) fn owns_tab(&self, tab: TabId) -> bool {

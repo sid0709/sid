@@ -70,7 +70,8 @@ impl SitePages {
     }
 }
 
-fn close(engine: &mut Engine, tab: TabId) {
+/// Closes the page of `tab`, and lets go of the container it was kept in.
+pub(super) fn close(engine: &mut Engine, tab: TabId) {
     engine.close(tab);
     if !engine.has_page(tab) {
         engine.set_container(tab, None);

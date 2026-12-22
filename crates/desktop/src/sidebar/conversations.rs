@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use agent_home::run_card::Open;
 use browser_core::TabId;
 use gpui::{Context, Task};
-use sid_harness::run::Question;
+use sid_harness::{mission::PieceId, run::Question};
 
 use super::{Chat, Entry, Run, Sidebar, scroll::Scroll, timer};
 use crate::window::BrowserWindow;
@@ -24,6 +24,7 @@ use crate::window::BrowserWindow;
 pub(super) struct Conversation {
     serial: u64,
     belongs: Vec<TabId>,
+    left_open: Vec<(PieceId, TabId)>,
     run: Option<Run>,
     selection: Option<Task<()>>,
     transcript: Vec<Entry>,
@@ -84,6 +85,7 @@ impl Sidebar {
         use std::mem::swap;
         swap(&mut self.serial, &mut other.serial);
         swap(&mut self.belongs, &mut other.belongs);
+        swap(&mut self.left_open, &mut other.left_open);
         swap(&mut self.run, &mut other.run);
         swap(&mut self.selection, &mut other.selection);
         swap(&mut self.transcript, &mut other.transcript);
@@ -302,9 +304,10 @@ impl Sidebar {
         self.tasks_on() > 0
     }
 
-    /// The pages runs work on that are not on screen: they are kept painting out of sight.
+    /// The pages runs work on, those of the parts of their tasks as well: the ones that are not on screen are kept
+    /// painting out of sight.
     pub(crate) fn run_pages(&self) -> Vec<TabId> {
-        self.every_run().map(|run| run.tab).collect()
+        self.every_run().flat_map(Run::pages).collect()
     }
 
     /// Forgets the tabs that closed. A chat none of whose tabs is open goes; its run, if it has
@@ -368,7 +371,8 @@ impl Sidebar {
         }
     }
 
-    /// Stops the run working on page `page`, in whichever chat it is, and says `message` there.
+    /// Stops the run working on page `page`, in whichever chat it is, and says `message` there. A part of a run's task that
+    /// works on it ends alone.
     pub(crate) fn stop_run_on_page(
         &mut self,
         page: TabId,
@@ -376,6 +380,12 @@ impl Sidebar {
         tabs: &mut browser_core::Tabs,
         message: &str,
     ) {
+        if self
+            .every_run_mut()
+            .any(|run| run.lose_part(page, engine, tabs))
+        {
+            return;
+        }
         if self.run.as_ref().is_some_and(|run| run.tab == page) {
             self.stop(engine, tabs, message);
             return;

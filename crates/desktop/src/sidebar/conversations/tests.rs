@@ -1,4 +1,5 @@
 use super::*;
+use crate::sidebar::entry::tests::in_a_panel;
 
 #[test]
 fn a_tab_gets_its_own_chat_and_a_run_keeps_the_tabs_it_went_to() {
@@ -33,4 +34,23 @@ fn a_chat_claims_the_tabs_it_belongs_to() {
     };
     assert!(chat.claims(first));
     assert!(!chat.claims(second));
+}
+
+#[test]
+fn a_tab_left_open_for_the_person_is_the_chats_and_no_run_begins_there_by_itself() {
+    in_a_panel(|sidebar, _| {
+        let mut tabs = browser_core::Tabs::default();
+        let theirs = tabs.open("https://form.example/".into());
+        let root = tabs.open("https://list.example/".into());
+        let other = tabs.open("https://other.example/".into());
+        sidebar.belongs.push(root);
+        sidebar.take_back(vec![(PieceId { crew: 1, piece: 3 }, theirs)]);
+        assert!(sidebar.claims(theirs) && !sidebar.claims(other));
+        // The person is on another tab: the next run begins where the last one worked.
+        assert_eq!(sidebar.run_tab(&tabs), Some(root));
+        assert!(!sidebar.follow_tab(theirs));
+        // On that tab, it is what they ask about.
+        tabs.activate(theirs);
+        assert_eq!(sidebar.run_tab(&tabs), Some(theirs));
+    });
 }

@@ -42,6 +42,22 @@ pub(super) fn toolbox(
     Ok(Toolbox::new(connected, Box::new(host)))
 }
 
+/// The tools of a run the person watches, which each part of its task has as well.
+pub(super) fn of_a_run(
+    store: Option<Store>,
+    events: &Sender<Event>,
+) -> Result<(Toolbox, Vec<Tool>), String> {
+    let (mut tools, mut catalog) = toolbox(store, events)?;
+    // The computer's clock is a tool of every run: the date and the time of day are read from it,
+    // not guessed.
+    catalog.push(tools.with_clock());
+    // The site of the page in view, through its own requests, whatever the site (`tools::site`).
+    catalog.extend(tools.with_site());
+    // The person's history and bookmarks, from the window (`tools::browser_data`).
+    catalog.extend(tools.with_browser());
+    Ok((tools, catalog))
+}
+
 /// What the apps and servers of the profile's store offer a run, as the panel lists them.
 pub(super) fn catalog(store: Option<Store>) -> Result<Vec<Tool>, String> {
     match store {

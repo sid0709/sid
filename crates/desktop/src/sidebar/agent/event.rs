@@ -13,7 +13,7 @@ use sid_harness::{
     mission::{Teller, Told},
 };
 
-use super::pictures;
+use super::{parts::NewPart, pictures};
 
 pub(crate) enum Event {
     Page(PageRequest, Sender<PageReply>),
@@ -31,6 +31,10 @@ pub(crate) enum Event {
     /// unanswered on web pages, and every look waited out the 10 seconds a page request is given.
     TabState(Sender<PageReply>),
     TabAction(Kind, Sender<PageReply>),
+    /// A part of the task begins beside the others: it needs a tab of its own (`parts.rs`).
+    Beside(NewPart),
+    /// Said by a part, on its own channel, as it is over: whether its tab is left for the person.
+    Over(bool),
     /// The files the run's tabs gave the browser (`cef_page/downloads.rs`); with an address, that file is downloaded first.
     Downloads(Option<String>, Sender<PageReply>),
     OpenResearch(Vec<String>, Sender<PageReply>),
@@ -73,6 +77,8 @@ impl Event {
             Self::BrowserData(..) => "browser_data",
             Self::TabState(..) => "tab_state",
             Self::TabAction(..) => "tab_action",
+            Self::Beside(..) => "beside",
+            Self::Over(..) => "over",
             Self::Downloads(..) => "downloads",
             Self::OpenResearch(..) => "open_research",
             Self::SitePage(..) => "site_page",

@@ -200,6 +200,32 @@ impl Tabs {
         id
     }
 
+    /// Opens a tab behind the one in front, right after `reference`: in its workspace, its group and
+    /// its container, whichever workspace is shown. What the person looks at and picked stays.
+    pub fn open_behind(&mut self, reference: TabId, address: String) -> TabId {
+        let workspace = self.workspace;
+        let front = self.selected.get(&workspace).copied();
+        self.keep_selection(|tabs| {
+            let id = tabs.open_after(reference, address);
+            match front {
+                Some(front) => tabs.selected.insert(workspace, front),
+                None => tabs.selected.remove(&workspace),
+            };
+            let from = tabs.pages.iter().find(|tab| tab.id == reference).cloned();
+            if let Some(from) = from
+                && let Some(tab) = tabs.pages.iter_mut().find(|tab| tab.id == id)
+            {
+                if !from.pinned {
+                    tab.workspace = from.workspace;
+                    tab.group = from.group;
+                    tab.group_color = from.group_color;
+                }
+                tab.container = from.container;
+            }
+            id
+        })
+    }
+
     pub fn move_before(&mut self, id: TabId, target: TabId) -> bool {
         if id == target {
             return false;

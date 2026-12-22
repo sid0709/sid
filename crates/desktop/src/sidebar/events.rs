@@ -1,5 +1,6 @@
 use std::sync::mpsc;
 
+use browser_core::TabId;
 use gpui::{App, Context, Entity, Window};
 use sid_harness::{mission::Change, resource::ResourceStatus};
 
@@ -40,22 +41,74 @@ impl BrowserWindow {
                     break;
                 }
             };
+            let front = self.tabs.active().map(|tab| tab.id);
             let Some(event) = run.dispatch(event, &mut self.engine, &mut self.tabs, visible) else {
                 continue;
             };
-            match event {
-                Event::TabChanged => self.selection_changed(window, cx),
-                Event::TabPreload(tab, address) => {
-                    self.preload_agent_tab(tab, &address, window, cx);
-                }
-                Event::ResearchPreload(pages) => {
-                    for (tab, address) in pages {
-                        self.prepare_research_page(tab, &address, window);
-                    }
-                }
-                Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply, cx),
-                event => self.hear(event, full, window, cx),
+            if let Some(event) = self.answer_run(event, visible, front, window, cx) {
+                self.hear(event, full, window, cx);
             }
+        }
+        self.poll_parts(window, cx);
+    }
+
+    /// Hears the parts of the task of the run on screen that are worked on beside each other, each in a tab of its own
+    /// (`agent/parts.rs`). They only ask here: what they do and how they end is told by the run that gave them out.
+    fn poll_parts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        loop {
+            let front = self.tabs.active().map(|tab| tab.id);
+            let looked_at = front.filter(|_| !self.full_agent);
+            let Some(run) = &mut self.sidebar.run else {
+                return;
+            };
+            let heard = run.hear_parts(looked_at, &mut self.engine, &mut self.tabs);
+            let Some((event, visible)) = heard else {
+                return;
+            };
+            self.answer_run(event, visible, front, window, cx);
+        }
+    }
+
+    /// Does what a run asks of the window for its tabs, its pages and the person's browser data. What the run says instead
+    /// is given back. `visible`: its page is the one in front; `front` was in front before it asked.
+    fn answer_run(
+        &mut self,
+        event: Event,
+        visible: bool,
+        front: Option<TabId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Event> {
+        match event {
+            Event::TabChanged => self.run_changed_tabs(visible, front, window, cx),
+            Event::TabPreload(tab, address) => {
+                self.preload_link(tab, &address, window);
+                self.run_changed_tabs(visible, front, window, cx);
+            }
+            Event::ResearchPreload(pages) => {
+                for (tab, address) in pages {
+                    self.prepare_research_page(tab, &address, window);
+                }
+            }
+            Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply, cx),
+            event => return Some(event),
+        }
+        None
+    }
+
+    /// The tabs of a run are others now. Behind the tab the person looks at, that is seen in the strip alone: nothing they
+    /// have open over their page is closed for it.
+    fn run_changed_tabs(
+        &mut self,
+        visible: bool,
+        front: Option<TabId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if visible || self.tabs.active().map(|tab| tab.id) != front {
+            self.selection_changed(window, cx);
+        } else {
+            cx.notify();
         }
     }
 

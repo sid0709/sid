@@ -9,6 +9,7 @@ mod guard;
 mod host;
 pub(crate) mod input;
 mod options;
+mod parts;
 mod pictures;
 mod scheduled;
 mod sight;
@@ -41,7 +42,7 @@ use std::{
 use browser_core::{BrowserPreferences, TabId, Tabs};
 use engine_cef::{Engine, PageReply, PageRequest};
 use serde_json::{Value, json};
-use sid_harness::browse::Hand;
+use sid_harness::{browse::Hand, mission::PieceId};
 
 use crate::{agent_settings::AgentHub, vault::Kit};
 
@@ -80,6 +81,10 @@ pub(crate) struct Run {
     cancelled: Arc<AtomicBool>,
     /// The person's hand on the run's tab: the run waits while they have it.
     hand: Hand,
+    /// The parts of its task at work beside each other, each in a tab of its own (`parts.rs`).
+    parts: Vec<parts::Part>,
+    /// The tabs parts left open for the person, each with the piece of the task it is of.
+    kept: Vec<(PieceId, TabId)>,
 }
 
 impl Run {
@@ -106,11 +111,15 @@ impl Run {
             .spawn(move || {
                 // A window with no vault, or one that closed meanwhile, hands out nothing.
                 let kit = kit.recv().unwrap_or_default();
+                let parts = Some(host::Parts {
+                    store: store.clone(),
+                    carried: parts::carried(),
+                });
                 let result = if stop.load(Ordering::Acquire) {
                     Err("Stopped.".into())
                 } else {
                     guard::guarded(|| {
-                        let job = job(&hub, goal, chat, &preferences, store.clone(), &kit, &events)?;
+                        let job = job(&hub, goal, chat, &preferences, store, &kit, &events)?;
                         let lines = conduct::Lines {
                             teller: teller(&events),
                             commands: commands_rx,
@@ -122,6 +131,8 @@ impl Run {
                                 gate: None,
                                 view: if full { "full" } else { "sidebar" },
                                 hand: Some(browser_hand),
+                                parts,
+                                looked_at: true,
                             }),
                             on_call: Some(crate::agent_settings::stop_calls_with),
                         };
@@ -131,7 +142,19 @@ impl Run {
                 let _ = events.send(Event::Finished(result));
             })
             .map_err(|err| crate::locale::phrase("Could not start the agent: {}", &[&err]))?;
-        Ok(Self {
+        Ok(Self::on(tab, events_rx, commands, cancelled, hand))
+    }
+
+    /// A run that works in `tab` and in tabs it opens: heard on `events`, told through `commands`, stopped by `cancelled`,
+    /// and held while the person has it in `hand`.
+    fn on(
+        tab: TabId,
+        events: Receiver<Event>,
+        commands: Sender<RunCommand>,
+        cancelled: Arc<AtomicBool>,
+        hand: Hand,
+    ) -> Self {
+        Self {
             tab,
             tab_set: Some(tabs::RunTabs::new(tab)),
             research: Vec::new(),
@@ -145,15 +168,24 @@ impl Run {
             visited: Vec::new(),
             in_background: false,
             sees_parked: true,
-            events: events_rx,
+            events,
             commands,
             cancelled,
             hand,
-        })
+            parts: Vec::new(),
+            kept: Vec::new(),
+        }
     }
 
-    pub(crate) fn hand(&self) -> &Hand {
-        &self.hand
+    /// The person takes the run's tabs, those of its parts as well: it waits in each until they give them back.
+    pub(crate) fn take(&self) {
+        self.hand.take();
+        self.part_runs().for_each(Self::take);
+    }
+
+    pub(crate) fn give_back(&self) {
+        self.hand.give_back();
+        self.part_runs().for_each(Self::give_back);
     }
 
     /// Puts the tabs the run works in into a tab group of its own while it works (`tabs.rs`).
@@ -183,9 +215,36 @@ impl Run {
                 .is_some_and(|at| at.elapsed().as_millis() < 650)
     }
 
+    /// Whether a part of its task just made the page of `source` open a popup.
+    pub(crate) fn part_follows_popup(&self, source: TabId) -> bool {
+        self.part_runs().any(|run| run.follows_popup(source))
+    }
+
     /// Ends the run's hold on its pages. Tabs the run opened and never typed into are closed; the
-    /// original tab, and any tab with input in it, stay open for the person.
-    pub(crate) fn cleanup(mut self, engine: &mut Engine, tabs: &mut Tabs) {
+    /// original tab, and any tab with input in it, stay open for the person. The tabs its parts left
+    /// open are given back.
+    pub(crate) fn cleanup(mut self, engine: &mut Engine, tabs: &mut Tabs) -> Vec<(PieceId, TabId)> {
+        self.let_go(engine);
+        self.stop_parts(engine, tabs);
+        let kept = std::mem::take(&mut self.kept);
+        let Some(mut set) = self.tab_set.take() else {
+            return kept;
+        };
+        // The run's tabs leave its group, back to the groups they were in.
+        set.release_group(tabs);
+        let closing = set.drain_temporary();
+        if tabs.active().is_some_and(|tab| closing.contains(&tab.id)) {
+            tabs.activate_any(set.root());
+        }
+        for id in closing {
+            tabs.detach(id);
+            site_pages::close(engine, id);
+        }
+        kept
+    }
+
+    /// Stops the run, and lets go of the pages it holds, the pointer and what it held open.
+    fn let_go(&mut self, engine: &mut Engine) {
         self.cancelled.store(true, Ordering::Release);
         self.close_research(engine);
         self.site_pages.close(engine);
@@ -207,54 +266,50 @@ impl Run {
                 mpsc::channel().0,
             );
         }
-        let Some(mut set) = self.tab_set.take() else {
-            return;
-        };
-        // The run's tabs leave its group, back to the groups they were in.
-        set.release_group(tabs);
-        let closing = set.drain_temporary();
-        if closing.is_empty() {
-            return;
-        }
-        if tabs.active().is_some_and(|tab| closing.contains(&tab.id)) {
-            tabs.activate_any(set.root());
-        }
-        for id in closing {
-            tabs.detach(id);
-            engine.close(id);
-            if !engine.has_page(id) {
-                engine.set_container(id, None);
-            }
-        }
     }
 
     pub(crate) fn report_load_failure(&mut self, tab: TabId, reason: &str) {
         if self.tab == tab {
             self.load_failure = Some(reason.to_owned());
         }
+        for part in self.part_runs_mut() {
+            part.report_load_failure(tab, reason);
+        }
     }
 
-    /// Keeps a web page the run's tab went to.
+    /// Keeps a web page the run went to, itself or in a part of its task.
     pub(crate) fn note_visit(&mut self, tab: TabId, address: &str) {
         if self.owns(tab) {
             super::sources::remember(&mut self.visited, address);
         }
     }
 
-    pub(crate) fn owns(&self, tab: TabId) -> bool {
+    /// Whether the run itself works in `tab`, not a part of its task.
+    fn works_in(&self, tab: TabId) -> bool {
         self.tab == tab || self.tab_set.as_ref().is_some_and(|set| set.contains(tab))
     }
 
+    /// Whether `tab` is the run's: one it works in, one a part of its task works in, or one a part left open.
+    pub(crate) fn owns(&self, tab: TabId) -> bool {
+        self.works_in(tab)
+            || self.part_runs().any(|run| run.owns(tab))
+            || self.kept.iter().any(|(_, kept)| *kept == tab)
+    }
+
+    /// The page the run works on, and the one of each part of its task.
+    pub(crate) fn pages(&self) -> impl Iterator<Item = TabId> {
+        std::iter::once(self.tab).chain(self.part_runs().map(|run| run.tab))
+    }
+
     pub(crate) fn research_owns(&self, tab: TabId) -> bool {
-        self.research.iter().any(|(id, _)| *id == tab) || self.site_pages.owns(tab)
+        self.research.iter().any(|(id, _)| *id == tab)
+            || self.site_pages.owns(tab)
+            || self.part_runs().any(|run| run.research_owns(tab))
     }
 
     fn close_research(&mut self, engine: &mut Engine) {
         for (tab, _) in self.research.drain(..) {
-            engine.close(tab);
-            if !engine.has_page(tab) {
-                engine.set_container(tab, None);
-            }
+            site_pages::close(engine, tab);
         }
     }
 
@@ -315,15 +370,7 @@ fn job(
     options::keep_in(&mut options, kit);
     // A window that keeps nothing keeps no yes either.
     let grants = store.is_some().then(|| hub.root().join("grants.json"));
-    let (mut tools, mut catalog) = tools::toolbox(store, events)?;
-    // The computer's clock is a tool of every run: the date and the time of day are read from it,
-    // not guessed.
-    let clock = tools.with_clock();
-    catalog.push(clock);
-    // The site of the page in view, through its own requests, whatever the site (`tools::site`).
-    catalog.extend(tools.with_site());
-    // The person's history and bookmarks, from the window (`tools::browser_data`).
-    catalog.extend(tools.with_browser());
+    let (tools, catalog) = tools::of_a_run(store, events)?;
     Ok(conduct::Job {
         goal,
         chat,

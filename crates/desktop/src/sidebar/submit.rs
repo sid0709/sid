@@ -163,6 +163,7 @@ impl BrowserWindow {
                 let text = crate::locale::t("Looking at the current tab").to_owned();
                 changes.push(sid_harness::mission::Change::Step { text });
                 self.sidebar.runs += 1;
+                self.sidebar.left_open.clear();
                 self.sidebar.run = Some(run);
                 self.sidebar.begin_task();
                 // The run begins in the chat's mission, with the person's words and its first
