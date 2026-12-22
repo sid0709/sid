@@ -7,6 +7,7 @@ mod named;
 pub mod part;
 mod profile;
 mod prompt;
+pub mod run_card;
 #[cfg(test)]
 mod tests;
 mod theme;
