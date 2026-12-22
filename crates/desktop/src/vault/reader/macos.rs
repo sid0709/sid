@@ -2,7 +2,7 @@
 //! pictures through ImageIO.
 
 use std::{
-    ffi::{CStr, c_char, c_void},
+    ffi::c_void,
     io::Read as _,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -19,6 +19,7 @@ use objc::{class, msg_send, runtime::BOOL, sel, sel_impl};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{PICTURE_SIDE, beginning, nothing, words};
+use crate::foundation::{Pool, dictionary, file_url, string};
 
 /// The pages of a PDF read for its text.
 const PAGES: NSUInteger = 12;
@@ -55,25 +56,6 @@ unsafe extern "C" {
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
     fn CFRelease(object: *const c_void);
-}
-
-/// Objective-C objects made on the vault's thread go when this does.
-struct Pool(id);
-
-impl Pool {
-    fn new() -> Self {
-        // SAFETY: a new pool, drained by this value on the same thread.
-        Self(unsafe { msg_send![class!(NSAutoreleasePool), new] })
-    }
-}
-
-impl Drop for Pool {
-    fn drop(&mut self) {
-        // SAFETY: the pool made in `new`, drained once.
-        unsafe {
-            let _: () = msg_send![self.0, drain];
-        }
-    }
 }
 
 pub(super) fn pdf(file: &Path, folder: &Path, reads_images: bool) -> Reading {
@@ -236,43 +218,5 @@ unsafe fn jpeg(image: *const c_void, folder: &Path) -> Option<PathBuf> {
         let written = CGImageDestinationFinalize(destination);
         CFRelease(destination);
         written.then_some(path)
-    }
-}
-
-/// # Safety
-/// An autorelease pool is in place.
-unsafe fn file_url(path: &Path) -> id {
-    // SAFETY: a Foundation string and URL, autoreleased.
-    unsafe {
-        let path = NSString::alloc(nil)
-            .init_str(&path.to_string_lossy())
-            .autorelease();
-        msg_send![class!(NSURL), fileURLWithPath: path]
-    }
-}
-
-/// # Safety
-/// Every key and value is a live Objective-C object, and an autorelease pool is in place.
-unsafe fn dictionary(entries: &[(id, id)]) -> id {
-    // SAFETY: an autoreleased mutable dictionary filled with the live objects given.
-    unsafe {
-        let made: id = msg_send![class!(NSMutableDictionary), dictionary];
-        for &(key, value) in entries {
-            let _: () = msg_send![made, setObject: value forKey: key];
-        }
-        made
-    }
-}
-
-/// # Safety
-/// `value` is a live `NSString`.
-unsafe fn string(value: id) -> String {
-    // SAFETY: `UTF8String` is a NUL-terminated string that lives as long as the pool.
-    unsafe {
-        let bytes: *const c_char = msg_send![value, UTF8String];
-        if bytes.is_null() {
-            return String::new();
-        }
-        CStr::from_ptr(bytes).to_string_lossy().into_owned()
     }
 }

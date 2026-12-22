@@ -7,6 +7,8 @@ mod clock;
 #[cfg(unix)]
 mod control;
 mod controls;
+#[cfg(target_os = "macos")]
+mod foundation;
 mod hint;
 mod history_index;
 mod icons;
