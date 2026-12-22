@@ -7,6 +7,7 @@ mod named;
 pub mod part;
 mod profile;
 mod prompt;
+mod resource_tile;
 pub mod run_card;
 #[cfg(test)]
 mod tests;

@@ -19,7 +19,7 @@ fn opaque(color: Rgba) -> u32 {
 }
 
 /// WCAG's contrast between two opaque colours.
-fn contrast(a: Rgba, b: Rgba) -> f32 {
+pub(crate) fn contrast(a: Rgba, b: Rgba) -> f32 {
     let luminance = |color: Rgba| {
         let linear = |c: f32| {
             if c <= 0.04045 {

@@ -60,6 +60,8 @@ const ICON_PATHS: &[(&str, &str)] = &[
     ("check", r#"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#),
     ("diamond", r#"<path d="M12 4.5l7.5 7.5-7.5 7.5L4.5 12z"/>"#),
     ("chev", r#"<path d="M6 9l6 6 6-6"/>"#),
+    // A quarter of a ring, from its top to its right.
+    ("quarter", r#"<path d="M12 2a10 10 0 0 1 10 10"/>"#),
     ("arrow", r#"<path d="M7 17L17 7M9 7h8v8"/>"#),
     (
         "panel-l",

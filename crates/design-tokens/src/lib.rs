@@ -24,6 +24,7 @@ pub mod agent;
 pub mod brand;
 mod chrome;
 pub mod full;
+pub mod run;
 mod scale;
 mod size;
 mod themes;
