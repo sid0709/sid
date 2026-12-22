@@ -1,0 +1,52 @@
+; What a program the agent wrote may reach while it runs. Its words may come from a page's text, so nothing can be done but what
+; is named here: it reads the system's libraries, its Python with that one's packages, and two folders it may write in, whose
+; places on this Mac `closed.rs` gives. No rule names the network, another program or a service of the system, so none of them
+; is there for it. Of several rules that fit, the last one holds.
+(version 1)
+(deny default)
+
+; Allowed in a profile of this version unless they are denied. Whether a file exists, and what the file of a number is called,
+; tells of the person's files as well as reading their folder does.
+(deny file-test-existence file-search)
+(deny syscall-unix (syscall-number SYS_fsgetpath) (syscall-number SYS_searchfs) (syscall-number SYS_openbyid_np))
+; Of these an older system may not know each: what the machine is, its addresses in a network, libraries from anywhere.
+(for-each
+  (lambda (operation) (if (defined? operation) (deny (eval operation))))
+  '(file-map-executable iokit-get-properties iokit-open-service nvram-get nvram-set nvram-delete socket-ioctl
+    socket-option-get socket-option-set necp-client-open system-necp-client-action mach-cross-domain-lookup
+    darwin-notification-post system-memorystatus-control system-privilege))
+
+(import "dyld-support.sb")
+
+; The system.
+(allow file-read* file-test-existence
+  (subpath "/usr/lib") (subpath "/usr/share") (subpath "/System/Library") (subpath "/Library/Fonts")
+  (subpath "/private/var/db/timezone") (literal "/private/etc/localtime")
+  (literal "/dev/random") (literal "/dev/urandom"))
+(allow file-map-executable (subpath "/usr/lib") (subpath "/System/Library"))
+(allow file-read* file-test-existence file-write-data
+  (literal "/dev/null") (literal "/dev/zero") (subpath "/dev/fd")
+  (literal "/dev/stdin") (literal "/dev/stdout") (literal "/dev/stderr"))
+; The folders on the way to them, of which it is told that they are there and not what is in them.
+(allow file-read-metadata file-test-existence
+  (literal "/etc") (literal "/var") (literal "/tmp") (literal "/dev")
+  (path-ancestors "/private/var/db/timezone") (path-ancestors "/private/etc/localtime"))
+; Whether these are there is asked by the names they have before a link is followed.
+(allow file-test-existence (literal "/etc/localtime") (subpath "/var/db/timezone"))
+(allow sysctl-read
+  (sysctl-name-prefix "hw.") (sysctl-name-prefix "machdep.") (sysctl-name-prefix "sysctl.") (sysctl-name-prefix "user.")
+  ; All but `kern.proc…`, which tells of the other processes: what they were started with, and their environment.
+  (require-all (sysctl-name-prefix "kern.") (require-not (sysctl-name-prefix "kern.proc"))))
+
+; Itself.
+(allow signal (target self))
+(deny process-info*)
+(allow process-info* (target self))
+
+; Its folder, and one of its own that goes with it. What it leaves there is files and folders, each with one name, which nobody
+; is kept from removing: a link would lead whoever reads it later out of the folder.
+(allow file-read* file-test-existence file-write* (subpath (param "FOLDER")) (subpath (param "OWN")))
+(allow file-read-metadata file-test-existence (path-ancestors (param "FOLDER")) (path-ancestors (param "OWN")))
+(deny file-write-create (require-not (require-any (vnode-type REGULAR-FILE) (vnode-type DIRECTORY))))
+(deny file-link file-write-acl file-write-owner file-write-setugid)
+(deny file-write-unlink file-write-create (literal (param "FOLDER")) (literal (param "OWN")))
