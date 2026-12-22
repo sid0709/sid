@@ -20,8 +20,10 @@
 //!     .shadow(shadow(t.shadow_soft));
 //! ```
 
+pub mod agent;
 pub mod brand;
 mod chrome;
+pub mod full;
 mod scale;
 mod size;
 mod themes;
@@ -29,8 +31,7 @@ mod themes;
 use gpui::{BoxShadow, Pixels, Rgba, point, px};
 
 pub use chrome::{
-    Fills, Hue, Space, Tone, agent, full, pane, plain_frame, popup, rail, space, strip, surface,
-    toolbar,
+    Fills, Hue, Space, Tone, pane, plain_frame, popup, rail, space, strip, surface, toolbar,
 };
 pub use scale::{AGENT_MARK, SID_BLUE, focus, motion, radius, switch, text};
 pub use size::{
