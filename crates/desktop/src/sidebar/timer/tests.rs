@@ -10,13 +10,13 @@ use crate::sidebar::{
     spent::tests::keep,
 };
 
-/// A task at work in the panel: its run, which had cost so much at each of its steps, is kept in `runs`.
-fn at_work(sidebar: &mut Sidebar, runs: &Path, run: &str, costs: &[f64], cx: &mut App) {
+/// A task at work in the panel: its run, which has cost so much by now, is kept in `runs`.
+fn at_work(sidebar: &mut Sidebar, runs: &Path, run: &str, cost: f64, cx: &mut App) {
     begin(sidebar, cx);
     sidebar
         .chat
         .said(run, Via::Chat, "Find a desk lamp under $80");
-    keep(&runs.join(run), costs);
+    keep(&runs.join(run), cost);
 }
 
 /// The window polls when another second has gone by: whether the panel is to be drawn again.
@@ -34,15 +34,15 @@ fn what_a_run_has_cost_is_told_beside_its_time_while_it_is_on() {
     in_a_panel(|sidebar, cx| {
         assert_eq!(sidebar.count(), None);
         begin(sidebar, cx);
-        // Before its first step there is its time alone.
+        // Before its first call has answered there is its time alone.
         assert!(a_second_on(sidebar, runs));
         assert_eq!(sidebar.count().unwrap().money(), None);
         let goal = "Find a desk lamp under $80";
         sidebar.chat.said("r1", Via::Chat, goal);
-        keep(&runs.join("r1"), &[0.0042]);
+        keep(&runs.join("r1"), 0.0042);
         assert!(a_second_on(sidebar, runs));
         assert_eq!(sidebar.count().unwrap().money().unwrap(), "$0.0042");
-        keep(&runs.join("r1"), &[0.0042, 0.031, 0.1158]);
+        keep(&runs.join("r1"), 0.1158);
         assert!(a_second_on(sidebar, runs));
         assert_eq!(sidebar.count().unwrap().money().unwrap(), "$0.12");
         assert!(sidebar.pulse_detail().unwrap().ends_with(" · $0.12"));
@@ -57,21 +57,21 @@ fn what_a_run_has_cost_is_told_beside_its_time_while_it_is_on() {
 
 /// Nobody tells what a run cost that the person stopped: it ends before it could.
 #[test]
-fn a_run_that_was_stopped_leaves_what_its_last_step_had_come_to() {
+fn a_run_that_was_stopped_leaves_what_it_had_come_to_by_then() {
     let runs = tempfile::tempdir().unwrap();
     let runs = runs.path();
     in_a_panel(|sidebar, cx| {
-        at_work(sidebar, runs, "r1", &[0.02, 0.05], cx);
+        at_work(sidebar, runs, "r1", 0.05, cx);
         a_second_on(sidebar, runs);
-        // A step since then is counted as well.
-        keep(&runs.join("r1"), &[0.02, 0.05, 0.07]);
+        // A call since then is counted as well.
+        keep(&runs.join("r1"), 0.07);
         sidebar.end_task(How::Stopped);
         assert!(matches!(
             sidebar.transcript.last(),
             Some(Entry::Took { how: How::Stopped, cost, .. }) if *cost == 0.07
         ));
         // What the run still adds, before it sees that it was stopped, changes nothing that was said.
-        keep(&runs.join("r1"), &[0.02, 0.05, 0.07, 0.08]);
+        keep(&runs.join("r1"), 0.08);
         a_second_on(sidebar, runs);
         assert_eq!(sidebar.count(), None);
         assert_eq!(sidebar.count_of(sidebar.serial).unwrap().cost, 0.07);
@@ -87,7 +87,7 @@ fn a_run_that_was_stopped_leaves_what_its_last_step_had_come_to() {
         a_second_on(sidebar, runs);
         assert_eq!(sidebar.count().unwrap().cost, 0.);
         sidebar.chat.said("r2", Via::Chat, "In brass");
-        keep(&runs.join("r2"), &[0.001]);
+        keep(&runs.join("r2"), 0.001);
         a_second_on(sidebar, runs);
         assert_eq!(sidebar.count().unwrap().cost, 0.001);
         // The chat has cost what both have.
@@ -95,13 +95,13 @@ fn a_run_that_was_stopped_leaves_what_its_last_step_had_come_to() {
     });
 }
 
-/// The end of a run counts what its steps do not: the calls that read the request, planned it and wrote the answer.
+/// The end of a run has the last word: calls that answered since the panel last looked are in it.
 #[test]
 fn a_run_that_ended_by_itself_leaves_what_it_says_it_cost() {
     let runs = tempfile::tempdir().unwrap();
     let runs = runs.path();
     in_a_panel(|sidebar, cx| {
-        at_work(sidebar, runs, "r1", &[0.02, 0.05], cx);
+        at_work(sidebar, runs, "r1", 0.05, cx);
         a_second_on(sidebar, runs);
         assert_eq!(sidebar.count().unwrap().cost, 0.05);
         sidebar.chat.ended(
@@ -124,7 +124,7 @@ fn a_task_out_of_sight_is_counted_and_draws_nothing_again() {
     let runs = tempfile::tempdir().unwrap();
     let runs = runs.path();
     in_a_panel(|sidebar, cx| {
-        at_work(sidebar, runs, "r1", &[0.02], cx);
+        at_work(sidebar, runs, "r1", 0.02, cx);
         sidebar.parked.push(Conversation::default());
         sidebar.swap_parked(0);
         assert!(!a_second_on(sidebar, runs));
@@ -146,7 +146,7 @@ fn what_a_task_has_come_to_is_known_of_every_chat_and_once_it_is_over() {
         let (here, nowhere) = (sidebar.serial, 7);
         let cost = |sidebar: &Sidebar| sidebar.count_of(here).map(|count| count.cost);
         assert_eq!(cost(sidebar), None, "no task yet");
-        at_work(sidebar, runs, "r1", &[0.02], cx);
+        at_work(sidebar, runs, "r1", 0.02, cx);
         a_second_on(sidebar, runs);
         assert_eq!(cost(sidebar), Some(0.02));
         assert_eq!(sidebar.count_of(nowhere), None);

@@ -283,7 +283,7 @@ impl Sidebar {
 
     /// The task on screen ends: its count stops, and the chat says how long it took, under the
     /// answer. A task that is not being counted leaves nothing. A run that was stopped does not
-    /// tell what it cost, so that is what it had come to at its last step.
+    /// tell what it cost, so that is what it had come to by then.
     pub(super) fn end_task(&mut self, how: How) {
         self.timer.spent.read(|| None);
         let told = run_cost(&self.chat.snapshot(), self.timer.from);

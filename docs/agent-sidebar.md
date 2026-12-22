@@ -145,7 +145,7 @@ ways that do exist.
 | The size of the page | The panel's width (400 px and 8 px of room on each side) sets the page's viewport | The canvas's panel is 400 px too. `box_width` is not touched; its test stays |
 | How soon a page request is answered | The window's thread answers them, once a tick (every 10 ms while a run works, `window/poll_pace.rs`). Drawing uses the same thread | §7.6: fewer rows than before S1, and nothing that moves draws the window again. Measured (§9) |
 | The keyboard | A field that takes it blurs the page (`Engine::focus(false)`) | No card takes the keyboard by itself, as today |
-| What a run has cost so far | The harness keeps it with each step of a run, on the disk | The panel reads that file (§7.5) and asks nothing of the run |
+| What a run has cost so far | The harness keeps it with each call of a model, in the run's folder | The panel reads that file (§7.5) and asks nothing of the run |
 | Whether the run's tab is in front | Decides whether the cursor is drawn on the page | The sidebar never changes the tab by itself. "Show its tab" is a press, the same as a click on the tab |
 | Holding a run | Take over holds it. Give back also tells the model that the page may have changed | The same two buttons. The canvas's Pause is not built |
 | What Sid keeps of the person | The Memory Vault is told to every run | The Memory tab shows it. Editing stays in Settings |
@@ -385,7 +385,7 @@ In `crates/desktop/src/sidebar/`, with their lines. The limit is 500.
 | `../sidebar.rs` | 456 | The panel's state, `append` (:276), `keep` (:315), `restore_chat` (:359), `box_width` (:50, frozen) | none |
 | `entry.rs` | 128 | `Entry`; what a line that a run told was, `Work` (§7.2); which entries take the chat to its end | none |
 | `run_card.rs`, `run_card/lines.rs`, `run_card/says.rs` | 236, 154, 56 | What the panel knows of a run for its card, and what a press on it does; the record as the grouping reads it; the card's words | S3, S5 |
-| `timer.rs`, `spent.rs` | 340, 161 | The count of the run that is on, its stages, "Took…"; what the run has cost so far (§7.5) | none |
+| `timer.rs`, `spent.rs` | 340, 105 | The count of the run that is on, its stages, "Took…"; what the run has cost so far (§7.5) | none |
 | `scroll.rs`, `words/follow.rs` | 206, 213 | Where the chat stands as it grows; a selection that goes with its words (§7.5) | none |
 | `sent.rs` | 60 | What the buttons send: the two answers of a permission, and the suggestions | none |
 | `view.rs` | 190 | The panel, and the flow of the chat | S3 |
@@ -591,10 +591,10 @@ and which buttons there are; the panel says how the run stands and what a press 
   is open: what it has come to so far, "0:42 · $0.04", and once it is over what it took. The owner asked for it on
   2026-12-22. The same figures stand in the header's line, on the agent's card at the foot of the tab sidebar and on the
   card of a mission in Full Agent. Their digits have one width, so that nothing beside them shifts.
-- **What a run has cost so far** is read from the last step that the harness kept (`usage.cost` in
-  `runs/<run>/<session>/<step>.json`), once a second (`spent.rs`). It moves with the steps, not with each call of a
-  model. Reading the request, planning and writing the answer are in no step: they join when the run ends by itself. A
-  run that was stopped tells no cost, so its card keeps that of its last step.
+- **What a run has cost so far** is read from the count the harness keeps in the run's folder (`runs/<run>/spent.json`),
+  once a second (`spent.rs`). Every call of a model is in it as it answers: those that read the request, plan and write
+  the answer, and those of the parts of a task that are worked on side by side. A run that was stopped tells no cost, so
+  its card keeps what it had come to by then.
 - **The chat stays where the person reads** (`scroll.rs`). At its end it stays at its end. What the person said, is
   told or is asked takes it there; a line of a run's work does not, and a part that is opened is read from its start.
 - **A selection goes with its words** (`words/follow.rs`): blocks of words are known by their number, and the card
@@ -680,7 +680,7 @@ One card for a run in place of its lines, as §7 has it. The later steps build o
 | `agent-home/src/run_card/tests.rs`, `tests/folds.rs` | The card drawn in a window: how it stands, its marks, its places as the canvas has them, each button and its own press, what is folded, a run of 2,000 entries |
 | `sidebar/entry/tests.rs` | The kind of each event in both languages; the stages of a run's own plan; both on disk, read by this build and as a build from before S1 reads them |
 | `sidebar/run_card/tests.rs`, `run_card/lines.rs` | What the record makes of a run, one kept before kinds too; how a run stands; every sentence of the card in both languages; what is open goes with its chat |
-| `sidebar/timer/tests.rs`, `sidebar/spent.rs` | What a run has come to so far, in a chat out of sight too; what one that was stopped leaves; a step that is half written |
+| `sidebar/timer/tests.rs`, `sidebar/spent.rs` | What a run has come to so far, in a chat out of sight too; what one that was stopped leaves; a count that is half written |
 | `sidebar/scroll.rs`, `sidebar/words/follow.rs` | Where the chat stands as it grows; where a selection goes |
 
 ### S2. Header, ⋯ menu, empty chat, composer (built)
@@ -984,7 +984,6 @@ Not verified:
 - The owner has used the card in the app, with the header and the empty chat of S2. The field with its line, and the
   time and cost while a run is on, were not seen there yet. Of S3 to S6 nothing was built: what is written of them is a
   design, and that of S5 most of all.
-- What the calls outside a run's steps cost, which join its cost at the end, was not measured.
 - That a form of Settings can be sent with a web page in front, and leaves a run alone, is read from the code and was
   not tried. S4 begins with that.
 - How much of a title two lines hold beside the status. By estimate about 60 characters, where the median is 98.
