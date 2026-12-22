@@ -16,6 +16,7 @@ mod reminders;
 mod remembered;
 mod saved;
 mod selection;
+mod sent;
 mod sources;
 mod submit;
 #[cfg(test)]
@@ -27,7 +28,7 @@ mod view;
 pub(crate) mod words;
 
 use browser_core::TabId;
-use gpui::{AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
+use gpui::{App, AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
 use sid_harness::{
     mission::{Change, MissionHost},
     run::Question,
@@ -173,7 +174,7 @@ pub(crate) struct Sidebar {
 }
 
 impl Sidebar {
-    pub(crate) fn new(cx: &mut Context<BrowserWindow>) -> Self {
+    pub(crate) fn new(cx: &mut App) -> Self {
         let mut missions = MissionHost::new(None);
         let mission = missions.open();
         Self {

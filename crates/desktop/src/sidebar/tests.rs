@@ -1,4 +1,28 @@
-use super::{box_width, first_line};
+mod kept;
+mod record;
+mod sent;
+
+use gpui::{App, TestAppContext};
+use sid_harness::mission::Change;
+
+use super::{Sidebar, box_width, first_line};
+use crate::locale::testing::drawn_in;
+
+/// `act` done in a panel with no window round it, with Sid's screens in English.
+fn in_a_panel<R>(act: impl FnOnce(&mut Sidebar, &mut App) -> R) -> R {
+    TestAppContext::single().update(|cx| {
+        let mut sidebar = Sidebar::new(cx);
+        drawn_in(false, || act(&mut sidebar, cx)).0
+    })
+}
+
+/// A change of the chat's mission as the window takes one (`mission.rs`): the harness records it, and the panel shows
+/// what it recorded.
+fn record(sidebar: &mut Sidebar, change: Change, cx: &mut App) {
+    let mission = sidebar.mission.clone();
+    let event = sidebar.missions.record(&mission, change);
+    sidebar.show(&event.expect("the chat has a mission").change, cx);
+}
 
 #[test]
 fn a_task_of_many_lines_shows_its_first_where_one_fits() {

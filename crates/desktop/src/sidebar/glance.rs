@@ -160,6 +160,30 @@ mod tests {
     }
 
     #[test]
+    fn what_a_run_does_now_is_the_last_line_or_note_it_left() {
+        let note = Entry::Note {
+            text: "Compare desk lamps".into(),
+            detail: "Starting at https://lamps.example/".into(),
+        };
+        let doing = Entry::Activity("Opening a page".into());
+        let now = |new: &[Entry]| glance_of(new, true, false);
+        let says = |text: &str| Glance::Working(Some(text.into()));
+        assert_eq!(now(&[]), Glance::Working(None));
+        assert_eq!(
+            now(&[doing.clone(), note.clone()]),
+            says("Compare desk lamps")
+        );
+        // What the person says to the run, an answer and its pages are not what it does.
+        let said = Entry::User("The brass one".into());
+        let pages = Entry::Sources(Vec::new());
+        let answer = Entry::Reply("Sign in on the page.".into());
+        assert_eq!(
+            now(&[note, doing, said, answer, pages]),
+            says("Opening a page")
+        );
+    }
+
+    #[test]
     fn the_chip_says_what_the_agent_does_and_a_taken_tab_is_paused_first() {
         assert_eq!(pulse_of(false, false, false, false), Pulse::Idle);
         assert_eq!(pulse_of(true, false, false, false), Pulse::Working);

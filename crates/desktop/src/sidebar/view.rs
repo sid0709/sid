@@ -20,6 +20,7 @@ use super::{
     Entry, Sidebar, ask,
     copy::copy_button,
     key_card::key_card,
+    sent,
     timer::{live_row, took_row},
     words::{CopyWords, SelectAllWords, Words},
 };
@@ -162,22 +163,6 @@ impl Sidebar {
             );
         let tokens = Tokens::of(palette.dark);
         if self.transcript.is_empty() {
-            let goals = [
-                (
-                    "star",
-                    crate::locale::t("Find the best-reviewed option on this page and explain why."),
-                ),
-                (
-                    "compose",
-                    crate::locale::t(
-                        "Fill in this form with placeholder details and stop before submitting.",
-                    ),
-                ),
-                (
-                    "document",
-                    crate::locale::t("Summarize the key facts on this page."),
-                ),
-            ];
             return flow
                 .child(
                     div()
@@ -206,43 +191,30 @@ impl Sidebar {
                         ),
                 )
                 .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(6.))
-                        .children(goals.into_iter().enumerate().map(|(index, (glyph, goal))| {
-                            suggestion(("sid-suggestion", index).into(), glyph, goal, palette)
-                                .on_click(cx.listener(move |browser, _, window, cx| {
-                                    browser
-                                        .sidebar
-                                        .input
-                                        .update(cx, |input, cx| input.set_text(goal, cx));
-                                    window.focus(&browser.sidebar.input.read(cx).focus_handle(cx));
-                                }))
-                        }))
-                        // The browsing history is asked with `@history`, as the History page asks it.
-                        .when(!browser.kind.is_private(), |list| {
-                            list.child(
+                    div().flex().flex_col().gap(px(6.)).children(
+                        sent::suggestions(browser.kind.is_private())
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, way)| {
                                 suggestion(
-                                    "sid-suggestion-history".into(),
-                                    "history",
-                                    crate::locale::t(
-                                        "Find a page you visited before: start with @history",
-                                    ),
+                                    ("sid-suggestion", index).into(),
+                                    way.glyph,
+                                    way.words,
                                     palette,
                                 )
                                 .on_click(cx.listener(
-                                    |browser, _, window, cx| {
-                                        browser.sidebar.input.update(cx, |input, cx| {
-                                            input.set_text("@history ", cx)
-                                        });
+                                    move |browser, _, window, cx| {
+                                        browser
+                                            .sidebar
+                                            .input
+                                            .update(cx, |input, cx| input.set_text(way.fills, cx));
                                         window.focus(
                                             &browser.sidebar.input.read(cx).focus_handle(cx),
                                         );
                                     },
-                                )),
-                            )
-                        }),
+                                ))
+                            }),
+                    ),
                 );
         }
 
@@ -405,35 +377,19 @@ impl Sidebar {
         for question in &self.questions {
             let id = &question.id;
             if question.needs_decision() {
-                let controls = [
-                    (
-                        format!("{id}-yes"),
-                        if question.tool {
-                            crate::locale::t("Allow this call")
-                        } else {
-                            crate::locale::t("Allow for this task")
-                        }
-                        .to_owned(),
-                        Some(true),
-                    ),
-                    (
-                        format!("{id}-no"),
-                        crate::locale::t("Don’t allow").to_owned(),
-                        Some(false),
-                    ),
-                ];
+                let controls = sent::permission_answers(question.tool);
                 flow = flow.child(
                     ask::card(palette, true)
                         .child(ask::kind("shield", crate::locale::t("Permission"), palette))
                         .child(ask::question(question.text.clone(), palette.ink))
-                        .child(div().flex().flex_wrap().gap(px(8.)).children(
-                            controls.into_iter().map(|(key, answer, allow)| {
+                        .child(div().flex().flex_wrap().gap(px(8.)).children(controls.map(
+                            |(answer, allow)| {
                                 let id = id.clone();
-                                let text = answer.clone();
+                                let key = format!("{id}-{}", if allow { "yes" } else { "no" });
                                 ask::pill(
                                     gpui::SharedString::from(key),
                                     answer,
-                                    allow == Some(true),
+                                    allow,
                                     36.,
                                     None,
                                     true,
@@ -441,11 +397,16 @@ impl Sidebar {
                                 )
                                 .on_click(cx.listener(
                                     move |browser, _, _, cx| {
-                                        browser.answer_agent(&id, text.clone(), allow, cx);
+                                        browser.answer_agent(
+                                            &id,
+                                            answer.to_owned(),
+                                            Some(allow),
+                                            cx,
+                                        );
                                     },
                                 ))
-                            }),
-                        )),
+                            },
+                        ))),
                 );
             } else {
                 // The card both views draw: the run's answers, the one it recommends first, and

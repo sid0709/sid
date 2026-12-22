@@ -1,10 +1,10 @@
 use std::sync::mpsc;
 
-use gpui::{Context, Window};
+use gpui::{App, Context, Entity, Window};
 use sid_harness::{mission::Change, resource::ResourceStatus};
 
-use super::{Entry, Event, agent::Picture, ask, mission::shown_said, timer};
-use crate::{locale::t, window::BrowserWindow};
+use super::{Entry, Event, Sidebar, agent::Picture, ask, mission::shown_said, timer};
+use crate::{address_bar::AddressBar, locale::t, window::BrowserWindow};
 
 impl BrowserWindow {
     /// Hears the runs of the window's chats. The panel shows the chat of the tab in front; its run
@@ -104,7 +104,18 @@ impl BrowserWindow {
 
     /// Shows a change of the chat's mission in the panel's chat, as the panel has shown a run.
     pub(super) fn show_in_panel(&mut self, change: &Change, cx: &mut Context<Self>) {
-        let sidebar = &mut self.sidebar;
+        if let Some(field) = self.sidebar.show(change, cx) {
+            // Send can be pressed once something is typed.
+            cx.observe(&field, |_, _, cx| cx.notify()).detach();
+        }
+    }
+}
+
+impl Sidebar {
+    /// What a change of the chat's mission leaves in the chat: its lines, its questions, and what it waits for. The box
+    /// of a new question for a detail is given back, for the window to watch.
+    pub(super) fn show(&mut self, change: &Change, cx: &mut App) -> Option<Entity<AddressBar>> {
+        let sidebar = self;
         match change {
             Change::Begun { goal } => sidebar.append(Entry::User(goal.clone())),
             Change::Said { text } => {
@@ -135,7 +146,7 @@ impl BrowserWindow {
             }
             Change::Plan { .. } => {}
             Change::Asked { question } if ask::asks_detail(question) => {
-                sidebar.add_ask(question.clone(), cx);
+                return sidebar.add_ask(question.clone(), cx);
             }
             Change::Asked { question } => {
                 if !sidebar.questions.iter().any(|item| item.id == question.id) {
@@ -212,5 +223,6 @@ impl BrowserWindow {
             // A stop says so itself, where it stops the run (`Sidebar::stop`).
             Change::Stopped { .. } => {}
         }
+        None
     }
 }

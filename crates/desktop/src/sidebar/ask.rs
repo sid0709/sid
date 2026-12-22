@@ -6,7 +6,7 @@ mod cards;
 
 pub(super) use cards::{card, kind, pill, question, remembered};
 
-use gpui::{AppContext as _, Context, Entity};
+use gpui::{App, AppContext as _, Context, Entity};
 use sid_harness::{
     learn::Proposal,
     mission::{AskId, AskKind, Intent, OfferId},
@@ -114,13 +114,17 @@ impl Sidebar {
         self.cards
     }
 
-    /// Puts the card of a question for a detail in the chat, once. Whether it is new.
-    pub(super) fn add_ask(&mut self, question: Question, cx: &mut Context<BrowserWindow>) -> bool {
+    /// Puts the card of a question for a detail in the chat, once. The box of a new one, for the window to watch.
+    pub(super) fn add_ask(
+        &mut self,
+        question: Question,
+        cx: &mut App,
+    ) -> Option<Entity<AddressBar>> {
         let run = self.runs;
         if self.transcript.iter().any(
             |entry| matches!(entry, Entry::Ask(ask) if ask.run == run && ask.question.id == question.id),
         ) {
-            return false;
+            return None;
         }
         let placeholder = if question.options.is_empty() {
             t("Your answer")
@@ -129,8 +133,6 @@ impl Sidebar {
         };
         let field = cx.new(|cx| AddressBar::with_placeholder(cx, "", placeholder));
         field.update(cx, |field, cx| field.set_masked(question.private, cx));
-        // Send can be pressed once something is typed.
-        cx.observe(&field, |_, _, cx| cx.notify()).detach();
         let card = self.next_card();
         self.append(Entry::Ask(Box::new(Ask {
             card,
@@ -140,9 +142,9 @@ impl Sidebar {
             state: State::Open,
             waited: false,
             note: "",
-            field,
+            field: field.clone(),
         })));
-        true
+        Some(field)
     }
 
     /// Marks the question a run waits for, with nothing else left to do.
@@ -193,6 +195,25 @@ impl Sidebar {
             }
             _ => None,
         })
+    }
+
+    /// What an answer on the open card `card` tells the run: the words of `option`, one of the answers it offers, or
+    /// those typed in its box, as they are, and whether the person keeps them private.
+    pub(super) fn ask_intent(
+        &mut self,
+        card: u64,
+        option: Option<String>,
+        cx: &App,
+    ) -> Option<Intent> {
+        let ask = self.ask_mut(card)?;
+        let text = option.unwrap_or_else(|| ask.field.read(cx).text().to_owned());
+        let leg = u32::try_from(ask.run).ok()?;
+        Some(super::mission::detail_intent(
+            leg,
+            &ask.question.id,
+            text,
+            ask.keep_private,
+        ))
     }
 
     fn fact_mut(&mut self, card: u64) -> Option<&mut Fact> {
@@ -297,14 +318,9 @@ impl BrowserWindow {
     /// Answers a run's question for a detail, from its card: the vault keeps the answer under `Answers/`, where every
     /// later run finds it, and the run is told (`mission.rs`).
     fn answer_ask(&mut self, card: u64, option: Option<String>, cx: &mut Context<Self>) {
-        let Some(ask) = self.sidebar.ask_mut(card) else {
+        let Some(intent) = self.sidebar.ask_intent(card, option, cx) else {
             return;
         };
-        let text = option.unwrap_or_else(|| ask.field.read(cx).text().to_owned());
-        let Ok(leg) = u32::try_from(ask.run) else {
-            return;
-        };
-        let intent = super::mission::detail_intent(leg, &ask.question.id, text, ask.keep_private);
         if self.sidebar.run.is_none() && !self.sidebar_is_free() {
             return;
         }

@@ -95,6 +95,31 @@ fn a_question_with_answers_is_answered_by_one_of_them_or_in_the_person_s_own_wor
 }
 
 #[test]
+fn an_answer_that_is_picked_goes_letter_for_letter_whatever_its_card_shows() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    let key = stage.begin("Book a table for two");
+    let labels = ["Thu 10:00 — “late”", " Fri  8:00 ", "금요일 저녁, 창가"];
+    for (at, label) in labels.into_iter().enumerate() {
+        let id = format!("q{}", at + 1);
+        let options = labels.map(|label| Choice {
+            detail: "By the window".into(),
+            ..choice(label, false)
+        });
+        let which = Question {
+            options: options.into(),
+            why: "Two tables are left".into(),
+            ..question(&id, "Which table?")
+        };
+        stage.run_says(key, asked(which));
+        stage.click(&format!("fa-ask-1-1-{id}-choice-{at}"));
+        let picked = AskAnswer::Text { text: label.into() };
+        assert_eq!(stage.asked.borrow().as_slice(), answer(key, &id, picked));
+        stage.carry_out();
+    }
+}
+
+#[test]
 fn leave_is_given_or_refused_by_its_buttons_and_never_by_typed_words() {
     let mut app = TestAppContext::single();
     let mut stage = Stage::open(&mut app);

@@ -50,7 +50,7 @@ pub(super) struct Composer {
 }
 
 impl Composer {
-    pub(super) fn new(cx: &mut Context<BrowserWindow>) -> Self {
+    pub(super) fn new(cx: &mut App) -> Self {
         Self {
             anchors: Anchors::default(),
             picker: Picker::new(cx),
