@@ -289,6 +289,18 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Reading your selection" => "선택한 내용을 읽는 중",
         "Done." => "완료했습니다.",
         "Sid could not continue." => "Sid가 계속할 수 없습니다.",
+        // What an answer says of itself at a run's end.
+        "Sid could not check this result against your request." => {
+            "Sid가 이 결과를 요청과 대조해 확인하지 못했습니다."
+        }
+        "Sid could not confirm this: {}" => "Sid가 확인하지 못한 항목: {}",
+        "Sid could not confirm these:\n{}" => "Sid가 확인하지 못한 항목:\n{}",
+        "The time for this task is up, so Sid stopped here. Ask Sid to go on for the rest." => {
+            "이 작업에 정해진 시간이 다 되어 여기서 멈췄습니다. 나머지를 이어가려면 Sid에게 계속하라고 요청하세요."
+        }
+        "This task took too many steps, so Sid stopped here. Ask Sid to go on for the rest." => {
+            "이 작업의 단계 수가 한도에 이르러 여기서 멈췄습니다. 나머지를 이어가려면 Sid에게 계속하라고 요청하세요."
+        }
         "Could not start the agent: {}" => "에이전트를 시작할 수 없습니다: {}",
         "Could not save the task: {}" => "작업을 저장할 수 없습니다: {}",
         "The draft could not be checked: {}" => "초안을 확인할 수 없습니다: {}",
