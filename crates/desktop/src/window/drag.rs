@@ -79,13 +79,22 @@ pub(crate) trait KeepsPress: InteractiveElement + Sized {
     }
 }
 
-/// Keeps the press going on, for a listener that takes only some of the presses on it: the words
-/// of the chat take a press on them, to select them, and leave one beside them to the window.
+/// Keeps the press going on, for a listener that takes only some of the presses on it.
 pub(crate) fn keep() {
     KEPT.set(true);
 }
 
 impl<E: InteractiveElement + Sized> KeepsPress for E {}
+
+/// A press begins where no handle is: what was kept of the one before is forgotten, as a handle does it.
+pub(crate) fn forget() {
+    KEPT.set(false);
+}
+
+/// Whether what the press going on is on has kept it.
+pub(crate) fn kept() -> bool {
+    KEPT.get()
+}
 
 /// The window is being moved by a handle, and the pointer has left the place it was pressed at.
 pub(crate) fn moving() -> bool {

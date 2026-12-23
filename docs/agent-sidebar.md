@@ -615,6 +615,10 @@ and which buttons there are; the panel says how the run stands and what a press 
       without them, the run's own card asks, and the button is there alone.
     - How far the parts are is told as the run's status. It holds nothing up, so the panel does not show it as that
       (`Sidebar::held`), and the header keeps the time and the cost.
+- **A bar at the chat's right edge** (`scroll.rs`) says where in it the person is, and is dragged. Nothing in the panel
+  moves the window: a drag selects words, also from the empty places beside them.
+- **A picture opens large** (`window/picture.rs`, `agent_home::picture`) over the window, from its card, the message box
+  or the record: the wheel zooms about the pointer, a drag moves it, Escape or a press beside it closes it.
 - **The chat stays where the person reads** (`scroll.rs`). At its end it stays at its end. What the person said, is
   told or is asked takes it there; a line of a run's work does not, and a part that is opened is read from its start.
 - **A selection goes with its words** (`words/follow.rs`): blocks of words are known by their number, and the card

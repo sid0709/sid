@@ -19,7 +19,7 @@ use crate::{
         spend::{ACTIVITY, CREDITS},
     },
     chrome::{
-        KeepsPress, drag_handle,
+        KeepsPress,
         popup::{Openers, Popup},
     },
     hint::hint,
@@ -189,9 +189,8 @@ enum Press {
 }
 
 impl Header<'_> {
-    /// The header, which does `act` for the button that is pressed. It takes the window by a press, as the title bar of
-    /// a window does: the mark, the name and what is said under it, and the room round them and between the buttons.
-    /// The buttons keep their presses.
+    /// The header, which does `act` for the button that is pressed. A drag on
+    /// it moves nothing.
     fn draw<V: 'static>(
         self,
         palette: Palette,
@@ -207,7 +206,7 @@ impl Header<'_> {
                 .debug_selector(move || format!("header {press:?}"))
                 .on_click(cx.listener(move |view, _, window, cx| act(view, press, window, cx)))
         };
-        drag_handle()
+        div()
             .h(agent::HEADER_HEIGHT)
             .flex_none()
             .flex()

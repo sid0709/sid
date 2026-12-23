@@ -316,12 +316,16 @@ impl Words {
     }
 
     /// A press at `at`, the `clicks`th of a run of presses. A selection begins if it is on the
-    /// words, and is dropped if it is not: a second press in a row takes the word under the
+    /// words, or `beside` them where nothing else takes it, at the words nearest it; else it is
+    /// dropped. A second press in a row takes the word under the
     /// pointer, a third the whole block (a message, a line of an answer). The answer is whether it
     /// is on the words, and whether what is drawn has changed.
-    pub(crate) fn press(&self, at: Point<Pixels>, clicks: usize) -> (bool, bool) {
+    pub(crate) fn press(&self, at: Point<Pixels>, clicks: usize, beside: bool) -> (bool, bool) {
         let before = self.state.selection.get();
-        let spot = self.spot(at);
+        let on = self.spot(at);
+        // One beside the words selects no word by itself, only what it is dragged over.
+        let clicks = if on.is_some() { clicks } else { 1 };
+        let spot = on.or_else(|| self.nearest(at).filter(|_| beside));
         self.state.dragging.set(spot.is_some());
         self.state.selection.set(spot.map(|spot| match clicks {
             0 | 1 => Selection {
@@ -437,19 +441,21 @@ impl Words {
 }
 
 impl BrowserWindow {
-    /// A press on the conversation. When it is on the words the keyboard goes to them, so that a
-    /// copy finds them, and a selection begins; elsewhere in it, a button's or a field's own press
-    /// is left alone.
+    /// A press on the conversation. On the words, or on an empty place beside them, the keyboard goes
+    /// to them, so that a copy finds them, and a selection begins; a button's or a field's own
+    /// press is left alone.
     pub(crate) fn press_words(
         &mut self,
         event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (on_words, changed) = self.sidebar.words.press(event.position, event.click_count);
+        let (on_words, changed) = self.sidebar.words.press(
+            event.position,
+            event.click_count,
+            !crate::window::drag::kept(),
+        );
         if on_words {
-            // A drag from the words selects them; a press beside them moves the window.
-            crate::window::drag::keep();
             window.focus(self.sidebar.words.focus());
             self.engine.focus(false);
         }

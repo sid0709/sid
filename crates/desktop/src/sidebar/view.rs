@@ -2,7 +2,7 @@ use design_tokens::{Tokens, agent, shadow};
 use gpui::{Context, Div, MouseButton, Window, div, prelude::*, px};
 
 use crate::{
-    chrome::{KeepsPress, drag_under, popup::Popup},
+    chrome::{KeepsPress, popup::Popup},
     lively::{DARK, LIGHT, Palette},
     window::BrowserWindow,
 };
@@ -60,18 +60,24 @@ impl Sidebar {
             panel
                 .child(
                     div()
-                        .id("sid-flow")
+                        .relative()
                         .flex_1()
                         .min_h_0()
-                        .overflow_y_scroll()
-                        .track_scroll(self.scroll.drawn(self.transcript.is_empty()))
-                        .on_scroll_wheel(cx.listener(|browser, _, _, _| {
-                            browser.sidebar.scroll.moved();
-                        }))
-                        .px(agent::FLOW_PAD_X)
-                        .pt(agent::FLOW_PAD_TOP)
-                        .pb(agent::FLOW_PAD_BOTTOM)
-                        .child(content),
+                        .child(
+                            div()
+                                .id("sid-flow")
+                                .size_full()
+                                .overflow_y_scroll()
+                                .track_scroll(self.scroll.drawn(self.transcript.is_empty()))
+                                .on_scroll_wheel(cx.listener(|browser, _, _, _| {
+                                    browser.sidebar.scroll.moved();
+                                }))
+                                .px(agent::FLOW_PAD_X)
+                                .pt(agent::FLOW_PAD_TOP)
+                                .pb(agent::FLOW_PAD_BOTTOM)
+                                .child(content),
+                        )
+                        .child(self.scroll.bar(tokens.ink_secondary)),
                 )
                 .child(self.composer(browser, card, palette, window, cx))
                 .map(|panel| takes_files(panel, &self.tray, &self.input))
@@ -94,9 +100,8 @@ impl Sidebar {
             panel = panel.child(self.history_menu(palette, cx));
         }
         // The box slides in with the panel's width; the card in it keeps its own, with the room
-        // round it that the box is kept as big as for its shadow. A handle lies under all of it:
-        // the room, and every place in the card that holds nothing, move the window. The words,
-        // the field, the cards and the buttons keep their presses.
+        // round it that the box is kept as big as for its shadow. Nothing in it moves the window:
+        // a drag here selects words.
         div()
             .flex_none()
             .w(px(width))
@@ -111,7 +116,6 @@ impl Sidebar {
                     .when(left, |panel| panel.right_0())
                     .when(!left, |panel| panel.left_0())
                     .p(agent::ROOM)
-                    .child(drag_under())
                     .child(panel),
             )
     }
@@ -160,6 +164,8 @@ impl Sidebar {
             .gap(agent::FLOW_GAP)
             .key_context("SidWords")
             .track_focus(self.words.focus())
+            // What is pressed for itself says so again at each press.
+            .capture_any_mouse_down(|_, _, _| crate::window::drag::forget())
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|browser, event, window, cx| browser.press_words(event, window, cx)),

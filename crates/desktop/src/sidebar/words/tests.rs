@@ -163,7 +163,7 @@ fn a_drag_over_the_words_selects_them_and_a_click_selects_nothing() {
     let shown = drawn(&words, &mut app);
     let (first, second) = (shown[0], shown[1]);
     // A press on the words begins a selection; nothing is drawn selected yet.
-    assert_eq!(words.press(first.center(), 1), (true, false));
+    assert_eq!(words.press(first.center(), 1, true), (true, false));
     // The drag takes it down into the next block, and it is drawn selected.
     assert!(words.drag(second.center()));
     words.release();
@@ -176,16 +176,26 @@ fn a_drag_over_the_words_selects_them_and_a_click_selects_nothing() {
     );
     // A press that is released where it was is a click, and selects nothing. The selection
     // before it was on screen, so a press says that something changed.
-    assert_eq!(words.press(first.center(), 1), (true, true));
+    assert_eq!(words.press(first.center(), 1, true), (true, true));
     words.release();
     assert_eq!(words.selected(), None);
     // A press off the words is not on them.
     assert_eq!(
         words
-            .press(point(first.right() + px(50.), first.center().y), 1)
+            .press(point(first.right() + px(50.), first.center().y), 1, false)
             .0,
         false
     );
+    // One beside them, where nothing else takes it, begins at the words nearest it.
+    let beside = point(px(5.), first.top() - px(10.));
+    assert_eq!(words.press(beside, 1, true), (true, false));
+    assert!(words.drag(point(px(5.), second.bottom() + px(10.))));
+    words.release();
+    assert_eq!(words.selected().as_deref(), Some("hello world\nsecond"));
+    // Let go of where it was, it leaves nothing selected, however often it is pressed.
+    words.press(beside, 3, true);
+    words.release();
+    assert_eq!(words.selected(), None);
     // Everything can be selected at once.
     words.select_all();
     assert_eq!(words.selected().as_deref(), Some("hello world\nsecond"));
@@ -201,18 +211,18 @@ fn a_second_press_takes_the_word_and_a_third_the_block() {
     // which the test platform's text system does not give; that a word is taken, and not the whole
     // block, is what is known here (`word_range` is tested by its offsets).
     let at = point(first.left() + px(2.), first.center().y);
-    assert_eq!(words.press(at, 2), (true, false));
+    assert_eq!(words.press(at, 2, true), (true, false));
     words.release();
     let word = words.selected().expect("a second press takes a word");
     assert!(
         ["hello", " ", "world"].contains(&word.as_str()),
         "one piece of the block: {word:?}"
     );
-    assert_eq!(words.press(at, 3), (true, true));
+    assert_eq!(words.press(at, 3, true), (true, true));
     words.release();
     assert_eq!(words.selected().as_deref(), Some("hello world"));
     // A press by itself starts over from nothing.
-    assert_eq!(words.press(at, 1), (true, true));
+    assert_eq!(words.press(at, 1, true), (true, true));
     words.release();
     assert_eq!(words.selected(), None);
 }
