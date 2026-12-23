@@ -10,11 +10,12 @@ use engine_cef::PageRequest;
 use serde_json::json;
 use sid_harness::{
     action::{Action, Kind},
+    browse::{Asked, Pace, Page, PageId},
     observe::Viewport,
     ports::Browser,
 };
 
-use super::{super::Event, tab_browser};
+use super::{super::Event, cef_page::CefPage, tab_browser};
 
 /// Pages read out of sight are asked of the window at once, each on a page of its own, and the
 /// run's tab is left alone (docs/agent-core.md H3.4: the reading is the harness's).
@@ -93,4 +94,40 @@ fn background_reads_start_together_on_pages_of_their_own() {
         "{}",
         results[0].error
     );
+}
+
+/// What the page asks the network for is asked of the window with the main frame and the document that it showed last.
+#[test]
+fn what_a_page_still_asks_for_is_told_for_the_document_it_shows() {
+    let (send, events) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        let page = CefPage::new(send, Pace::default());
+        let before = page.asked(PageId::Run);
+        page.frame(PageId::Run).unwrap();
+        (before, page.asked(PageId::Run), page.asked(PageId::Run))
+    });
+    let next = || events.recv_timeout(Duration::from_secs(3)).unwrap();
+    let Event::Page(PageRequest::Frame, reply) = next() else { panic!("nothing is asked for before the page is known") };
+    let tree = json!({"frameTree": {"frame": {"id": "main", "loaderId": "d1", "url": "https://desk.example/"}}});
+    reply.send(Ok(tree)).unwrap();
+    let told = |answer| {
+        let Event::Page(PageRequest::Asked { frame, document }, reply) = next() else { panic!("what the page asked for") };
+        assert_eq!([frame, document], ["main", "d1"]);
+        reply.send(Ok(answer)).unwrap();
+    };
+    told(json!([
+        {"began": 900, "ended": 120, "leaves": false, "stays": false},
+        {"began": 40, "ended": null, "leaves": true, "stays": false},
+        {"began": 5000, "ended": null, "leaves": false, "stays": true},
+    ]));
+    told(json!(null));
+    let (before, known, unknown) = worker.join().unwrap();
+    let ms = Duration::from_millis;
+    assert_eq!(before, None);
+    assert_eq!(unknown, None, "the window has not listened for long enough");
+    assert_eq!(known.unwrap(), [
+        Asked { began: ms(900), ended: Some(ms(120)), leaves: false, stays: false },
+        Asked { began: ms(40), ended: None, leaves: true, stays: false },
+        Asked { began: ms(5000), ended: None, leaves: false, stays: true },
+    ]);
 }

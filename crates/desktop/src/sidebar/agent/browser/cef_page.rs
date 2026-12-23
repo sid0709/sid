@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use sid_harness::{
     action::Kind,
     browse::{
-        ChildFrame, Download, FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace,
+        Asked, ChildFrame, Download, FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace,
         Page, PageError, PageId, SessionFetch, Shot, SitePage,
     },
 };
@@ -50,8 +50,8 @@ pub(super) struct CefPage {
     pace: Pace,
     /// The isolated world the page script runs in, on each page: made afresh at each look.
     worlds: Mutex<HashMap<PageId, i64>>,
-    /// The main frame each page showed last, which its world is made in.
-    frames: Mutex<HashMap<PageId, String>>,
+    /// The main frame each page showed last, which its world is made in, and the document in it.
+    frames: Mutex<HashMap<PageId, (String, String)>>,
     /// The run's tab's frames of other origins, listed afresh at each look (`list_frames`).
     others: Mutex<HashMap<PageId, Vec<OtherFrame>>>,
     /// The frames of other origins in the page's own process that its frame tree showed last (`frames.rs`).
@@ -138,13 +138,25 @@ fn failed(message: String) -> PageError {
     }
 }
 
+/// Something the page asked the network for, as the window tells it (`PageRequest::Asked`).
+fn asked(told: &Value) -> Asked {
+    let ago = |name: &str| told[name].as_u64().map(Duration::from_millis);
+    Asked {
+        began: ago("began").unwrap_or_default(),
+        ended: ago("ended"),
+        leaves: told["leaves"] == true,
+        stays: told["stays"] == true,
+    }
+}
+
 impl Page for CefPage {
     fn frame(&self, page: PageId) -> Result<Frame, PageError> {
         let frame = self.ask(page, PageRequest::Frame).map_err(failed)?;
         let main = &frame["frameTree"]["frame"];
+        let document = main["loaderId"].as_str().unwrap_or_default().to_owned();
         if let Ok(mut frames) = self.frames.lock() {
             match main["id"].as_str() {
-                Some(id) => frames.insert(page, id.to_owned()),
+                Some(id) => frames.insert(page, (id.to_owned(), document.clone())),
                 None => frames.remove(&page),
             };
         }
@@ -155,7 +167,7 @@ impl Page for CefPage {
         }
         Ok(Frame {
             url: main["url"].as_str().unwrap_or_default().to_owned(),
-            document: main["loaderId"].as_str().unwrap_or_default().to_owned(),
+            document,
             load_failure: frame["loadFailure"].as_str().map(str::to_owned),
             start_page: frame.get("startPage").is_some(),
         })
@@ -177,7 +189,7 @@ impl Page for CefPage {
             .frames
             .lock()
             .ok()
-            .and_then(|frames| frames.get(&page).cloned())
+            .and_then(|frames| frames.get(&page).map(|(id, _)| id.clone()))
             .ok_or_else(|| PageError::new(no_frame))?;
         let context = self.ask(page, PageRequest::World(id)).map_err(failed)?;
         let world = context["executionContextId"]
@@ -431,6 +443,12 @@ impl Page for CefPage {
     fn session_cookies(&self, address: &str) -> Result<Value, PageError> {
         self.call(|reply| Event::SessionLogin(address.to_owned(), reply))
             .map_err(failed)
+    }
+
+    fn asked(&self, page: PageId) -> Option<Vec<Asked>> {
+        let (frame, document) = self.frames.lock().ok()?.get(&page).cloned()?;
+        let told = self.ask(page, PageRequest::Asked { frame, document }).ok()?;
+        Some(told.as_array()?.iter().map(asked).collect())
     }
 
     fn frames(&self, page: PageId) -> Result<Vec<ChildFrame>, PageError> {

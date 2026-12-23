@@ -133,6 +133,7 @@ impl PageRequest {
             ),
             Self::TakeFileChooser
             | Self::Traffic(_)
+            | Self::Asked { .. }
             | Self::ChildFrames
             | Self::FrameWorld { .. }
             | Self::FrameScript { .. } => {
