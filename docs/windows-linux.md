@@ -89,7 +89,7 @@ python3 packaging/windows/build_msi.py        # the MSI (--strict-validation fai
 python3 packaging/windows/winget.py --url-base https://github.com/<owner>/<repo>/releases/download/v<version>
 ```
 
-Every script has `--dry-run`. CI (`package-windows`) runs the same steps and uploads `target/dist/*/*`. Tests: `python3 -m unittest discover -s packaging/windows/tests` (94 tests, Python 3.9+ with PyYAML).
+For a release, `python packaging\release_windows.py build` runs the build and the installer and checks them for the Mac to sign ([release.md](release.md), "The Windows files"). Every script has `--dry-run`. CI (`package-windows`) runs the same steps and uploads `target/dist/*/*`. Tests: `python3 -m unittest discover -s packaging/windows/tests` (94 tests, Python 3.9+ with PyYAML).
 
 ### Default browser
 

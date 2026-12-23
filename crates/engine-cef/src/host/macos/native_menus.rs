@@ -5,7 +5,7 @@
 //! input waited for nothing, and the person's typing in another app went to the menu (2026-12-20,
 //! and again 2026-12-21: four lists open 2.5 to 16 s each). The agent's model is told that a click
 //! on a dropdown gives it the focus and opens no list, and that it picks an option with "choose"
-//! (sid-harness `system.md`): closed at once, the list leaves the dropdown focused, as that says.
+//! (sid-harness `prompts/image/actions.md`): closed at once, the list leaves the dropdown focused, as that says.
 //! A menu the person opens stays: a press of theirs a moment before makes it theirs.
 
 use std::{

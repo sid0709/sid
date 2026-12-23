@@ -54,7 +54,7 @@ pub(super) fn entries(
                 // The last words of a run say how it ended, unless the mission is words alone.
                 let ended = lines[at + 1..]
                     .iter()
-                    .find(|next| !matches!(next, Line::Sources { .. }))
+                    .find(|next| !matches!(next, Line::Sources { .. } | Line::File { .. }))
                     .and_then(|next| match next {
                         Line::Took { how, .. } => Some(*how),
                         _ => None,

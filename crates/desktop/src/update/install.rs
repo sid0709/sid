@@ -39,14 +39,7 @@ pub(super) fn swap_on_exit(
     let pid = std::process::id().to_string();
 
     let mut command = if cfg!(windows) {
-        let script = updates.join("apply-update.ps1");
-        fs::write(&script, helper::WINDOWS).map_err(|_| "Could not write the update helper.")?;
-        let mut command = Command::new("powershell.exe");
-        // An update leaves the copy it replaces beside the new one; going back does not.
-        command.args(helper::windows_arguments(
-            &script, &pid, installed, incoming, executable, &log, swap,
-        ));
-        command
+        windows_helper(&updates, &pid, installed, incoming, executable, &log, swap)?
     } else {
         let script = updates.join("apply-update.sh");
         fs::write(&script, helper::posix()).map_err(|_| "Could not write the update helper.")?;
@@ -80,6 +73,30 @@ pub(super) fn swap_on_exit(
         .map_err(|_| "Could not start the update helper.".into())
 }
 
+/// The PowerShell process that swaps the copies on Windows. It works in the updates folder:
+/// Windows cannot move a folder that is a process's working directory, and the one it would
+/// inherit from Sid may be the install folder.
+pub(super) fn windows_helper(
+    updates: &Path,
+    pid: &str,
+    installed: &Path,
+    incoming: &Path,
+    executable: &Path,
+    log: &Path,
+    swap: Swap,
+) -> Result<Command, String> {
+    let script = updates.join("apply-update.ps1");
+    fs::write(&script, helper::WINDOWS).map_err(|_| "Could not write the update helper.")?;
+    let mut command = Command::new("powershell.exe");
+    // An update leaves the copy it replaces beside the new one; going back does not.
+    command
+        .args(helper::windows_arguments(
+            &script, pid, installed, incoming, executable, log, swap,
+        ))
+        .current_dir(updates);
+    Ok(command)
+}
+
 #[cfg(unix)]
 fn detach(command: &mut Command) {
     use std::os::unix::process::CommandExt;
@@ -88,15 +105,25 @@ fn detach(command: &mut Command) {
 }
 
 #[cfg(windows)]
-fn detach(command: &mut Command) {
+pub(super) fn detach(command: &mut Command) {
     use std::os::windows::process::CommandExt;
-    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    // No console window, and none of a terminal's Ctrl+C. Not DETACHED_PROCESS: given no console
+    // at all, PowerShell ends without running its script.
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(DETACHED_PROCESS | CREATE_NO_WINDOW);
+    command.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
 }
 
 #[cfg(not(any(unix, windows)))]
 fn detach(_command: &mut Command) {}
+
+/// Makes the person's own folder the one this process works in (`app::run` says why).
+#[cfg(windows)]
+pub(crate) fn leave_install_folder() {
+    if let Some(home) = env::var_os("USERPROFILE") {
+        let _ = env::set_current_dir(home);
+    }
+}
 
 /// The installed copy this process runs from, and the executable's path inside that copy.
 pub(super) fn installed_copy() -> Result<(PathBuf, PathBuf), String> {
@@ -188,12 +215,14 @@ pub(super) fn extract(archive: &Path, destination: &Path) -> Result<(), String> 
             .arg(archive)
             .arg(destination)
             .status(),
-        "windows" => Command::new(windows_tar())
-            .arg("-xf")
-            .arg(archive)
-            .arg("-C")
-            .arg(destination)
-            .status(),
+        "windows" => {
+            let mut tar = Command::new(windows_tar());
+            tar.arg("-xf").arg(archive).arg("-C").arg(destination);
+            // A console program started by one without a console opens a window of its own.
+            #[cfg(windows)]
+            detach(&mut tar);
+            tar.status()
+        }
         _ => Command::new("tar")
             .arg("-xzf")
             .arg(archive)

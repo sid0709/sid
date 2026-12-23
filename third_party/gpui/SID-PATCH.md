@@ -1,9 +1,10 @@
 # gpui 0.2.2, patched for Windows
 
 This is `gpui` 0.2.2 from crates.io (Apache-2.0, by the authors of Zed; see `LICENSE-APACHE`) with changes to
-`src/platform/windows` only. macOS and Linux build from the same source as upstream's. The root `Cargo.toml` replaces
-the crate with this folder (`[patch.crates-io]`). Its `examples`, `docs` and `tests` folders, its `Cargo.lock` and the
-`[[example]]`, `[[test]]` and `[[bench]]` entries of its manifest are left out. Each change is marked `Sid:`.
+`src/platform/windows` (and the lines of `src/platform.rs` that pass one function on to Windows apps). macOS and
+Linux build the same code as upstream's. The root `Cargo.toml` replaces the crate with this folder
+(`[patch.crates-io]`). Its `examples`, `docs` and `tests` folders, its `Cargo.lock` and the `[[example]]`, `[[test]]`
+and `[[bench]]` entries of its manifest are left out. Each change is marked `Sid:`.
 
 - **Web pages are no longer hidden.** The composition target is under the window's child windows, not over them
   (`directx_renderer.rs`). A web page is a child window; Sid cuts it where the app draws over it.
@@ -25,5 +26,9 @@ the crate with this folder (`[patch.crates-io]`). Its `examples`, `docs` and `te
   `MA_NOACTIVATE` to the question a press asks: the style alone did not keep a real press from activating it).
 - **A press takes the keyboard from a child window** (`events.rs`). A web page is a child window and kept the
   keyboard after a press on the address bar, so what was typed went into the page.
+- **An app can outlive its last window** (`platform.rs`, `keep_running_without_windows`, the one addition an app calls;
+  `src/platform.rs` passes it on under `cfg(target_os = "windows")`). Closing the last window ended the message loop
+  at once, so what Sid does after its windows are gone never ran: shutting Chromium down, clearing what is to be
+  cleared on exit, and starting a waiting update.
 
 Remove this folder and the patch line when GPUI offers these itself.

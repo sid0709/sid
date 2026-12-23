@@ -119,3 +119,62 @@ fn a_tab_the_run_opens_while_the_person_is_in_another_workspace_stays_in_its_own
         assert_eq!(tabs.active().map(|tab| tab.id), Some(theirs));
     }
 }
+
+fn a_run_in(tab: TabId) -> Run {
+    use std::sync::{Arc, atomic::AtomicBool, mpsc};
+    let (events, commands) = (mpsc::channel().1, mpsc::channel().0);
+    let stopped = Arc::new(AtomicBool::new(false));
+    Run::on(tab, events, commands, stopped, Default::default())
+}
+
+/// A sign-in: the site's page opens a window, which opens one more, tells the page what came of it and closes itself.
+#[test]
+fn a_run_goes_to_the_window_its_page_opened_and_back_when_it_closes_itself() {
+    let mut tabs = Tabs::default();
+    let site = tabs.open("https://shop.example/".into());
+    let mut run = a_run_in(site);
+    run.group_tabs(&mut tabs);
+    let window = |tabs: &mut Tabs, opener: TabId, background: bool| {
+        let id = tabs.reserve_id();
+        assert!(tabs.adopt_popup(id, opener, "https://sign-in.example/".into(), background));
+        id
+    };
+    // Only what the run itself just did on the page opens a window it goes to.
+    assert!(!run.opened_window(site));
+    run.last_input = Some(std::time::Instant::now());
+    assert!(run.opened_window(site) && !run.opened_window(tabs.reserve_id()));
+
+    let sign_in = window(&mut tabs, site, false);
+    run.goes_to_window(sign_in, &mut tabs);
+    assert_eq!(run.tab, sign_in);
+    assert_eq!(tab(&tabs, sign_in).group.as_deref(), Some("Sid"));
+    assert!(!run.opened_window(sign_in), "it did nothing there yet");
+    let listed = run.tab_set.as_mut().unwrap().list(&tabs, sign_in, &[]);
+    assert_eq!(
+        (listed[0].state, listed[1].state, listed[1].from),
+        (TabState::Waiting, TabState::Here, Some(1))
+    );
+    let code = window(&mut tabs, sign_in, false);
+    run.goes_to_window(code, &mut tabs);
+    for back in [sign_in, site] {
+        let closed = run.tab;
+        run.leaves_closed(closed, &mut tabs);
+        tabs.close(closed);
+        assert_eq!((run.tab, tabs.active().unwrap().id), (back, back));
+    }
+
+    // Out of sight it goes there and back with the person's page staying in front; and a tab that is not the one it is in
+    // moves it nowhere.
+    let theirs = tabs.open("https://news.example/".into());
+    run.set_in_background(true);
+    let sign_in = window(&mut tabs, site, true);
+    run.goes_to_window(sign_in, &mut tabs);
+    run.leaves_closed(theirs, &mut tabs);
+    assert_eq!(run.tab, sign_in);
+    run.leaves_closed(sign_in, &mut tabs);
+    tabs.close(sign_in);
+    assert_eq!((run.tab, tabs.active().unwrap().id), (site, theirs));
+    // Its first tab is the person's to close: the run is over with it.
+    run.leaves_closed(site, &mut tabs);
+    assert_eq!(run.tab, site);
+}

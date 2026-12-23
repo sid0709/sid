@@ -190,12 +190,7 @@ impl BrowserWindow {
                         self.open_link(source, address, target, window, cx);
                     }
                 }
-                EngineEvent::PopupOpened {
-                    opener,
-                    tab,
-                    address,
-                    background,
-                } => self.adopt_popup(opener, tab, address, background, window, cx),
+                popup @ EngineEvent::PopupOpened { .. } => self.adopt_popup(popup, window, cx),
                 EngineEvent::Favicon { tab, address, png } => {
                     self.page_sent_icon(tab, address, &png, window, cx);
                 }
@@ -227,6 +222,7 @@ impl BrowserWindow {
                     self.offer_http(tab, address, cx);
                 }
                 EngineEvent::Closed(id) => {
+                    self.sidebar.run_leaves_closed(id, &mut self.tabs);
                     self.forget_gestures(id);
                     self.forget_tab_overview(id);
                     self.history_text_tasks.remove(&id);

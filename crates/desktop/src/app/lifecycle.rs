@@ -103,6 +103,14 @@ pub(super) async fn poll_engine(
     let _ = cx.update(super::updates::before_quit);
     let _ = cx.update(close_windows);
     let _ = cx.update(|cx| cx.global::<AgentHub>().flush());
+    // Windows: the update helper starts before the engine is shut down, so that a fault there does
+    // not cost the update (the helper waits for this process to end either way). A shutdown that
+    // hangs is ended rather than left holding the lock that keeps a second Sid out.
+    #[cfg(windows)]
+    {
+        crate::update::apply_on_exit();
+        platform_windows::shutdown::end_process_after(Duration::from_secs(60));
+    }
     let deadline = Instant::now() + Duration::from_secs(4);
     loop {
         pump.run();

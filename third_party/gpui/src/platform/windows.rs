@@ -28,6 +28,8 @@ pub(crate) use display::*;
 pub(crate) use events::*;
 pub(crate) use keyboard::*;
 pub(crate) use platform::*;
+// Sid: the one thing of this folder an app calls itself.
+pub use platform::keep_running_without_windows;
 pub(crate) use system_settings::*;
 pub(crate) use util::*;
 pub(crate) use vsync::*;

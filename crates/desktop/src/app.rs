@@ -157,6 +157,15 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     let engine_settings = RuntimeSettings::load(root.join("engine.json"))?;
     let agent = AgentHub::open(&root, directory.last_used)?;
     let launch = command_line::Launch::parse(env::args().skip(1));
+    // Windows cannot move a folder that is a process's working directory. Sid started from the
+    // Start menu works in its install folder, and so would every program it opens, which would
+    // hold an update back while one of them runs. All that reads the working folder has by now.
+    #[cfg(target_os = "windows")]
+    crate::update::leave_install_folder();
+    // Windows: GPUI would end the message loop with the last window, before Sid has shut its
+    // engine down, cleared what is cleared on exit and started a waiting update. Sid quits itself.
+    #[cfg(target_os = "windows")]
+    gpui::keep_running_without_windows();
     let app = Application::new().with_assets(Icons);
     let (opened, incoming_urls) = mpsc::channel();
     app.on_open_urls(move |addresses| {

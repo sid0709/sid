@@ -68,6 +68,17 @@ impl Sidebar {
         }
     }
 
+    /// The files the run made and its answer names stand right under the answer, as in the harness's own lines.
+    pub(super) fn files_under(&mut self, answer: &str) {
+        let ended = |entry: &Entry| matches!(entry, Entry::Took { .. });
+        let run = self.transcript.iter().rposition(ended);
+        let of_run = self.transcript.split_off(run.map_or(0, |at| at + 1));
+        let is_named =
+            |entry: &Entry| matches!(entry, Entry::File(file) if file.is_named_in(answer));
+        let (named, others): (Vec<_>, Vec<_>) = of_run.into_iter().partition(is_named);
+        self.transcript.extend(others.into_iter().chain(named));
+    }
+
     /// Finds the files of a chat that is read from the disk where its files are now: the folder of a profile can stand
     /// elsewhere than when the chat was kept. One that is gone has no place, and its card says so.
     pub(super) fn find_files(&mut self) {

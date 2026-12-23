@@ -326,8 +326,8 @@ mod tests {
     }
 }
 
-/// PowerShell is not here to run the Windows script, so what is checked is its text: that it is
-/// the shell script's swap, with the same care about what is deleted and when.
+/// What is checked on every system is the script's text: that it is the shell script's swap, with
+/// the same care about what is deleted and when. On Windows it is also run (`windows_swap_tests`).
 #[cfg(test)]
 mod windows_tests {
     use super::*;

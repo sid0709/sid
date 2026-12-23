@@ -35,6 +35,7 @@ pub mod popup_menu;
 pub mod preferences;
 pub mod share;
 pub mod shortcut;
+pub mod shutdown;
 pub mod speech;
 pub mod taskbar;
 pub mod toast;

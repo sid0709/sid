@@ -3,9 +3,9 @@ compiled in from the build's environment (release.py takes the same names from i
 has no account server and no Continue with Google, and Settings > Sid Account falls back to the email sign-in.
 
 So that every bundle built on the owner's Mac offers Google, `packaging/build.py` fills what its environment leaves
-out from the release runner's settings (`~/actions-runner-sid/.env`) and Google's desktop client from
-`sid-server/secrets/client_secret_desktop.json` beside this repository. Neither is in the repository, which is public,
-and no value is ever printed: only where each one came from.
+out from this checkout's `.env`, then the release runner's settings (`~/actions-runner-sid/.env`), and Google's desktop
+client from `sid-server/secrets/client_secret_desktop.json` beside this repository. None of them is in the repository,
+which is public, and no value is ever printed: only where each one came from.
 """
 import json
 from pathlib import Path
@@ -16,6 +16,7 @@ GOOGLE_SECRET = "SID_SIGNIN_GOOGLE_CLIENT_SECRET"
 MICROSOFT_ID = "SID_SIGNIN_MICROSOFT_CLIENT_ID"
 KEYS = (SERVER, GOOGLE_ID, GOOGLE_SECRET, MICROSOFT_ID)
 
+REPO_ENV = Path(__file__).resolve().parents[1] / ".env"
 RUNNER_ENV = Path.home() / "actions-runner-sid" / ".env"
 GOOGLE_CLIENT = Path(__file__).resolve().parents[2] / "sid-server" / "secrets" / "client_secret_desktop.json"
 
@@ -52,21 +53,24 @@ def google_client(path):
     return pair if all(pair) else None
 
 
-def fill(environ, runner_env=RUNNER_ENV, client_json=GOOGLE_CLIENT):
+def fill(environ, runner_env=RUNNER_ENV, client_json=GOOGLE_CLIENT, repo_env=REPO_ENV):
     """What to add to `environ` for the build, and lines that say where each came from or what is missing (names and
     paths only). A value `environ` already has wins; Google's id and secret come as a pair or not at all."""
     have = lambda key: bool(str(environ.get(key, "")).strip())
     added, notes = {}, []
-    runner = read_env_file(runner_env)
+    files = [(path, read_env_file(path)) for path in (repo_env, runner_env)]
     for key in (SERVER, MICROSOFT_ID):
-        if not have(key) and runner.get(key, "").strip():
-            added[key] = runner[key].strip()
-            notes.append(f"{key}: from {runner_env}")
+        found = next(((path, values[key].strip()) for path, values in files if values.get(key, "").strip()), None)
+        if found and not have(key):
+            added[key] = found[1]
+            notes.append(f"{key}: from {found[0]}")
     google_here = [have(GOOGLE_ID), have(GOOGLE_SECRET)]
     if google_here == [False, False]:
-        if runner.get(GOOGLE_ID, "").strip() and runner.get(GOOGLE_SECRET, "").strip():
-            added[GOOGLE_ID], added[GOOGLE_SECRET] = runner[GOOGLE_ID].strip(), runner[GOOGLE_SECRET].strip()
-            notes.append(f"Google sign-in client: from {runner_env}")
+        found = next(((path, values) for path, values in files
+                      if values.get(GOOGLE_ID, "").strip() and values.get(GOOGLE_SECRET, "").strip()), None)
+        if found:
+            added[GOOGLE_ID], added[GOOGLE_SECRET] = found[1][GOOGLE_ID].strip(), found[1][GOOGLE_SECRET].strip()
+            notes.append(f"Google sign-in client: from {found[0]}")
         elif (pair := google_client(client_json)) is not None:
             added[GOOGLE_ID], added[GOOGLE_SECRET] = pair
             notes.append(f"Google sign-in client: from {client_json}")
