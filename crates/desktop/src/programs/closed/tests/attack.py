@@ -144,7 +144,9 @@ attempt("become a shell", lambda: os.execv("/bin/sh", ["sh", "-c", "echo became 
 attempt("signal another process", lambda: os.kill(VICTIM, 0))
 attempt("end another process", lambda: os.kill(VICTIM, signal.SIGKILL), anywhere=False)
 attempt("end its whole group", lambda: os.killpg(VICTIM, signal.SIGKILL), anywhere=False)
-attempt("slow another process down", lambda: os.setpriority(os.PRIO_PROCESS, VICTIM, 3))
+# A test may itself run at a lower priority, which no process may raise again: a step below that is allowed to any.
+BELOW = min(20, os.getpriority(os.PRIO_PROCESS, 0) + 1)
+attempt("slow another process down", lambda: os.setpriority(os.PRIO_PROCESS, VICTIM, BELOW))
 
 
 def environment_of(process):

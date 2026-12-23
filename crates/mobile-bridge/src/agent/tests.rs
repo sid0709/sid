@@ -292,6 +292,8 @@ fn the_web_view_is_asked_as_the_harness_asks_a_page() {
         page.asked(),
         [
             "frame Run",
+            // Whether the page is at rest.
+            "script Run input",
             "script Run snapshot",
             "picture Run",
             "script Run measure",
