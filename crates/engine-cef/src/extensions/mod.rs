@@ -16,15 +16,15 @@ mod strays;
 pub(crate) use manager::manager_logo_script;
 pub(crate) use native_messaging::mirror_for as mirror_native_hosts;
 pub use permissions::texts as permission_texts;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use popup::ExtensionPopup;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use popup::popup_address;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub(crate) use popup::unsupported;
 pub(crate) use profile::{installed, set_pinned};
 pub use records::is_extension_id;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use side_panel::ExtensionPanel;
 pub(crate) use store::{RESTORE_WORDS, is_store_address, store_words_script};
 pub(crate) use strays::{

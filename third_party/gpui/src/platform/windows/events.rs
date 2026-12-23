@@ -39,6 +39,10 @@ impl WindowsWindowInner {
         lparam: LPARAM,
     ) -> LRESULT {
         let handled = match msg {
+            // Sid: a press on a panel that takes no keys does not activate it either. The
+            // system's own answer would: the window it belongs to would be left, and its menu
+            // closed before the press was over.
+            WM_MOUSEACTIVATE | WM_POINTERACTIVATE if is_quiet(handle) => Some(MA_NOACTIVATE as isize),
             WM_ACTIVATE => self.handle_activate_msg(wparam),
             WM_CREATE => self.handle_create_msg(handle),
             WM_MOVE => self.handle_move_msg(handle, lparam),
@@ -55,7 +59,14 @@ impl WindowsWindowInner {
             WM_CLOSE => self.handle_close_msg(),
             WM_DESTROY => self.handle_destroy_msg(handle),
             WM_MOUSEMOVE => self.handle_mouse_move_msg(handle, lparam, wparam),
-            WM_MOUSELEAVE | WM_NCMOUSELEAVE => self.handle_mouse_leave_msg(),
+            WM_MOUSELEAVE => self.handle_mouse_leave_msg(),
+            WM_NCMOUSELEAVE => {
+                // Sid: DWM puts out the light of its buttons.
+                if self.system_caption {
+                    super::caption::dwm_proc(handle, msg, wparam, lparam);
+                }
+                self.handle_mouse_leave_msg()
+            }
             WM_NCMOUSEMOVE => self.handle_nc_mouse_move_msg(handle, lparam),
             // Treat double click as a second single click, since we track the double clicks ourselves.
             // If you don't interact with any elements, this will fall through to the windows default
@@ -449,6 +460,13 @@ impl WindowsWindowInner {
         lparam: LPARAM,
     ) -> Option<isize> {
         unsafe { SetCapture(handle) };
+        // Sid: a press on what GPUI draws takes the keyboard back from a child window, a web page, which keeps it
+        // otherwise: Windows moves it only where a program says.
+        unsafe {
+            if IsChild(handle, GetFocus()).as_bool() {
+                SetFocus(Some(handle)).log_err();
+            }
+        }
         let mut lock = self.state.borrow_mut();
         let Some(mut func) = lock.callbacks.input.take() else {
             return Some(1);
@@ -707,7 +725,13 @@ impl WindowsWindowInner {
         }
 
         let is_maximized = self.state.borrow().is_maximized();
-        let insets = get_client_area_insets(handle, is_maximized, self.windows_version);
+        let mut insets = get_client_area_insets(handle, is_maximized, self.windows_version);
+        // Sid: the system answers the hit test over its buttons only where the client area begins
+        // at the window's top. Maximized, it then reaches above the screen by the frame's
+        // thickness, which the app keeps clear.
+        if self.system_caption {
+            insets.top = 0;
+        }
         // wparam is TRUE so lparam points to an NCCALCSIZE_PARAMS structure
         let mut params = lparam.0 as *mut NCCALCSIZE_PARAMS;
         let mut requested_client_rect = unsafe { &mut ((*params).rgrc) };
@@ -760,10 +784,18 @@ impl WindowsWindowInner {
             })
             .detach();
 
+        // Sid: DWM asks for the frame to be extended on activation as well as at the start.
+        if self.system_caption {
+            super::caption::extend_frame(self.hwnd);
+        }
+
         None
     }
 
     fn handle_create_msg(&self, handle: HWND) -> Option<isize> {
+        if self.system_caption {
+            super::caption::extend_frame(handle);
+        }
         if self.hide_title_bar {
             notify_frame_changed(handle);
             Some(0)
@@ -804,6 +836,10 @@ impl WindowsWindowInner {
             )
             .context("unable to set window position after dpi has changed")
             .log_err();
+        }
+        // Sid: the frame's reach is in the display's own pixels.
+        if self.system_caption {
+            super::caption::extend_frame(handle);
         }
 
         // When maximized, SetWindowPos doesn't send WM_SIZE, so we need to manually
@@ -864,18 +900,30 @@ impl WindowsWindowInner {
             return None;
         }
 
+        // Sid: over the system's buttons the answer is DWM's. Only theirs: anything else it
+        // answers, nothing included, is left to what follows.
+        if self.system_caption
+            && let Some(hit) = super::caption::dwm_proc(handle, msg, wparam, lparam)
+            && matches!(hit as u32, HTMINBUTTON | HTMAXBUTTON | HTCLOSE)
+        {
+            return Some(hit);
+        }
+
         let mut lock = self.state.borrow_mut();
         if let Some(mut callback) = lock.callbacks.hit_test_window_control.take() {
             drop(lock);
             let area = callback();
             self.state.borrow_mut().callbacks.hit_test_window_control = Some(callback);
             if let Some(area) = area {
-                return match area {
-                    WindowControlArea::Drag => Some(HTCAPTION as _),
-                    WindowControlArea::Close => Some(HTCLOSE as _),
-                    WindowControlArea::Max => Some(HTMAXBUTTON as _),
-                    WindowControlArea::Min => Some(HTMINBUTTON as _),
-                };
+                match area {
+                    // Sid: the system is not told of a title bar's areas. Sid moves its windows
+                    // itself (`start_window_move`), and the system would take the same press as
+                    // well and move or zoom the window a second time.
+                    WindowControlArea::Drag => {}
+                    WindowControlArea::Close => return Some(HTCLOSE as _),
+                    WindowControlArea::Max => return Some(HTMAXBUTTON as _),
+                    WindowControlArea::Min => return Some(HTMINBUTTON as _),
+                }
             }
         } else {
             drop(lock);
@@ -953,6 +1001,14 @@ impl WindowsWindowInner {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> Option<isize> {
+        // Sid: a press on one of the system's buttons is the system's to follow, and to draw.
+        if self.system_caption
+            && button == MouseButton::Left
+            && matches!(wparam.0 as u32, HTMINBUTTON | HTMAXBUTTON | HTCLOSE)
+        {
+            return None;
+        }
+
         let mut lock = self.state.borrow_mut();
         if let Some(mut func) = lock.callbacks.input.take() {
             let scale_factor = lock.scale_factor;
@@ -1489,6 +1545,13 @@ pub(crate) fn current_modifiers() -> Modifiers {
 pub(crate) fn current_capslock() -> Capslock {
     let on = unsafe { GetKeyState(VK_CAPITAL.0 as i32) & 1 } > 0;
     Capslock { on }
+}
+
+/// Sid: whether the window was made to stay out of the keyboard's way (a popup with `focus: false`).
+fn is_quiet(handle: HWND) -> bool {
+    // SAFETY: the window whose message is being handled.
+    let style = unsafe { GetWindowLongW(handle, GWL_EXSTYLE) } as u32;
+    style & WS_EX_NOACTIVATE.0 != 0
 }
 
 fn get_client_area_insets(

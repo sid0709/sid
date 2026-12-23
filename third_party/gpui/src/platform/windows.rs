@@ -1,3 +1,5 @@
+// Sid: the system's caption buttons over an app-drawn title bar (SID-PATCH.md).
+mod caption;
 mod clipboard;
 mod destination_list;
 mod direct_write;

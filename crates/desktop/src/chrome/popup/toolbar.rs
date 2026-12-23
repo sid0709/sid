@@ -6,7 +6,8 @@ mod proxy;
 mod shields;
 mod menu;
 mod page;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg_attr(target_os = "windows", path = "toolbar/panel/windows.rs")]
 mod panel;
 mod profile;
 mod rows;
@@ -17,7 +18,7 @@ pub(crate) use extensions::can_pin;
 pub(super) use extensions::extensions;
 pub(super) use extras::{media, reading_list};
 pub(super) use menu::browser_menu;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use panel::MenuPanels;
 pub(super) use profile::profile;
 pub(crate) use profile::{PROFILE_COLORS, picture_image, profile_badge, profile_mark};
@@ -50,7 +51,7 @@ thread_local! {
 
 /// Draws a toolbar menu for a panel of its own: its handlers run in `host`, the browser window the
 /// panel belongs to.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 fn for_panel<R>(host: AnyWindowHandle, draw: impl FnOnce() -> R) -> R {
     let outer = PANEL_HOST.replace(Some(host));
     let drawn = draw();
@@ -58,10 +59,42 @@ fn for_panel<R>(host: AnyWindowHandle, draw: impl FnOnce() -> R) -> R {
     drawn
 }
 
-/// A handler for a toolbar menu, which every row of these menus is given: what `cx.listener`
-/// makes, except that when the menu is drawn in a panel of its own the handler still runs in the
-/// browser window, with that window's `Window`, though the press came to the panel. A tab opened
-/// or a field focused from the menu then belongs to the browser window.
+/// Whether what is being drawn now goes into a menu's own panel and not into the browser window.
+#[cfg(target_os = "windows")]
+pub(super) fn drawing_in_panel() -> bool {
+    PANEL_HOST.get().is_some()
+}
+
+/// Stands in for the context in `native/fallback.rs`, so that its `cx.listener` is [`listen`]: on
+/// Windows the menus drawn there stand in panels of their own too.
+#[cfg(target_os = "windows")]
+pub(in crate::chrome::popup) struct InBrowserWindow<'a, 'b>(
+    pub(in crate::chrome::popup) &'a Context<'b, BrowserWindow>,
+);
+
+#[cfg(target_os = "windows")]
+impl InBrowserWindow<'_, '_> {
+    pub(in crate::chrome::popup) fn listener<E: 'static>(
+        &self,
+        handler: impl Fn(&mut BrowserWindow, &E, &mut Window, &mut Context<BrowserWindow>) + 'static,
+    ) -> impl Fn(&E, &mut Window, &mut App) + 'static {
+        listen(self.0, handler)
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl<'b> std::ops::Deref for InBrowserWindow<'_, 'b> {
+    type Target = Context<'b, BrowserWindow>;
+
+    fn deref(&self) -> &Self::Target {
+        self.0
+    }
+}
+
+/// A handler for a menu that may stand in a panel, which every row of these menus is given: what
+/// `cx.listener` makes, except that when the menu is drawn in a panel of its own the handler still
+/// runs in the browser window, with that window's `Window`, though the press came to the panel. A
+/// tab opened or a field focused from the menu then belongs to the browser window.
 fn listen<E: 'static>(
     cx: &Context<BrowserWindow>,
     handler: impl Fn(&mut BrowserWindow, &E, &mut Window, &mut Context<BrowserWindow>) + 'static,
@@ -90,6 +123,20 @@ pub(crate) struct Placement {
     /// The row of buttons the menus hang from, left, right, top and bottom: a press there is the
     /// buttons' own and not one outside the menu.
     buttons: (f32, f32, f32, f32),
+}
+
+#[cfg(target_os = "windows")]
+impl Placement {
+    /// A menu opened at the pointer, its top left corner at `left`, `top`: it hangs from no
+    /// button.
+    pub(crate) fn at(left: f32, top: f32, width: f32) -> Self {
+        Self {
+            left,
+            top,
+            width,
+            buttons: (0., 0., 0., 0.),
+        }
+    }
 }
 
 /// How far the middle of the button a menu hangs from is from the menu button's, for the buttons
@@ -136,6 +183,9 @@ pub(crate) fn placement(
         _ => 0.,
     });
     let center_y = layout.center();
+    // Windows: a maximized window's top row begins under the screen's edge.
+    #[cfg(target_os = "windows")]
+    let center_y = browser.top_edge + center_y;
     let buttons_bottom = center_y + button_size / 2.;
     let center_x = chip.map_or(buttons_right - button_size / 2. - offset, |chip| {
         chip.center().x.to_f64() as f32
@@ -253,6 +303,27 @@ pub(crate) fn press_outside(
         .left(px(placement.left))
         .size(px(1.))
         .on_mouse_down_out(close_when_pressed_outside(popup, placement, cx))
+}
+
+/// What stays in the window of a menu opened at the pointer and drawn in a panel of its own: a
+/// press of any button in the window puts it away, as one does a menu of the system.
+#[cfg(target_os = "windows")]
+pub(crate) fn press_outside_pointer_menu(
+    popup: Popup,
+    placement: Placement,
+    cx: &Context<BrowserWindow>,
+) -> impl IntoElement {
+    div()
+        .id("pointer-popup-outside")
+        .absolute()
+        .top(px(placement.top))
+        .left(px(placement.left))
+        .size(px(1.))
+        .on_mouse_down_out(cx.listener(move |view, _, window, cx| {
+            if view.popup == Some(popup) {
+                view.close_popup(window, cx);
+            }
+        }))
 }
 
 #[cfg(test)]

@@ -87,8 +87,10 @@ def sdk_for(target_dir, software, architecture):
         if found:
             return found
     else:
+        build_dir = target_dir / "release/build"
+        # Cargo names a build script's folder `<package>-<hash>`; newer releases use `<package>/<hash>`.
         candidates = sorted(
-            (target_dir / "release/build").glob(f"cef-dll-sys-*/out/{sdk_dir}"),
+            [*build_dir.glob(f"cef-dll-sys-*/out/{sdk_dir}"), *build_dir.glob(f"cef-dll-sys/*/out/{sdk_dir}")],
             key=lambda path: path.stat().st_mtime,
             reverse=True,
         )
@@ -122,6 +124,22 @@ def add_notices(destination, sdk, layout):
     return notices.write_notices(Path(destination), sdk, layout)
 
 
+def brand_windows(folder, version):
+    """Sid's icon and version on SID.exe, which is CEF's bootstrap and would show CEF's (packaging/windows/brand_exe.py,
+    which also signs it and SID.dll for a release)."""
+    sys.path.insert(0, str(ROOT / "packaging" / "windows"))
+    import brand_exe
+
+    brand_exe.brand(folder, version)
+
+
+def runtime_dir(release):
+    """Where cef-dll-sys put Chromium's runtime files. It copies them three folders above its OUT_DIR, which is
+    `release/` with Cargo's older build layout and `release/build/` with the newer one."""
+    newer = release / "build"
+    return newer if (newer / "locales").is_dir() else release
+
+
 def package_windows(target_dir, sdk, version):
     release = target_dir / "release"
     bootstrap = next((directory / "bootstrap.exe" for directory in (sdk / "Release", sdk)
@@ -135,10 +153,12 @@ def package_windows(target_dir, sdk, version):
         shutil.copy2(bootstrap, staging / "SID.exe")
         shutil.copy2(ROOT / "packaging/crash_reporter.cfg", staging / "crash_reporter.cfg")
         shutil.copy2(release / "sid_app.dll", staging / "SID.dll")
-        for item in release.iterdir():
+        runtime = runtime_dir(release)
+        for item in runtime.iterdir():
             if item.is_file() and item.name != "sid_app.dll" and item.suffix in WINDOWS_RUNTIME_SUFFIXES:
                 shutil.copy2(item, staging / item.name)
-        shutil.copytree(release / "locales", staging / "locales")
+        shutil.copytree(runtime / "locales", staging / "locales")
+        brand_windows(staging, version)
         add_notices(staging, sdk, "flat")
         (staging / PACKAGE_MARKER).write_text(f"{version}\n")
         if output.exists():
@@ -153,7 +173,8 @@ def is_linux_runtime(name):
 
 def package_linux(target_dir, sdk, version):
     release = target_dir / "release"
-    if not (release / "libcef.so").is_file():
+    runtime = runtime_dir(release)
+    if not (runtime / "libcef.so").is_file():
         raise SystemExit("The CEF runtime for Linux is missing from target/release; build with the CEF SDK first.")
     output = target_dir / "SID-linux"
     with tempfile.TemporaryDirectory(dir=target_dir) as temp:
@@ -161,11 +182,11 @@ def package_linux(target_dir, sdk, version):
         staging.mkdir()
         shutil.copy2(release / "sid", staging / "sid")
         shutil.copy2(ROOT / "packaging/crash_reporter.cfg", staging / "crash_reporter.cfg")
-        for item in release.iterdir():
+        for item in runtime.iterdir():
             if item.is_file() and item.name != "sid" and is_linux_runtime(item.name):
                 shutil.copy2(item, staging / item.name)
-        if (release / "locales").is_dir():
-            shutil.copytree(release / "locales", staging / "locales")
+        if (runtime / "locales").is_dir():
+            shutil.copytree(runtime / "locales", staging / "locales")
         add_notices(staging, sdk, "flat")
         (staging / PACKAGE_MARKER).write_text(f"{version}\n")
         if output.exists():

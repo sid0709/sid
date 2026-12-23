@@ -60,6 +60,14 @@ class SdkLookupTests(unittest.TestCase):
                 else:
                     os.environ[key] = value
 
+    def test_sdk_for_finds_cargo_download_in_both_build_layouts(self):
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("CEF_PATH", None)
+            for build_script_dir in ("cef-dll-sys-0123", "cef-dll-sys/0123"):
+                with tempfile.TemporaryDirectory() as folder:
+                    sdk = make_sdk(Path(folder) / "release/build" / build_script_dir / "out")
+                    self.assertEqual(build.sdk_for(Path(folder), "macos", "aarch64"), sdk)
+
     def test_sdk_for_follows_cef_path(self):
         saved = os.environ.get("CEF_PATH")
         try:
@@ -115,6 +123,10 @@ class PackagingTests(unittest.TestCase):
         self.patch = unittest.mock.patch.object(notices, "ensure_third_party", return_value=ROOT / "THIRD_PARTY.md")
         self.patch.start()
         self.addCleanup(self.patch.stop)
+        # The fake bootstrap.exe is no program to put an icon into (windows/tests/test_brand_exe.py covers that).
+        branding = unittest.mock.patch.object(build, "brand_windows")
+        self.brand = branding.start()
+        self.addCleanup(branding.stop)
 
     def fake_sdk(self, folder, windows=False):
         sdk = Path(folder) / "sdk"
@@ -150,6 +162,20 @@ class PackagingTests(unittest.TestCase):
             for expected in ("SID.exe", "SID.dll", "libcef.dll", "THIRD_PARTY.md", "LICENSE.txt", "CEF-LICENSE.txt", ".sid-package"):
                 self.assertIn(expected, names)
             self.assertNotIn("sid_app.dll", names)
+            (folder, version), _ = self.brand.call_args
+            self.assertEqual((folder.name, version), ("SID-windows", "0.1.0"))
+
+    def test_the_runtime_is_taken_from_cargos_newer_build_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "target"
+            (target / "release" / "build" / "locales").mkdir(parents=True)
+            (target / "release" / "sid_app.dll").write_text("app")
+            for name in ("libcef.dll", "resources.pak"):
+                (target / "release" / "build" / name).write_text(name)
+            output = build.package_windows(target, self.fake_sdk(folder, windows=True), "0.1.0")
+            names = sorted(path.name for path in output.iterdir())
+            for expected in ("SID.dll", "libcef.dll", "resources.pak", "locales"):
+                self.assertIn(expected, names)
 
     def test_a_codec_build_adds_its_own_notice(self):
         with tempfile.TemporaryDirectory() as folder:

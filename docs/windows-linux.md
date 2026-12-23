@@ -9,6 +9,12 @@ What is still open on both is in `docs/open-gaps.md`.
 | Feature | macOS (the model) | Windows | Linux |
 |---|---|---|---|
 | Menu with New Window and New Private Window | Dock menu | Taskbar **jump list** tasks; `--new-window` and `--new-private-window` are handed to the running Sid | `.desktop` actions (right click on the launcher); the same flags |
+| Sign-in and payment popups (`window.open`) | kept with their opener | the same: the popup waits in a hidden child window until its tab takes it | open as tabs without the opener |
+| Extension popups and side panels (Chrome style) | a window of its own over Sid's | a child window of Sid's window over its pages (`host/windows/child.rs`): a popup closes on Escape, its own button or a press outside; a side panel stays hidden until its page has loaded | not available |
+| Full screen | the page's window goes over the screen | F11; a page's full screen takes the whole window with only the page (`window/full_screen.rs`) | F11 |
+| Menus past the window's edges | toolbar menus: a panel of their own; context menus: the system's | both in a panel of their own (`chrome/popup/toolbar/panel/windows.rs`; the Mac's is `panel.rs`), over the window and the page | drawn in the window |
+| HutchPet, the sloth | a bare window over every app, moved by dragging; the system's menu | the same (`platform_windows::panel` and `popup_menu`) | a window of its own; no menu |
+| App icon | `AppIcon.icns` in the bundle | the sloth without the tile (`assets/icon/AppIcon-Windows.svg`), written into `SID.exe` with the name at packaging (`packaging/windows/brand_exe.py`) | desktop file and icons |
 | Recently closed tabs | Tabs menu | Jump list category "Recently closed" (the last-used profile's list, not private windows, not container tabs) | Tabs menu only |
 | Download progress | none | **Taskbar button progress bar** (green, yellow when all are paused, moving when a size is unknown) | none |
 | OS credential store | Keychain | **Credential Manager** (generic credentials `service/account`) | **Secret Service** over D-Bus (GNOME Keyring, KWallet, KeePassXC), no `secret-tool` program needed |
@@ -17,7 +23,8 @@ What is still open on both is in `docs/open-gaps.md`.
 | Share page | share sheet | **Windows share UI** (`IDataTransferManagerInterop`) | a prompt with Copy Link and Send by Mail (`mailto:` through `xdg-open`) |
 | Default browser | `register_url_scheme` | registry entries under `HKCU` (Settings > Default apps lists Sid); "Make Default" then opens that page, because Windows lets only the person choose | desktop file and icons in `~/.local/share`, then `xdg-settings` and `xdg-mime`; inside Flatpak it says to choose Sid in the desktop's settings |
 | Hide windows from screen capture (Stealth mode) | `NSWindow.sharingType` (once per window on macOS 15+) | `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, Windows 10 2004 and later | **not possible**: neither X11 nor Wayland has such a call (see below), so the setting is not offered |
-| Web notifications | Notification Center | not built (needs a Start Menu shortcut with the AppUserModelID and `ToastNotificationManager`) | **freedesktop notifications** (`org.freedesktop.Notifications`), the site's host on the first line, a tag replaces its notification |
+| Media keys and the system's media card | Sid's Now Playing item (`app/media/macos.rs`) | Chromium's own (`HardwareMediaKeyHandling`); Sid adds no second item | not built |
+| Web notifications | Notification Center | **toasts** (`platform_windows::toast`): Sid names itself under `HKCU\Software\Classes\AppUserModelId\Sid.Browser` the first time, the site's host in small letters, a tag replaces its toast; pressing a toast does nothing yet | **freedesktop notifications** (`org.freedesktop.Notifications`), the site's host on the first line, a tag replaces its notification |
 | Page bridge (sign-in saving, autofill suggestions, media controls, notification wrapper) | yes | yes (compiled; never run) | yes (compiled; never run) |
 | Single instance | LaunchServices | named pipe in the data folder | Unix socket in the data folder |
 | In-app update | `.app` replaced | the folder replaced by a helper (the MSI's folder too) | the tarball's folder replaced; a deb, rpm or Flatpak folder is read-only, so the app says it cannot replace itself there and the package manager updates it (the message still points at the releases page) |
@@ -28,7 +35,7 @@ Korean: every new text has Korean in `crates/desktop/src/locale/ko/platform.rs`.
 
 All operating-system code that can be isolated lives in two **leaf crates**, written in pure Rust (the `windows` crate; `zbus`), so that a Mac can type-check both:
 
-- `crates/platform-windows`: `app_id`, `taskbar`, `jump_list`, `hello`, `credentials`, `tray`, `share`, `shortcut`, `default_browser` (`speech` and `download_drag` were added by other streams).
+- `crates/platform-windows`: `app_id`, `taskbar`, `jump_list`, `hello`, `credentials`, `tray`, `share`, `shortcut`, `default_browser`, `toast` (`speech` and `download_drag` were added by other streams).
 - `crates/platform-linux`: `secret_service`, `tray` (StatusNotifierItem and dbusmenu), `default_browser`, `notifications`, `share`, `sandbox`.
 
 Every function exists on every system and returns `Unsupported` where it does not apply, so `crates/desktop` calls them with a tiny `cfg` at the last step. The glue in `desktop` is written to compile everywhere and run its tests everywhere (`#[cfg(any(target_os = "windows", test))] mod ...`), so the Mac type-checks and tests it too:
@@ -41,7 +48,7 @@ Every function exists on every system and returns `Unsupported` where it does no
 | `app/share/{windows,linux}.rs`, `app/hwnd.rs` | `share` |
 | `app/jump_list.rs`, `app/taskbar.rs` | `jump_list`, `taskbar` |
 | `app/tray.rs`, `app/instance/keeper.rs` | `tray` of both |
-| `app/notifications/linux.rs` | `notifications` |
+| `app/notifications/{windows,linux}.rs` | `toast`, `notifications` |
 | `app.rs` | `app_id::set_process_app_id` before the first window; `linux_app_id()` for every window |
 
 The engine (`crates/engine-cef`) and GPUI have their own `cfg` code for each system; `docs/architecture.md` describes how pages are hosted: a child window on Windows, an off-screen render painted by GPUI on Linux (windowless CEF), a view on macOS.
@@ -104,7 +111,7 @@ Windows does not let a program become the default; it lets the person choose in 
 
 ### Not built
 
-Windows toasts for web notifications; `ARM64` packaging (the scripts pass `-arch arm64` through, no CEF ARM64 SDK was at hand); a code-signed build until a certificate exists.
+`ARM64` packaging (the scripts pass `-arch arm64` through, no CEF ARM64 SDK was at hand); a code-signed build until a certificate exists.
 
 ## Linux
 

@@ -7,7 +7,7 @@ use ::util::ResultExt;
 use anyhow::{Context, Result};
 use windows::{
     Win32::{
-        Foundation::HWND,
+        Foundation::{HWND, RECT},
         Graphics::{
             Direct3D::*,
             Direct3D11::*,
@@ -45,6 +45,8 @@ pub(crate) struct DirectXRenderer {
     pipelines: DirectXRenderPipelines,
     direct_composition: Option<DirectComposition>,
     font_info: &'static FontInfo,
+    /// Sid: a rectangle left clear in every frame, where the system's caption buttons show.
+    pub(crate) clear_rect: Option<RECT>,
 }
 
 /// Direct3D objects
@@ -164,6 +166,7 @@ impl DirectXRenderer {
             pipelines,
             direct_composition,
             font_info: Self::get_font_info(),
+            clear_rect: None,
         })
     }
 
@@ -312,7 +315,24 @@ impl DirectXRenderer {
                     scene.polychrome_sprites.len(),
                     scene.surfaces.len(),))?;
         }
+        self.leave_clear()?;
         self.present()
+    }
+
+    /// Sid: what was drawn over `clear_rect` is taken away again.
+    fn leave_clear(&self) -> Result<()> {
+        let Some(rect) = self.clear_rect else {
+            return Ok(());
+        };
+        let context: ID3D11DeviceContext1 = self.devices.device_context.cast()?;
+        unsafe {
+            context.ClearView(
+                self.resources.render_target_view[0].as_ref().unwrap(),
+                &[0.0; 4],
+                Some(&[rect]),
+            )
+        };
+        Ok(())
     }
 
     pub(crate) fn resize(&mut self, new_size: Size<DevicePixels>) -> Result<()> {
@@ -790,7 +810,9 @@ impl DirectXRenderPipelines {
 impl DirectComposition {
     pub fn new(dxgi_device: &IDXGIDevice, hwnd: HWND) -> Result<Self> {
         let comp_device = get_comp_device(dxgi_device)?;
-        let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, true) }?;
+        // Sid: under the window's child windows (upstream passes true, over them): a web page is
+        // a child window, and is cut where the app draws over it.
+        let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, false) }?;
         let comp_visual = unsafe { comp_device.CreateVisual() }?;
 
         Ok(Self {

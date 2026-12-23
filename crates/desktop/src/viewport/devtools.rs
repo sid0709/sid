@@ -146,6 +146,12 @@ impl ViewportState {
         let page = self.render_page(browser, page_width, palette, window, cx);
         let Some(tab) = Self::docked_tab(browser) else {
             self.devtools.bounds.set(None);
+            // A page with the screen has all of it: no side panel beside it.
+            #[cfg(not(target_os = "macos"))]
+            if browser.page_has_screen() {
+                self.extension_panel_hidden();
+                return page.into_any_element();
+            }
             return self.with_extension_panel(
                 browser,
                 page.into_any_element(),

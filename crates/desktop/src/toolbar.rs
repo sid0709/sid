@@ -132,6 +132,10 @@ pub(crate) fn render(
     let padding = if strip { 12. } else { 4. };
     let fills = layout.address_fills();
     let trailing_inset = layout.inset();
+    // Windows: the system's buttons stand at the end of the window's top row, which this row is
+    // unless the strip of tabs is above it.
+    #[cfg(target_os = "windows")]
+    let trailing_inset = trailing_inset + if strip { 0. } else { browser.caption_clear };
     let nav_buttons = 2
         + u8::from(browser.profile.preferences.toolbar.forward)
         + u8::from(hidden_tabs)

@@ -49,8 +49,8 @@ impl Engine {
         }
     }
 
-    /// The browser id of the page in front, which a popup is attached to (popups are a Mac's so far).
-    #[cfg(target_os = "macos")]
+    /// The browser id of the page in front, which an extension's popup is attached to.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(super) fn active_browser_id(&self) -> Option<i32> {
         let page = self.pages.get(&self.active?)?;
         (!page.is_closed()).then(|| page.browser_id())

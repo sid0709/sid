@@ -20,7 +20,11 @@ use super::{
 };
 use crate::{locale::t, window::BrowserWindow};
 
-/// The icon tile used in the Windows and Linux notification areas.
+/// The icon used in the Windows and Linux notification areas: on Windows the sloth without the tile, as on
+/// SID.exe (`assets/icon/AppIcon-Windows.svg`), elsewhere the tile.
+#[cfg(target_os = "windows")]
+const ICON: &[u8] = include_bytes!("../../../../assets/icon/AppIcon-Windows-64.png");
+#[cfg(not(target_os = "windows"))]
 const ICON: &[u8] = include_bytes!("../../../../assets/icon/AppIcon-64.png");
 
 /// What choosing a line of the menu does.

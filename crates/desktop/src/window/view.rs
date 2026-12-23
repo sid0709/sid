@@ -9,12 +9,16 @@ use crate::{
     toolbar,
 };
 
+#[cfg(target_os = "windows")]
+use super::caption;
 use super::{BrowserWindow, rail_peek::flyout_shown, task_manager};
 
 mod banner;
 mod keys;
 mod overlay;
 mod widths;
+#[cfg(target_os = "windows")]
+mod windows;
 
 use banner::{debugging_banner, with_debugging_banner};
 pub(super) use overlay::page_overlay;
@@ -27,7 +31,7 @@ impl Render for BrowserWindow {
             self.publish_internal_pages(cx);
         }
         // The window shows something other than the browser: a toolbar menu's panel goes.
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if self.private_lock.locked()
             || self.web_app.is_some()
             || (self.full_agent && self.agent.is_some())
@@ -36,6 +40,9 @@ impl Render for BrowserWindow {
             self.menu_panel.sync(None, window, cx);
         }
         if self.private_lock.locked() {
+            #[cfg(target_os = "windows")]
+            return self.locked_screen(window, cx);
+            #[cfg(not(target_os = "windows"))]
             return with_debugging_banner(self.lock_screen(cx));
         }
         if self.web_app.is_some() {
@@ -59,11 +66,23 @@ impl Render for BrowserWindow {
                     view.open_dropped_files(files.paths(), window, cx)
                 }))
                 .child(agent.clone());
+            #[cfg(target_os = "windows")]
+            return caption::below(window, palette.canvas, palette.dark, with_debugging_banner(agent));
+            #[cfg(not(target_os = "windows"))]
             return with_debugging_banner(agent);
         }
         if self.tab_overview.is_open() {
+            #[cfg(target_os = "windows")]
+            return self.overview_screen(window, cx);
+            #[cfg(not(target_os = "windows"))]
             return with_debugging_banner(self.tab_overview_view(window, cx));
         }
+        #[cfg(not(target_os = "macos"))]
+        if self.page_has_screen() {
+            return self.page_only_view(window, cx);
+        }
+        #[cfg(target_os = "windows")]
+        self.paint_caption(window);
         // The browser view is a part kept from the frame before while only its rings turn; they are drawn over it.
         div()
             .relative()
@@ -150,10 +169,14 @@ impl BrowserWindow {
             self.profile.agent_panel_left,
         );
         let panel_beside = beside > 0.;
+        #[cfg(target_os = "windows")]
+        let buttons = self.make_caption_room(window, beside);
         // With the sidebar collapsed the toolbar is the window's top row, over the sidebar and
         // the page alike, so it is as wide as the window less the panel.
         let toolbar_on_top = mode.toolbar_on_top();
         let toolbar_right = width - beside;
+        #[cfg(target_os = "windows")]
+        let toolbar_right = toolbar_right - if horizontal { 0. } else { self.caption_clear };
         self.settle_peek(mode, window, cx);
         // The flyout is drawn while it opens, and while it closes, as well as while it is open. A
         // panel that belongs in it has it whole.
@@ -183,12 +206,18 @@ impl BrowserWindow {
         #[cfg(target_os = "macos")]
         let in_panel =
             self.menu_panel.usable() && page_popup.is_some_and(|popup| popup.toolbar_menu());
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "windows")]
+        let in_panel =
+            self.menu_panel.usable() && page_popup.is_some_and(popup::Popup::in_own_window);
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         let in_panel = false;
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             let menu = page_popup.filter(|_| in_panel).map(|popup| {
+                #[cfg(target_os = "macos")]
                 let placement = popup::toolbar::placement(self, popup, toolbar_right, layout);
+                #[cfg(target_os = "windows")]
+                let placement = overlay::panel_placement(self, popup, width, toolbar_right, layout);
                 (popup, placement)
             });
             self.menu_panel.sync(menu, window, cx);
@@ -213,6 +242,8 @@ impl BrowserWindow {
             .text_size(px(13.))
             .line_height(px(17.))
             .font_family(design_tokens::text::FAMILY);
+        #[cfg(target_os = "windows")]
+        let root = root.pt(px(buttons.hidden));
         let panel_left = (sidebar_width > 0. && self.profile.agent_panel_left).then(|| {
             self.sidebar
                 .render(self, sidebar_width, sidebar_expanded, true, window, cx)
@@ -221,6 +252,8 @@ impl BrowserWindow {
             self.sidebar
                 .render(self, sidebar_width, sidebar_expanded, false, window, cx)
         });
+        #[cfg(target_os = "windows")]
+        let panel_right = panel_right.map(|p| caption::under_buttons(buttons.height, sidebar_width, p));
         let root = if toolbar_on_top {
             root.child(
                 div()
@@ -277,6 +310,8 @@ impl BrowserWindow {
         .when(flyout, |root| {
             let height = size.height.to_f64() as f32;
             let flyout = rings::in_layer(1, || tabs::flyout(self, palette, peeked, height, cx));
+            #[cfg(target_os = "windows")]
+            let flyout = caption::lowered(self.top_edge, flyout);
             root.child(gpui::deferred(flyout).with_priority(1))
         })
         .child(super::tab_transfer::tear_off_listener(cx.weak_entity()))
@@ -285,6 +320,10 @@ impl BrowserWindow {
             root.child(gpui::deferred(zone).with_priority(1))
         })
         .when_some(page_popup, |root, popup| {
+            #[cfg(target_os = "windows")]
+            if in_panel && !popup.toolbar_menu() && !popup.composer() {
+                return root.child(self.pointer_menu_press(popup, width, cx));
+            }
             root.child(
                 gpui::deferred(if popup.composer() {
                     crate::sidebar::composer::overlay(
@@ -450,6 +489,9 @@ impl BrowserWindow {
             .flex()
             .flex_col()
             .when(strip, |column| {
+                #[cfg(target_os = "windows")]
+                return column.child(self.strip_beside_buttons(column_width, palette, window, cx));
+                #[cfg(not(target_os = "windows"))]
                 column.child(tabs::horizontal(self, column_width, palette, window, cx))
             })
             .child(surface)

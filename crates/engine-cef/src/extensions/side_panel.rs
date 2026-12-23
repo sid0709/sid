@@ -15,11 +15,19 @@
 //! panel asks of "this tab" is asked of that page, as in Chrome. A link the panel opens in a new
 //! window becomes a tab of Sid's.
 //!
-//! The window is a Mac's so far: elsewhere the panel cannot be opened.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+//! The Mac's window is below. Windows has its own, a child of Sid's window, with its own page
+//! handlers (`side_panel/windows.rs`, `side_panel/page.rs`). Linux cannot open one.
+#![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+
+#[cfg(target_os = "windows")]
+mod page;
+#[cfg(target_os = "windows")]
+mod windows;
 
 #[cfg(target_os = "macos")]
 pub(crate) use mac::ExtensionPanel;
+#[cfg(target_os = "windows")]
+pub(crate) use windows::ExtensionPanel;
 
 #[cfg(target_os = "macos")]
 mod mac {

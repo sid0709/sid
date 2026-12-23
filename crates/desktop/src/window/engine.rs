@@ -161,6 +161,8 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::PageMenu(id, menu) => self.page_menu_event(id, menu, window, cx),
+                #[cfg(not(target_os = "macos"))]
+                EngineEvent::FullScreen(tab, on) => self.full_screen_page(tab, on, window, cx),
                 EngineEvent::OpenTab(source, address) => {
                     if !self.tabs.iter().any(|tab| tab.id == source) {
                         continue;
@@ -437,7 +439,6 @@ impl BrowserWindow {
     fn poll_page_bridge(&mut self, gpui_window: &mut Window, cx: &mut Context<Self>) {
         use crate::app::{media, notifications};
         use engine_cef::PageEvent;
-
         let window = cx.entity_id();
         for (tab, event) in self.engine.take_page_events() {
             match event {

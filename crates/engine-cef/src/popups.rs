@@ -178,9 +178,9 @@ impl Popups {
 impl PopupLink {
     /// Asks for a popup's tab: an id handed out ahead, the parts its page is made with, and the
     /// window it is parked in. None when there is no id at hand or no window yet.
-    /// Popups are kept as pages on macOS only so far; elsewhere they open as tabs without
+    /// Popups are kept as pages on macOS and Windows; elsewhere they open as tabs without
     /// their opener.
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub(crate) fn open(
         &self,
         _opener: &Events,
@@ -198,8 +198,9 @@ impl PopupLink {
     /// A popup of a page in Chrome style (`chrome_opener`) is given no window information: CEF
     /// makes it a Views window of Chrome style, which the opener's view delegate wraps
     /// (`host/macos/chrome.rs`); a parked view of Alloy style would not match the opener's style.
+    /// On Windows every popup is given a hidden child window of the opener's style.
     /// None leaves the popup to the caller, which opens it as a tab without its opener.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(crate) fn open(
         &self,
         opener: &Events,
@@ -216,11 +217,14 @@ impl PopupLink {
         };
         let state = self.0.upgrade()?;
         let parent = state.parent.get()?;
+        #[cfg(target_os = "macos")]
         let info = if chrome_opener {
             None
         } else {
             Some(crate::host::macos::parked_window_info(parent)?)
         };
+        #[cfg(target_os = "windows")]
+        let info = Some(crate::host::windows::parked_window_info(parent, chrome_opener)?);
         let id = state.ids.borrow_mut().pop_front()?;
         let parts = Parts {
             opener: opener.id(),

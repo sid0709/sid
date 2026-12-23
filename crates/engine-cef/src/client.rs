@@ -186,6 +186,11 @@ wrap_display_handler! {
             }
         }
 
+        #[cfg(not(target_os = "macos"))]
+        fn on_fullscreen_mode_change(&self, _browser: Option<&mut Browser>, fullscreen: i32) {
+            self.events.send(EngineEvent::FullScreen(self.events.id(), fullscreen != 0));
+        }
+
         // The engine's own scripts tell the diagnostics log what they did, by console lines that
         // begin with `__sid:` (`store_words.js`); those lines are theirs and the page's console
         // does not get them.

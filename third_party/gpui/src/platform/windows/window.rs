@@ -61,13 +61,16 @@ pub struct WindowsWindowState {
 }
 
 pub(crate) struct WindowsWindowInner {
-    hwnd: HWND,
+    /// Sid: seen by the window's messages (`events.rs`), which have no handle on activation.
+    pub(super) hwnd: HWND,
     pub(super) this: Weak<Self>,
     drop_target_helper: IDropTargetHelper,
     pub(crate) state: RefCell<WindowsWindowState>,
     pub(crate) system_settings: RefCell<WindowsSystemSettings>,
     pub(crate) handle: AnyWindowHandle,
     pub(crate) hide_title_bar: bool,
+    /// Sid: the app draws up into the title bar, and the system still draws its buttons there.
+    pub(crate) system_caption: bool,
     pub(crate) is_movable: bool,
     pub(crate) executor: ForegroundExecutor,
     pub(crate) windows_version: WindowsVersion,
@@ -225,6 +228,7 @@ impl WindowsWindowInner {
             state,
             handle: context.handle,
             hide_title_bar: context.hide_title_bar,
+            system_caption: context.system_caption,
             is_movable: context.is_movable,
             executor: context.executor.clone(),
             windows_version: context.windows_version,
@@ -343,6 +347,7 @@ struct WindowCreateContext {
     inner: Option<Result<Rc<WindowsWindowInner>>>,
     handle: AnyWindowHandle,
     hide_title_bar: bool,
+    system_caption: bool,
     display: WindowsDisplay,
     is_movable: bool,
     min_size: Option<Size<Pixels>>,
@@ -377,11 +382,17 @@ impl WindowsWindow {
             directx_devices,
         } = creation_info;
         register_window_class(icon);
-        let hide_title_bar = params
-            .titlebar
-            .as_ref()
-            .map(|titlebar| titlebar.appears_transparent)
-            .unwrap_or(true);
+        // Sid: a popup has no title bar to hide and no frame at all (its style, below).
+        let popup = params.kind == WindowKind::PopUp;
+        // Sid: without composition nothing of the system's shows through GPUI's picture, so a
+        // window that asks for a transparent title bar keeps the system's.
+        let hide_title_bar = !popup
+            && params
+                .titlebar
+                .as_ref()
+                .map(|titlebar| titlebar.appears_transparent && !disable_direct_composition)
+                .unwrap_or(true);
+        let system_caption = hide_title_bar && params.titlebar.is_some();
         let window_name = HSTRING::from(
             params
                 .titlebar
@@ -391,8 +402,16 @@ impl WindowsWindow {
                 .unwrap_or(""),
         );
 
-        let (mut dwexstyle, dwstyle) = if params.kind == WindowKind::PopUp {
-            (WS_EX_TOOLWINDOW, WINDOW_STYLE(0x0))
+        let (mut dwexstyle, dwstyle) = if popup {
+            // Sid: a bare panel over the other windows, as the Mac's. The style 0 GPUI gave is an
+            // overlapped window, which keeps a frame: white round whatever the popup drew. One
+            // that does not take the keys does not take the focus when pressed either.
+            let quiet = if params.focus {
+                WINDOW_EX_STYLE(0)
+            } else {
+                WS_EX_NOACTIVATE
+            };
+            (WS_EX_TOOLWINDOW | WS_EX_TOPMOST | quiet, WS_POPUP)
         } else {
             let mut dwstyle = WS_SYSMENU;
 
@@ -422,6 +441,7 @@ impl WindowsWindow {
             inner: None,
             handle,
             hide_title_bar,
+            system_caption,
             display,
             is_movable: params.is_movable,
             min_size: params.window_min_size,
@@ -461,13 +481,17 @@ impl WindowsWindow {
         register_drag_drop(&this)?;
         configure_dwm_dark_mode(hwnd, appearance);
         this.state.borrow_mut().border_offset.update(hwnd)?;
-        let placement = retrieve_window_placement(
+        let mut placement = retrieve_window_placement(
             hwnd,
             display,
             params.bounds,
             this.state.borrow().scale_factor,
             this.state.borrow().border_offset,
         )?;
+        // Sid: shown as it is, a popup that does not take the keys would take them.
+        if popup && !params.focus {
+            placement.showCmd = SW_SHOWNOACTIVATE.0 as u32;
+        }
         if params.show {
             unsafe { SetWindowPlacement(hwnd, &placement)? };
         } else {
@@ -842,7 +866,25 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn draw(&self, scene: &Scene) {
-        self.0.state.borrow_mut().renderer.draw(scene).log_err();
+        // Sid: the system's buttons are drawn under this picture, which is left clear over them.
+        let buttons = (self.0.system_caption && !self.0.state.borrow().is_fullscreen())
+            .then(|| super::caption::buttons_rect(self.0.hwnd))
+            .flatten();
+        let mut lock = self.0.state.borrow_mut();
+        lock.renderer.clear_rect = buttons;
+        lock.renderer.draw(scene).log_err();
+    }
+
+    // Sid: the app says which presses move the window (GPUI's own leaves these to Linux and the
+    // Mac).
+    fn start_window_move(&self) {
+        super::caption::start_move(self.0.hwnd);
+    }
+
+    fn titlebar_double_click(&self) {
+        if !self.0.state.borrow().is_fullscreen() {
+            super::caption::toggle_maximized(self.0.hwnd);
+        }
     }
 
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
