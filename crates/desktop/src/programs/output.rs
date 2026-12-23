@@ -109,6 +109,23 @@ mod tests {
         assert!(words.len() < 2 * PART + 300);
     }
 
+    /// The first part ends one byte into a letter and the last begins one byte before the end of one: both bytes are left out.
+    #[test]
+    fn a_letter_cut_at_the_edge_of_a_part_is_left_out_and_counted() {
+        let many = PART;
+        let words = heard(&["가".repeat(many).as_bytes()]);
+        let (before, after) = words.split_once("\n[… ").unwrap();
+        let (left_out, after) = after.split_once(" bytes left out here …]\n").unwrap();
+        let before = before.split_once('\n').unwrap().1;
+        let letters = PART / 3;
+        assert_eq!((before.len(), after.len()), (letters * 3, letters * 3));
+        assert_eq!(left_out, (3 * many - 2 * letters * 3).to_string());
+        assert!(before.chars().chain(after.chars()).all(|sign| sign == '가'));
+        // Of plain letters nothing more is left out than has no room.
+        let plain = heard(&[&vec![b'x'; 2 * PART + 5]]);
+        assert!(plain.contains("\n[… 5 bytes left out here …]\n"));
+    }
+
     #[test]
     fn a_part_ends_with_a_whole_letter() {
         for (bytes, kept) in [
@@ -119,6 +136,8 @@ mod tests {
             (&"가😀".as_bytes()[..4], 3),
             ("a😀".as_bytes(), 5),
             (b"abc", 3),
+            // A byte that begins no letter is none that was cut.
+            (b"ab\xFF", 3),
             (b"", 0),
         ] {
             assert_eq!(whole_letters(bytes).len(), kept, "{bytes:?}");

@@ -83,6 +83,17 @@ mod tests {
         open(&root);
     }
 
+    /// What is no lock stays: a file that is hidden is hidden.
+    #[test]
+    fn a_file_without_a_lock_keeps_its_marks() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("hidden.txt");
+        fs::write(&file, "").unwrap();
+        lock(&file, libc::UF_HIDDEN);
+        open(folder.path());
+        assert_eq!(fs::metadata(&file).unwrap().st_flags(), libc::UF_HIDDEN);
+    }
+
     #[test]
     fn no_file_that_was_left_can_be_started_and_nothing_behind_a_link_is_touched() {
         let folder = tempfile::tempdir().unwrap();

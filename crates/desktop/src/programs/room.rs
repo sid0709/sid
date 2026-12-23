@@ -101,7 +101,8 @@ mod tests {
     fn a_process_is_told_from_one_that_takes_too_much() {
         let folder = std::env::temp_dir();
         let mac = Room::on_this_mac(&folder);
-        assert!(mac.memory >= 1 << 30 && mac.free <= LEFT_FREE);
+        assert!((1 << 30..1 << 45).contains(&mac.memory), "{}", mac.memory);
+        assert!(mac.free <= LEFT_FREE);
         assert_eq!(mac.overrun(std::process::id()), None);
         let little = Room {
             memory: 1 << 10,

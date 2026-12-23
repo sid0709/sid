@@ -300,4 +300,20 @@ mod tests {
         assert_eq!(python.starts, [base.join("bin/python3.12")]);
         assert_eq!(python.own_packages, Some(base.join("linked")));
     }
+
+    /// The packages of one that a package manager keeps are linked with what else it keeps, and those of others are not.
+    #[test]
+    fn one_of_a_package_manager_reads_what_its_packages_are_linked_with() {
+        let reads = |root: &str| {
+            let program = Path::new(root).join("bin/python3.12");
+            Python::new(program, said([3, 12, 1], &[])).unwrap().reads
+        };
+        for (root, parts) in LINKED {
+            let places = parts.iter().map(|part| Path::new(root).join(part));
+            for place in places.filter(|place| place.exists()) {
+                assert!(reads(root).contains(&place), "{}", place.display());
+                assert!(!reads("/somewhere/else").contains(&place));
+            }
+        }
+    }
 }

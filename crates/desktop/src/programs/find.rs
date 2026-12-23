@@ -217,7 +217,7 @@ mod tests {
         };
         let good = r#"echo 'a word before'; echo '{"version": [3, 12, 1], "base": "/", "folders": [], "own": null, "packages": {"pandas": "2.2"}}'"#;
         let all = [
-            script("fails", "exit 3"),
+            script("fails", &format!("{good}; exit 3")),
             script("talks", "echo Python 2.7"),
             script("old", &good.replace("12", "7")),
             script("good", good),
@@ -262,6 +262,20 @@ mod tests {
         };
         let (all, work) = (named(first), named(tried));
         assert!(work.iter().all(|module| all.contains(module)), "{work:?}");
+    }
+
+    /// What the trial of the packages prints and leaves is told, and one that broke off is no answer.
+    #[test]
+    fn a_trial_tells_what_it_printed_and_what_it_left() {
+        let Some(python) = crate::programs::known::python() else {
+            return;
+        };
+        let source = "open('fonts.json', 'w').write('kept')\nprint('done')";
+        let (said, left) = ran(&python, source, TO_IMPORT).unwrap();
+        assert_eq!(said, "done\n");
+        assert_eq!(left, [(PathBuf::from("fonts.json"), b"kept".to_vec())]);
+        let failed = ran(&python, "raise ValueError('no such module')", TO_IMPORT);
+        assert!(failed.unwrap_err().contains("no such module"));
     }
 
     #[test]

@@ -160,6 +160,21 @@ mod tests {
         );
     }
 
+    /// Only the folders that fit are looked into, in the order of their names.
+    #[test]
+    fn a_star_leads_into_the_folders_that_fit() {
+        let (_folder, root) = with(&[
+            "versions/3.9/bin/python3",
+            "versions/2.7/bin/python3",
+            "versions/3.12/bin/python3",
+            "versions/3.10/lib/python3",
+        ]);
+        let found = matching(&root, "versions/3.*/bin/python3");
+        let fit = ["versions/3.12/bin/python3", "versions/3.9/bin/python3"];
+        assert_eq!(found, fit.map(|path| root.join(path)));
+        assert!(matching(&root, "none/3.*/bin/python3").is_empty());
+    }
+
     #[test]
     fn the_name_that_opens_a_window_is_never_taken_for_a_python() {
         let (_folder, root) = with(&["home/miniconda3/bin/x"]);
@@ -182,5 +197,6 @@ mod tests {
         assert!(fits("python3.12", "python3.*") && fits("miniconda3", "*conda3"));
         assert!(fits("cpython-3.12.1-macos", "cpython-3.*") && fits("3.", "3.*"));
         assert!(!fits("python2.7", "python3.*") && !fits("ab", "ab*b") && !fits("a", "b"));
+        assert!(!fits("miniconda2", "mini*3"));
     }
 }
