@@ -119,6 +119,20 @@ fn pictures_of_the_kinds_chromium_does_not_show_are_drawn_upright() {
             format!("There is no picture {none} in the file: it holds 1.")
         );
     }
+    // A colour one can half see through stays that colour.
+    let glass = folder.path().join("glass.png");
+    let red = image::Rgba([200_u8, 40, 0, 128]);
+    image::RgbaImage::from_pixel(8, 8, red)
+        .save(&glass)
+        .unwrap();
+    let drawn = image::load_from_memory(&desk().draw(&glass, 1).unwrap()).unwrap();
+    let seen = drawn.to_rgba8().get_pixel(4, 4).0;
+    assert!(
+        seen.iter()
+            .zip(red.0)
+            .all(|(one, other)| one.abs_diff(other) <= 4),
+        "{seen:?}"
+    );
     let broken = folder.path().join("broken.png");
     std::fs::write(&broken, &std::fs::read(&png).unwrap()[..20]).unwrap();
     let why = desk().draw(&broken, 1).unwrap_err();

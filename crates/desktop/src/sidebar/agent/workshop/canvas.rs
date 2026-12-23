@@ -202,3 +202,41 @@ impl Drop for Canvas {
         unsafe { CGContextRelease(self.context) };
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Of a dark picture that part is told that no words stand on, whichever side it is on.
+    #[test]
+    fn what_no_place_covers_is_told() {
+        let canvas = Canvas::clear(40, 20).unwrap();
+        // SAFETY: the live context made above.
+        unsafe {
+            CGContextSetRGBFillColor(canvas.context, 0., 0., 0., 1.);
+            CGContextFillRect(canvas.context, canvas.whole());
+        }
+        let outside = |place: [f64; 4]| canvas.inked_outside(&[place]);
+        assert_eq!(canvas.inked_outside(&[]), 1.);
+        assert_eq!(outside([0., 0., 1., 1.]), 0.);
+        for half in [
+            [0.5, 0., 1., 1.],
+            [0., 0., 0.5, 1.],
+            [0., 0.5, 1., 1.],
+            [0., 0., 1., 0.5],
+        ] {
+            assert!((0.4..0.5).contains(&outside(half)), "{half:?}");
+        }
+        // What is beside the page covers nothing of it, and so does a place whose sides are the wrong way round.
+        assert_eq!(outside([1.2, 0., 1.4, 1.]), 1.);
+        assert_eq!(outside([0.9, 0., 0.1, 1.]), 1.);
+    }
+
+    #[test]
+    fn what_is_larger_than_any_picture_is_not_drawn() {
+        for (width, height) in [(20_000, 20_000), (0, 5), (usize::MAX, 2)] {
+            let refused = Canvas::clear(width, height).map(|_| ());
+            assert!(refused.unwrap_err().contains("too large"), "{width}");
+        }
+    }
+}
