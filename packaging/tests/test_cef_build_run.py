@@ -1,6 +1,7 @@
 """packaging/cef-build/build.py: state, running a command and the command line (split out of test_cef_build.py)."""
 
 import io
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -18,6 +19,17 @@ class StateAndRunTests(unittest.TestCase):
         resources = cef.plan_resources(8, 16.0, options.profile)
         pgo = options.profile == "official"
         return cef.Context(options, host, pins, resources, cef.gn_args(options.profile, host, resources, pgo), pgo)
+
+    @unittest.skipUnless(os.name == "nt", "the lock on the work folder is Windows'")
+    def test_a_second_build_in_the_same_work_folder_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / "work"
+            with cef.one_build_at_a_time(work):
+                with self.assertRaises(cef.Failure):
+                    with cef.one_build_at_a_time(work):
+                        pass
+            with cef.one_build_at_a_time(work):  # free again once the first has ended
+                pass
 
     def test_state_is_kept_between_runs(self):
         with tempfile.TemporaryDirectory() as folder:

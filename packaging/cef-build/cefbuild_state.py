@@ -2,18 +2,44 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 from typing import Dict
 
+from cefbuild_config import Failure
 from cefbuild_gn import format_gn_defines
 from cefbuild_context import Context
 from cefbuild_engine import engine_fingerprint
 
 
 # ---- State -------------------------------------------------------------------------------------
+
+@contextlib.contextmanager
+def one_build_at_a_time(work: Path):
+    """On Windows, holds a lock on the work folder while a build runs there. A second run would take the first one's
+    unfinished download for a stopped one and delete it (`repair_partial_checkout`). The system drops the lock with the
+    process. Elsewhere the build runs as it did."""
+    if os.name != "nt":
+        yield
+        return
+    import msvcrt
+    work.mkdir(parents=True, exist_ok=True)
+    with open(work / "build.lock", "a+") as handle:
+        try:
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            raise Failure(f"A build is already running in {work}. Watch that one: a second would delete its unfinished download.")
+        try:
+            yield
+        finally:
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
 
 class State:
     """What the work folder remembers between runs: which stages finished, for which settings."""

@@ -190,7 +190,7 @@ def own_header_paths(engine: Path) -> set:
     paths = set()
     for part in (engine / "src").iterdir() if (engine / "src").is_dir() else []:
         for file in part.rglob("*.h"):
-            paths.add(str(file.relative_to(part)))
+            paths.add(file.relative_to(part).as_posix())
     for file in (engine / "include").glob("*.h") if (engine / "include").is_dir() else []:
         paths.add("cef/libcef/browser/sid/" + file.name)
     return paths
