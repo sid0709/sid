@@ -19,6 +19,7 @@ use gpui::{AnyElement, ClickEvent, Context, Div, SharedString, Window, div, prel
 use sid_harness::mission::How;
 
 pub use crew::{CrewCard, CrewPress, CrewSays, crew_card};
+pub(crate) use cut::cut;
 pub use group::{Block, Chip, End, Line, On, RunCard, Step, blocks};
 
 use crate::named::Named as _;

@@ -1,5 +1,6 @@
 mod assets;
 mod cards;
+pub mod files;
 pub mod frame;
 mod home;
 pub mod markdown;

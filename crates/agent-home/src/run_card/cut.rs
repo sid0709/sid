@@ -14,7 +14,7 @@ const LINES: usize = 2;
 const ELLIPSIS: &str = "…";
 
 /// `words`, which say `text`, cut to two lines of the height `line` over a ground of this colour.
-pub(super) fn cut(words: Div, text: &str, line: Pixels, ground: Rgba) -> Div {
+pub(crate) fn cut(words: Div, text: &str, line: Pixels, ground: Rgba) -> Div {
     let text = SharedString::from(text.to_owned());
     let sign = canvas(
         move |bounds, window, _| end(text, bounds.size.width, window),

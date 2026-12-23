@@ -176,7 +176,7 @@ impl Render for Tip {
     }
 }
 
-pub(super) fn hint(
+pub(crate) fn hint(
     words: impl Into<SharedString>,
     theme: SfTheme,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {

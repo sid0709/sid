@@ -19,6 +19,7 @@ mod remembered;
 mod run;
 mod wires;
 
+pub(crate) use parts::hint;
 pub use participation::Participation;
 pub use pointer::Pointer;
 

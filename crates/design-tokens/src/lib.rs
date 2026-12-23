@@ -23,6 +23,7 @@
 pub mod agent;
 pub mod brand;
 mod chrome;
+pub mod file;
 pub mod full;
 pub mod run;
 mod scale;
