@@ -55,6 +55,7 @@ pub(crate) fn sf_icon_w(name: &'static str, size: f32, stroke: &'static str, col
 /// The line icons, on a 24 by 24 grid.
 const ICON_PATHS: &[(&str, &str)] = &[
     ("up", r#"<path d="M12 19V5M6 11l6-6 6 6"/>"#),
+    ("minus", r#"<path d="M5 12h14"/>"#),
     ("plus", r#"<path d="M12 5v14M5 12h14"/>"#),
     ("x", r#"<path d="M6 6l12 12M18 6L6 18"/>"#),
     ("check", r#"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#),

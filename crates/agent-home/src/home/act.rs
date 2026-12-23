@@ -28,6 +28,11 @@ pub enum LiveRequest {
         file: MadeFile,
         press: Press,
     },
+    /// Show the picture at this place large.
+    Picture {
+        mission: u64,
+        path: std::path::PathBuf,
+    },
     /// Show the mission's tab in the browser, where its run goes on.
     OpenTab { mission: u64 },
     /// Show the page of a piece of its task: the tab the piece is worked on in or was left open in, when `piece` says

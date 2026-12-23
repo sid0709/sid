@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use agent_home::{LiveMission, LiveRequest, Participation, Pointer};
 use browser_core::AgentSettings;
 use gpui::{Context, Window};
-use sid_harness::mission::Line;
+use sid_harness::{mission::Line, work::Handed};
 
 use super::{agent::Preview, timer::Count};
 use crate::{agent_settings::AgentHub, window::BrowserWindow};
@@ -214,6 +214,9 @@ impl BrowserWindow {
                 file,
                 press,
             } => self.press_file(*mission, file, *press, window, cx),
+            LiveRequest::Picture { mission, path } => {
+                self.view_picture(Handed::File(path.clone()), None, *mission, window, cx);
+            }
             LiveRequest::OpenTab { mission } => self.open_full_mission_tab(*mission, window, cx),
             LiveRequest::OpenPiece {
                 mission,

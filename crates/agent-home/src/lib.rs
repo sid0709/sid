@@ -6,6 +6,7 @@ mod home;
 pub mod markdown;
 mod named;
 pub mod part;
+pub mod picture;
 mod profile;
 mod prompt;
 mod resource_tile;

@@ -54,11 +54,13 @@ impl Render for BrowserWindow {
             });
             // Files dropped on Full Agent open in tabs, as on the browser's own parts, and the browser shows them.
             let agent = div()
+                .relative()
                 .size_full()
                 .on_drop(cx.listener(|view, files: &ExternalPaths, window, cx| {
                     view.open_dropped_files(files.paths(), window, cx)
                 }))
-                .child(agent.clone());
+                .child(agent.clone())
+                .children(self.picture_shown());
             return with_debugging_banner(agent);
         }
         if self.tab_overview.is_open() {
@@ -73,6 +75,7 @@ impl Render for BrowserWindow {
                 StyleRefinement::default().size_full(),
             ))
             .child(self.motion.clone())
+            .children(self.picture_shown())
             .into_any_element()
     }
 }
@@ -195,7 +198,11 @@ impl BrowserWindow {
             });
             self.menu_panel.sync(menu, window, cx);
         }
-        if page_popup.filter(|_| !in_panel).is_none() && preview.is_none() && !flyout {
+        if page_popup.filter(|_| !in_panel).is_none()
+            && preview.is_none()
+            && !flyout
+            && self.picture.is_none()
+        {
             self.viewport.clear_overlay();
         }
         let root = self

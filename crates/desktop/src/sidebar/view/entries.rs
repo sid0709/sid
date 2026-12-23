@@ -3,7 +3,7 @@
 use agent_home::files::Press;
 use design_tokens::{Tokens, agent, radius};
 use gpui::{Context, Div, FontWeight, Window, div, prelude::*, px, relative, rgb};
-use sid_harness::mission::MadeFile;
+use sid_harness::{mission::MadeFile, work::Handed};
 
 use super::{
     super::{
@@ -134,7 +134,7 @@ impl Sidebar {
                     }))
             }
             Entry::Picture(picture) => {
-                let address = url::Url::from_file_path(&picture.path).ok();
+                let (path, chat) = (picture.path.clone(), self.serial());
                 div().child(
                     div()
                         .id(gpui::SharedString::from(picture.path.display().to_string()))
@@ -145,11 +145,11 @@ impl Sidebar {
                                 .max_h(px(300.))
                                 .object_fit(gpui::ObjectFit::Contain),
                         )
-                        .when_some(address, |image, address| {
-                            image
-                                .cursor_pointer()
-                                .on_click(move |_, _, cx| cx.open_url(address.as_str()))
-                        }),
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |browser, _, window, cx| {
+                            let picture = Handed::File(path.clone());
+                            browser.view_picture(picture, None, chat, window, cx);
+                        })),
                 )
             }
             Entry::Given { files, .. } => {

@@ -63,6 +63,7 @@ mod hide_elements;
 mod https_fallback;
 mod init;
 mod link_preview;
+mod picture;
 mod outside_press;
 mod page_interaction;
 mod page_media;
@@ -219,6 +220,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) extension_popup: Option<String>,
     /// A link's preview over the page, while it is open.
     link_preview: Option<link_preview::LinkPreview>,
+    /// A picture of a chat, large over the window, while it is open.
+    picture: Option<picture::Shown>,
     /// The window is hidden, pages and all, while it carries dragged tabs over a place a release
     /// would put them in instead (`tab_drag/carry.rs`).
     out_of_sight: bool,

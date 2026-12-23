@@ -133,6 +133,7 @@ impl BrowserWindow {
             extension_bar: Default::default(),
             extension_popup: None,
             link_preview: None,
+            picture: None,
             out_of_sight: false,
             rail: RailMotion::default(),
             peek: Default::default(),
@@ -297,6 +298,9 @@ impl BrowserWindow {
         cx.observe(&browser.sidebar.input, |_, _, cx| cx.notify())
             .detach();
         cx.observe(browser.sidebar.files(), |_, _, cx| cx.notify())
+            .detach();
+        let files = browser.sidebar.files().clone();
+        cx.subscribe_in(&files, window, BrowserWindow::see_waiting_picture)
             .detach();
         cx.observe(browser.sidebar.model_search(), |view, _, cx| {
             view.sidebar.model_searched(cx);

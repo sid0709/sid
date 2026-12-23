@@ -6,9 +6,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use agent_home::files::{Press, Told};
+use agent_home::files::{Press, Told, is_shown};
 use gpui::{AppContext as _, Context, Window};
-use sid_harness::mission::MadeFile;
+use sid_harness::{mission::MadeFile, work::Handed};
 
 use crate::window::BrowserWindow;
 
@@ -54,6 +54,10 @@ impl BrowserWindow {
             return;
         }
         match press {
+            Press::Open if is_shown(&file.media) => {
+                let picture = Handed::File(file.path.clone());
+                self.view_picture(picture, Some(file.name.clone()), chat, window, cx);
+            }
             Press::Open => match opens(&file.name) {
                 Opens::Tab => {
                     if !self.open_file(&file.path, chat, window, cx) {

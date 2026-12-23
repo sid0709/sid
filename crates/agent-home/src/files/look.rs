@@ -80,12 +80,52 @@ impl Asset for Looks {
     }
 }
 
-/// The look of a picture, turned as its camera was held. None for a file that is no picture, or none that can be read.
-fn look(file: &Handed) -> Option<Look> {
-    let picture = match file {
+/// The longest side of a picture shown large: what a screen's graphics take in one piece with room to spare.
+const LONGEST: u32 = 8192;
+/// Of the sizes a picture is kept in, the smallest is about this large.
+const SMALLEST: u32 = 1024;
+
+/// Whether Sid shows a file of this media type large by itself.
+pub fn is_shown(media: &str) -> bool {
+    image::ImageFormat::from_mime_type(media).is_some_and(|format| format.reading_enabled())
+}
+
+/// A picture as large as it is, then each time half as large, and the size it has. None for one that cannot be read.
+pub(crate) fn sizes(file: &Handed) -> Option<(Vec<Look>, (f32, f32))> {
+    let picture = open(file)?;
+    let size = (picture.width() as f32, picture.height() as f32);
+    let picture = if picture.width().max(picture.height()) > LONGEST {
+        picture.thumbnail(LONGEST, LONGEST)
+    } else {
+        picture
+    };
+    let mut pixels = picture.into_rgba8();
+    // GPUI draws blue first.
+    for pixel in pixels.pixels_mut() {
+        pixel.0.swap(0, 2);
+    }
+    let mut looks = Vec::new();
+    while pixels.width().max(pixels.height()) > SMALLEST {
+        let half = |side: u32| (side / 2).max(1);
+        let smaller = imageops::thumbnail(&pixels, half(pixels.width()), half(pixels.height()));
+        looks.push(std::mem::replace(&mut pixels, smaller));
+    }
+    looks.push(pixels);
+    let looks = looks.into_iter();
+    let looks = looks.map(|pixels| Arc::new(RenderImage::new([Frame::new(pixels)])));
+    Some((looks.collect(), size))
+}
+
+fn open(file: &Handed) -> Option<DynamicImage> {
+    match file {
         Handed::File(path) => read(ImageReader::open(path).ok()?),
         Handed::Bytes { bytes, .. } => read(ImageReader::new(Cursor::new(&bytes[..]))),
-    }?;
+    }
+}
+
+/// The look of a picture, turned as its camera was held. None for a file that is no picture, or none that can be read.
+fn look(file: &Handed) -> Option<Look> {
+    let picture = open(file)?;
     let side = picture.width().min(picture.height());
     let (left, top) = (
         (picture.width() - side) / 2,
@@ -158,6 +198,25 @@ mod tests {
         let icon = RgbImage::from_pixel(16, 24, RED);
         let small = look(&handed(icon, ImageFormat::Png)).expect("a look");
         assert_eq!(first(&small), (RED.0, (16, 16)));
+    }
+
+    #[test]
+    fn a_large_picture_is_kept_in_the_sizes_it_is_shown_in() {
+        let wide = |width, height| handed(RgbImage::from_pixel(width, height, RED), ImageFormat::Png);
+        let kept = |file: &Handed| {
+            let (looks, size) = sizes(file).expect("a picture");
+            let looks: Vec<_> = looks.iter().map(|look| first(look)).collect();
+            assert!(looks.iter().all(|(colour, _)| *colour == RED.0));
+            (looks.iter().map(|look| look.1).collect::<Vec<_>>(), size)
+        };
+        let sizes_of_wide = vec![(3000, 300), (1500, 150), (750, 75)];
+        assert_eq!(kept(&wide(3000, 300)), (sizes_of_wide, (3000., 300.)));
+        assert_eq!(kept(&wide(40, 30)), (vec![(40, 30)], (40., 30.)));
+        // One past what is drawn in one piece says its own size all the same.
+        let (looks, size) = kept(&wide(10_000, 10));
+        assert_eq!((looks[0], size), ((8192, 8), (10_000., 10.)));
+        assert!(is_shown("image/png") && is_shown("image/jpeg") && is_shown("image/webp"));
+        assert!(!is_shown("image/svg+xml") && !is_shown("image/heic") && !is_shown("text/csv"));
     }
 
     #[test]

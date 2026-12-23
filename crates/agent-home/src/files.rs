@@ -15,6 +15,8 @@ mod tests;
 mod tray;
 
 pub use card::{FileCard, Press, file_card};
+pub use look::is_shown;
+pub(crate) use look::sizes;
 pub use says::{Say, Says, Told};
 pub use small::small_card;
-pub use tray::{Tray, tray};
+pub use tray::{Seen, Tray, tray};

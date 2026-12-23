@@ -41,6 +41,9 @@ impl BrowserWindow {
                 },
             )
             .detach();
+            let files = agent.read(cx).composer_files().clone();
+            cx.subscribe_in(&files, window, Self::see_waiting_picture)
+                .detach();
             self.agent = Some(agent);
         }
         self.full_agent = true;

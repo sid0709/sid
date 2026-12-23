@@ -95,7 +95,18 @@ pub(super) fn entries(
                 if let Some(picture) = home.pictures.get(path) {
                     out.push(
                         div()
+                            .id(("fa-picture", at))
                             .pl(px(32.))
+                            .cursor_pointer()
+                            .on_click(cx.listener({
+                                let path = path.clone();
+                                move |_, _, _, cx| {
+                                    cx.emit(crate::LiveRequest::Picture {
+                                        mission: key,
+                                        path: path.clone(),
+                                    });
+                                }
+                            }))
                             .child(
                                 img(picture.clone())
                                     .w_full()

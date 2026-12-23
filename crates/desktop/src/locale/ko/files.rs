@@ -10,6 +10,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Saved to Downloads" => "다운로드에 저장됨",
         "This file is no longer there" => "파일을 찾을 수 없습니다",
         "It could not be saved" => "저장하지 못했습니다",
+        "Zoom in" => "확대",
+        "Zoom out" => "축소",
+        "Show all of it" => "전체 보기",
+        "This picture cannot be shown" => "이 이미지를 표시할 수 없습니다",
         "It could not be opened" => "열지 못했습니다",
         "“{}” is no longer there." => "“{}” 파일을 찾을 수 없습니다.",
         "“{}” is a folder. Add the files in it." => {

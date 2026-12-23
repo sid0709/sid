@@ -10,15 +10,20 @@ use std::{
 
 use design_tokens::{Tokens, file::small, radius};
 use gpui::{
-    App, AppContext as _, Context, Div, Entity, PathPromptOptions, SharedString, Stateful, Task,
-    div, prelude::*, px,
+    App, AppContext as _, Context, Div, Entity, EventEmitter, PathPromptOptions, SharedString,
+    Stateful, Task, div, prelude::*, px,
 };
 use sid_harness::{
     mission::MadeFile,
     work::{Handed, Unfit},
 };
 
-use super::{Say, Says, look::Sight, pasted::picture, small::shown};
+use super::{
+    Say, Says,
+    look::{Sight, is_shown},
+    pasted::picture,
+    small::shown,
+};
 use crate::{assets::sf_icon_w, named::Named as _, theme::SfTheme, view::hint};
 
 /// Asks the person which files, as the system's own window does: none when they close it.
@@ -46,6 +51,15 @@ struct Held {
     /// It is on its way into the chat.
     going: bool,
 }
+
+/// The person pressed a picture here, to see it large.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seen {
+    pub picture: Handed,
+    pub name: String,
+}
+
+impl EventEmitter<Seen> for Tray {}
 
 impl Default for Tray {
     fn default() -> Self {
@@ -131,6 +145,15 @@ impl Tray {
         self.held.retain(|held| held.key != key || held.going);
         self.unfit.clear();
         cx.notify();
+    }
+
+    fn see(&self, key: u64, cx: &mut Context<Self>) {
+        if let Some(held) = self.held.iter().find(|held| held.key == key) {
+            cx.emit(Seen {
+                picture: held.handed.clone(),
+                name: held.file.name.clone(),
+            });
+        }
     }
 
     /// What goes with a message that is sent now. It stays here, on its way, until it is said whether it went.
@@ -241,6 +264,16 @@ pub fn tray(tray: &Entity<Tray>, dark: bool, say: Say, cx: &App) -> Option<State
     let cards = held.iter().map(|held| {
         let sight = Sight::of_handed(&held.handed, &held.file, held.key);
         let card = shown(format!("file-{}", held.key), &held.file, sight, dark, say);
+        let card = card.when(is_shown(&held.file.media), |card| {
+            let (tray, key) = (tray.clone(), held.key);
+            card.cursor_pointer()
+                .hover(move |style| style.border_color(t.hairline_strong))
+                .on_click(move |_, _, cx| {
+                    // The box under it would take the keyboard.
+                    cx.stop_propagation();
+                    tray.update(cx, |tray, cx| tray.see(key, cx));
+                })
+        });
         if held.going {
             card.opacity(0.55)
         } else {

@@ -164,7 +164,7 @@ impl Sidebar {
     }
 
     /// The serial number of the chat on screen, which a task that answers later finds it by.
-    pub(super) fn serial(&self) -> u64 {
+    pub(crate) fn serial(&self) -> u64 {
         self.serial
     }
 
