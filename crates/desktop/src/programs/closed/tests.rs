@@ -325,6 +325,33 @@ fn the_packages_it_is_told_to_have_work_there() {
     }
 }
 
+/// What is kept for the next time, such as the list of the fonts, is there for every program, and its own folder goes with it
+/// whatever it did to it.
+#[test]
+fn what_is_kept_is_handed_to_it_and_its_own_folder_goes_whatever_it_did() {
+    let Some(python) = python() else { return };
+    let python = Python {
+        kept: vec![("fonts.json".into(), b"kept".to_vec())],
+        ..(*python).clone()
+    };
+    let said = Desk::new().prints(
+        &python,
+        r#"
+import os, stat
+print(open(os.path.join(os.environ["MPLCONFIGDIR"], "fonts.json")).read())
+home = os.environ["HOME"]
+os.mkdir(home + "/closed")
+open(home + "/closed/locked", "w").close()
+os.chflags(home + "/closed/locked", stat.UF_IMMUTABLE)
+os.chmod(home + "/closed", 0)
+print(home, end="")
+"#,
+    );
+    let (kept, home) = said.split_once('\n').unwrap();
+    assert_eq!(kept, "kept");
+    assert!(Path::new(home).is_absolute() && !Path::new(home).exists());
+}
+
 #[test]
 fn a_program_without_a_folder_is_not_run() {
     let Some(python) = python() else { return };

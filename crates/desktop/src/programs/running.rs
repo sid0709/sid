@@ -195,7 +195,7 @@ mod tests {
     fn nothing_goes_on_when_the_app_is_gone() {
         let mut running = Running::start(&mut sleeper()).unwrap();
         let process = running.child.id();
-        assert!(running.child.try_wait().unwrap().is_none());
+        assert!(running.child.try_wait().unwrap().is_none() && running.keeper.is_some());
         // The app's end of what the keeper waits at is closed, as the system does with that of a process that is gone.
         let (_, other) = io::pipe().unwrap();
         drop(std::mem::replace(&mut running._held, other));

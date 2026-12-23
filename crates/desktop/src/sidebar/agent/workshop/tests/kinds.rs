@@ -113,6 +113,11 @@ fn pictures_of_the_kinds_chromium_does_not_show_are_drawn_upright() {
     assert!(left[0] > 150 && left[2] < 90, "{left:?}");
     assert!(right[2] > 150 && right[0] < 90, "{right:?}");
     assert!(desk().draw(&tiff, 2).is_err(), "it holds one picture");
+    // One as large as a screen keeps its size: it is not looked at as a document is.
+    let wide = folder.path().join("wide.png");
+    image::RgbImage::new(1_900, 40).save(&wide).unwrap();
+    let drawn = read_by_seeing(&desk().draw(&wide, 1).unwrap());
+    assert_eq!(drawn.dimensions(), (1_900, 40));
 }
 
 #[test]

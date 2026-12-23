@@ -118,6 +118,47 @@ fn a_page_that_cannot_be_printed_leaves_no_file_and_is_closed() {
     assert_eq!(window.join().unwrap().left.len(), 1);
 }
 
+/// What the browser says of a page it cannot open, or cannot look at, is told at once and not waited over.
+#[test]
+fn a_page_that_does_not_open_or_cannot_be_looked_at_is_told_of_at_once() {
+    fn open(address: &str) -> PageReply {
+        Ok(json!({"frameTree": {"frame": {"id": "F", "url": address}}}))
+    }
+    let why = |answer: fn(PageRequest, &str) -> PageReply| {
+        let (_folder, page, pdf) = page();
+        let (events, asked) = mpsc::channel();
+        let window = std::thread::spawn(move || {
+            for event in asked {
+                if let Event::SitePage((address, _), request, reply) = event {
+                    let _ = reply.send(answer(request, &address));
+                }
+            }
+        });
+        let begun = Instant::now();
+        let why = print(&page, &pdf, &events, &Arc::default()).unwrap_err();
+        drop(events);
+        window.join().unwrap();
+        assert!(!pdf.exists() && begun.elapsed() < Duration::from_secs(5));
+        why
+    };
+    let unreachable = why(|_, address| {
+        let frame =
+            json!({"id": "F", "url": "chrome-error://chromewebdata/", "unreachableUrl": address});
+        Ok(json!({"frameTree": {"frame": frame}}))
+    });
+    assert_eq!(unreachable, "The page to be printed could not be opened.");
+    assert_eq!(why(|_, _| Err("It crashed.".into())), "It crashed.");
+    let unread = "The page to be printed could not be read.";
+    assert_eq!(why(|_, address| open(address)), unread, "it has no world");
+    let broken = why(|request, address| match request {
+        PageRequest::Frame => open(address),
+        PageRequest::World(_) => Ok(json!({"executionContextId": 7})),
+        PageRequest::Function { .. } => Ok(json!({"exceptionDetails": {"text": "Uncaught"}})),
+        _ => Ok(json!({})),
+    });
+    assert_eq!(broken, unread);
+}
+
 #[test]
 fn a_run_that_is_stopped_or_a_window_that_is_gone_ends_it_at_once() {
     let (_folder, page, pdf) = page();
