@@ -136,7 +136,7 @@ def settings_from_runner(environ=None, path=None, client_json=None):
         if name.startswith("SID_") and value.strip() and not environ.get(name, "").strip():
             environ[name] = value
             filled.append(name)
-    added, _ = sign_in_settings.fill(environ, path, sign_in_settings.GOOGLE_CLIENT if client_json is None else client_json)
+    added, _ = sign_in_settings.fill(environ, path, client_json or sign_in_settings.GOOGLE_CLIENT, repo_env=path)  # no .env
     environ.update(added)
     return sorted(set(filled) | set(added))
 
