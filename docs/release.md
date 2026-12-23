@@ -2,7 +2,7 @@
 
 A release of Sid for the Mac is one command on the owner's Mac: **`packaging/release-mac.sh`**. It checks that `sid`, `sid-harness` and `sid-server` are each on `main` and clean, tags `vX.Y.Z`, builds, signs and notarizes the app, writes the published changelog, and hands over to sid-server's `deploy/release/publish-mac.sh`. That script uploads the release to Sid's own site, <https://helpmesid.com/downloads/> (`latest.json` last), tags sid-server `mac-vX.Y.Z` and pushes its `main`, whose `deploy-site.yml` then puts the changelog on <https://helpmesid.com/changelog/>. "Cutting a release" below has the steps; [changelog.md](changelog.md) says how to write the changelog every release needs.
 
-A release is the archives, `SHA256SUMS` and `SHA256SUMS.sig`. The in-app updater reads `latest.json` on the site and installs a newer release only when the signature checks out against the release key built into the app.
+A release is the archives, `SHA256SUMS` and `SHA256SUMS.sig`. The in-app updater reads `latest.json` on the site and installs a newer release only when the signature checks out against the release key built into the app. A release can carry the Windows files too, built on a Windows PC ("The Windows files" below).
 
 **What the app reads is `https://helpmesid.com/downloads/`, not GitHub (Sid 1.153.0 and later).** The addresses are in `crates/desktop/src/update.rs` (`LATEST_RELEASE`, `DOWNLOAD_PREFIX`, `RELEASES_PAGE`). A Sid built before 1.153.0 looks at the public repository <https://github.com/sid0709/sid-releases>, which is no longer updated (its latest release is 1.27.2): a person on such a build installs the current release from the site by hand, once. No GitHub workflow builds or publishes a release: `ci.yml` only checks that the code compiles, and its trial-archive `package` job and `release.yml` were removed on 2026-12-20. [release-runner.md](release-runner.md) has the Mac's one-time setup.
 
@@ -50,17 +50,17 @@ When it stops, fix what it says and run it again: a step that an earlier run fin
 
 | Where | What a release leaves |
 |---|---|
-| `sid` | the tag `vX.Y.Z`; `target/dist/X.Y.Z/` with `SID-macos-arm64.dmg`, `SID-macos-arm64.zip`, `SHA256SUMS`, `SHA256SUMS.sig` |
+| `sid` | the tag `vX.Y.Z`; `target/dist/X.Y.Z/` with `SID-macos-arm64.dmg`, `SID-macos-arm64.zip`, `SHA256SUMS`, `SHA256SUMS.sig`; with Windows files, `target/dist/X.Y.Z.windows/` too |
 | `sid-server` | a commit of `web/content/changelog.json` and the tag `mac-vX.Y.Z`, both on `origin/main` |
-| helpmesid.com/downloads/ | the four files and `latest.json` |
+| helpmesid.com/downloads/ | the four files and `latest.json`; with Windows files, `SID-windows-x86_64.zip` and `.msi` too |
 | helpmesid.com | the changelog page and the home page's "What's new", from the changelog |
 
 The steps by hand, for a build without a release: `python3 packaging/release.py check`, `build` and `verify` (settings from the environment, or from `~/actions-runner-sid/.env` for each `SID_*` name the environment leaves out). They build in the checkout's own `target/`, which replaces `target/SID.app`. `release.py publish` (a GitHub release on `sid0709/sid-releases`) is no longer part of a release.
 
-For several platforms (only macOS is built end to end today), put the archives in one folder, join their checksum files and sign the joined one:
+For a platform a release does not take (Linux today), join by hand: put the archives in one folder, join their checksum files and sign the joined one. A checksum file written on Windows has CRLF line ends, which the server's `shasum -c` refuses, so they are stripped:
 
 ```sh
-cat SID-*/SHA256SUMS | sort -k2 > release/SHA256SUMS
+cat SID-*/SHA256SUMS | tr -d '\r' | sort -k2 > release/SHA256SUMS
 SID_UPDATE_SIGNING_KEY="$(cat ~/keys/sid-update-signing-key.pem)" python3 packaging/sign_release.py sign release
 python3 packaging/sign_release.py verify release --public-key <44 characters>
 ```
@@ -68,6 +68,49 @@ python3 packaging/sign_release.py verify release --public-key <44 characters>
 If the Linux files are GPG-signed, sign the joined `SHA256SUMS` again: `SID_GPG_PRIVATE_KEY=… python3 packaging/sign.py gpg release/SHA256SUMS` (the old `.asc` was made for a different list). On Linux the build adds a GPG signature (`FILE.asc`) to the archives and `SHA256SUMS` when `SID_GPG_PRIVATE_KEY` exists.
 
 To build and sign by hand, set `SID_UPDATE_PUBLIC_KEY` in the environment of `python3 packaging/build.py`, then run `sign target/dist/<version>`. If the key given to `sign` differs from `SID_UPDATE_PUBLIC_KEY` it stops, because apps built with the one would refuse what the other signed.
+
+## The Windows files
+
+A release can carry `SID-windows-x86_64.zip`, which the app on Windows updates from, and `SID-windows-x86_64.msi`, which installs it. They are built on a Windows PC, copied to the Mac, and listed in the same `SHA256SUMS`, which the Mac signs. The private key stays on the Mac. Without `--windows` a release is the Mac's alone, as before.
+
+**Once people have Windows copies, give every release its Windows files.** A Windows Sid that sees a newer version without them says the release has no checksum for its zip, until a release has one again.
+
+### Once, on the Windows PC
+
+- Git, Python 3, Rust, and Visual Studio or its Build Tools with "Desktop development with C++" (`packaging/build.py` loads its environment itself).
+- WiX 5 for the installer, which needs the .NET SDK:
+
+  ```powershell
+  dotnet tool install --global wix --version 5.0.2
+  wix extension add --global WixToolset.Util.wixext/5.0.2
+  ```
+
+- Sid's codec CEF for Windows, with its engine patches ([cef-codecs.md](cef-codecs.md)).
+- `sid-server` checked out beside `sid`, for the Google sign-in client in its `secrets/` (or set `SID_SIGNIN_GOOGLE_CLIENT_ID` and `_SECRET`).
+- The settings, in `%USERPROFILE%\actions-runner-sid\.env` (the file the Mac's `release.py` reads) or in the environment:
+
+  ```
+  SID_UPDATE_PUBLIC_KEY=<the 44 characters `python3 packaging/release_join.py public-key` prints on the Mac>
+  SID_CEF_DIST=D:\path\to\158.0.7-codecs
+  ```
+
+  `CEF_PATH` is taken when `SID_CEF_DIST` is not set. Add `SID_SERVER_URL`, `SID_SIGNIN_MICROSOFT_CLIENT_ID`, `SID_CRASH_URL` and `SID_CRASH_KEY` as the Mac has them: the Windows app is built with what the PC's settings say. Never copy the private key to the PC.
+- For a signed installer, the Authenticode settings in "What is signed with what".
+
+### With each release
+
+1. Merge the release's pull request, then on the Mac run `packaging/release-mac.sh --check`.
+2. On the PC, in `sid`, on `main` and pulled:
+
+   ```powershell
+   python packaging\release_windows.py build
+   ```
+
+   It first checks that the checkout has no changed or new files and is at `origin/main`, and that everything above is there (`release_windows.py check` does only this). It then builds the zip and the MSI (`build.py`, `windows\build_msi.py`) into `target\dist\X.Y.Z`, checks them (the version, the update key inside `SID.dll`, Sid's engine in `libcef.dll`), and writes `windows-release.json` beside them with the commit they came from.
+3. Copy `target\dist\X.Y.Z` to the Mac (a network share, a USB stick, `scp`). Nothing in it is secret.
+4. On the Mac: `packaging/release-mac.sh --windows <that folder>`. With `--check` added it only looks at the folder. Merge nothing into `main` between steps 2 and 4: the Mac takes only files built from the commit it releases.
+
+The Mac refuses a folder of another version or commit, one built for another key, files that do not match their checksum lines, and a zip that is not the version it says. It keeps what it took in `target/dist/X.Y.Z.windows`, so a release that stopped and is run again carries the files without `--windows`; delete that folder to release for the Mac alone. `SHA256SUMS` then lists all the files, sorted by name, and is signed again, and `upload-release.sh` sends the Windows files it lists. `latest.json` still describes the Mac disk image, which the site's Download button gives: the site does not offer the Windows installer yet.
 
 ## What is signed with what
 

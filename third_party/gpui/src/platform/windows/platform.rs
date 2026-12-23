@@ -28,6 +28,17 @@ use windows::{
 
 use crate::*;
 
+/// Sid: whether closing the last window ends the message loop, which is GPUI's way.
+static QUIT_WITH_LAST_WINDOW: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(true);
+
+/// Sid: keeps the message loop running after the last window has closed, for an app that has
+/// work to do then (Sid shuts its engine down and starts a waiting update). It must call
+/// `App::quit` itself when it is done.
+pub fn keep_running_without_windows() {
+    QUIT_WITH_LAST_WINDOW.store(false, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub(crate) struct WindowsPlatform {
     inner: Rc<WindowsPlatformInner>,
     raw_window_handles: Arc<RwLock<SmallVec<[SafeHwnd; 4]>>>,
@@ -741,7 +752,8 @@ impl WindowsPlatformInner {
             .unwrap();
         lock.remove(index);
 
-        lock.is_empty()
+        // Sid: see `keep_running_without_windows`.
+        lock.is_empty() && QUIT_WITH_LAST_WINDOW.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     #[inline]

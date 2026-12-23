@@ -6,6 +6,9 @@
 #   packaging/release-mac.sh --check            step 1 only: nothing is tagged, built, copied or pushed
 #   packaging/release-mac.sh --changelog-only   publish changelog.json again for a version already released (a fixed
 #                                               typo): no tag, no build, no upload
+#   packaging/release-mac.sh --windows DIR      release the Windows files too: DIR is target/dist/X.Y.Z as
+#                                               packaging/release_windows.py build left it on a Windows PC (with --check:
+#                                               only look at it)
 #
 # docs/release.md is the guide. A step that an earlier run finished is skipped, so after a failure fix what it says and
 # run it again. The steps:
@@ -13,7 +16,9 @@
 #      level with origin/main, sid-server too or ahead only by its own release commit (publish-mac.sh --check, which
 #      also tries the upload login); Cargo.toml, Android and iOS name the same version; main builds the published
 #      sid-harness, and sid-harness has its tag; changelog.json is valid and its top entry is this version; the
-#      Developer ID, notary profile, update key and Sid's CEF are there (release.py check).
+#      Developer ID, notary profile, update key and Sid's CEF are there (release.py check). Windows files, when given,
+#      are of this version and commit, built for this update key, and are kept in target/dist/X.Y.Z.windows, which a
+#      run that is done again takes them from.
 #   2. The tag vX.Y.Z on sid's HEAD. A tag that exists is never moved or made again: on HEAD it is kept, on another
 #      commit the release stops (raise the version and write its changelog entry).
 #   3. The build, in a worktree of the tag with its own Cargo target folder (target/release-build), so that neither
@@ -21,7 +26,8 @@
 #      signing, Apple's notarization, stapling, SHA256SUMS and its signature (release.py build), then release.py
 #      verify. The files are kept in target/dist/X.Y.Z.
 #   4. The published changelog: changelog.json with each entry's date taken from its release tag.
-#   5. The copy to sid-server (mac-releases/X.Y.Z, git-ignored there) and its deploy/release/publish-mac.sh, which tags
+#   5. The copy to sid-server (mac-releases/X.Y.Z, git-ignored there; with Windows files, their lines join SHA256SUMS,
+#      which is signed again) and its deploy/release/publish-mac.sh, which tags
 #      sid-server (mac-vX.Y.Z), uploads the files to helpmesid.com/downloads/ (latest.json last) and pushes sid-server's
 #      main; its deploy-site.yml then puts the new changelog on the website.
 #   6. The push of the sid tag.
@@ -35,18 +41,20 @@ harness=${SID_HARNESS_DIR:-$parent/sid-harness}
 server=${SID_SERVER_DIR:-$parent/sid-server}
 files="SID-macos-arm64.dmg SID-macos-arm64.zip SHA256SUMS SHA256SUMS.sig"
 
-usage() { echo "usage: packaging/release-mac.sh [--check | --changelog-only]" >&2; exit 2; }
+usage() { echo "usage: packaging/release-mac.sh [--check | --changelog-only] [--windows DIR]" >&2; exit 2; }
 mode=release
-case $# in
-  0) ;;
-  1) case $1 in
-       --check) mode=check ;;
-       --changelog-only) mode=changelog ;;
-       -h | --help) sed -n '2,/^set -euo pipefail$/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-       *) usage ;;
-     esac ;;
-  *) usage ;;
-esac
+windows=
+while (($#)); do
+  case $1 in
+    --check) [[ $mode == release ]] || usage; mode=check ;;
+    --changelog-only) [[ $mode == release ]] || usage; mode=changelog ;;
+    --windows) [[ -z $windows && -n ${2:-} ]] || usage; windows=$2; shift ;;
+    -h | --help) sed -n '2,/^set -euo pipefail$/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+    *) usage ;;
+  esac
+  shift
+done
+if [[ $mode == changelog && -n $windows ]]; then usage; fi
 
 step() { printf '\n== %s\n' "$*"; }
 say() { printf '   %s\n' "$*"; }
@@ -82,8 +90,13 @@ fi
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "no version like 2.0.0 (got '$version')"
 tag=v$version
 keep=$sid/target/dist/$version
+windows_kept=$keep.windows
 work=$sid/target/release-build
 tree=$work/sid
+if [[ -n $windows ]]; then
+  given=$windows
+  windows=$(cd "$given" >/dev/null 2>&1 && pwd) || die "--windows: there is no folder $given"
+fi
 
 # ---- 1. Checks ----------------------------------------------------------------------------------------------------
 
@@ -106,6 +119,19 @@ else
   say "sid builds sid-harness $pinned, tagged v$pinned on sid-harness's main"
   python3 "$sid/packaging/changelog.py" check --release "$version" 2>&1 | indent || die "changelog.json is not ready (above)"
   (cd "$sid" && python3 packaging/release.py check) 2>&1 | indent || die "the release setup is not ready (above)"
+fi
+
+# The Windows files, when this release has them (docs/release.md). The ones an earlier run took are used again, so that
+# a release run again still carries them. A release without them does nothing here.
+if [[ $mode != changelog && -z $windows && -d $windows_kept ]]; then
+  windows=$windows_kept
+  say "an earlier run took Windows files for Sid $version: target/dist/$version.windows"
+fi
+if [[ -n $windows ]]; then
+  # --check only looks at them; a release keeps a copy.
+  if [[ $mode == check ]]; then look=(check "$windows"); else look=(take "$windows" "$windows_kept"); fi
+  python3 "$sid/packaging/release_join.py" "${look[@]}" --version "$version" --commit "$(git -C "$sid" rev-parse HEAD)" 2>&1 | indent \
+    || die "the Windows files are not this release's (above). For the Mac alone, leave out --windows and remove target/dist/$version.windows"
 fi
 
 # ---- 2. Tag ---------------------------------------------------------------------------------------------------------
@@ -181,6 +207,10 @@ if [[ $mode == release ]]; then
   for name in $files; do
     cp -c "$keep/$name" "$stage/$name" 2>/dev/null || cp "$keep/$name" "$stage/$name"
   done
+  if [[ -n $windows ]]; then
+    python3 "$sid/packaging/release_join.py" join "$windows_kept" "$stage" 2>&1 | indent \
+      || die "the Windows files could not be added to the release (above)"
+  fi
   say "copied the release and its changelog to sid-server/mac-releases/$version"
 fi
 "$server/deploy/release/publish-mac.sh" "$version" $publish_flag || die "sid-server's publish stopped (above); run this again once it is fixed"
