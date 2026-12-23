@@ -6,11 +6,9 @@ use cocoa::{
     foundation::{NSInteger, NSPoint, NSRect, NSSize, NSUInteger},
 };
 use objc::{msg_send, sel, sel_impl};
+use sid_harness::work::is_same_address;
 
-use super::{
-    super::{layout::Word, letters},
-    page::word,
-};
+use super::{super::layout::Word, page::word};
 use crate::foundation::{nsstring, string};
 
 /// `kPDFWidgetPushButtonControl`, and `kPDFWidgetOnState`, the state of a box that is ticked.
@@ -128,10 +126,7 @@ fn tell(words: &mut [Word], place: &NSRect, address: &str) {
     };
     let covered: Vec<usize> = (0..words.len()).filter(|at| on(&words[*at])).collect();
     let said: String = covered.iter().map(|at| words[*at].text.as_str()).collect();
-    if let Some(last) = covered
-        .last()
-        .filter(|_| !letters::is_same_address(&said, address))
-    {
+    if let Some(last) = covered.last().filter(|_| !is_same_address(&said, address)) {
         words[*last].text.push_str(&format!(" ({address})"));
     }
 }

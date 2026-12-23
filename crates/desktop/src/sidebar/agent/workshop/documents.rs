@@ -10,7 +10,8 @@ use super::{
     tool::Bench,
 };
 
-/// The kinds of document written from a web page, and made into one.
+/// The kinds of document that `textutil` makes into a web page, and writes from one: all but Word's own of today, which the
+/// harness writes itself.
 pub(super) const WRITTEN: [&str; 4] = ["docx", "doc", "rtf", "odt"];
 /// The longest side of a document drawn as Quick Look shows it, in pixels.
 const LOOK_SIDE: usize = 1_600;

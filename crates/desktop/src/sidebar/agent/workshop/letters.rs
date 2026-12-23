@@ -57,22 +57,3 @@ pub(super) fn are_words<'a>(words: impl Iterator<Item = &'a str>) -> bool {
     }
     odd * 3 <= signs
 }
-
-/// Whether the words a link is on are its address, written with or without what every address begins with.
-pub(super) fn is_same_address(words: &str, address: &str) -> bool {
-    let bare = |text: &str| {
-        let text = text.trim().to_lowercase();
-        let text = ["https://", "http://", "mailto:", "tel:"]
-            .iter()
-            .find_map(|start| text.strip_prefix(start))
-            .unwrap_or(&text)
-            .to_owned();
-        text.trim_start_matches("www.")
-            .trim_end_matches('/')
-            .chars()
-            .filter(|sign| !sign.is_whitespace())
-            .collect::<String>()
-    };
-    let (words, address) = (bare(words), bare(address));
-    words == address || (!address.is_empty() && words.contains(&address))
-}

@@ -3,7 +3,7 @@
 use std::{fs, sync::Mutex};
 
 use serde_json::{Value, json};
-use sid_harness::work::{Origin, Workspace, code::Code};
+use sid_harness::work::{Origin, Workshop, Workspace, code::Code, tool::Files};
 
 use super::{super::programs, desk};
 
@@ -80,4 +80,39 @@ fn an_error_comes_back_and_the_program_runs_once_it_is_put_right() {
     );
     let said = chat.python(json!({"old": "sale.csv", "new": "sales.csv"}));
     assert!(said.contains("city,units"), "{said}");
+}
+
+#[test]
+fn a_word_file_the_agent_makes_is_one_to_this_mac_too() {
+    let chat = Chat::new();
+    let page = "<style>.row{display:flex;justify-content:space-between}</style><h1>Plan</h1><div class=row><b>Crane</b><span>2024</span></div>\
+        <ul><li>Rope<li>Lamp</ul><table><tr><th>Tool<th>Days<tr><td>Saw<td>5</table><p>See <a href='https://maps.example/mara'>the maps</a>.";
+    let of = Origin::Made;
+    chat.workspace
+        .write("plan.html", page.as_bytes(), of, "")
+        .unwrap();
+    let files = Files {
+        workspace: &chat.workspace,
+        shop: &desk(),
+        eyes: None,
+    };
+    let said = files.call(&json!({"do": "convert", "file": "plan.html", "to": "plan.docx"}));
+    assert!(
+        said.contains("Made: plan.docx") && said.contains("the maps (https://maps.example/mara)"),
+        "{said}"
+    );
+    // The Mac's own reader finds a table in it and a list, and not words with signs before them.
+    let opened = chat.folder.path().join("opened.html");
+    let made = chat.workspace.path("plan.docx").unwrap();
+    desk().rewrite(&made, &opened).unwrap();
+    let opened = fs::read_to_string(opened).unwrap();
+    let times = |part: &str| opened.matches(part).count();
+    assert_eq!(
+        (times("<table"), times("<tr"), times("<td"), times("<li")),
+        (1, 2, 4, 2),
+        "{opened}"
+    );
+    for words in ["Plan", "Crane", "2024", "Rope", "Lamp", "Saw", "the maps"] {
+        assert_eq!(times(words), 1, "{words}: {opened}");
+    }
 }
