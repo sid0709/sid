@@ -216,11 +216,11 @@ impl Run {
     }
 
     /// The runs of the parts at work.
-    pub(super) fn part_runs(&self) -> impl Iterator<Item = &Run> {
+    pub(in crate::sidebar) fn part_runs(&self) -> impl Iterator<Item = &Run> {
         self.parts.iter().map(|part| &part.run)
     }
 
-    pub(super) fn part_runs_mut(&mut self) -> impl Iterator<Item = &mut Run> {
+    pub(in crate::sidebar) fn part_runs_mut(&mut self) -> impl Iterator<Item = &mut Run> {
         self.parts.iter_mut().map(|part| &mut part.run)
     }
 }

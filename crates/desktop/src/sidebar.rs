@@ -19,6 +19,7 @@ mod relay;
 mod reminders;
 mod remembered;
 mod run_card;
+mod run_windows;
 mod saved;
 mod scroll;
 mod selection;
@@ -482,9 +483,7 @@ impl Sidebar {
 
     /// Whether a run that is not held up just made the page of `tab` open a popup.
     pub(crate) fn follows_popup(&self, tab: TabId) -> bool {
-        // A run that waits for the person said so in its chat, on screen or not.
-        (!self.waiting && self.run.as_ref().is_some_and(|run| run.follows_popup(tab)))
-            || self.parked_follows_popup(tab)
+        self.runs_at_work().any(|run| run.follows_popup(tab))
             // While the person is waited for on one part of a task, the others go on.
             || self.every_run().any(|run| run.part_follows_popup(tab))
     }

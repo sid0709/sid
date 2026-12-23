@@ -37,7 +37,7 @@ use std::{
         mpsc::{self, Receiver, SendError, Sender},
     },
     thread,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use browser_core::{BrowserPreferences, TabId, Tabs};
@@ -211,10 +211,17 @@ impl Run {
     }
 
     pub(crate) fn follows_popup(&self, source: TabId) -> bool {
-        source == self.tab
-            && self
-                .last_input
-                .is_some_and(|at| at.elapsed().as_millis() < 650)
+        self.acted_on(source, Duration::from_millis(650))
+    }
+
+    fn acted_on(&self, page: TabId, within: Duration) -> bool {
+        page == self.tab && self.last_input.is_some_and(|at| at.elapsed() < within)
+    }
+
+    /// Whether what the run did on the page of `source` made it open a window of its own, which the run then goes to
+    /// (`goes_to_window`): the page may have asked its server first.
+    pub(crate) fn opened_window(&self, source: TabId) -> bool {
+        self.tab_set.is_some() && self.acted_on(source, Duration::from_secs(5))
     }
 
     /// Whether a part of its task just made the page of `source` open a popup.

@@ -215,6 +215,8 @@ pub enum EngineEvent {
         tab: TabId,
         address: String,
         background: bool,
+        /// The page asked for a window of its own beside it, as for a sign-in or a payment, and not for a tab.
+        is_window: bool,
     },
 }
 
