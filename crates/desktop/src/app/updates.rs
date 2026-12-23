@@ -87,6 +87,10 @@ pub(super) fn start(cx: &mut App) {
             store.previous = previous;
             store.ready = ready;
             publish(cx);
+            // Windows: closing the last window quits with no window left to ask, so what the
+            // profiles want is read now too, not only at each look.
+            #[cfg(windows)]
+            note_wish(&candidates(cx));
         });
         if shown.is_err() {
             return;

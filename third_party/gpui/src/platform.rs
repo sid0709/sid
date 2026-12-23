@@ -81,6 +81,9 @@ pub use semantic_version::SemanticVersion;
 pub(crate) use test::*;
 #[cfg(target_os = "windows")]
 pub(crate) use windows::*;
+// Sid: see `keep_running_without_windows` in `platform/windows/platform.rs`.
+#[cfg(target_os = "windows")]
+pub use windows::keep_running_without_windows;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use test::{TestDispatcher, TestScreenCaptureSource, TestScreenCaptureStream};

@@ -14,10 +14,14 @@ mod signature;
 mod stage;
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, windows))]
+mod windows_swap_tests;
 
 mod install;
 mod release;
 
+#[cfg(windows)]
+pub(crate) use install::leave_install_folder;
 pub(crate) use install::updates_dir;
 use install::{
     Swap, bundle_string, extract, installed_copy, only_entry, probe_writable, swap_on_exit,

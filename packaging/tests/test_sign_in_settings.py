@@ -18,12 +18,20 @@ class FillTests(unittest.TestCase):
         self.root = Path(self.folder.name)
         self.runner = self.root / "runner.env"
         self.client = self.root / "client_secret_desktop.json"
+        self.repo = self.root / "repo.env"
 
     def tearDown(self):
         self.folder.cleanup()
 
     def fill(self, environ):
-        return settings.fill(environ, runner_env=self.runner, client_json=self.client)
+        return settings.fill(environ, runner_env=self.runner, client_json=self.client, repo_env=self.repo)
+
+    def test_the_checkouts_env_file_comes_before_the_runners(self):
+        self.repo.write_text("| a note | that is no setting |\nSID_SERVER_URL=https://checkout.example\n")
+        self.runner.write_text(f"SID_SERVER_URL={SERVER}\n")
+        added, notes = self.fill({})
+        self.assertEqual(added, {settings.SERVER: "https://checkout.example"})
+        self.assertIn(str(self.repo), "\n".join(notes))
 
     def test_the_runners_server_and_googles_desktop_client_fill_an_empty_environment(self):
         self.runner.write_text(f"# release runner\nSID_UPDATE_SIGNING_KEY_FILE=/x\nexport SID_SERVER_URL=\"{SERVER}\"\n")

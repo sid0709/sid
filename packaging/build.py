@@ -12,6 +12,7 @@ Cargo builds against that SDK and the same one is bundled, with its licence noti
 On macOS the app is signed and notarized when the environment says so (SID_SIGN_IDENTITY, SID_NOTARY_*; see
 packaging/macos/signing.py) and signed ad hoc otherwise, and a disk image laid out for dragging Sid onto Applications
 is made as well as the zip.
+On Windows the MSVC developer environment is loaded when the shell has none (packaging/windows/msvc_env.py).
 Every archive carries LICENSE and THIRD_PARTY.md (packaging/notices.py). docs/release.md has the whole procedure.
 """
 import argparse
@@ -116,6 +117,15 @@ def configure_cef_dist(value, software, architecture):
     os.environ["CEF_PATH"] = str(found)
     os.environ.pop("CEF_DOWNLOAD_URL", None)
     return f"CEF is {found}"
+
+
+def load_msvc(architecture):
+    sys.path.insert(0, str(ROOT / "packaging" / "windows"))
+    import msvc_env
+
+    note = msvc_env.load(architecture)
+    if note:
+        print(note)
 
 
 def add_notices(destination, sdk, layout):
@@ -302,6 +312,7 @@ def main():
     dist = target_dir / "dist" / version
     dist.mkdir(parents=True, exist_ok=True)
     if system == "Windows":
+        load_msvc(architecture)
         subprocess.run(["cargo", "rustc", "--locked", "--release", "-p", "desktop", "--lib", "--crate-type", "cdylib"], cwd=ROOT, check=True)
         folder = package_windows(target_dir, sdk_for(target_dir, "windows", architecture), version)
         archive_zip(folder, dist / f"SID-windows-{artifact_arch}.zip")
