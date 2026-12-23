@@ -174,6 +174,17 @@ mod tests {
         );
         assert_eq!(known.python(true, none).unwrap().version, [3, 9, 6]);
         assert_eq!(LOOKS.load(Ordering::SeqCst), 2);
+        // One that is gone is not given to anybody while another is looked for.
+        known.tell(Some(Python {
+            program: "/no such python".into(),
+            ..Python::default()
+        }));
+        fn slow(tell: &dyn Fn(Option<Python>)) {
+            thread::sleep(Duration::from_millis(100));
+            tell(Some(there([3, 13, 0])));
+        }
+        assert!(known.python(false, slow).is_none());
+        assert_eq!(known.python(true, slow).unwrap().version, [3, 13, 0]);
     }
 
     #[test]
@@ -182,5 +193,14 @@ mod tests {
         let started = Instant::now();
         assert!(known.python(true, |_| panic!("on purpose")).is_none());
         assert!(started.elapsed() < Duration::from_secs(10));
+        // What it told before is known all the same.
+        fn told(tell: &dyn Fn(Option<Python>)) {
+            tell(Some(there([3, 12, 0])));
+            panic!("on purpose");
+        }
+        known.lock().looked = Instant::now().checked_sub(AGAIN);
+        assert!(known.python(true, told).is_some());
+        thread::sleep(Duration::from_millis(200));
+        assert_eq!(known.python(true, told).unwrap().version, [3, 12, 0]);
     }
 }

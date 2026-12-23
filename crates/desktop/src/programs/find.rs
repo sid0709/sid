@@ -232,6 +232,38 @@ mod tests {
         );
     }
 
+    /// On a Mac with a Python one is found that runs programs closed in: the best of them, told at once and again when its
+    /// packages were tried there.
+    #[test]
+    fn a_python_of_this_mac_is_told_and_told_again_with_the_packages_that_work() {
+        let home = env::home_dir();
+        let there = asked(&places::pythons(&tools(), home.as_deref()), home.as_deref());
+        let told = Mutex::new(Vec::new());
+        look(&|python| told.lock().unwrap().push(python));
+        let told = told.into_inner().unwrap();
+        if there.is_empty() {
+            assert!(matches!(told[..], [None]));
+            return;
+        }
+        let [Some(first), Some(tried)] = &told[..] else {
+            panic!("{told:?}");
+        };
+        let best = there.iter().map(Python::worth).max();
+        assert_eq!(
+            (Some(first.worth()), &tried.program),
+            (best, &first.program)
+        );
+        let named = |python: &Python| -> Vec<_> {
+            python
+                .packages
+                .iter()
+                .map(|package| package.module)
+                .collect()
+        };
+        let (all, work) = (named(first), named(tried));
+        assert!(work.iter().all(|module| all.contains(module)), "{work:?}");
+    }
+
     #[test]
     fn apples_tools_are_looked_into_where_they_are_put() {
         let tools = tools();
