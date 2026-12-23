@@ -55,7 +55,7 @@ class AgentRunsTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         write_leg(self.root / "20261210-090000-aaaa" / "leg", finished=True, map_only=False)
         write_leg(self.root / "20261211-120000-bbbb" / "leg", finished=False, map_only=True)
-        (self.root / "20261211-130000-cccc").mkdir()  # a run that never reached a leg
+        (self.root / "20261211-130000-cccc" / "files").mkdir(parents=True)  # a run with a file that never reached a leg
 
     def tearDown(self):
         self.temp.cleanup()

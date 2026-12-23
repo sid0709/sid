@@ -37,7 +37,7 @@ DIAGNOSTICS = "diagnostics.jsonl"
 
 @dataclass
 class Leg:
-    """One run of the harness: a folder under a run's folder."""
+    """One run of the harness: a folder under a run's folder. The parts of a task that work side by side have one each."""
     run: str
     model: str = ""
     steps: int = 0
@@ -138,7 +138,8 @@ def read_legs(runs: Path, since: str = "") -> List[Leg]:
         if run < since or not (runs / run).is_dir():
             continue
         for leg in sorted((runs / run).iterdir()):
-            if leg.is_dir():
+            # A run whose chat has no folder keeps its files beside its legs: they are none.
+            if (leg / "session.json").is_file():
                 legs.append(read_leg(run, leg))
     return legs
 
