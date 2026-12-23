@@ -6,6 +6,7 @@
 
 mod act;
 mod day;
+mod files;
 mod motion;
 mod resources;
 
@@ -15,7 +16,12 @@ pub use day::{SettingsPage, TodayAction};
 pub use resources::ResourceInfo;
 pub(crate) use resources::{Node, Shape, combined, nodes};
 
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::Arc,
+    time::Instant,
+};
 
 use gpui::{
     App, AppContext as _, Context, Entity, Focusable as _, IntoElement, MouseDownEvent, Render,
@@ -27,6 +33,7 @@ use sid_harness::mission::{
 };
 
 use crate::{
+    files::Tray,
     profile::ProfileBadge,
     prompt::AgentPrompt,
     theme::SfTheme,
@@ -58,6 +65,8 @@ pub struct LiveMission {
     pub page_css: Option<(f32, f32)>,
     /// Where its run last moved the cursor the person sees it by on its tab.
     pub pointer: Option<Pointer>,
+    /// How long its run has gone and what it has cost, in figures: so far while it is on, else in all.
+    pub count: Option<SharedString>,
 }
 
 /// A mission as the view draws it: the snapshot, and the card the harness makes of it.
@@ -69,6 +78,7 @@ pub(crate) struct Shown {
     pub page: Option<Arc<RenderImage>>,
     pub page_css: Option<(f32, f32)>,
     pub pointer: Option<Pointer>,
+    pub count: Option<SharedString>,
 }
 
 impl Shown {
@@ -98,6 +108,10 @@ pub struct AgentHome {
     ground: gpui::Rgba,
     /// The composer.
     pub(crate) prompt: Entity<AgentPrompt>,
+    /// The files that go with its words.
+    pub(crate) files: Entity<Tray>,
+    /// What came of the last press on a file.
+    said: Option<files::Said>,
     /// The field of the card of a question for a detail.
     pub(crate) detail: Entity<AgentPrompt>,
     /// The open question for a detail the field is for, and whether its answer is kept private.
@@ -120,6 +134,8 @@ pub struct AgentHome {
     fresh: bool,
     /// The mission whose trail is open.
     pub(crate) trail: Option<u64>,
+    /// The cards of pieces worked on side by side whose whole list is open: the mission, and the line of it.
+    pub(crate) open_crews: HashSet<(u64, usize)>,
     pub(crate) note: Option<(SharedString, f64)>,
     pub(crate) chat_scroll: ScrollHandle,
     chat_mark: (Option<u64>, usize),
@@ -147,12 +163,16 @@ impl AgentHome {
         let detail = cx.new(|cx| AgentPrompt::new(cx, "Type it here"));
         // The composer's buttons follow what is typed: the arrow, and beside the Stop of a mission at work.
         cx.observe(&prompt, |_, _, cx| cx.notify()).detach();
+        let files = cx.new(|_| Tray::default());
+        cx.observe(&files, |_, _, cx| cx.notify()).detach();
         let home = Self {
             drawn_minute: 0,
             started: Instant::now(),
             dark: false,
             ground: design_tokens::plain_frame(false),
             prompt,
+            files,
+            said: None,
             detail,
             detail_for: None,
             private: false,
@@ -165,6 +185,7 @@ impl AgentHome {
             voice: board::Voice::default(),
             fresh: false,
             trail: None,
+            open_crews: HashSet::new(),
             note: None,
             chat_scroll: ScrollHandle::new(),
             chat_mark: (None, 0),
@@ -228,6 +249,7 @@ impl AgentHome {
                 page: mission.page,
                 page_css: mission.page_css,
                 pointer: mission.pointer,
+                count: mission.count,
             })
             .collect();
         self.pictures = pictures;
@@ -281,10 +303,7 @@ impl AgentHome {
         why: impl Into<SharedString>,
         cx: &mut Context<Self>,
     ) {
-        if self.prompt.read(cx).text().trim().is_empty() {
-            self.prompt
-                .update(cx, |prompt, cx| prompt.set_text(words, cx));
-        }
+        self.words_came_back(words, cx);
         self.say(why, cx);
     }
 
@@ -400,6 +419,9 @@ impl AgentHome {
         let now = self.now_ms();
         if self.note.as_ref().is_some_and(|(_, until)| now >= *until) {
             self.note = None;
+        }
+        if self.said.as_ref().is_some_and(|said| now >= said.until) {
+            self.said = None;
         }
         if let Some((mission, ask)) = &self.answering
             && !self.asks_still(*mission, ask)

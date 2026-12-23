@@ -17,6 +17,7 @@ import hashlib
 import http.client
 import json
 import os
+import posixpath
 import re
 import subprocess
 import threading
@@ -325,8 +326,9 @@ class Tree:
 
 
 def relative_to_src(folder: str, path: str) -> str:
-    """A path a patch names, as a path from Chromium's `src`."""
-    return os.path.normpath(os.path.join(folder, path))
+    """A path a patch names, as a path from Chromium's `src`, with `/` on every system: it is also a path in the
+    repositories the files are fetched from."""
+    return posixpath.normpath(posixpath.join(folder, path))
 
 
 def base_tree(fetcher: Fetcher, version: Version, work: Path, wanted: Sequence[str], queue: Optional[List[QueuedPatch]] = None,

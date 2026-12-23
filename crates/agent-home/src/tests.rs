@@ -6,7 +6,9 @@
 mod answers;
 mod asks;
 mod board;
+mod crew;
 mod drop;
+mod files;
 mod layout;
 mod missions;
 mod top_bar;
@@ -67,6 +69,8 @@ struct Stage<'a> {
     /// The window's missions, the newest first: the number the view knows each by, and its id in the host.
     missions: Vec<(u64, String)>,
     begun: u64,
+    /// What the window counted of its missions' runs.
+    count: Option<&'static str>,
     asked: Rc<RefCell<Vec<LiveRequest>>>,
 }
 
@@ -89,6 +93,7 @@ impl<'a> Stage<'a> {
             host: MissionHost::new(None),
             missions: Vec::new(),
             begun: 0,
+            count: None,
             asked,
         }
     }
@@ -114,6 +119,7 @@ impl<'a> Stage<'a> {
                 page: None,
                 page_css: None,
                 pointer: None,
+                count: self.count.map(Into::into),
             })
             .collect();
         self.home.update(self.cx, |home, cx| {
@@ -148,7 +154,7 @@ impl<'a> Stage<'a> {
     /// means, its changes are recorded, and the view is handed the mission again. What the harness said.
     fn carry_out(&mut self) -> Effects {
         let asked = self.asked();
-        let [LiveRequest::Tell { mission, intent }] = asked.as_slice() else {
+        let [LiveRequest::Tell { mission, intent, .. }] = asked.as_slice() else {
             panic!("the view asked {asked:?}, not one thing of one mission");
         };
         let id = self.id(*mission);

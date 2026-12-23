@@ -52,7 +52,7 @@ pub(crate) struct Picker {
 }
 
 impl Picker {
-    pub(super) fn new(cx: &mut Context<BrowserWindow>) -> Self {
+    pub(super) fn new(cx: &mut App) -> Self {
         Self {
             search: cx.new(|cx| {
                 AddressBar::with_placeholder(cx, "", placeholder(0)).placeholder_strength(0.576)

@@ -1,12 +1,16 @@
 mod assets;
 mod cards;
+pub mod files;
 pub mod frame;
 mod home;
 pub mod markdown;
 mod named;
 pub mod part;
+pub mod picture;
 mod profile;
 mod prompt;
+mod resource_tile;
+pub mod run_card;
 #[cfg(test)]
 mod tests;
 mod theme;

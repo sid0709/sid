@@ -1,3 +1,4 @@
+mod answers;
 mod browser;
 mod chat;
 mod conduct;
@@ -8,6 +9,7 @@ mod guard;
 mod host;
 pub(crate) mod input;
 mod options;
+mod parts;
 mod pictures;
 mod scheduled;
 mod sight;
@@ -17,6 +19,7 @@ mod talk;
 #[cfg(test)]
 mod tests;
 mod tools;
+mod workshop;
 
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
@@ -37,10 +40,10 @@ use std::{
     time::Instant,
 };
 
-use browser_core::{BrowserPreferences, EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs};
+use browser_core::{BrowserPreferences, TabId, Tabs};
 use engine_cef::{Engine, PageReply, PageRequest};
 use serde_json::{Value, json};
-use sid_harness::browse::Hand;
+use sid_harness::{browse::Hand, mission::PieceId};
 
 use crate::{agent_settings::AgentHub, vault::Kit};
 
@@ -79,6 +82,10 @@ pub(crate) struct Run {
     cancelled: Arc<AtomicBool>,
     /// The person's hand on the run's tab: the run waits while they have it.
     hand: Hand,
+    /// The parts of its task at work beside each other, each in a tab of its own (`parts.rs`).
+    parts: Vec<parts::Part>,
+    /// The tabs parts left open for the person, each with the piece of the task it is of.
+    kept: Vec<(PieceId, TabId)>,
 }
 
 impl Run {
@@ -100,16 +107,21 @@ impl Run {
         let stop = cancelled.clone();
         let hand = Hand::default();
         let browser_hand = hand.clone();
+        workshop::get_ready();
         thread::Builder::new()
             .name("sid-agent".into())
             .spawn(move || {
                 // A window with no vault, or one that closed meanwhile, hands out nothing.
                 let kit = kit.recv().unwrap_or_default();
+                let parts = Some(host::Parts {
+                    store: store.clone(),
+                    carried: parts::carried(),
+                });
                 let result = if stop.load(Ordering::Acquire) {
                     Err("Stopped.".into())
                 } else {
                     guard::guarded(|| {
-                        let job = job(&hub, goal, chat, &preferences, store.clone(), &kit, &events)?;
+                        let job = job(&hub, goal, chat, &preferences, store, &kit, &events)?;
                         let lines = conduct::Lines {
                             teller: teller(&events),
                             commands: commands_rx,
@@ -121,6 +133,8 @@ impl Run {
                                 gate: None,
                                 view: if full { "full" } else { "sidebar" },
                                 hand: Some(browser_hand),
+                                parts,
+                                looked_at: true,
                             }),
                             on_call: Some(crate::agent_settings::stop_calls_with),
                         };
@@ -130,7 +144,19 @@ impl Run {
                 let _ = events.send(Event::Finished(result));
             })
             .map_err(|err| crate::locale::phrase("Could not start the agent: {}", &[&err]))?;
-        Ok(Self {
+        Ok(Self::on(tab, events_rx, commands, cancelled, hand))
+    }
+
+    /// A run that works in `tab` and in tabs it opens: heard on `events`, told through `commands`, stopped by `cancelled`,
+    /// and held while the person has it in `hand`.
+    pub(super) fn on(
+        tab: TabId,
+        events: Receiver<Event>,
+        commands: Sender<RunCommand>,
+        cancelled: Arc<AtomicBool>,
+        hand: Hand,
+    ) -> Self {
+        Self {
             tab,
             tab_set: Some(tabs::RunTabs::new(tab)),
             research: Vec::new(),
@@ -144,15 +170,24 @@ impl Run {
             visited: Vec::new(),
             in_background: false,
             sees_parked: true,
-            events: events_rx,
+            events,
             commands,
             cancelled,
             hand,
-        })
+            parts: Vec::new(),
+            kept: Vec::new(),
+        }
     }
 
-    pub(crate) fn hand(&self) -> &Hand {
-        &self.hand
+    /// The person takes the run's tabs, those of its parts as well: it waits in each until they give them back.
+    pub(crate) fn take(&self) {
+        self.hand.take();
+        self.part_runs().for_each(Self::take);
+    }
+
+    pub(crate) fn give_back(&self) {
+        self.hand.give_back();
+        self.part_runs().for_each(Self::give_back);
     }
 
     /// Puts the tabs the run works in into a tab group of its own while it works (`tabs.rs`).
@@ -182,9 +217,36 @@ impl Run {
                 .is_some_and(|at| at.elapsed().as_millis() < 650)
     }
 
+    /// Whether a part of its task just made the page of `source` open a popup.
+    pub(crate) fn part_follows_popup(&self, source: TabId) -> bool {
+        self.part_runs().any(|run| run.follows_popup(source))
+    }
+
     /// Ends the run's hold on its pages. Tabs the run opened and never typed into are closed; the
-    /// original tab, and any tab with input in it, stay open for the person.
-    pub(crate) fn cleanup(mut self, engine: &mut Engine, tabs: &mut Tabs) {
+    /// original tab, and any tab with input in it, stay open for the person. The tabs its parts left
+    /// open are given back.
+    pub(crate) fn cleanup(mut self, engine: &mut Engine, tabs: &mut Tabs) -> Vec<(PieceId, TabId)> {
+        self.let_go(engine);
+        self.stop_parts(engine, tabs);
+        let kept = std::mem::take(&mut self.kept);
+        let Some(mut set) = self.tab_set.take() else {
+            return kept;
+        };
+        // The run's tabs leave its group, back to the groups they were in.
+        set.release_group(tabs);
+        let closing = set.drain_temporary();
+        if tabs.active().is_some_and(|tab| closing.contains(&tab.id)) {
+            tabs.activate_any(set.root());
+        }
+        for id in closing {
+            tabs.detach(id);
+            site_pages::close(engine, id);
+        }
+        kept
+    }
+
+    /// Stops the run, and lets go of the pages it holds, the pointer and what it held open.
+    fn let_go(&mut self, engine: &mut Engine) {
         self.cancelled.store(true, Ordering::Release);
         self.close_research(engine);
         self.site_pages.close(engine);
@@ -206,222 +268,55 @@ impl Run {
                 mpsc::channel().0,
             );
         }
-        let Some(mut set) = self.tab_set.take() else {
-            return;
-        };
-        // The run's tabs leave its group, back to the groups they were in.
-        set.release_group(tabs);
-        let closing = set.drain_temporary();
-        if closing.is_empty() {
-            return;
-        }
-        if tabs.active().is_some_and(|tab| closing.contains(&tab.id)) {
-            tabs.activate_any(set.root());
-        }
-        for id in closing {
-            tabs.detach(id);
-            engine.close(id);
-            if !engine.has_page(id) {
-                engine.set_container(id, None);
-            }
-        }
     }
 
     pub(crate) fn report_load_failure(&mut self, tab: TabId, reason: &str) {
         if self.tab == tab {
             self.load_failure = Some(reason.to_owned());
         }
+        for part in self.part_runs_mut() {
+            part.report_load_failure(tab, reason);
+        }
     }
 
-    /// Keeps a web page the run's tab went to.
+    /// Keeps a web page the run went to, itself or in a part of its task.
     pub(crate) fn note_visit(&mut self, tab: TabId, address: &str) {
         if self.owns(tab) {
             super::sources::remember(&mut self.visited, address);
         }
     }
 
-    pub(crate) fn owns(&self, tab: TabId) -> bool {
+    /// Whether the run itself works in `tab`, not a part of its task.
+    fn works_in(&self, tab: TabId) -> bool {
         self.tab == tab || self.tab_set.as_ref().is_some_and(|set| set.contains(tab))
     }
 
+    /// Whether `tab` is the run's: one it works in, one a part of its task works in, or one a part left open.
+    pub(crate) fn owns(&self, tab: TabId) -> bool {
+        self.works_in(tab)
+            || self.part_runs().any(|run| run.owns(tab))
+            || self.kept.iter().any(|(_, kept)| *kept == tab)
+    }
+
+    /// The page the run works on, and the one of each part of its task.
+    pub(crate) fn pages(&self) -> impl Iterator<Item = TabId> {
+        std::iter::once(self.tab).chain(self.part_runs().map(|run| run.tab))
+    }
+
     pub(crate) fn research_owns(&self, tab: TabId) -> bool {
-        self.research.iter().any(|(id, _)| *id == tab) || self.site_pages.owns(tab)
+        self.research.iter().any(|(id, _)| *id == tab)
+            || self.site_pages.owns(tab)
+            || self.part_runs().any(|run| run.research_owns(tab))
     }
 
     fn close_research(&mut self, engine: &mut Engine) {
         for (tab, _) in self.research.drain(..) {
-            engine.close(tab);
-            if !engine.has_page(tab) {
-                engine.set_container(tab, None);
-            }
+            site_pages::close(engine, tab);
         }
     }
 
     pub(crate) fn visited(&self) -> &[String] {
         &self.visited
-    }
-
-    pub(crate) fn dispatch(
-        &mut self,
-        event: Event,
-        engine: &mut Engine,
-        tabs: &mut Tabs,
-        visible: bool,
-    ) -> Option<Event> {
-        match event {
-            Event::OpenResearch(addresses, reply) => {
-                self.close_research(engine);
-                if self.tab_set.is_none() || addresses.len() > sid_harness::model::MAX_READ_PAGES {
-                    let _ = reply.send(Err(
-                        "Background reading is unavailable for this request.".into()
-                    ));
-                    return None;
-                }
-                let container = tabs
-                    .iter()
-                    .find(|item| item.id == self.tab)
-                    .and_then(|item| item.container.clone());
-                let mut pages = Vec::new();
-                for address in addresses {
-                    let tab = tabs.reserve_id();
-                    engine.set_container(tab, container.as_deref());
-                    pages.push((tab, address));
-                }
-                self.research.clone_from(&pages);
-                if reply.send(Ok(json!({}))).is_err() {
-                    self.close_research(engine);
-                    return None;
-                }
-                return Some(Event::ResearchPreload(pages));
-            }
-            Event::ResearchPage(index, request, reply) => {
-                if let Some((tab, address)) = self.research.get(index) {
-                    if !engine.has_page(*tab) {
-                        let _ = reply.send(Err("The research page is still opening.".into()));
-                        return Some(Event::ResearchPreload(vec![(*tab, address.clone())]));
-                    }
-                    engine.agent_request(*tab, request, reply);
-                } else {
-                    let _ = reply.send(Err("This research page has already closed.".into()));
-                }
-            }
-            Event::CloseResearch => self.close_research(engine),
-            Event::SitePage(site, request, reply) => {
-                return self.site_pages.ask(site, request, reply, self.tab, engine, tabs);
-            }
-            Event::Tabs(reply) => {
-                let current = self.tab;
-                let list = self
-                    .tab_set
-                    .as_mut()
-                    .map_or_else(Vec::new, |set| set.list(tabs, current));
-                let _ = reply.send(serde_json::to_value(list).map_err(|error| error.to_string()));
-            }
-            Event::TabState(reply) => {
-                let state = tabs.iter().find(|tab| tab.id == self.tab).map(|tab| {
-                    json!({
-                        "address": tab.address,
-                        "title": tab.title,
-                        "canGoBack": tab.navigation.can_go_back,
-                        "canGoForward": tab.navigation.can_go_forward,
-                    })
-                });
-                let _ = reply.send(state.ok_or_else(|| "The run's tab is closed.".to_owned()));
-            }
-            Event::TabAction(kind, reply) => return self.tab_action(kind, reply, engine, tabs),
-            Event::SessionFetch(request, reply) => engine.session_fetch(self.tab, request, reply),
-            Event::SessionLogin(url, reply) => engine.cookie_names(self.tab, &[url], reply),
-            Event::Page(PageRequest::Frame, reply) => {
-                if let Some(reason) = self.load_failure.take() {
-                    let _ = reply.send(Ok(json!({ "loadFailure": reason })));
-                } else if !self.navigating
-                    && tabs
-                        .iter()
-                        .find(|tab| tab.id == self.tab)
-                        .is_some_and(|tab| tab.address == NEW_TAB)
-                {
-                    let _ = reply.send(Ok(json!({ "startPage": true })));
-                } else {
-                    engine.agent_request(self.tab, PageRequest::Frame, reply);
-                }
-            }
-            Event::Observed => self.navigating = false,
-            Event::Page(PageRequest::Screenshot, reply)
-                if !sight::may_picture(visible, self.sees_parked, engine.is_parked(self.tab)) =>
-            {
-                let _ = reply.send(Err("The page is running in the background.".into()));
-            }
-            Event::Page(PageRequest::Cursor(_, Some(_)), reply) if !visible => {
-                let _ = reply.send(Ok(json!({})));
-            }
-            Event::Page(request, reply) => {
-                if matches!(request, PageRequest::Mouse(_) | PageRequest::Key(_)) {
-                    self.last_input = Some(Instant::now());
-                }
-                if matches!(
-                    request,
-                    PageRequest::Mouse(_)
-                        | PageRequest::Key(_)
-                        | PageRequest::Paste(..)
-                        | PageRequest::Type(_)
-                        | PageRequest::Interact(_)
-                ) && let Some(set) = self.tab_set.as_mut()
-                {
-                    set.mark_written(self.tab);
-                }
-                if let PageRequest::Mouse(mouse) = &request {
-                    match mouse["type"].as_str() {
-                        Some("mousePressed") => self.pressed_mouse = Some(mouse.clone()),
-                        Some("mouseReleased") => self.pressed_mouse = None,
-                        _ => {}
-                    }
-                }
-                engine.agent_request(self.tab, request, reply);
-            }
-            Event::Navigate(command, reply) => {
-                let tab = tabs.iter().find(|tab| tab.id == self.tab);
-                let blocked = match &command {
-                    NavigationCommand::Back => tab.is_none_or(|tab| !tab.navigation.can_go_back),
-                    NavigationCommand::Forward => {
-                        tab.is_none_or(|tab| !tab.navigation.can_go_forward)
-                    }
-                    _ => false,
-                };
-                if blocked {
-                    let why = if matches!(command, NavigationCommand::Forward) {
-                        "The tab has no page to go forward to."
-                    } else {
-                        "The tab has no page to go back to."
-                    };
-                    let _ = reply.send(Err(why.into()));
-                    return None;
-                }
-                self.load_failure = None;
-                self.navigating = matches!(command, NavigationCommand::Load(_));
-                if engine.command(self.tab, command.clone()) {
-                    let _ = reply.send(Ok(json!({})));
-                } else if let NavigationCommand::Load(url) = command {
-                    tabs.apply(EngineEvent::Address(self.tab, url));
-                    tabs.apply(EngineEvent::Title(self.tab, String::new()));
-                    let _ = reply.send(Ok(json!({})));
-                    return Some(Event::TabChanged);
-                } else {
-                    let why = match &command {
-                        NavigationCommand::Forward => "The tab has no page to go forward to.",
-                        NavigationCommand::Back => "The tab has no page to go back to.",
-                        _ => "The tab could not run that browser command.",
-                    };
-                    let _ = reply.send(Err(why.into()));
-                }
-            }
-            Event::CursorWorld(world) => self.cursor_world = Some(world),
-            Event::Told(Told::Paused(_)) | Event::Told(Told::Awaiting(_)) => {
-                self.last_input = None;
-                return Some(event);
-            }
-            event => return Some(event),
-        }
-        None
     }
 }
 
@@ -477,15 +372,7 @@ fn job(
     options::keep_in(&mut options, kit);
     // A window that keeps nothing keeps no yes either.
     let grants = store.is_some().then(|| hub.root().join("grants.json"));
-    let (mut tools, mut catalog) = tools::toolbox(store, events)?;
-    // The computer's clock is a tool of every run: the date and the time of day are read from it,
-    // not guessed.
-    let clock = tools.with_clock();
-    catalog.push(clock);
-    // The site of the page in view, through its own requests, whatever the site (`tools::site`).
-    catalog.extend(tools.with_site());
-    // The person's history and bookmarks, from the window (`tools::browser_data`).
-    catalog.extend(tools.with_browser());
+    let (tools, catalog) = tools::of_a_run(store, events)?;
     Ok(conduct::Job {
         goal,
         chat,

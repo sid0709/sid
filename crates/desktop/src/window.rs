@@ -10,6 +10,8 @@ mod appearance;
 mod bookmark_editor;
 mod bookmark_folders;
 mod bookmarks;
+#[cfg(target_os = "windows")]
+mod caption;
 mod collections;
 mod context_page;
 pub(crate) mod context_tabs;
@@ -25,6 +27,8 @@ mod favicons;
 mod keeper;
 mod poll_pace;
 mod find;
+#[cfg(not(target_os = "macos"))]
+mod full_screen;
 mod history_text;
 mod lasso;
 mod menu;
@@ -63,6 +67,7 @@ mod hide_elements;
 mod https_fallback;
 mod init;
 mod link_preview;
+mod picture;
 mod outside_press;
 mod page_interaction;
 mod page_media;
@@ -183,11 +188,18 @@ pub(crate) struct BrowserWindow {
     pub(crate) site_page: SitePage,
     pub(crate) context_submenu: Option<&'static str>,
     pub(crate) popup_anchor: Option<gpui::Point<gpui::Pixels>>,
-    /// The panel the toolbar menus are drawn in, over the window and past its edges.
-    #[cfg(target_os = "macos")]
+    /// The panel the menus are drawn in, over the window and past its edges.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(crate) menu_panel: crate::chrome::popup::toolbar::MenuPanels,
     /// Where the proxy's chip was last drawn: its card opens under it.
     pub(crate) proxy_chip: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
+    /// How much of the window's top lies above the screen, which the chrome keeps clear: the frame
+    /// of a maximized window (`caption.rs`).
+    #[cfg(target_os = "windows")]
+    pub(crate) top_edge: f32,
+    /// What the window's top row keeps clear of the system's buttons at its right end.
+    #[cfg(target_os = "windows")]
+    pub(crate) caption_clear: f32,
     /// Where the buttons that open the panels that close on a press outside them were drawn.
     pub(crate) popup_openers: crate::chrome::popup::Openers,
     /// Which parts of the search of tabs are folded away: the open tabs (bit 0), the closed ones
@@ -219,6 +231,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) extension_popup: Option<String>,
     /// A link's preview over the page, while it is open.
     link_preview: Option<link_preview::LinkPreview>,
+    /// A picture of a chat, large over the window, while it is open.
+    picture: Option<picture::Shown>,
     /// The window is hidden, pages and all, while it carries dragged tabs over a place a release
     /// would put them in instead (`tab_drag/carry.rs`).
     out_of_sight: bool,
@@ -251,6 +265,10 @@ pub(crate) struct BrowserWindow {
     pub(crate) sidebar: Sidebar,
     pub(crate) agent: Option<Entity<AgentHome>>,
     pub(crate) full_agent: bool,
+    /// The tab whose page has the whole screen, and whether the window took the screen for it
+    /// (`full_screen.rs`).
+    #[cfg(not(target_os = "macos"))]
+    page_full_screen: Option<(browser_core::TabId, bool)>,
     /// Highlights on the page that is open: what was painted, and where to scroll to.
     pub(crate) annotations: annotations::AnnotationState,
     /// Set when this window is a web app's: a site in a window of its own, with no tabs or toolbar.

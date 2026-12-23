@@ -5,16 +5,21 @@ use gpui::{
 };
 
 use crate::{
-    chrome::{self, BarLayout, GUTTER, RailMode, bookmarks, popup, rings, tabs, tabs::DraggedTab},
+    chrome::{BarLayout, GUTTER, RailMode, bookmarks, popup, rings, tabs, tabs::DraggedTab},
     toolbar,
 };
 
+#[cfg(target_os = "windows")]
+use super::caption;
 use super::{BrowserWindow, rail_peek::flyout_shown, task_manager};
 
 mod banner;
 mod keys;
 mod overlay;
+mod palette;
 mod widths;
+#[cfg(target_os = "windows")]
+mod windows;
 
 use banner::{debugging_banner, with_debugging_banner};
 pub(super) use overlay::page_overlay;
@@ -27,7 +32,7 @@ impl Render for BrowserWindow {
             self.publish_internal_pages(cx);
         }
         // The window shows something other than the browser: a toolbar menu's panel goes.
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if self.private_lock.locked()
             || self.web_app.is_some()
             || (self.full_agent && self.agent.is_some())
@@ -36,6 +41,9 @@ impl Render for BrowserWindow {
             self.menu_panel.sync(None, window, cx);
         }
         if self.private_lock.locked() {
+            #[cfg(target_os = "windows")]
+            return self.locked_screen(window, cx);
+            #[cfg(not(target_os = "windows"))]
             return with_debugging_banner(self.lock_screen(cx));
         }
         if self.web_app.is_some() {
@@ -54,16 +62,34 @@ impl Render for BrowserWindow {
             });
             // Files dropped on Full Agent open in tabs, as on the browser's own parts, and the browser shows them.
             let agent = div()
+                .relative()
                 .size_full()
                 .on_drop(cx.listener(|view, files: &ExternalPaths, window, cx| {
                     view.open_dropped_files(files.paths(), window, cx)
                 }))
-                .child(agent.clone());
+                .child(agent.clone())
+                .children(self.picture_shown());
+            #[cfg(target_os = "windows")]
+            return caption::below(window, palette.canvas, palette.dark, with_debugging_banner(agent));
+            #[cfg(not(target_os = "windows"))]
             return with_debugging_banner(agent);
         }
         if self.tab_overview.is_open() {
+            #[cfg(target_os = "windows")]
+            return self.overview_screen(window, cx);
+            #[cfg(not(target_os = "windows"))]
             return with_debugging_banner(self.tab_overview_view(window, cx));
         }
+        #[cfg(not(target_os = "macos"))]
+        if self.page_has_screen() {
+            return self.page_only_view(window, cx);
+        }
+        #[cfg(target_os = "windows")]
+        self.paint_caption(window);
+        #[cfg(target_os = "windows")]
+        let picture = self.picture_beside_buttons(window, cx);
+        #[cfg(not(target_os = "windows"))]
+        let picture = self.picture_shown();
         // The browser view is a part kept from the frame before while only its rings turn; they are drawn over it.
         div()
             .relative()
@@ -73,6 +99,7 @@ impl Render for BrowserWindow {
                 StyleRefinement::default().size_full(),
             ))
             .child(self.motion.clone())
+            .children(picture)
             .into_any_element()
     }
 }
@@ -88,28 +115,6 @@ pub(super) fn draw_browser(
 }
 
 impl BrowserWindow {
-    /// The colors of the window's chrome: the theme's, with the profile's accent and tint, and a
-    /// private window's own canvas.
-    pub(crate) fn chrome_palette(&self) -> crate::lively::Palette {
-        let mut palette = chrome::in_space(chrome::palette(self.is_light()), self.tabs.workspace());
-        let private = self.kind.is_private();
-        palette.accent = self.profile.accent.filter(|_| !private);
-        if matches!(self.kind, crate::app::WindowProfile::Tor) {
-            // A Tor window is told apart from every other at a glance: Tor's purple.
-            palette.canvas = super::tor::CANVAS;
-            palette.accent = Some(super::tor::ACCENT);
-        } else if private {
-            palette.canvas = 0x1d1d24;
-        } else if let Some(tint) = &self.profile.preferences.theme_tint {
-            palette.canvas = tint.canvas_color(palette.canvas, self.is_light());
-        }
-        chrome::with_surf(palette)
-    }
-
-    pub(crate) fn uses_horizontal_tabs(&self, width: f32) -> bool {
-        self.profile.horizontal_tabs || width - self.sidebar.width(width) < 622.
-    }
-
     fn browser_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let size = window.viewport_size();
         let width = size.width.to_f64() as f32;
@@ -150,10 +155,14 @@ impl BrowserWindow {
             self.profile.agent_panel_left,
         );
         let panel_beside = beside > 0.;
+        #[cfg(target_os = "windows")]
+        let buttons = self.make_caption_room(window, beside);
         // With the sidebar collapsed the toolbar is the window's top row, over the sidebar and
         // the page alike, so it is as wide as the window less the panel.
         let toolbar_on_top = mode.toolbar_on_top();
         let toolbar_right = width - beside;
+        #[cfg(target_os = "windows")]
+        let toolbar_right = toolbar_right - if horizontal { 0. } else { self.caption_clear };
         self.settle_peek(mode, window, cx);
         // The flyout is drawn while it opens, and while it closes, as well as while it is open. A
         // panel that belongs in it has it whole.
@@ -167,7 +176,9 @@ impl BrowserWindow {
             window.request_animation_frame();
         }
         let page_popup = self.popup.filter(|popup| {
-            (rail_width == 0. || !popup.in_rail()) && (sidebar_width > 0. || !popup.composer())
+            (rail_width == 0. || !popup.in_rail())
+                && (sidebar_width > 0. || !popup.composer())
+                && !popup.in_agent_panel()
         });
         // The page has one cut for what is drawn over it, and the flyout has it while it is
         // open. Its rows name the tabs, so the card that names one has nothing to add.
@@ -183,17 +194,27 @@ impl BrowserWindow {
         #[cfg(target_os = "macos")]
         let in_panel =
             self.menu_panel.usable() && page_popup.is_some_and(|popup| popup.toolbar_menu());
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "windows")]
+        let in_panel =
+            self.menu_panel.usable() && page_popup.is_some_and(popup::Popup::in_own_window);
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         let in_panel = false;
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             let menu = page_popup.filter(|_| in_panel).map(|popup| {
+                #[cfg(target_os = "macos")]
                 let placement = popup::toolbar::placement(self, popup, toolbar_right, layout);
+                #[cfg(target_os = "windows")]
+                let placement = overlay::panel_placement(self, popup, width, toolbar_right, layout);
                 (popup, placement)
             });
             self.menu_panel.sync(menu, window, cx);
         }
-        if page_popup.filter(|_| !in_panel).is_none() && preview.is_none() && !flyout {
+        if page_popup.filter(|_| !in_panel).is_none()
+            && preview.is_none()
+            && !flyout
+            && self.picture.is_none()
+        {
             self.viewport.clear_overlay();
         }
         let root = self
@@ -213,6 +234,8 @@ impl BrowserWindow {
             .text_size(px(13.))
             .line_height(px(17.))
             .font_family(design_tokens::text::FAMILY);
+        #[cfg(target_os = "windows")]
+        let root = root.pt(px(buttons.hidden));
         let panel_left = (sidebar_width > 0. && self.profile.agent_panel_left).then(|| {
             self.sidebar
                 .render(self, sidebar_width, sidebar_expanded, true, window, cx)
@@ -221,6 +244,8 @@ impl BrowserWindow {
             self.sidebar
                 .render(self, sidebar_width, sidebar_expanded, false, window, cx)
         });
+        #[cfg(target_os = "windows")]
+        let panel_right = panel_right.map(|p| caption::under_buttons(buttons.height, sidebar_width, p));
         let root = if toolbar_on_top {
             root.child(
                 div()
@@ -277,6 +302,8 @@ impl BrowserWindow {
         .when(flyout, |root| {
             let height = size.height.to_f64() as f32;
             let flyout = rings::in_layer(1, || tabs::flyout(self, palette, peeked, height, cx));
+            #[cfg(target_os = "windows")]
+            let flyout = caption::lowered(self.top_edge, flyout);
             root.child(gpui::deferred(flyout).with_priority(1))
         })
         .child(super::tab_transfer::tear_off_listener(cx.weak_entity()))
@@ -285,6 +312,10 @@ impl BrowserWindow {
             root.child(gpui::deferred(zone).with_priority(1))
         })
         .when_some(page_popup, |root, popup| {
+            #[cfg(target_os = "windows")]
+            if in_panel && !popup.toolbar_menu() && !popup.composer() {
+                return root.child(self.pointer_menu_press(popup, width, cx));
+            }
             root.child(
                 gpui::deferred(if popup.composer() {
                     crate::sidebar::composer::overlay(
@@ -450,6 +481,9 @@ impl BrowserWindow {
             .flex()
             .flex_col()
             .when(strip, |column| {
+                #[cfg(target_os = "windows")]
+                return column.child(self.strip_beside_buttons(column_width, palette, window, cx));
+                #[cfg(not(target_os = "windows"))]
                 column.child(tabs::horizontal(self, column_width, palette, window, cx))
             })
             .child(surface)

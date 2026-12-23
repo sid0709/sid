@@ -1,3 +1,4 @@
+pub(crate) mod child;
 mod inspector;
 
 use std::{io, ptr};
@@ -6,8 +7,12 @@ use cef::{BrowserHost, ImplBrowserHost, WindowInfo};
 use raw_window_handle::{RawWindowHandle, WindowHandle};
 use windows_sys::Win32::{
     Foundation::HWND,
-    UI::WindowsAndMessaging::{
-        SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER, SetParent, SetWindowPos, ShowWindow,
+    UI::{
+        Input::KeyboardAndMouse::{GetFocus, SetFocus},
+        WindowsAndMessaging::{
+            IsChild, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER, SetParent, SetWindowPos,
+            ShowWindow, WS_VISIBLE,
+        },
     },
 };
 
@@ -18,6 +23,10 @@ pub(crate) use inspector::InspectorHost;
 pub(crate) struct PageHost {
     parent: cef::sys::HWND,
     viewport: Viewport,
+    /// Whether the page's window has been put at `viewport`. The bounds it is made with do not do
+    /// that: CEF reads a Chrome-style page's in units of its own, and the page came up too large,
+    /// over the toolbar, until the window was next resized.
+    placed: bool,
     overlay: Option<OverlayRect>,
     /// A card of Sid's that stays over the page (`set_card`).
     card: Option<OverlayRect>,
@@ -31,18 +40,28 @@ impl PageHost {
         Ok(Self {
             parent: cef::sys::HWND(parent.hwnd.get() as _),
             viewport,
+            placed: false,
             overlay: None,
             card: None,
         })
     }
 
-    /// Popups are kept as pages on macOS only so far: here there is never one to take in.
+    /// Takes a popup's page, which waited hidden in its window (`parked_window_info`), into its
+    /// tab's place.
     pub(crate) fn adopt(
-        _parent: WindowHandle<'_>,
-        _viewport: Viewport,
-        _host: &BrowserHost,
+        parent: WindowHandle<'_>,
+        viewport: Viewport,
+        host: &BrowserHost,
     ) -> io::Result<Self> {
-        Err(io::Error::other("Popups are kept as pages on macOS only"))
+        let mut page = Self::new(parent, viewport)?;
+        let window: HWND = host.window_handle().0.cast();
+        if window.is_null() {
+            return Err(io::Error::other("The popup's page has no window"));
+        }
+        // SAFETY: both are live windows of this thread.
+        unsafe { SetParent(window, page.parent.0.cast()) };
+        page.resize(host, viewport);
+        Ok(page)
     }
 
     pub(crate) fn reparent(
@@ -72,7 +91,33 @@ impl PageHost {
         info
     }
 
+    /// Whether the keyboard is in the page's window, or a window inside it.
+    pub(crate) fn has_keyboard(&self, host: &BrowserHost) -> bool {
+        let page: HWND = host.window_handle().0.cast();
+        // SAFETY: both calls take any handle.
+        unsafe {
+            let focus = GetFocus();
+            !focus.is_null() && (focus == page || IsChild(page, focus) != 0)
+        }
+    }
+
+    /// Gives the keyboard back to Sid's window where a page, this one or another in it, has it: a page keeps it until
+    /// a program moves it, and what was typed in Sid's address bar went into the page.
+    pub(crate) fn release_keyboard(&self) {
+        let window: HWND = self.parent.0.cast();
+        // SAFETY: both calls take any handle, and this is the window's own thread.
+        unsafe {
+            if IsChild(window, GetFocus()) != 0 {
+                SetFocus(window);
+            }
+        }
+    }
+
     pub(crate) fn set_visible(&self, host: &BrowserHost, visible: bool) {
+        // A page that is hidden keeps no keyboard.
+        if !visible && self.has_keyboard(host) {
+            self.release_keyboard();
+        }
         // SAFETY: CEF supplies its live child window on the UI thread.
         unsafe {
             ShowWindow(
@@ -93,9 +138,10 @@ impl PageHost {
     }
 
     pub(crate) fn resize(&mut self, host: &BrowserHost, viewport: Viewport) {
-        if self.viewport == viewport {
+        if self.placed && self.viewport == viewport {
             return;
         }
+        self.placed = true;
         self.viewport = viewport;
         let bounds = physical_rect(viewport);
         // SAFETY: CEF owns the child HWND and keeps it live during this UI-thread call.
@@ -176,6 +222,33 @@ impl PageHost {
             }
         }
     }
+}
+
+/// The window a popup's page is made in: a child of Sid's window `parent`, hidden until the
+/// popup's tab is shown. It has the style of the page that asked for it: a popup of the other style
+/// takes CEF down (`client/popup.rs`).
+pub(crate) fn parked_window_info(
+    parent: RawWindowHandle,
+    chrome_opener: bool,
+) -> Option<WindowInfo> {
+    let RawWindowHandle::Win32(parent) = parent else {
+        return None;
+    };
+    let parent = cef::sys::HWND(parent.hwnd.get() as _);
+    let one = cef::Rect {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+    };
+    let mut info = WindowInfo::default().set_as_child(parent, &one);
+    info.runtime_style = if chrome_opener {
+        cef::RuntimeStyle::CHROME
+    } else {
+        cef::RuntimeStyle::ALLOY
+    };
+    info.style &= !WS_VISIBLE;
+    Some(info)
 }
 
 fn physical_rect(viewport: Viewport) -> cef::Rect {

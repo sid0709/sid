@@ -1,10 +1,11 @@
 use std::sync::mpsc;
 
-use gpui::{Context, Window};
+use browser_core::TabId;
+use gpui::{App, Context, Entity, Window};
 use sid_harness::{mission::Change, resource::ResourceStatus};
 
-use super::{Entry, Event, agent::Picture, ask, mission::shown_said, timer};
-use crate::{locale::t, window::BrowserWindow};
+use super::{Entry, Event, Sidebar, agent::Picture, ask, entry::Work, mission::shown_said, timer};
+use crate::{address_bar::AddressBar, locale::t, window::BrowserWindow};
 
 impl BrowserWindow {
     /// Hears the runs of the window's chats. The panel shows the chat of the tab in front; its run
@@ -40,22 +41,74 @@ impl BrowserWindow {
                     break;
                 }
             };
+            let front = self.tabs.active().map(|tab| tab.id);
             let Some(event) = run.dispatch(event, &mut self.engine, &mut self.tabs, visible) else {
                 continue;
             };
-            match event {
-                Event::TabChanged => self.selection_changed(window, cx),
-                Event::TabPreload(tab, address) => {
-                    self.preload_agent_tab(tab, &address, window, cx);
-                }
-                Event::ResearchPreload(pages) => {
-                    for (tab, address) in pages {
-                        self.prepare_research_page(tab, &address, window);
-                    }
-                }
-                Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply, cx),
-                event => self.hear(event, full, window, cx),
+            if let Some(event) = self.answer_run(event, visible, front, window, cx) {
+                self.hear(event, full, window, cx);
             }
+        }
+        self.poll_parts(window, cx);
+    }
+
+    /// Hears the parts of the task of the run on screen that are worked on beside each other, each in a tab of its own
+    /// (`agent/parts.rs`). They only ask here: what they do and how they end is told by the run that gave them out.
+    fn poll_parts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        loop {
+            let front = self.tabs.active().map(|tab| tab.id);
+            let looked_at = front.filter(|_| !self.full_agent);
+            let Some(run) = &mut self.sidebar.run else {
+                return;
+            };
+            let heard = run.hear_parts(looked_at, &mut self.engine, &mut self.tabs);
+            let Some((event, visible)) = heard else {
+                return;
+            };
+            self.answer_run(event, visible, front, window, cx);
+        }
+    }
+
+    /// Does what a run asks of the window for its tabs, its pages and the person's browser data. What the run says instead
+    /// is given back. `visible`: its page is the one in front; `front` was in front before it asked.
+    fn answer_run(
+        &mut self,
+        event: Event,
+        visible: bool,
+        front: Option<TabId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Event> {
+        match event {
+            Event::TabChanged => self.run_changed_tabs(visible, front, window, cx),
+            Event::TabPreload(tab, address) => {
+                self.preload_link(tab, &address, window);
+                self.run_changed_tabs(visible, front, window, cx);
+            }
+            Event::ResearchPreload(pages) => {
+                for (tab, address) in pages {
+                    self.prepare_research_page(tab, &address, window);
+                }
+            }
+            Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply, cx),
+            event => return Some(event),
+        }
+        None
+    }
+
+    /// The tabs of a run are others now. Behind the tab the person looks at, that is seen in the strip alone: nothing they
+    /// have open over their page is closed for it.
+    fn run_changed_tabs(
+        &mut self,
+        visible: bool,
+        front: Option<TabId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if visible || self.tabs.active().map(|tab| tab.id) != front {
+            self.selection_changed(window, cx);
+        } else {
+            cx.notify();
         }
     }
 
@@ -84,6 +137,8 @@ impl BrowserWindow {
                 .pictures
                 .insert(picture.path.clone(), picture.image.clone());
         }
+        // The change has the words of a line alone: what the line is goes beside it.
+        self.sidebar.telling = Work::of(&event);
         match self.record_run_event(&event) {
             Some(change) => self.show_change(&change, cx),
             // The run answers the browser's requests itself (`Run::dispatch`). An event that is no
@@ -93,6 +148,7 @@ impl BrowserWindow {
                 &format!("no view shows the run event {}", event.name()),
             ),
         }
+        self.sidebar.telling = None;
         if finished {
             self.remember_after_run(cx);
             self.sidebar.cleanup(&mut self.engine, &mut self.tabs);
@@ -104,14 +160,29 @@ impl BrowserWindow {
 
     /// Shows a change of the chat's mission in the panel's chat, as the panel has shown a run.
     pub(super) fn show_in_panel(&mut self, change: &Change, cx: &mut Context<Self>) {
-        let sidebar = &mut self.sidebar;
+        if let Some(field) = self.sidebar.show(change, cx) {
+            // Send can be pressed once something is typed.
+            cx.observe(&field, |_, _, cx| cx.notify()).detach();
+        }
+    }
+}
+
+impl Sidebar {
+    /// What a change of the chat's mission leaves in the chat: its lines, its questions, and what it waits for. The box
+    /// of a new question for a detail is given back, for the window to watch.
+    pub(super) fn show(&mut self, change: &Change, cx: &mut App) -> Option<Entity<AddressBar>> {
+        let sidebar = self;
         match change {
             Change::Begun { goal } => sidebar.append(Entry::User(goal.clone())),
             Change::Said { text } => {
                 sidebar.append(Entry::User(text.clone()));
                 sidebar.told();
             }
-            Change::Step { text } => sidebar.append(Entry::Activity(text.clone())),
+            // A line no run told is one of the window's own, as a run begins.
+            Change::Step { text } => sidebar.append(Entry::Worked {
+                text: text.clone(),
+                kind: sidebar.telling.clone().unwrap_or(Work::Start),
+            }),
             Change::Note { text, detail } => sidebar.append(Entry::Note {
                 text: text.clone(),
                 detail: detail.clone(),
@@ -130,17 +201,24 @@ impl BrowserWindow {
                         ResourceStatus::Succeeded => t("Succeeded"),
                         ResourceStatus::Failed => t("Failed"),
                     };
-                    sidebar.append(Entry::Activity(format!("{title} · {status}")));
+                    sidebar.append(Entry::Worked {
+                        text: format!("{title} · {status}"),
+                        kind: Work::Used {
+                            resource: event.kind,
+                            title,
+                            status: event.status,
+                        },
+                    });
                 }
             }
-            Change::Plan { .. } => {}
+            Change::Plan { plan } => sidebar.timer.plan(plan),
             Change::Asked { question } if ask::asks_detail(question) => {
-                sidebar.add_ask(question.clone(), cx);
+                return sidebar.add_ask(question.clone(), cx);
             }
             Change::Asked { question } => {
                 if !sidebar.questions.iter().any(|item| item.id == question.id) {
                     sidebar.questions.push(question.clone());
-                    sidebar.scroll.scroll_to_bottom();
+                    sidebar.scroll.to_end();
                 }
             }
             Change::Awaiting { ask } => sidebar.await_answer(&ask.id),
@@ -154,6 +232,7 @@ impl BrowserWindow {
             Change::Handoff { message } => {
                 sidebar.waiting = true;
                 sidebar.awaiting = false;
+                sidebar.scroll.to_end();
                 if !message.is_empty() {
                     sidebar.append(Entry::Reply(message.clone()));
                 }
@@ -179,6 +258,16 @@ impl BrowserWindow {
                     sidebar.append(Entry::Picture(Picture { image, path }));
                 }
             }
+            Change::Crew { crew } => sidebar.append(Entry::Crew {
+                crew: crew.clone(),
+                open: false,
+            }),
+            Change::Piece { id, piece } => sidebar.piece(*id, piece),
+            Change::Given { files, alone } => sidebar.append(Entry::Given {
+                files: files.clone(),
+                alone: *alone,
+            }),
+            Change::File { file } => sidebar.file_made(file),
             Change::Draft { note } => sidebar.show_draft(note),
             Change::Finished {
                 answered,
@@ -189,7 +278,7 @@ impl BrowserWindow {
                 sidebar.end_run();
                 if confirmed.is_some_and(|index| sidebar.confirm_draft(index, text)) {
                     // The page holds the answer already shown: it is not told again.
-                } else if !matches!(sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == text)
+                } else if !matches!(sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous) | Entry::Worked { text: previous, .. }) if previous == text)
                 {
                     sidebar.append(Entry::Reply(text.clone()));
                 }
@@ -212,5 +301,6 @@ impl BrowserWindow {
             // A stop says so itself, where it stops the run (`Sidebar::stop`).
             Change::Stopped { .. } => {}
         }
+        None
     }
 }

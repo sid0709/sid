@@ -1,44 +1,47 @@
-use browser_core::Tab;
-use design_tokens::{Tokens, radius};
-use gpui::{Context, Div, FontWeight, Stateful, div, img, prelude::*, px, rgb};
+//! What stands at the foot of the field: Send, and Stop while a run is on.
 
-use crate::{
-    icons::icon,
-    lively::{MEDIUM, Palette},
-    locale::{phrase, t},
-    window::BrowserWindow,
-};
+use design_tokens::{Tokens, agent, radius};
+use gpui::{ClickEvent, Context, Div, Stateful, Window, div, prelude::*, px};
 
-use super::{site_name, tip};
+use crate::{icons::icon, lively::Palette, locale::t};
 
-/// Stop: ink, apart from Sid's blue, so that it is never pressed for Send beside it.
-pub(super) fn stop_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
-    div()
-        .id("sid-stop")
-        .size(px(32.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(radius::button(32.))
-        .bg(rgb(palette.ink))
-        .cursor_pointer()
-        .child(
-            div()
-                .size(px(10.))
-                .rounded(px(2.5))
-                .bg(rgb(palette.surface)),
-        )
-        .tooltip(tip(t("Stop Sid"), palette))
-        .on_click(cx.listener(|browser, _, _, cx| browser.stop_agent(t("Stopped."), cx)))
+use super::{Press, tip};
+
+/// Whether Stop and Send are there. Send gives its place to Stop while something is `on` and the field holds nothing to
+/// send; once it is `ready`, Stop is on the run's `card`, and stays beside Send while the run has none.
+pub(super) fn shown(ready: bool, on: bool, card: bool) -> (bool, bool) {
+    (on && !(ready && card), ready || !on)
 }
 
-/// Send: ink when there is a task to send; pale until then, so that it never looks pressable.
-pub(super) fn send_button(
+/// Stop: a square of the field's colour on ink, as the Full Agent has it.
+pub(super) fn stop_button<V: 'static>(
+    palette: Palette,
+    cx: &Context<V>,
+    act: impl Fn(&mut V, Press, &mut Window, &mut Context<V>) + 'static,
+) -> Stateful<Div> {
+    let tokens = Tokens::of(palette.dark);
+    button("sid-stop")
+        .debug_selector(|| "stop".into())
+        .bg(tokens.primary)
+        .cursor_pointer()
+        .hover(move |style| style.bg(tokens.primary_hover))
+        .child(div().size(px(12.)).rounded(px(3.)).bg(tokens.on_primary))
+        .tooltip(tip(t("Stop Sid"), palette))
+        .on_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
+            // Stop comes to where Send was as the words leave: the second press of a double one was for Send.
+            if event.click_count() != 2 {
+                act(view, Press::Stop, window, cx);
+            }
+        }))
+}
+
+/// Send: ink when there is something to send; pale until then, so that it never looks pressable.
+pub(super) fn send_button<V: 'static>(
     palette: Palette,
     ready: bool,
     working: bool,
-    cx: &Context<BrowserWindow>,
+    cx: &Context<V>,
+    act: impl Fn(&mut V, Press, &mut Window, &mut Context<V>) + 'static,
 ) -> Stateful<Div> {
     let tokens = Tokens::of(palette.dark);
     let help = if working {
@@ -46,14 +49,8 @@ pub(super) fn send_button(
     } else {
         t("Send")
     };
-    div()
-        .id("sid-send")
-        .size(px(32.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(radius::button(32.))
+    button("sid-send")
+        .debug_selector(|| "send".into())
         .child(icon("send", 15., palette.surface))
         .map(|button| {
             if ready {
@@ -61,9 +58,9 @@ pub(super) fn send_button(
                     .bg(tokens.primary)
                     .cursor_pointer()
                     .hover(move |style| style.bg(tokens.primary_hover))
-                    .on_click(
-                        cx.listener(|browser, _, window, cx| browser.submit_agent(window, cx)),
-                    )
+                    .on_click(cx.listener(move |view, _, window, cx| {
+                        act(view, Press::Send, window, cx);
+                    }))
             } else {
                 button.bg(tokens.primary_disabled)
             }
@@ -71,77 +68,13 @@ pub(super) fn send_button(
         .tooltip(tip(help, palette))
 }
 
-/// The tab a task goes to, by its site; none for a page that is not of the web.
-pub(super) fn tab_chip(
-    browser: &BrowserWindow,
-    tab: &Tab,
-    working: bool,
-    palette: Palette,
-) -> Option<Div> {
-    let site = site_name(&tab.address)?;
-    let mark = match browser.favicon(tab) {
-        Some(image) => img(image)
-            .size(px(14.))
-            .flex_none()
-            .rounded(px(3.))
-            .into_any_element(),
-        None => div()
-            .size(px(14.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .bg(rgb(palette.ink))
-            .text_color(rgb(palette.surface))
-            .text_size(px(8.))
-            .font_weight(FontWeight::EXTRA_BOLD)
-            .child(
-                site.chars()
-                    .next()
-                    .map(|first| first.to_uppercase().to_string())
-                    .unwrap_or_default(),
-            )
-            .into_any_element(),
-    };
-    let help = if tab.title.is_empty() {
-        tab.address.clone()
-    } else {
-        tab.title.clone()
-    };
-    let label = if working {
-        phrase("Working in {}", &[&site])
-    } else {
-        site
-    };
-    Some(
-        div().flex().child(
-            div()
-                .id("sid-tab-chip")
-                .h(px(24.))
-                .min_w_0()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .pl(px(6.))
-                .pr(px(9.))
-                .rounded(radius::button(24.))
-                .bg(if working {
-                    Tokens::of(palette.dark).link_wash
-                } else {
-                    Tokens::of(palette.dark).fill_chip
-                })
-                .child(mark)
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .text_size(px(12.))
-                        .font_weight(MEDIUM)
-                        .text_color(rgb(palette.ink))
-                        .child(label),
-                )
-                .tooltip(tip(help, palette)),
-        ),
-    )
+fn button(id: &'static str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .size(agent::SEND)
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(radius::button(38.))
 }

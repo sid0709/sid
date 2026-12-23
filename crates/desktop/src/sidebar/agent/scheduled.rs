@@ -9,7 +9,6 @@ use std::{
         mpsc::{self, Receiver},
     },
     thread,
-    time::Instant,
 };
 
 use browser_core::{BrowserPreferences, TabId};
@@ -112,6 +111,8 @@ impl Run {
                 kit,
                 gate: Some(gate),
                 hand: None,
+                parts: None,
+                looked_at: true,
             }),
             on_call: Some(crate::agent_settings::stop_calls_with),
         };
@@ -126,26 +127,11 @@ impl Run {
                 let _ = events.send(Event::Finished(result));
             })
             .map_err(|err| phrase("Could not start the agent: {}", &[&err]))?;
-        let run = Run {
-            tab,
-            tab_set: None,
-            research: Vec::new(),
-            site_pages: Default::default(),
-            started: Instant::now(),
-            cursor_world: None,
-            pressed_mouse: None,
-            last_input: None,
-            load_failure: None,
-            navigating: false,
-            visited: Vec::new(),
-            in_background: true,
-            sees_parked: false,
-            events: events_rx,
-            commands,
-            cancelled,
-            // A scheduled run's tab is never taken: its browser was given no hand.
-            hand: Default::default(),
-        };
+        // A scheduled run's tab is never taken: its browser was given no hand.
+        let mut run = Run::on(tab, events_rx, commands, cancelled, Default::default());
+        run.tab_set = None;
+        run.in_background = true;
+        run.sees_parked = false;
         Ok(Started {
             run,
             asks,

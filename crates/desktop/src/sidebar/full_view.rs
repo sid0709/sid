@@ -1,20 +1,23 @@
 //! The Full Agent is a second view of the panel's chats, not a second agent (docs/full-agent-harness.md). A
 //! mission begun there is the chat of a tab of its own, begun as the panel begins a task (`submit.rs`), and the
 //! panel's pump hears its run (`events.rs`). The view is handed each of its missions as the harness keeps it: its
-//! snapshot, its tab as its run last saw it, and the pictures its run made (`sync_full_missions`). What the person
-//! does there comes back as the harness's intent for one mission and goes through the one rule of both views
-//! (`mission.rs`). The window's own part is the tabs: where a mission begins, and which tab the person is shown.
+//! snapshot, its tab as its run last saw it, how long the run has gone and what it has cost, and the pictures it made
+//! (`sync_full_missions`). What the person does there comes back as the harness's intent for one mission and goes
+//! through the one rule of both views (`mission.rs`). The window's own part is the tabs: where a mission begins, and
+//! which tab the person is shown.
 
 mod live;
+mod telling;
 
 use std::collections::HashMap;
 
 use agent_home::{LiveMission, LiveRequest, Participation, Pointer};
-use browser_core::{AgentSettings, NEW_TAB};
+use browser_core::AgentSettings;
 use gpui::{Context, Window};
-use sid_harness::mission::{Intent, Line};
+use sid_harness::{mission::Line, work::Handed};
 
-use crate::{agent_settings::AgentHub, locale::t, sidebar::agent::Preview, window::BrowserWindow};
+use super::{agent::Preview, timer::Count};
+use crate::{agent_settings::AgentHub, window::BrowserWindow};
 
 /// How much the person takes part, as the app's agent settings have it: the panel's pill and the Full Agent's show the
 /// same.
@@ -46,11 +49,11 @@ pub(crate) struct FullMissions {
     moves: u64,
     live: live::Capture,
     /// What the view was last handed: each mission's number, how far its snapshot was and when it last changed,
-    /// the look its preview was, and the move of its cursor.
+    /// the look its preview was, the move of its cursor, and what its run had come to.
     shown: Vec<Shown>,
 }
 
-type Shown = (u64, u64, u64, u64, u64);
+type Shown = (u64, u64, u64, u64, u64, Option<Count>);
 
 impl FullMissions {
     pub(super) fn has(&self, serial: u64) -> bool {
@@ -135,11 +138,15 @@ impl BrowserWindow {
             .cursors
             .retain(|serial, _| sidebar.chat_running(*serial));
         let (previews, cursors) = (&self.full.previews, &self.full.cursors);
+        // A count goes on every second: the view is handed it while the person sees the view.
+        let seen = self.full_agent;
+        let count = |serial: &u64| sidebar.count_of(*serial).filter(|_| seen);
         let stand = |serial: &u64| -> Option<Shown> {
             let mission = sidebar.snapshot_of(*serial)?;
             let look = previews.get(serial).map_or(0, |(_, look)| *look);
             let moved = cursors.get(serial).map_or(0, |pointer| pointer.moved);
-            Some((*serial, mission.seq, mission.updated_ms, look, moved))
+            let (seq, updated) = (mission.seq, mission.updated_ms);
+            Some((*serial, seq, updated, look, moved, count(serial)))
         };
         if self
             .full
@@ -167,6 +174,7 @@ impl BrowserWindow {
                         .map(|(preview, _)| preview.page.clone()),
                     page_css: previews.get(serial).map(|(preview, _)| preview.css),
                     pointer: cursors.get(serial).copied(),
+                    count: count(serial).map(|count| count.words().into()),
                 })
             })
             .collect();
@@ -193,11 +201,35 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         match request {
-            LiveRequest::Start { goal } => self.start_full_mission(goal.clone(), window, cx),
-            LiveRequest::Tell { mission, intent } => {
-                self.tell_full_mission(*mission, intent.clone(), window, cx);
+            LiveRequest::Start { goal, files } => {
+                self.start_full_mission(goal.clone(), files.clone(), window, cx);
+            }
+            LiveRequest::Tell {
+                mission,
+                intent,
+                files,
+            } => self.tell_full_mission(*mission, intent.clone(), files.clone(), window, cx),
+            LiveRequest::File {
+                mission,
+                file,
+                press,
+            } => self.press_file(*mission, file, *press, window, cx),
+            LiveRequest::Picture { mission, path } => {
+                self.view_picture(Handed::File(path.clone()), None, *mission, window, cx);
             }
             LiveRequest::OpenTab { mission } => self.open_full_mission_tab(*mission, window, cx),
+            LiveRequest::OpenPiece {
+                mission,
+                piece,
+                page,
+            } => {
+                let tab = piece.and_then(|piece| {
+                    self.with_chat(*mission, |browser| browser.sidebar.tab_of(piece))
+                        .flatten()
+                });
+                self.show_browser(window, cx);
+                self.show_piece(tab, page.clone(), window, cx);
+            }
             LiveRequest::Dismiss { mission } => {
                 self.full.serials.retain(|serial| serial != mission);
             }
@@ -222,114 +254,6 @@ impl BrowserWindow {
         }
         // The view shows what came of it at once.
         self.sync_full_missions(cx);
-    }
-
-    /// Begins a mission as the panel begins a task, in a blank tab whose chat is new: nothing the person has open,
-    /// and nothing said in another chat, is given to it unasked. It runs beside the missions there are.
-    fn start_full_mission(&mut self, goal: String, window: &mut Window, cx: &mut Context<Self>) {
-        if let Err(error) = cx.global::<AgentHub>().provider() {
-            self.full_agent_could_not_begin(goal, error, cx);
-            return;
-        }
-        self.follow_active_chat(cx);
-        let blank = self
-            .tabs
-            .active()
-            .filter(|tab| tab.address == NEW_TAB && !self.background_run_owns(tab.id))
-            .map(|tab| tab.id)
-            .filter(|_| self.sidebar.is_blank());
-        let tab = blank.unwrap_or_else(|| self.tabs.open(NEW_TAB.into()));
-        self.follow_active_chat(cx);
-        self.selection_changed(window, cx);
-        if self.begin_run(tab, goal.clone(), false, cx) && self.sidebar.run.is_some() {
-            let serial = self.sidebar.serial();
-            self.full.serials.retain(|known| *known != serial);
-            self.full.serials.insert(0, serial);
-            return;
-        }
-        // Why it could not begin is the last line of the tab's chat.
-        let why = self
-            .sidebar
-            .last_line()
-            .unwrap_or_else(|| t("Stopped.").into());
-        if blank.is_none() {
-            self.change_tabs(|tabs| tabs.close(tab));
-        }
-        self.full_agent_could_not_begin(goal, why, cx);
-    }
-
-    /// What the person did in a mission of the Full Agent, through the one rule of both views (`mission.rs`). The
-    /// mission's chat may wait out of sight, its run going on: it comes in for this. What was not done is said in
-    /// the view, and the person who takes the tab over is shown it, in the browser.
-    fn tell_full_mission(
-        &mut self,
-        serial: u64,
-        intent: Intent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let typed = match &intent {
-            Intent::Type { text } => Some(text.clone()),
-            _ => None,
-        };
-        if !self.sidebar.chat_running(serial) {
-            // Words that begin the mission's next run need a model to call, as a new mission does.
-            if let Some(words) = &typed
-                && let Err(error) = cx.global::<AgentHub>().provider()
-            {
-                self.full_agent_could_not_begin(words.clone(), error, cx);
-                return;
-            }
-            self.front_full_mission_tab(serial, window, cx);
-        }
-        let acted = self.with_chat(serial, |browser| {
-            let acted = browser.act_on_mission_with(intent, false, cx);
-            // Why a run could not begin is the last line of the mission's chat.
-            let why = (acted.began == Some(false))
-                .then(|| browser.sidebar.last_line())
-                .flatten();
-            (acted, why)
-        });
-        let Some((acted, why)) = acted else {
-            self.say_in_full_agent(t("That mission is no longer open.").into(), cx);
-            return;
-        };
-        if acted.began == Some(false) {
-            let why = why.unwrap_or_else(|| t("Stopped.").into());
-            match typed {
-                Some(words) => self.full_agent_could_not_begin(words, why, cx),
-                None => self.say_in_full_agent(why, cx),
-            }
-        } else if let Some(words) = acted.refusal() {
-            self.say_in_full_agent(words, cx);
-        } else if acted.effects.begin.is_some()
-            && !self.sidebar.chat_running(serial)
-            && let Err(error) = cx.global::<AgentHub>().provider()
-        {
-            // The task waits in the mission's chat for a model to call.
-            self.say_in_full_agent(error, cx);
-        }
-        if acted.effects.taken == Some(true) {
-            // The person is shown the tab they took, with its chat beside it: that is where they give it back.
-            self.open_full_mission_tab(serial, window, cx);
-            self.sidebar.set_open(true);
-            window.refresh();
-        }
-    }
-
-    /// Brings the tab of a mission with no run going on to the front, in the browser behind the view: what the
-    /// person does next may begin its next run, and a run begins in the tab in front, as a new mission's does.
-    fn front_full_mission_tab(&mut self, serial: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let tab = self
-            .with_chat(serial, |browser| browser.sidebar.shown_tab())
-            .flatten();
-        let front = self.tabs.active().map(|tab| tab.id);
-        if let Some(tab) = tab.filter(|tab| Some(*tab) != front)
-            && self.tabs.activate(tab)
-        {
-            self.dismiss_popup();
-            self.selection_changed(window, cx);
-        }
     }
 
     /// Shows a mission's tab in the browser: the one its run works in, else the last it went to.

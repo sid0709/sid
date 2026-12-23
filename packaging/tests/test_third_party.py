@@ -98,6 +98,14 @@ class RenderTests(unittest.TestCase):
                 self.assertIn(needle, text)
             self.assertNotIn("someone@example.com", text)
 
+    def test_the_stamp_is_the_same_for_a_crlf_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lock = Path(folder) / "Cargo.lock"
+            lock.write_bytes(b"a = 1\nb = 2\n")
+            digest = third_party.lock_digest(Path(folder))
+            lock.write_bytes(b"a = 1\r\nb = 2\r\n")
+            self.assertEqual(third_party.lock_digest(Path(folder)), digest)
+
     def test_the_stamp_tells_whether_the_file_matches_cargo_lock(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

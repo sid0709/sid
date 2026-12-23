@@ -81,6 +81,8 @@ pub(crate) enum Popup {
     /// The pages back or forward of the tab's page, from a long press or right click on Back
     /// or Forward.
     NavigationHistory(TabId),
+    /// The menu behind ⋯ in the agent panel's header.
+    SidMore,
     /// The menus that hang from the agent panel's composer.
     SidOptions,
     SidAutonomy,
@@ -90,6 +92,11 @@ pub(crate) enum Popup {
 impl Popup {
     pub(crate) fn composer(self) -> bool {
         matches!(self, Self::SidOptions | Self::SidAutonomy | Self::SidModel)
+    }
+
+    /// The menu the agent's panel draws in itself, where it covers no page.
+    pub(crate) fn in_agent_panel(self) -> bool {
+        matches!(self, Self::SidMore)
     }
 
     pub(crate) fn toolbar_menu(self) -> bool {
@@ -104,6 +111,14 @@ impl Popup {
                 | Self::ReadingList
                 | Self::Media
         )
+    }
+
+    /// Windows: drawn in a panel of its own, past the browser window's edges, so that those do not
+    /// cut it off (`toolbar/panel/windows.rs`). The toolbar's menus and the menus opened at the
+    /// pointer are.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn in_own_window(self) -> bool {
+        self.toolbar_menu() || (self.at_pointer() && !matches!(self, Self::LassoActions))
     }
 
     /// The context menus of the tabs and of the strip they stand in, which the window draws
@@ -195,6 +210,7 @@ pub(crate) fn panel(
                 | Popup::BookmarkItem(..)
                 | Popup::NavigationHistory(_)
                 | Popup::ExtensionMenu(_)
+                | Popup::SidMore
                 | Popup::SidOptions
                 | Popup::SidAutonomy
                 | Popup::SidModel
@@ -254,6 +270,8 @@ pub(crate) fn panel(
     } else {
         measure::ENTER_MS
     };
+    #[cfg(target_os = "windows")]
+    let in_panel = toolbar::drawing_in_panel();
     div()
         .id("browser-popup")
         .relative()
@@ -277,6 +295,12 @@ pub(crate) fn panel(
         )
         .on_mouse_down_out(
             cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
+                // Windows: a panel of its own closes the menu itself; positions there are not the
+                // browser window's.
+                #[cfg(target_os = "windows")]
+                if in_panel {
+                    return;
+                }
                 // A press on the button that opened a panel is that button's click, which closes it.
                 // A menu that hangs from a button of the toolbar (a split view's) marks it, and the
                 // menus opened where the pointer was have no button to mark.

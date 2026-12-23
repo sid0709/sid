@@ -4,19 +4,27 @@ mod browser_data;
 pub(crate) mod composer;
 mod conversations;
 mod copy;
+mod crew;
 mod draft;
+mod entry;
 mod events;
+mod files;
 mod full_view;
 mod glance;
 mod key_card;
 mod logs;
 mod mission;
+#[cfg(unix)]
 mod relay;
 mod reminders;
 mod remembered;
+mod run_card;
 mod saved;
+mod scroll;
 mod selection;
+mod sent;
 mod sources;
+mod spent;
 mod submit;
 #[cfg(test)]
 mod tests;
@@ -26,8 +34,9 @@ mod tools;
 mod view;
 pub(crate) mod words;
 
+use agent_home::files::Tray;
 use browser_core::TabId;
-use gpui::{AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
+use gpui::{App, AppContext as _, Context, Entity, Focusable as _, Window};
 use sid_harness::{
     mission::{Change, MissionHost},
     run::Question,
@@ -36,13 +45,10 @@ use sid_harness::{
 use crate::{address_bar::AddressBar, agent_settings::AgentHub, window::BrowserWindow};
 
 use agent::{Chat, Event, Run, RunCommand};
-use draft::Draft;
+use entry::Entry;
+pub(crate) use files::copied_files;
 pub(crate) use full_view::{FullMissions, full_participation};
 pub(crate) use glance::{Glance, Pulse};
-
-/// What the empty field asks for, and while a run is on.
-const IDLE: &str = "Ask Sid to do something on this page";
-const BUSY: &str = "Tell Sid something while it works";
 
 /// The room the panel takes when it is open: the canvas's card, 400 px wide while the window has
 /// room for it, and the room its box keeps round it on both sides.
@@ -59,44 +65,6 @@ fn first_line(task: &str) -> String {
         Some((first, _)) => format!("{}…", first.trim_end()),
         None => task.to_owned(),
     }
-}
-
-#[derive(Clone)]
-enum Entry {
-    User(String),
-    Activity(String),
-    /// A line of what a run is doing, with more under it.
-    Note {
-        text: String,
-        detail: String,
-    },
-    Reply(String),
-    /// The answer a web search drafted, and how checking it on its page went.
-    Draft(Draft),
-    Picture(agent::Picture),
-    /// A task that waits for a model key.
-    NeedsKey {
-        task: String,
-    },
-    /// A run's question for a detail of the person's, with a box to answer in.
-    Ask(Box<ask::Ask>),
-    /// The answers a run offers to keep.
-    Offer(ask::Offer),
-    /// The yes or no a run stopped on.
-    Fact(ask::Fact),
-    /// What the Memory Vault's writer changed after a run.
-    Remembered(Vec<sid_harness::mission::MemoryLine>),
-    /// The pages an answer drew on: a label and an address each.
-    Sources(Vec<(String, String)>),
-    /// How long a task took, from the moment it was sent to the moment it ended, in
-    /// milliseconds, and how it ended.
-    Took {
-        millis: u64,
-        how: timer::How,
-        /// What the task's run counted it cost on OpenRouter, in dollars; nought when it
-        /// counted nothing (a plan, a model server of the person's own, a stop before it ended).
-        cost: f64,
-    },
 }
 
 /// Open tabs the person gave the agent to read with their next request.
@@ -120,6 +88,8 @@ pub(crate) struct Sidebar {
     chat: Chat,
     /// The draft of the run going on that the page confirmed, which its answer replaces.
     confirmed: Option<usize>,
+    /// What the line is that the run tells now, while its change is shown (`hear`).
+    telling: Option<entry::Work>,
     questions: Vec<Question>,
     /// The question whose answer the person types in the field, after its card's row for their own words.
     answering: Option<String>,
@@ -139,13 +109,15 @@ pub(crate) struct Sidebar {
     history_open: bool,
     /// Where this profile keeps its chats; none in a private window, which keeps nothing.
     chats: Option<std::path::PathBuf>,
-    /// The file of the chat on screen, once it has one.
+    /// The name of the chat on screen, once it has a file or its files have a folder.
     chat_id: Option<String>,
+    /// Where the files of the window's chats stand when no profile keeps the chats.
+    passing: Option<tempfile::TempDir>,
     /// When the chat on screen began, in seconds since 1970; zero while it is empty.
     started: u64,
     /// A task ended since the header last asked what the OpenRouter key spent.
     spend_due: std::cell::Cell<bool>,
-    scroll: ScrollHandle,
+    scroll: scroll::Scroll,
     composer: composer::Composer,
     /// Whether there is a key to call a model with, as last looked.
     has_key: bool,
@@ -153,13 +125,23 @@ pub(crate) struct Sidebar {
     words: words::Words,
     /// The count of the task that is on, or of the one that ended last.
     timer: timer::TaskTimer,
+    /// What the person opened of the chat's runs, by the place of each one's request in the record.
+    opened: std::collections::HashMap<usize, agent_home::run_card::Open>,
     /// The message whose copy button was pressed last, for the moment it says so.
     copied: Option<copy::Copied>,
+    /// The files that go with the next message, over the field.
+    tray: Entity<Tray>,
+    /// The files on their way into the chat on screen.
+    handing: files::Handing,
+    /// What came of the last press on a file of the chat, for the moment its card says so.
+    said_of_file: Option<files::Said>,
     /// The number of the chat on screen (`conversations`), and the last number given to one.
     serial: u64,
     next_serial: u64,
     /// The tabs the chat on screen belongs to: the one it began in, and those its runs went to.
     belongs: Vec<TabId>,
+    /// The tabs that parts of the task left open for the person when its last run ended, each with its piece.
+    left_open: Vec<(sid_harness::mission::PieceId, TabId)>,
     /// The chats of the window's other tabs, their runs going on out of sight.
     parked: Vec<conversations::Conversation>,
     /// A waiting chat is swapped in for a moment (`BrowserWindow::with_chat`).
@@ -173,7 +155,7 @@ pub(crate) struct Sidebar {
 }
 
 impl Sidebar {
-    pub(crate) fn new(cx: &mut Context<BrowserWindow>) -> Self {
+    pub(crate) fn new(cx: &mut App) -> Self {
         let mut missions = MissionHost::new(None);
         let mission = missions.open();
         Self {
@@ -182,14 +164,13 @@ impl Sidebar {
             open: false,
             reveal: Default::default(),
             // Up to eight lines, as many as the composer shows before it scrolls.
-            input: cx.new(|cx| {
-                AddressBar::with_placeholder(cx, "", crate::locale::t(IDLE)).multiline(8)
-            }),
+            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "").multiline(8)),
             run: None,
             selection: None,
             transcript: Vec::new(),
             chat: Chat::default(),
             confirmed: None,
+            telling: None,
             questions: Vec::new(),
             answering: None,
             waiting: false,
@@ -201,17 +182,23 @@ impl Sidebar {
             history_open: false,
             chats: None,
             chat_id: None,
+            passing: None,
             started: 0,
             spend_due: std::cell::Cell::new(false),
-            scroll: ScrollHandle::new(),
+            scroll: scroll::Scroll::default(),
             composer: composer::Composer::new(cx),
             has_key: false,
             words: words::Words::new(cx),
             timer: timer::TaskTimer::default(),
+            opened: Default::default(),
             copied: None,
+            tray: files::tray(cx),
+            handing: Default::default(),
+            said_of_file: None,
             serial: 0,
             next_serial: 0,
             belongs: Vec::new(),
+            left_open: Vec::new(),
             parked: Vec::new(),
             holding: false,
             missions,
@@ -229,9 +216,6 @@ impl Sidebar {
     ) {
         self.has_key = has_key;
         self.composer.picker.listed(listed_models, cx);
-        let placeholder = crate::locale::t(if self.run.is_some() { BUSY } else { IDLE });
-        self.input
-            .update(cx, |input, cx| input.set_placeholder(placeholder, cx));
     }
 
     pub(crate) fn set_open(&mut self, open: bool) {
@@ -289,18 +273,23 @@ impl Sidebar {
         self.missions.close(&self.mission);
         self.mission = self.missions.open();
         self.runs = 0;
+        self.left_open.clear();
+        self.handing = files::Handing::default();
     }
 
     /// Whether the chat on screen has nothing in it yet: no line, no task and no thread.
     fn is_blank(&self) -> bool {
-        self.transcript.is_empty() && !self.has_run() && self.chat.is_empty()
+        self.transcript.is_empty()
+            && !self.has_run()
+            && !self.handing.is_on()
+            && self.chat.is_empty()
     }
 
     /// The last thing the chat on screen said of a task, such as why it could not begin.
     fn last_line(&self) -> Option<String> {
         self.transcript.iter().rev().find_map(|entry| match entry {
-            Entry::Activity(text) | Entry::Reply(text) => Some(text.clone()),
-            _ => None,
+            Entry::Reply(text) => Some(text.clone()),
+            entry => entry.line().map(str::to_owned),
         })
     }
 
@@ -310,17 +299,19 @@ impl Sidebar {
     }
 
     fn append(&mut self, entry: Entry) {
-        if matches!((&self.transcript.last(), &entry),
-            (Some(Entry::Activity(previous)), Entry::Activity(current)) if previous == current)
-        {
+        // A line that comes twice in a row is there once, whoever told it.
+        let previous = self.transcript.last().and_then(Entry::line);
+        if entry.line().is_some_and(|line| previous == Some(line)) {
             return;
         }
         let kept = matches!(
             entry,
             Entry::User(_) | Entry::Reply(_) | Entry::Sources(_) | Entry::Took { .. }
         );
+        if entry.is_for_the_person() {
+            self.scroll.to_end();
+        }
         self.transcript.push(entry);
-        self.scroll.scroll_to_bottom();
         if kept {
             self.keep();
         }
@@ -375,6 +366,7 @@ impl Sidebar {
 
     fn new_chat(&mut self) {
         self.words.clear();
+        self.opened.clear();
         self.copied = None;
         self.timer = timer::TaskTimer::default();
         self.composer.cancel_voice();
@@ -406,24 +398,39 @@ impl Sidebar {
             return;
         };
         self.words.clear();
+        self.opened.clear();
         self.copied = None;
         self.timer = timer::TaskTimer::default();
         self.transcript = loaded.entries.into_iter().map(saved::Kept::entry).collect();
         self.chat = Chat::restored(loaded.lines.into_iter().map(Into::into).collect());
         self.new_mission();
         self.chat_id = Some(loaded.id);
+        self.keep_files();
+        self.find_files();
         self.started = loaded.started;
         self.history_open = false;
         self.refresh_history();
-        self.scroll.scroll_to_bottom();
+        self.scroll.to_end();
     }
 
     fn cleanup(&mut self, engine: &mut engine_cef::Engine, tabs: &mut browser_core::Tabs) {
         self.selection.take();
         if let Some(run) = self.run.take() {
-            run.cleanup(engine, tabs);
+            let left = run.cleanup(engine, tabs);
+            self.take_back(left);
         }
         self.end_run();
+    }
+
+    /// The tabs parts of the task left open for the person stay the chat's: before the others, since a next run begins in
+    /// the last of its tabs, and in one of these the person has something to do.
+    fn take_back(&mut self, left: Vec<(sid_harness::mission::PieceId, TabId)>) {
+        for (_, tab) in &left {
+            if !self.belongs.contains(tab) {
+                self.belongs.insert(0, *tab);
+            }
+        }
+        self.left_open.extend(left);
     }
 
     /// What the end of a run leaves in the chat on screen: no question open, no wait, no status
@@ -434,6 +441,7 @@ impl Sidebar {
         self.awaiting = false;
         self.questions.clear();
         self.settle_drafts();
+        self.end_crews();
     }
 
     pub(crate) fn stop(
@@ -444,6 +452,7 @@ impl Sidebar {
     ) {
         if self.has_run() {
             self.cleanup(engine, tabs);
+            self.handing.call_off();
             self.append(Entry::Reply(message.into()));
             self.end_task(timer::How::Stopped);
             let mission = self.mission.clone();
@@ -476,6 +485,8 @@ impl Sidebar {
         // A run that waits for the person said so in its chat, on screen or not.
         (!self.waiting && self.run.as_ref().is_some_and(|run| run.follows_popup(tab)))
             || self.parked_follows_popup(tab)
+            // While the person is waited for on one part of a task, the others go on.
+            || self.every_run().any(|run| run.part_follows_popup(tab))
     }
 
     pub(crate) fn owns_tab(&self, tab: TabId) -> bool {

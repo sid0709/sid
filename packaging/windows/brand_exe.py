@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Gives SID.exe and SID.dll Sid's icon and version information.
 
-SID.exe is CEF's bootstrap.exe under another name, so it carries CEF's icon and no version
-information. This script embeds Sid's icon (assets/icon/AppIcon-*.png) and a VERSIONINFO into
-target/SID-windows/SID.exe, a VERSIONINFO into SID.dll, and makes the release zip again from the
-changed folder, with fresh SHA256SUMS.
+SID.exe is CEF's bootstrap.exe under another name, so it carries CEF's icon and version
+information. This script embeds Sid's icon (assets/icon/AppIcon-Windows-*.png, drawn by
+render_icon.ps1) and a VERSIONINFO into target/SID-windows/SID.exe, a VERSIONINFO into SID.dll, and
+makes the release zip again from the changed folder, with fresh SHA256SUMS. `packaging/build.py`
+does the resources itself (`brand`), so that every build shows Sid's icon.
 
 Run it on Windows after `python3 packaging/build.py` and before `build_msi.py`. Signing comes
 after the resources, because changing a resource breaks a signature: when packaging/sign.py is set
@@ -26,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sidwin_common as common  # noqa: E402
 
 ICON_DIR = common.ROOT / "assets" / "icon"
-ICON_SIZES = (16, 32, 64, 128, 256)
+ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 RT_ICON = 3
 RT_GROUP_ICON = 14
 RT_VERSION = 16
@@ -54,7 +55,7 @@ def load_icon_images(icon_dir: Path = ICON_DIR, sizes=ICON_SIZES) -> list[tuple[
     """[(pixels, PNG bytes)] for each size, which must be square files of that size."""
     images = []
     for pixels in sizes:
-        path = icon_dir / f"AppIcon-{pixels}.png"
+        path = icon_dir / f"AppIcon-Windows-{pixels}.png"
         if not path.is_file():
             raise SystemExit(f"Sid's icon is missing: {path}")
         data = path.read_bytes()
@@ -350,6 +351,15 @@ def update_resources(path: Path, *, icons: list[tuple[int, bytes]] | None, versi
             raise OSError(ctypes.get_last_error(), f"Could not write the resources into {path}.")
 
 
+def brand(folder: Path, version: str) -> list[str]:
+    """Puts Sid's icon and version information into SID.exe, and the version into SID.dll, of the
+    packaged `folder`; returns what the two hold now, as lines to print."""
+    exe, dll = folder / "SID.exe", folder / "SID.dll"
+    update_resources(exe, icons=load_icon_images(), version_info=build_version_info(version=version, original_name="SID.exe", kind="app"))
+    update_resources(dll, icons=None, version_info=build_version_info(version=version, original_name="SID.dll", kind="dll"))
+    return [line for path, expect_icon in ((exe, True), (dll, False)) for line in check_branding(path, expect_icon=expect_icon)]
+
+
 def check_branding(path: Path, *, expect_icon: bool) -> list[str]:
     """What the file holds now, as lines to print; raises when the new resources are not there."""
     lines = []
@@ -415,12 +425,8 @@ def main(argv=None) -> int:
         if not path.is_file():
             print(f"{path} is missing: run packaging/build.py first.", file=sys.stderr)
             return 1
-    images = load_icon_images()
-    update_resources(exe, icons=images, version_info=build_version_info(version=version, original_name="SID.exe", kind="app"))
-    update_resources(dll, icons=None, version_info=build_version_info(version=version, original_name="SID.dll", kind="dll"))
-    for path, expect_icon in ((exe, True), (dll, False)):
-        for line in check_branding(path, expect_icon=expect_icon):
-            print(line)
+    for line in brand(folder, version):
+        print(line)
     if not args.no_sign:
         # After the resources: changing one breaks a signature. Before the zip, so that it holds the signed files.
         print(common.sign_files([exe, dll]))

@@ -45,6 +45,17 @@ impl Engine {
         self.downloads.snapshot()
     }
 
+    /// The downloads of the tabs that `owns` names, the oldest first: what an agent's run is told its pages gave.
+    pub fn downloads_of(&self, owns: impl Fn(browser_core::TabId) -> bool) -> Vec<crate::Download> {
+        let pages: Vec<i32> = self
+            .pages
+            .iter()
+            .filter(|(id, _)| owns(**id))
+            .map(|(_, page)| page.browser_id())
+            .collect();
+        self.downloads.of(|browser| pages.contains(&browser))
+    }
+
     /// The downloads of the last day, the newest first, for the toolbar's list (as Chrome's
     /// bubble): those under way, held or ended within `RECENT` seconds.
     pub fn recent_downloads(&self, limit: usize) -> Vec<crate::Download> {

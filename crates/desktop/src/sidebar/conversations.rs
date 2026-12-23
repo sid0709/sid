@@ -6,11 +6,17 @@
 //! The chat on screen lives in the fields of `Sidebar` that the panel draws. The others wait as
 //! `Conversation`s, and are swapped in to be shown, or for a moment to hear what their run says.
 
-use browser_core::TabId;
-use gpui::{Context, ScrollHandle, Task};
-use sid_harness::run::Question;
+#[cfg(test)]
+mod tests;
 
-use super::{Chat, Entry, Run, Sidebar, timer};
+use std::collections::HashMap;
+
+use agent_home::run_card::Open;
+use browser_core::TabId;
+use gpui::{Context, Task};
+use sid_harness::{mission::PieceId, run::Question};
+
+use super::{Chat, Entry, Run, Sidebar, files::Handing, scroll::Scroll, timer};
 use crate::window::BrowserWindow;
 
 /// A chat that is not on screen, with everything the panel would show of it.
@@ -18,6 +24,7 @@ use crate::window::BrowserWindow;
 pub(super) struct Conversation {
     serial: u64,
     belongs: Vec<TabId>,
+    left_open: Vec<(PieceId, TabId)>,
     run: Option<Run>,
     selection: Option<Task<()>>,
     transcript: Vec<Entry>,
@@ -31,7 +38,9 @@ pub(super) struct Conversation {
     chat_id: Option<String>,
     started: u64,
     timer: timer::TaskTimer,
-    scroll: ScrollHandle,
+    opened: HashMap<usize, Open>,
+    scroll: Scroll,
+    handing: Handing,
     /// Its mission in the window's host (`mission.rs`).
     mission: String,
 }
@@ -65,9 +74,12 @@ impl Conversation {
         self.belongs.contains(&tab) || self.run.as_ref().is_some_and(|run| run.owns(tab))
     }
 
-    /// Whether there is anything to come back to: a task going on, or something said.
+    /// Whether there is anything to come back to: a task going on or on its way, or something said.
     fn worth_keeping(&self) -> bool {
-        self.run.is_some() || self.selection.is_some() || !self.transcript.is_empty()
+        self.run.is_some()
+            || self.selection.is_some()
+            || self.handing.is_on()
+            || !self.transcript.is_empty()
     }
 }
 
@@ -77,6 +89,7 @@ impl Sidebar {
         use std::mem::swap;
         swap(&mut self.serial, &mut other.serial);
         swap(&mut self.belongs, &mut other.belongs);
+        swap(&mut self.left_open, &mut other.left_open);
         swap(&mut self.run, &mut other.run);
         swap(&mut self.selection, &mut other.selection);
         swap(&mut self.transcript, &mut other.transcript);
@@ -90,7 +103,9 @@ impl Sidebar {
         swap(&mut self.chat_id, &mut other.chat_id);
         swap(&mut self.started, &mut other.started);
         swap(&mut self.timer, &mut other.timer);
+        swap(&mut self.opened, &mut other.opened);
         swap(&mut self.scroll, &mut other.scroll);
+        swap(&mut self.handing, &mut other.handing);
         swap(&mut self.mission, &mut other.mission);
     }
 
@@ -149,7 +164,7 @@ impl Sidebar {
     }
 
     /// The serial number of the chat on screen, which a task that answers later finds it by.
-    pub(super) fn serial(&self) -> u64 {
+    pub(crate) fn serial(&self) -> u64 {
         self.serial
     }
 
@@ -261,6 +276,23 @@ impl Sidebar {
             .chain(self.parked.iter_mut().filter_map(|chat| chat.run.as_mut()))
     }
 
+    /// What the task of the chat numbered `serial`, on screen or waiting, has come to, or came to once it is over.
+    pub(super) fn count_of(&self, serial: u64) -> Option<timer::Count> {
+        let mut waiting = self.parked.iter();
+        let timer = match self.serial == serial {
+            true => &self.timer,
+            false => &waiting.find(|chat| chat.serial == serial)?.timer,
+        };
+        timer.count()
+    }
+
+    /// The timer of each of the window's chats and the thread of that chat, the one on screen first.
+    pub(super) fn every_timer(&mut self) -> impl Iterator<Item = (&mut timer::TaskTimer, &Chat)> {
+        let waiting = self.parked.iter_mut();
+        std::iter::once((&mut self.timer, &self.chat))
+            .chain(waiting.map(|chat| (&mut chat.timer, &chat.chat)))
+    }
+
     /// How many of the window's chats have a task going on: a run, or a question about words
     /// picked on a page.
     pub(crate) fn tasks_on(&self) -> usize {
@@ -277,9 +309,10 @@ impl Sidebar {
         self.tasks_on() > 0
     }
 
-    /// The pages runs work on that are not on screen: they are kept painting out of sight.
+    /// The pages runs work on, those of the parts of their tasks as well: the ones that are not on screen are kept
+    /// painting out of sight.
     pub(crate) fn run_pages(&self) -> Vec<TabId> {
-        self.every_run().map(|run| run.tab).collect()
+        self.every_run().flat_map(Run::pages).collect()
     }
 
     /// Forgets the tabs that closed. A chat none of whose tabs is open goes; its run, if it has
@@ -343,7 +376,8 @@ impl Sidebar {
         }
     }
 
-    /// Stops the run working on page `page`, in whichever chat it is, and says `message` there.
+    /// Stops the run working on page `page`, in whichever chat it is, and says `message` there. A part of a run's task that
+    /// works on it ends alone.
     pub(crate) fn stop_run_on_page(
         &mut self,
         page: TabId,
@@ -351,6 +385,12 @@ impl Sidebar {
         tabs: &mut browser_core::Tabs,
         message: &str,
     ) {
+        if self
+            .every_run_mut()
+            .any(|run| run.lose_part(page, engine, tabs))
+        {
+            return;
+        }
         if self.run.as_ref().is_some_and(|run| run.tab == page) {
             self.stop(engine, tabs, message);
             return;
@@ -417,14 +457,6 @@ impl BrowserWindow {
             return;
         };
         if self.sidebar.follow_tab(tab) {
-            let placeholder = crate::locale::t(if self.sidebar.run.is_some() {
-                super::BUSY
-            } else {
-                super::IDLE
-            });
-            self.sidebar
-                .input
-                .update(cx, |input, cx| input.set_placeholder(placeholder, cx));
             cx.notify();
         }
     }
@@ -437,45 +469,5 @@ impl BrowserWindow {
         if self.sidebar.has_run() {
             self.stop_agent(message, cx);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_tab_gets_its_own_chat_and_a_run_keeps_the_tabs_it_went_to() {
-        // The chat on screen claims the tab (it began there, or its run went there).
-        assert_eq!(choose(true, true, None), Follow::Stay);
-        assert_eq!(choose(true, true, Some(2)), Follow::Stay);
-        // The first tab the panel follows takes the chat on screen.
-        assert_eq!(choose(false, false, None), Follow::Adopt);
-        // A tab whose chat waits gets it back, also when the chat on screen lost its tabs.
-        assert_eq!(choose(false, true, Some(1)), Follow::Take(1));
-        assert_eq!(choose(false, false, Some(0)), Follow::Take(0));
-        // Any other tab begins a chat of its own.
-        assert_eq!(choose(false, true, None), Follow::Begin);
-    }
-
-    #[test]
-    fn a_chat_is_worth_coming_back_to_once_something_was_said_or_is_going_on() {
-        let mut chat = Conversation::default();
-        assert!(!chat.worth_keeping());
-        chat.transcript.push(Entry::User("Find a flight".into()));
-        assert!(chat.worth_keeping());
-    }
-
-    #[test]
-    fn a_chat_claims_the_tabs_it_belongs_to() {
-        let mut tabs = browser_core::Tabs::default();
-        let first = tabs.open("https://example.com/".into());
-        let second = tabs.open("https://example.org/".into());
-        let chat = Conversation {
-            belongs: vec![first],
-            ..Conversation::default()
-        };
-        assert!(chat.claims(first));
-        assert!(!chat.claims(second));
     }
 }

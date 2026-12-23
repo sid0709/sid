@@ -21,6 +21,10 @@ pub(crate) const NEW_PRIVATE_WINDOW: &str = "--new-private-window";
 pub(super) struct Launch {
     window: Option<NewWindow>,
     addresses: Vec<String>,
+    /// Files of this computer's that the system handed over, as "Open with" does. A Mac hands
+    /// them over another way than as arguments.
+    #[cfg(not(target_os = "macos"))]
+    files: Vec<PathBuf>,
     /// A site to open as an app (`--app=<address>`), and the profile it belongs to
     /// (`--app-profile=<id>`, the last used one without it). What a launcher of an app says.
     app: Option<String>,
@@ -50,6 +54,11 @@ impl Launch {
                     launch.app_profile = flag["--app-profile=".len()..].parse().ok();
                 }
                 flag if flag.starts_with('-') => {}
+                // A path is not an address: resolved as one, it would be searched for on the web.
+                #[cfg(not(target_os = "macos"))]
+                argument if local_file(argument).is_some() => {
+                    launch.files.extend(local_file(argument));
+                }
                 address => launch.addresses.push(resolve_address(address)),
             }
         }
@@ -58,12 +67,20 @@ impl Launch {
 
     /// Whether the launch names nothing to open, so startup may offer the profile picker.
     pub(super) fn is_empty(&self) -> bool {
+        #[cfg(not(target_os = "macos"))]
+        if !self.files.is_empty() {
+            return false;
+        }
         self.window.is_none() && self.addresses.is_empty() && self.app.is_none()
     }
 
     /// Opens the launch in the last-used profile. While that profile has no window, a
     /// regular launch restores its session as startup does.
     pub(super) fn open(self, cx: &mut App) -> io::Result<()> {
+        #[cfg(not(target_os = "macos"))]
+        if !self.files.is_empty() {
+            return open_with_files(self, cx);
+        }
         if self.is_empty() && super::onboarding::show_if_needed(cx) {
             return Ok(());
         }
@@ -95,6 +112,60 @@ impl Launch {
             }
             _ => open_browser(Some(id), self.addresses, cx),
         }
+    }
+}
+
+/// Opens the files of `launch` in the profile's newest window, once what else it names is open.
+#[cfg(not(target_os = "macos"))]
+fn open_with_files(mut launch: Launch, cx: &mut App) -> io::Result<()> {
+    let files = std::mem::take(&mut launch.files);
+    // Files alone open in the window there is.
+    if launch.window.is_some() || !launch.addresses.is_empty() || launch.app.is_some() {
+        launch.open(cx)?;
+    }
+    let directory = directory(cx);
+    let id = if directory.get(directory.last_used).is_some() {
+        directory.last_used
+    } else {
+        0
+    };
+    if !has_window(id, cx) {
+        open_browser(Some(id), Vec::new(), cx)?;
+    }
+    open_files(id, files, cx);
+    Ok(())
+}
+
+/// The argument as a file of this computer's: a whole path to one.
+#[cfg(not(target_os = "macos"))]
+fn local_file(argument: &str) -> Option<PathBuf> {
+    let path = Path::new(argument);
+    (path.is_absolute() && path.is_file()).then(|| path.to_path_buf())
+}
+
+/// Opens `files` in the newest window of the profile `id`, as files dropped on it open.
+#[cfg(not(target_os = "macos"))]
+fn open_files(id: u64, files: Vec<PathBuf>, cx: &mut App) {
+    if files.is_empty() {
+        return;
+    }
+    let open = cx.windows();
+    let window = cx
+        .global::<Profiles>()
+        .windows
+        .get(&id)
+        .and_then(|windows| {
+            windows
+                .iter()
+                .rev()
+                .find(|window| open.contains(&(**window).into()))
+                .copied()
+        });
+    if let Some(window) = window {
+        let _ = window.update(cx, |browser, window, cx| {
+            window.activate_window();
+            browser.open_dropped_files(&files, window, cx);
+        });
     }
 }
 
@@ -220,6 +291,18 @@ mod tests {
         assert_eq!(launch.addresses, [resolve_address("example.com")]);
         assert!(!launch.is_empty());
         assert!(Launch::parse(Vec::new()).is_empty());
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_file_of_the_computers_is_opened_and_never_searched_for() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("a page.html");
+        std::fs::write(&file, "<p>hi").expect("a file");
+        let launch = Launch::parse([file.to_string_lossy().into_owned()]);
+        assert_eq!(launch.files, [file]);
+        assert!(launch.addresses.is_empty());
+        assert!(!launch.is_empty());
     }
 
     #[test]

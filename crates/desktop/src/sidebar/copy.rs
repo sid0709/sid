@@ -248,6 +248,7 @@ mod tests {
                 millis: 1200,
                 how: super::super::timer::How::Done,
                 cost: 0.,
+                stages: Vec::new(),
             }
             .copyable(),
             None

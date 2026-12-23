@@ -11,3 +11,5 @@ logs/
 .env
 secrets/
 .DS_Store
+# Python caches, from the packaging scripts and their tests.
+__pycache__/

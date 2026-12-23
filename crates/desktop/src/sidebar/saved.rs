@@ -7,100 +7,31 @@
 //! (`sid_harness::thread`). Cards that wait for the person (a question, an offer to keep an
 //! answer) and pictures are not kept: a chat taken up later has no card left to answer, and
 //! nothing of the vault goes to the disk here.
+//!
+//! The files of a chat stand beside its own, in a folder of its name, and go with it.
+
+mod kept;
+#[cfg(test)]
+mod tests;
+
+pub(super) use kept::{Kept, names};
 
 use std::{
     fs,
     io::{self, Write},
-    path::Path,
-    time::{SystemTime, UNIX_EPOCH},
+    path::{Path, PathBuf},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
 use sid_harness::thread::{Item, Line};
 
-use super::Entry;
-
 /// How many chats are kept; the least recently changed go first.
 const KEPT: usize = 50;
 const VERSION: u32 = 1;
 const EXTENSION: &str = "json";
-
-/// What of an entry of the panel a file keeps.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "t", rename_all = "snake_case")]
-pub(super) enum Kept {
-    User {
-        text: String,
-    },
-    Activity {
-        text: String,
-    },
-    Note {
-        text: String,
-        #[serde(default)]
-        detail: String,
-    },
-    Reply {
-        text: String,
-    },
-    Sources {
-        pages: Vec<(String, String)>,
-    },
-    /// How long a task took, in milliseconds, and how it ended.
-    Took {
-        millis: u64,
-        #[serde(default)]
-        how: super::timer::How,
-        /// In dollars; nought in a file kept before costs were.
-        #[serde(default)]
-        cost: f64,
-    },
-}
-
-impl Entry {
-    /// What a file keeps of the entry, when it keeps anything.
-    pub(super) fn kept(&self) -> Option<Kept> {
-        Some(match self {
-            Self::User(text) => Kept::User { text: text.clone() },
-            Self::Activity(text) => Kept::Activity { text: text.clone() },
-            Self::Note { text, detail } => Kept::Note {
-                text: text.clone(),
-                detail: detail.clone(),
-            },
-            Self::Reply(text) => Kept::Reply { text: text.clone() },
-            Self::Sources(pages) => Kept::Sources {
-                pages: pages.clone(),
-            },
-            Self::Took { millis, how, cost } => Kept::Took {
-                millis: *millis,
-                how: *how,
-                cost: *cost,
-            },
-            Self::Draft(draft) => Kept::Activity {
-                text: draft.kept_text(),
-            },
-            Self::Picture(_)
-            | Self::NeedsKey { .. }
-            | Self::Ask(_)
-            | Self::Offer(_)
-            | Self::Fact(_)
-            | Self::Remembered(_) => return None,
-        })
-    }
-}
-
-impl Kept {
-    pub(super) fn entry(self) -> Entry {
-        match self {
-            Self::User { text } => Entry::User(text),
-            Self::Activity { text } => Entry::Activity(text),
-            Self::Note { text, detail } => Entry::Note { text, detail },
-            Self::Reply { text } => Entry::Reply(text),
-            Self::Sources { pages } => Entry::Sources(pages),
-            Self::Took { millis, how, cost } => Entry::Took { millis, how, cost },
-        }
-    }
-}
+/// How long files wait for the chat they were handed over in: large ones are copied before their message is said.
+const UNSAID: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// One line of a chat's thread, as `sid_harness::thread::Line` but able to be written.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -210,6 +141,16 @@ fn valid(id: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
+/// Where the file of a chat is.
+fn file_of(folder: &Path, id: &str) -> PathBuf {
+    folder.join(format!("{id}.{EXTENSION}"))
+}
+
+/// Where the files of a chat are. Nobody makes that folder before there is one.
+pub(super) fn files_of(folder: &Path, id: &str) -> Option<PathBuf> {
+    valid(id).then(|| folder.join(id))
+}
+
 /// Writes the chat whole, or not at all: the file is made beside it and moved in.
 pub(super) fn save(folder: &Path, chat: &SavedChat) -> io::Result<()> {
     if !valid(&chat.id) {
@@ -219,7 +160,7 @@ pub(super) fn save(folder: &Path, chat: &SavedChat) -> io::Result<()> {
     let mut file = tempfile::NamedTempFile::new_in(folder)?;
     serde_json::to_writer(file.as_file_mut(), chat)?;
     file.as_file_mut().flush()?;
-    file.persist(folder.join(format!("{}.{EXTENSION}", chat.id)))
+    file.persist(file_of(folder, &chat.id))
         .map_err(|error| error.error)?;
     trim(folder);
     Ok(())
@@ -229,7 +170,7 @@ pub(super) fn load(folder: &Path, id: &str) -> Option<SavedChat> {
     if !valid(id) {
         return None;
     }
-    let bytes = fs::read(folder.join(format!("{id}.{EXTENSION}"))).ok()?;
+    let bytes = fs::read(file_of(folder, id)).ok()?;
     let chat: SavedChat = serde_json::from_slice(&bytes).ok()?;
     (chat.version <= VERSION && chat.id == id).then_some(chat)
 }
@@ -267,174 +208,51 @@ fn chat_files(folder: &Path) -> impl Iterator<Item = String> {
         })
 }
 
-/// Lets go of the least recently changed chats beyond `KEPT`.
-fn trim(folder: &Path) {
-    let mut aged: Vec<(SystemTime, String)> = chat_files(folder)
-        .filter_map(|id| {
-            let changed = fs::metadata(folder.join(format!("{id}.{EXTENSION}")))
-                .ok()?
-                .modified()
-                .ok()?;
-            Some((changed, id))
-        })
-        .collect();
-    if aged.len() <= KEPT {
-        return;
-    }
-    aged.sort();
-    let extra = aged.len() - KEPT;
-    for (_, id) in aged.into_iter().take(extra) {
-        let _ = fs::remove_file(folder.join(format!("{id}.{EXTENSION}")));
+/// Lets go of a chat, and of its files with it.
+pub(super) fn delete(folder: &Path, id: &str) {
+    if let Some(files) = files_of(folder, id) {
+        let _ = fs::remove_file(file_of(folder, id));
+        let _ = fs::remove_dir_all(files);
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// When a chat last changed: its file, or the files of a run that goes on for long with nothing said.
+fn changed(folder: &Path, id: &str) -> Option<SystemTime> {
+    let at = |path| fs::metadata(path).ok()?.modified().ok();
+    at(file_of(folder, id)).max(at(folder.join(id)))
+}
 
-    fn chat(id: &str, updated: u64, first: &str) -> SavedChat {
-        SavedChat {
-            version: VERSION,
-            id: id.into(),
-            started: updated,
-            updated,
-            entries: vec![
-                Kept::User { text: first.into() },
-                Kept::Note {
-                    text: "Opened the page".into(),
-                    detail: "https://example.org/".into(),
-                },
-                Kept::Reply {
-                    text: "Done.".into(),
-                },
-                Kept::Sources {
-                    pages: vec![("Example".into(), "https://example.org/".into())],
-                },
-            ],
-            lines: vec![KeptLine {
-                v: 1,
-                ts: "2026-12-07T10:00:00Z".into(),
-                run: "20261207-100000-abcd".into(),
-                item: Item::User {
-                    via: Default::default(),
-                    text: first.into(),
-                },
-            }],
-        }
+/// Lets go of the least recently changed chats beyond `KEPT`, and of files that no chat was kept for.
+fn trim(folder: &Path) {
+    let mut aged: Vec<(SystemTime, String)> = chat_files(folder)
+        .filter_map(|id| Some((changed(folder, &id)?, id)))
+        .collect();
+    aged.sort();
+    let extra = aged.len().saturating_sub(KEPT);
+    for (_, id) in aged.into_iter().take(extra) {
+        delete(folder, &id);
     }
+    for id in unsaid(folder) {
+        delete(folder, &id);
+    }
+}
 
-    #[test]
-    fn a_chat_comes_back_as_it_was_kept() {
-        let folder = tempfile::tempdir().unwrap();
-        let kept = chat("1-aa", 10, "Find a flight\nto Seoul");
-        save(folder.path(), &kept).unwrap();
-        assert_eq!(load(folder.path(), "1-aa"), Some(kept.clone()));
-        // The thread's lines survive the trip, and become lines again.
-        let line: Line = kept.lines[0].clone().into();
-        assert_eq!(KeptLine::from(&line), kept.lines[0]);
-    }
+/// The chats that have files and nothing else since long ago: Sid went down between the two.
+fn unsaid(folder: &Path) -> Vec<String> {
+    let long_ago = SystemTime::now() - UNSAID;
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        // A name that begins with a time is one `new_id` made: nothing else of the folder is let go of.
+        .filter(|id| valid(id) && began(id).is_some() && !file_of(folder, id).exists())
+        .filter(|id| changed(folder, id).is_some_and(|at| at < long_ago))
+        .collect()
+}
 
-    #[test]
-    fn the_list_has_the_latest_chat_first_and_names_it_by_its_first_ask() {
-        let folder = tempfile::tempdir().unwrap();
-        save(folder.path(), &chat("1-aa", 10, "Old task")).unwrap();
-        save(folder.path(), &chat("2-bb", 30, "New task\nwith more")).unwrap();
-        save(folder.path(), &chat("3-cc", 20, "Middle task")).unwrap();
-        let titles: Vec<_> = list(folder.path())
-            .into_iter()
-            .map(|summary| summary.title)
-            .collect();
-        assert_eq!(titles, ["New task…", "Middle task", "Old task"]);
-    }
-
-    #[test]
-    fn a_file_that_cannot_be_read_is_left_out_and_left_alone() {
-        let folder = tempfile::tempdir().unwrap();
-        save(folder.path(), &chat("1-aa", 10, "Task")).unwrap();
-        fs::write(folder.path().join("2-bb.json"), "{ not json").unwrap();
-        fs::write(folder.path().join("notes.txt"), "x").unwrap();
-        assert_eq!(list(folder.path()).len(), 1);
-        assert!(folder.path().join("2-bb.json").exists());
-    }
-
-    #[test]
-    fn a_name_cannot_lead_out_of_the_folder() {
-        let folder = tempfile::tempdir().unwrap();
-        assert!(load(folder.path(), "../secret").is_none());
-        assert!(save(folder.path(), &chat("../x", 1, "Task")).is_err());
-        assert!(valid(&new_id()));
-    }
-
-    #[test]
-    fn only_the_latest_chats_are_kept() {
-        let folder = tempfile::tempdir().unwrap();
-        for index in 0..KEPT + 5 {
-            save(
-                folder.path(),
-                &chat(&format!("{index}-aa"), index as u64, "Task"),
-            )
-            .unwrap();
-        }
-        assert_eq!(chat_files(folder.path()).count(), KEPT);
-    }
-
-    #[test]
-    fn what_waits_for_the_person_is_not_kept() {
-        assert_eq!(
-            Entry::NeedsKey { task: "x".into() }.kept(),
-            None,
-            "a task that waits for a key is asked again"
-        );
-        assert_eq!(
-            Entry::Reply("Hi".into())
-                .kept()
-                .map(Kept::entry)
-                .map(|entry| matches!(entry, Entry::Reply(text) if text == "Hi")),
-            Some(true)
-        );
-    }
-
-    #[test]
-    fn how_long_a_task_took_is_kept_with_the_chat() {
-        let took = Entry::Took {
-            millis: 83_400,
-            how: super::super::timer::How::Failed,
-            cost: 0.0125,
-        };
-        let kept = took.kept().expect("the length of a task is kept");
-        let json = serde_json::to_string(&kept).unwrap();
-        assert_eq!(
-            json,
-            r#"{"t":"took","millis":83400,"how":"failed","cost":0.0125}"#
-        );
-        let back: Kept = serde_json::from_str(&json).unwrap();
-        assert!(matches!(
-            back.entry(),
-            Entry::Took {
-                millis: 83_400,
-                how: super::super::timer::How::Failed,
-                cost,
-            } if cost == 0.0125
-        ));
-        // A line written with no word of how the task ended is one of a task that finished.
-        let plain: Kept = serde_json::from_str(r#"{"t":"took","millis":900}"#).unwrap();
-        assert!(matches!(
-            plain.entry(),
-            Entry::Took {
-                millis: 900,
-                how: super::super::timer::How::Done,
-                cost,
-            } if cost == 0.
-        ));
-    }
-
-    #[test]
-    fn the_list_keeps_what_was_first_asked_whole_for_its_copy_button() {
-        let dir = tempfile::tempdir().unwrap();
-        let first = "Find the cheapest flight to Busan\nand book the aisle seat";
-        save(dir.path(), &chat("1-aa", 10, first)).unwrap();
-        let chats = list(dir.path());
-        assert_eq!(chats[0].title, "Find the cheapest flight to Busan…");
-        assert_eq!(chats[0].first, first);
-    }
+/// When the chat of this name began, in seconds since 1970, as `new_id` wrote it.
+fn began(id: &str) -> Option<u64> {
+    id.split_once('-')?.0.parse().ok()
 }

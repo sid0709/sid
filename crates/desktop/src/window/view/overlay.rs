@@ -5,6 +5,44 @@ use gpui::{AnyElement, Context, Corner, Window, anchored, div, point, prelude::*
 
 use crate::{chrome::popup, window::BrowserWindow};
 
+/// Where the card of a menu opened at the pointer stands, for its panel (Windows), which keeps it
+/// on the screen and not in the window: as wide and where `page_overlay` would have it.
+#[cfg(target_os = "windows")]
+pub(in crate::window) fn pointer_placement(
+    browser: &BrowserWindow,
+    popup: popup::Popup,
+    width: f32,
+) -> popup::toolbar::Placement {
+    let wide = match popup {
+        popup::Popup::TabSearch => design_tokens::popup::WIDE_WIDTH,
+        _ if popup.drawn_by_window() => design_tokens::popup::MENU_WIDTH,
+        _ => 280.,
+    };
+    let menu_width = (width - 16.).clamp(1., wide);
+    let (x, y) = browser.popup_anchor.map_or(
+        (width - menu_width - 8., browser.top_edge + 94.),
+        |point| (point.x.to_f64() as f32, point.y.to_f64() as f32),
+    );
+    popup::toolbar::Placement::at(x, y, menu_width)
+}
+
+/// Where the card of a menu that stands in a panel goes (Windows): under its button in the
+/// toolbar, whose right end is at `toolbar_right`, or where it was opened.
+#[cfg(target_os = "windows")]
+pub(in crate::window) fn panel_placement(
+    browser: &BrowserWindow,
+    popup: popup::Popup,
+    width: f32,
+    toolbar_right: f32,
+    layout: crate::chrome::BarLayout,
+) -> popup::toolbar::Placement {
+    if popup.toolbar_menu() {
+        popup::toolbar::placement(browser, popup, toolbar_right, layout)
+    } else {
+        pointer_placement(browser, popup, width)
+    }
+}
+
 pub(in crate::window) fn page_overlay(
     browser: &BrowserWindow,
     popup: popup::Popup,
@@ -30,6 +68,9 @@ pub(in crate::window) fn page_overlay(
         .map_or((width - menu_width - 8., 94.), |point| {
             (point.x.to_f64() as f32, point.y.to_f64() as f32)
         });
+    // Windows: a maximized window's top row begins under the screen's edge.
+    #[cfg(target_os = "windows")]
+    let y = if browser.popup_anchor.is_none() { browser.top_edge + y } else { y };
     let left = x.clamp(8., (width - menu_width - 8.).max(8.));
     let card = |room: f32| {
         popup::look::lifted_over_page(

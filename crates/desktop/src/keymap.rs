@@ -65,6 +65,8 @@ actions!(
 
 // The File menu has it on every system, so the action does too.
 actions!(browser, [NewTorWindow]);
+#[cfg(not(target_os = "macos"))]
+actions!(browser, [ToggleFullScreen]);
 
 pub(crate) fn install(cx: &mut App) {
     let primary = if cfg!(target_os = "macos") {
@@ -173,6 +175,9 @@ pub(crate) fn install(cx: &mut App) {
             KeyBinding::new("shift-f5", HardReload, None),
         ]);
     }
+    // F11 (a Mac has the system's own way, in its menu).
+    #[cfg(not(target_os = "macos"))]
+    cx.bind_keys([KeyBinding::new("f11", ToggleFullScreen, None)]);
     cx.bind_keys(custom_bindings());
     // Bound last: in a field of many lines these keys come before the ones above.
     cx.bind_keys(crate::address_bar::multiline_key_bindings());
@@ -355,6 +360,10 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
         BrowserShortcut::DevTools => Box::new(ToggleDevTools),
         BrowserShortcut::DevToolsConsole => Box::new(ShowConsole),
         BrowserShortcut::InspectElements => Box::new(InspectElements),
+        #[cfg(not(target_os = "macos"))]
+        BrowserShortcut::FullScreen => Box::new(ToggleFullScreen),
+        #[cfg(not(target_os = "macos"))]
+        BrowserShortcut::TabOverview => Box::new(ShowTabOverview),
         BrowserShortcut::SelectTab(place) => match place {
             1 => Box::new(SelectTab1),
             2 => Box::new(SelectTab2),

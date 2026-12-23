@@ -40,6 +40,18 @@ impl PageRequest {
                     "clip": { "x": 0, "y": 0, "width": width, "height": height, "scale": 1 }
                 }),
             ),
+            Self::Part { x, y, width, height, scale } => (
+                "Page.captureScreenshot",
+                json!({
+                    "format": "jpeg", "quality": 80, "fromSurface": true, "captureBeyondViewport": true,
+                    "clip": { "x": x, "y": y, "width": width, "height": height, "scale": scale }
+                }),
+            ),
+            Self::AsPrinted => ("Emulation.setEmulatedMedia", json!({ "media": "print" })),
+            Self::Print => (
+                "Page.printToPDF",
+                json!({ "printBackground": true, "preferCSSPageSize": true }),
+            ),
             Self::GoToHistoryEntry(entry) => {
                 ("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
             }
@@ -107,11 +119,7 @@ impl PageRequest {
                 json!({ "origin": origin, "storageTypes": "all" }),
             ),
             Self::Type(text) => ("Input.insertText", json!({ "text": text })),
-            Self::Paste(world, args) => {
-                let (method, mut params) = evaluate(world, "paste", args);
-                params["awaitPromise"] = json!(true);
-                (method, params)
-            }
+            Self::Paste(world, args) => evaluate(world, "paste", args),
             Self::InterceptFiles(on) => (
                 "Page.setInterceptFileChooserDialog",
                 json!({ "enabled": on }),
@@ -125,6 +133,7 @@ impl PageRequest {
             ),
             Self::TakeFileChooser
             | Self::Traffic(_)
+            | Self::Asked { .. }
             | Self::ChildFrames
             | Self::FrameWorld { .. }
             | Self::FrameScript { .. } => {
@@ -174,8 +183,25 @@ pub(super) fn evaluate(world: i64, operation: &str, args: Value) -> (&'static st
     // Arguments are JSON data from typed operations.
     let script = sid_harness::page::SCRIPT;
     let expression = format!("({script})({operation:?}, {args})");
-    (
-        "Runtime.evaluate",
-        json!({ "contextId": world, "expression": expression, "returnByValue": true, "silent": true }),
-    )
+    let mut params = json!({ "contextId": world, "expression": expression, "returnByValue": true, "silent": true });
+    if sid_harness::page::answers_later(operation) {
+        params["awaitPromise"] = json!(true);
+    }
+    ("Runtime.evaluate", params)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An operation of the page script that answers with a promise (a form filled in, a paste) is waited for, however it is
+    /// asked: the answer would be an empty object otherwise.
+    #[test]
+    fn an_operation_that_answers_later_is_waited_for() {
+        let of = |request: PageRequest| request.protocol().1["awaitPromise"].clone();
+        let script = |operation: &str| PageRequest::Script { world: 3, operation: operation.into(), args: json!({"entries": []}) };
+        assert_eq!((of(script("fill")), of(PageRequest::Paste(3, json!({})))), (json!(true), json!(true)));
+        assert_eq!((of(script("input")), of(PageRequest::Measure(3))), (Value::Null, Value::Null));
+        assert_eq!(evaluate(3, "fill", Value::Null).1["awaitPromise"], json!(true), "in a frame of another site too");
+    }
 }

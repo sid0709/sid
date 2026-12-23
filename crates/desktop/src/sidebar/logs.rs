@@ -37,7 +37,9 @@ impl Sidebar {
             let line = match entry {
                 Entry::User(message) => format!("**You:** {message}"),
                 Entry::Reply(message) => format!("**Sid:** {message}"),
-                Entry::Activity(message) => format!("- {message}"),
+                Entry::Activity(message) | Entry::Worked { text: message, .. } => {
+                    format!("- {message}")
+                }
                 Entry::Note { text, detail } if detail.is_empty() => format!("- {text}"),
                 Entry::Note { text, detail } => {
                     format!("- {text}\n    {}", detail.replace('\n', "\n    "))
@@ -46,10 +48,13 @@ impl Sidebar {
                 Entry::Picture(picture) => {
                     format!("- A picture was made: {}", picture.path.display())
                 }
+                Entry::Given { files, .. } => format!("**Files:** {}", saved::names(files)),
+                Entry::File(file) => format!("- Made the file {}", file.name),
                 Entry::NeedsKey { task } => format!("- Waiting for a model key to do: {task}"),
                 Entry::Ask(ask) => format!("- {}", ask.log_text()),
                 Entry::Offer(offer) => format!("- {}", offer.log_text()),
                 Entry::Fact(fact) => format!("- {}", fact.log_text()),
+                Entry::Crew { crew, .. } => format!("- {}", super::crew::log_text(crew)),
                 Entry::Remembered(memories) => {
                     format!("- {}", super::remembered::log_text(memories))
                 }
@@ -60,7 +65,9 @@ impl Sidebar {
                     }
                     lines
                 }
-                Entry::Took { millis, how, cost } if *cost > 0. => format!(
+                Entry::Took {
+                    millis, how, cost, ..
+                } if *cost > 0. => format!(
                     "- Task {how:?} in {:.1} s, {}",
                     *millis as f64 / 1000.,
                     crate::agent_settings::spend::dollars(*cost)

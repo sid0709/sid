@@ -1,8 +1,9 @@
 //! A mission's run, as a card in the conversation (docs/full-agent-harness.md), drawn from what the harness says
 //! of it (`board::Card`): the stages of its plan with the one it is at, what it does now, and the trail of its work
-//! with what was used at each line. A mission of words alone has none.
+//! with what was used at each line. How long it has gone and what it has cost, which the window counts, stand beside
+//! how it stands. A mission of words alone has none.
 
-use design_tokens::{AGENT_MARK, radius};
+use design_tokens::{AGENT_MARK, radius, text};
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, SharedString, div, prelude::*, px};
 use sid_harness::{
     milestones::State,
@@ -10,7 +11,7 @@ use sid_harness::{
 };
 
 use super::{dock::status, parts::link};
-use crate::{AgentHome, assets::sf_icon_w, home::Shown, theme::SfTheme};
+use crate::{AgentHome, assets::sf_icon_w, home::Shown, named::Named as _, theme::SfTheme};
 
 /// Whether the mission has a run to show.
 pub(super) fn wanted(mission: &Shown) -> bool {
@@ -73,7 +74,17 @@ pub(super) fn render(
                         .line_height(px(16.))
                         .text_color(t.ink_tertiary)
                         .child(SharedString::from(status(mission))),
-                ),
+                )
+                .children(mission.count.clone().map(|count| {
+                    text::steady(div())
+                        .named(move || format!("fa-count-{key}"))
+                        .flex_none()
+                        .text_size(px(12.))
+                        .line_height(px(16.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(t.ink_secondary)
+                        .child(count)
+                })),
         )
         .child(
             div()

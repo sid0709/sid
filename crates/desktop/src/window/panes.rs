@@ -14,7 +14,8 @@ impl BrowserWindow {
             // none. Its menu is the toolbar's, in the browser.
             let profile = self.profile_id.filter(|_| !self.kind.is_private());
             let menu = browser.clone();
-            agent.update(cx, |home, _| {
+            agent.update(cx, |home, cx| {
+                home.pastes_files(crate::sidebar::copied_files, cx);
                 // The top bar's empty places move the window as the toolbar's do.
                 home.moves_window(super::drag::press);
                 home.on_show_browser(move |window, cx| {
@@ -40,6 +41,9 @@ impl BrowserWindow {
                 },
             )
             .detach();
+            let files = agent.read(cx).composer_files().clone();
+            cx.subscribe_in(&files, window, Self::see_waiting_picture)
+                .detach();
             self.agent = Some(agent);
         }
         self.full_agent = true;

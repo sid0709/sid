@@ -2,6 +2,7 @@
 
 mod annotate;
 mod answers;
+mod asked;
 mod frames;
 mod interaction;
 mod limits;
@@ -26,6 +27,8 @@ use std::{
 
 use cef::*;
 use serde_json::{Value, json};
+
+use crate::runtime::Awaited;
 
 pub type PageReply = Result<Value, String>;
 
@@ -91,6 +94,12 @@ pub enum PageRequest {
     LayoutMetrics,
     /// A PNG of what shows, or of the whole page when its content size is given.
     Capture(Option<(f64, f64)>),
+    /// A JPEG of a part of the page, whether it shows or not, in the browser's pixels from the page's top left, drawn at `scale`.
+    Part { x: f64, y: f64, width: f64, height: f64, scale: f64 },
+    /// Has the page shown as it prints: what it keeps for paper alone is laid out and loaded.
+    AsPrinted,
+    /// The page as it prints, a PDF.
+    Print,
     /// The page and its resources as one MHTML file.
     Archive,
     /// Goes to an entry of that list, by its id.
@@ -103,6 +112,9 @@ pub enum PageRequest {
     ForceDark(bool),
     /// The requests the page's own scripts made of its site while an agent worked in it (`traffic.rs`); with an id, that one whole.
     Traffic(Option<String>),
+    /// What the page asked the network for that may change what it shows, and whether it has come (`asked.rs`). The page's main frame,
+    /// and the loader of the document that shows in it.
+    Asked { frame: String, document: String },
     /// A request of the agent's own, made from the page of the site it goes to (`site_call.js`): `{url, method, body, headers,
     /// like}`, `like` naming a request of `Traffic` whose headers go with it.
     SiteCall(Value),
@@ -127,7 +139,9 @@ pub enum FileTarget {
     Node(i64),
 }
 
-type Pending = Rc<RefCell<HashMap<i32, (Instant, Sender<PageReply>)>>>;
+/// The requests whose answer is waited for: when each was sent, who hears the answer, and that Chromium's work is done as
+/// it comes until then.
+type Pending = Rc<RefCell<HashMap<i32, (Instant, Sender<PageReply>, Awaited)>>>;
 /// What the last file picker held back asked for.
 type Chooser = Rc<RefCell<Option<Value>>>;
 
@@ -142,6 +156,7 @@ pub(crate) struct DevTools {
     pending: Pending,
     chooser: Chooser,
     traffic: Rc<RefCell<traffic::Traffic>>,
+    asked: Rc<RefCell<asked::Asked>>,
     early: Rc<RefCell<answers::Early>>,
     frames: Rc<RefCell<frames::Frames>>,
 }
@@ -153,17 +168,29 @@ const SITE_CALL: &str = sid_harness::conduct::toolbox::SITE_CALL;
 const SITE_CALL_MS: u64 = 30_000;
 const SITE_CALL_LIMIT: usize = 4 * 1024 * 1024;
 
+/// The events of the Network domain that `asked.rs` and `traffic.rs` take in.
+const HEARD: [&str; 6] = [
+    "Network.requestWillBeSent",
+    "Network.responseReceived",
+    "Network.loadingFinished",
+    "Network.loadingFailed",
+    "Network.webSocketCreated",
+    "Network.webSocketClosed",
+];
+
 impl DevTools {
     pub(crate) fn attach(host: &BrowserHost) -> Option<Self> {
         let pending = Pending::default();
         let chooser = Chooser::default();
         let traffic = Rc::new(RefCell::new(traffic::Traffic::default()));
+        let asked = Rc::new(RefCell::new(asked::Asked::default()));
         let early = Rc::new(RefCell::new(answers::Early::default()));
         let frames = Rc::new(RefCell::new(frames::Frames::default()));
         let mut observer = Observer::new(
             pending.clone(),
             chooser.clone(),
             traffic.clone(),
+            asked.clone(),
             early.clone(),
             frames.clone(),
         );
@@ -172,16 +199,19 @@ impl DevTools {
             pending,
             chooser,
             traffic,
+            asked,
             early,
             frames,
         })
     }
 
-    /// Keeps the requests the page's own scripts make of its site from now on (`traffic.rs`), once a page.
+    /// Hears of the page's requests from now on (`asked.rs`) and keeps those its own scripts make of its site (`traffic.rs`), once a
+    /// page.
     pub(crate) fn watch(&self, host: &BrowserHost, ids: &Cell<i32>) {
         if std::mem::replace(&mut self.traffic.borrow_mut().watching, true) {
             return;
         }
+        self.asked.borrow_mut().begin();
         self.execute(
             host,
             next_id(ids),
@@ -228,6 +258,10 @@ impl DevTools {
             }
             PageRequest::Traffic(id) => {
                 let _ = reply.send(Ok(self.traffic.borrow().listing(id.as_deref())));
+                return;
+            }
+            PageRequest::Asked { frame, document } => {
+                let _ = reply.send(Ok(self.asked.borrow_mut().listing(&frame, &document)));
                 return;
             }
             PageRequest::SiteCall(mut spec) => {
@@ -289,12 +323,12 @@ impl DevTools {
         let (id, message) = self.frames.borrow_mut().message(session, call);
         {
             let mut pending = self.pending.borrow_mut();
-            pending.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(40));
-            pending.insert(id, (Instant::now(), reply));
+            pending.retain(|_, (at, ..)| at.elapsed() < Duration::from_secs(40));
+            pending.insert(id, (Instant::now(), reply, Awaited::new()));
         }
         if host.send_dev_tools_message(Some(message.as_bytes())) == 0 {
             let waiting = self.pending.borrow_mut().remove(&id);
-            if let Some((_, reply)) = waiting {
+            if let Some((_, reply, _)) = waiting {
                 let _ = reply.send(Err("Chromium could not reach the frame.".into()));
             }
         }
@@ -326,14 +360,14 @@ impl DevTools {
             let _ = reply.send(answers::reply(success, result.as_deref()));
         } else {
             let mut pending = self.pending.borrow_mut();
-            pending.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(40));
-            pending.insert(id, (Instant::now(), reply));
+            pending.retain(|_, (at, ..)| at.elapsed() < Duration::from_secs(40));
+            pending.insert(id, (Instant::now(), reply, Awaited::new()));
         }
     }
 }
 
 wrap_dev_tools_message_observer! {
-    struct Observer { pending: Pending, chooser: Chooser, traffic: Rc<RefCell<traffic::Traffic>>, early: Rc<RefCell<answers::Early>>, frames: Rc<RefCell<frames::Frames>> }
+    struct Observer { pending: Pending, chooser: Chooser, traffic: Rc<RefCell<traffic::Traffic>>, asked: Rc<RefCell<asked::Asked>>, early: Rc<RefCell<answers::Early>>, frames: Rc<RefCell<frames::Frames>> }
 
     impl DevToolsMessageObserver {
         fn on_dev_tools_message(&self, _browser: Option<&mut Browser>, message: Option<&[u8]>) -> std::os::raw::c_int {
@@ -341,7 +375,7 @@ wrap_dev_tools_message_observer! {
             let Some(found) = message.and_then(frames::answer) else { return 0 };
             if let Some((id, reply)) = found {
                 let waiting = self.pending.borrow_mut().remove(&id);
-                if let Some((_, waiting)) = waiting {
+                if let Some((_, waiting, _)) = waiting {
                     let _ = waiting.send(reply);
                 }
             }
@@ -357,9 +391,15 @@ wrap_dev_tools_message_observer! {
             let Some(method) = method.map(|method| method.to_string()) else { return };
             let read = || params.and_then(|bytes| serde_json::from_slice(bytes).ok()).unwrap_or_else(|| json!({}));
             if method.starts_with("Network.") {
+                // Most of them tell of what came of a request byte by byte, which nobody here asks for.
+                if !HEARD.contains(&method.as_str()) {
+                    return;
+                }
+                let params = read();
+                self.asked.borrow_mut().event(&method, &params);
                 // A request the page's own script made has finished: its body is asked for, and kept when it comes.
-                let asked = self.traffic.borrow_mut().event(&method, &read());
-                if let (Some(request), Some(host)) = (asked, browser.and_then(|browser| browser.host())) {
+                let finished = self.traffic.borrow_mut().event(&method, &params);
+                if let (Some(request), Some(host)) = (finished, browser.and_then(|browser| browser.host())) {
                     let encoded = json!({ "requestId": request }).to_string();
                     let parsed = parse_json_buffer(Some(encoded.as_bytes()), JsonParserOptions::RFC);
                     if let Some(mut params) = parsed.as_ref().and_then(ImplValue::dictionary) {
@@ -396,7 +436,7 @@ wrap_dev_tools_message_observer! {
             }
             let waiting = self.pending.borrow_mut().remove(&id);
             match waiting {
-                Some((_, reply)) => { let _ = reply.send(answers::reply(success, result)); }
+                Some((_, reply, _)) => { let _ = reply.send(answers::reply(success, result)); }
                 // Answered while its request was still being sent: its caller takes it when the call returns.
                 None => self.early.borrow_mut().keep(id, success, result),
             }
@@ -404,7 +444,10 @@ wrap_dev_tools_message_observer! {
 
         fn on_dev_tools_agent_detached(&self, _browser: Option<&mut Browser>) {
             self.frames.borrow_mut().forget();
-            for (_, (_, reply)) in self.pending.borrow_mut().drain() {
+            // It tells of no request any more either, until it is asked to again (`DevTools::watch`).
+            self.traffic.borrow_mut().watching = false;
+            *self.asked.borrow_mut() = asked::Asked::default();
+            for (_, (_, reply, _)) in self.pending.borrow_mut().drain() {
                 let _ = reply.send(Err("Chromium closed the page connection.".into()));
             }
         }

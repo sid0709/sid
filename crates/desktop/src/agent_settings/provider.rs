@@ -4,7 +4,7 @@ use std::{env, path::Path, time::Duration};
 
 use browser_core::{DEFAULT_AGENT_MODEL, OPENAI_AGENT_MODEL};
 use sid_harness::{
-    openrouter::{OpenRouter, Transport, UreqTransport},
+    openrouter::{OpenRouter, Session, Transport, UreqTransport},
     ports::{Error, Model, ModelRequest, ModelResponse},
 };
 use zeroize::Zeroizing;
@@ -49,6 +49,8 @@ pub(crate) struct ProviderConfig {
     /// what a key's provider is made for: the decision model that checks the screen, which answers in a second and is asked
     /// at every step, where a program that starts for each call takes seconds and spends the plan's allowance.
     keyed: Option<Box<ProviderConfig>>,
+    /// The name the calls of one run go under (`for_run`). Without one each client has a name of its own.
+    session: Option<Session>,
 }
 
 impl ProviderConfig {
@@ -78,8 +80,17 @@ impl ProviderConfig {
                 server: None,
                 subscription: None,
                 keyed: None,
+                session: None,
             })
         })
+    }
+
+    /// The same provider for one run. The run's clients, and those of the helpers it gives parts of its task to, go under one
+    /// name, new for each run: OpenRouter sends the calls of one name to one host, which has the beginning of their prompts at
+    /// hand already.
+    pub(crate) fn for_run(mut self) -> Self {
+        self.session = Session::new();
+        self
     }
 
     /// The agent run on a Claude or ChatGPT plan, through the person's own program of it.
@@ -90,6 +101,7 @@ impl ProviderConfig {
             server: None,
             subscription: Some(subscription),
             keyed: None,
+            session: None,
         }
     }
 
@@ -134,6 +146,7 @@ impl ProviderConfig {
             server: Some(url.as_str().trim_end_matches('/').to_owned()),
             subscription: None,
             keyed: None,
+            session: None,
         })
     }
 
@@ -192,13 +205,16 @@ impl ProviderConfig {
         reasoning: &str,
         transport: Box<dyn Transport + Send + Sync>,
     ) -> OpenRouter {
-        let client = OpenRouter::new(
+        let mut client = OpenRouter::new(
             self.key.as_str(),
             self.served(model),
             self.endpoint(),
             reasoning,
             transport,
         );
+        if let Some(session) = &self.session {
+            client = client.in_session_of(session);
+        }
         match self.provider {
             KeyProvider::OpenRouter => client,
             KeyProvider::OpenAi => client.for_openai(),
@@ -295,6 +311,51 @@ mod tests {
         // A server of the person's own names its models as it likes.
         let local = ProviderConfig::local("http://localhost:11434/v1").unwrap();
         assert_eq!(local.model(DEFAULT_AGENT_MODEL).name(), DEFAULT_AGENT_MODEL);
+    }
+
+    #[test]
+    fn the_calls_of_one_run_go_under_one_name_and_only_to_openrouter() {
+        use std::sync::{Arc, Mutex};
+
+        use serde_json::Value;
+        use sid_harness::openrouter::HttpResponse;
+
+        struct Sent(Arc<Mutex<Vec<Value>>>);
+        impl Transport for Sent {
+            fn post(&self, _: &str, _: &str, body: &[u8]) -> Result<HttpResponse, Error> {
+                let body: Value = serde_json::from_slice(body).unwrap();
+                self.0.lock().unwrap().push(body["session_id"].clone());
+                let body = r#"{"choices":[{"message":{"content":"{}"}}]}"#.into();
+                Ok(HttpResponse { status: 200, body, retry_after: None })
+            }
+        }
+        let key = |provider| {
+            let temp = tempfile::tempdir().unwrap();
+            let file = temp.path().join(".env");
+            model_key::keep(Some("sk-kept"), provider, &file).unwrap();
+            ProviderConfig::choose(&model_key::kept(&file), |_| None).unwrap()
+        };
+        let names = |config: &ProviderConfig| -> Vec<Value> {
+            let sent = Arc::new(Mutex::new(Vec::new()));
+            for model in ["driving", "thinking", "driving"] {
+                let client = config.client_with(model, "none", Box::new(Sent(sent.clone())));
+                client.complete(ModelRequest::default()).unwrap();
+            }
+            let sent = sent.lock().unwrap().clone();
+            sent
+        };
+        let openrouter = key(KeyProvider::OpenRouter);
+        let (run, other) = (names(&openrouter.clone().for_run()), names(&openrouter.clone().for_run()));
+        assert!(run[0].is_string() && run.iter().all(|name| *name == run[0]), "{run:?}");
+        assert!(other.iter().all(|name| *name == other[0]) && other[0] != run[0], "{other:?}");
+        // Made for no run, each client goes under a name of its own.
+        let alone = names(&openrouter);
+        assert!(alone[0].is_string() && alone[0] != alone[1] && alone[0] != alone[2], "{alone:?}");
+        // Another provider, and a server of the person's own, are sent no field they may not know.
+        let own = ProviderConfig::local("http://localhost:11434/v1").unwrap();
+        for config in [key(KeyProvider::OpenAi), own] {
+            assert!(names(&config.for_run()).iter().all(Value::is_null));
+        }
     }
 
     #[test]

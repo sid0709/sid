@@ -9,23 +9,26 @@ mod ask_anywhere;
 mod chrome_along;
 mod copy_and_time;
 mod crash_reports;
+mod crew;
 mod devtools;
 mod dock_menu;
 mod downloads;
 mod extension_menu;
+mod files;
 mod fingerprint;
 mod forms;
 mod gestures;
 mod history_text;
 mod hutchpet;
 mod ip_protection;
-mod panel;
 mod palette;
+mod panel;
 mod parallel_runs;
 mod passkeys;
 mod permission_guide;
 mod platform;
 mod puzzle_menu;
+mod run_card;
 mod run_history;
 mod script;
 mod send_tab_fill;
@@ -339,6 +342,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| webdriver::word(english))
                 .or_else(|| devtools::word(english))
                 .or_else(|| crash_reports::word(english))
+                .or_else(|| crew::word(english))
+                .or_else(|| files::word(english))
                 .or_else(|| aliases::word(english))
                 .or_else(|| ip_protection::word(english))
                 .or_else(|| account::word(english))
@@ -363,7 +368,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| forms::word(english))
                 .or_else(|| agent::word(english))
                 .or_else(|| task_manager::word(english))
-                .or_else(|| workspaces::word(english));
+                .or_else(|| workspaces::word(english))
+                .or_else(|| run_card::word(english));
         }
     })
 }

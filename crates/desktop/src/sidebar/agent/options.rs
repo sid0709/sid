@@ -90,7 +90,7 @@ pub(super) fn run_options(
         skills: enabled_skills(preferences).collect(),
         unattended: None,
         clients: Arc::new(ProviderClients {
-            provider,
+            provider: provider.for_run(),
             effort: settings.effort.clone(),
         }),
         // The profile's folder, and its Key Vault's store, are the run's kit's (`agent::job`).
@@ -113,7 +113,7 @@ pub(super) fn keep_in(options: &mut RunOptions, kit: &crate::vault::Kit) {
 pub(crate) fn keeping_clients(hub: &AgentHub) -> Result<(Arc<dyn Clients>, Models), String> {
     let settings = hub.settings();
     let clients = ProviderClients {
-        provider: hub.provider()?,
+        provider: hub.provider()?.for_run(),
         effort: settings.effort.clone(),
     };
     Ok((Arc::new(clients), models(&settings)))

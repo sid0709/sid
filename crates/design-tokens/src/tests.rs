@@ -19,7 +19,7 @@ fn opaque(color: Rgba) -> u32 {
 }
 
 /// WCAG's contrast between two opaque colours.
-fn contrast(a: Rgba, b: Rgba) -> f32 {
+pub(crate) fn contrast(a: Rgba, b: Rgba) -> f32 {
     let luminance = |color: Rgba| {
         let linear = |c: f32| {
             if c <= 0.04045 {
@@ -425,13 +425,13 @@ fn the_agents_panel_has_the_canvas_measures() {
     assert_eq!(f32::from(agent::WIDTH), 400.);
     assert_eq!(f32::from(agent::HEADER_HEIGHT), 52.);
     assert_eq!(f32::from(agent::TABS_HEIGHT), 40.);
-    // The header holds the mark, the two lines of words and up to five buttons of 32.
+    // The header holds the mark, the two lines of words and three buttons of 32.
     let header = f32::from(agent::HEADER_PAD_LEFT)
         + f32::from(agent::MARK)
-        + f32::from(agent::HEADER_GAP)
-        + 5. * f32::from(agent::BUTTON)
+        + 4. * f32::from(agent::HEADER_GAP)
+        + 3. * f32::from(agent::BUTTON)
         + f32::from(agent::HEADER_PAD_RIGHT);
-    assert!(f32::from(agent::WIDTH) - header >= 150., "{header}");
+    assert_eq!(f32::from(agent::WIDTH) - header, 214.);
     // The room round the card is the window's margin, which the page's own is the same as.
     assert_eq!(f32::from(agent::ROOM), 8.);
     // The field's shadow is the canvas's `0 2px 8px black .06`, and the dark theme's own.

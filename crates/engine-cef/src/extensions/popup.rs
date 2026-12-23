@@ -6,11 +6,17 @@
 //! (`docs/chrome-runtime.md`: such a page has a window of its own, so `chrome.tabs.query` with
 //! `currentWindow` finds the popup itself, not the page under it).
 //!
-//! The window is a Mac's so far: the pure parts below are tested everywhere.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+//! The Mac's window is below. Windows has its own, a child of Sid's window, with its own page
+//! handlers (`popup/windows.rs`, `popup/page.rs`). Linux has none: the pure parts here are tested
+//! everywhere.
+#![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 
 #[cfg(target_os = "macos")]
 mod focus;
+#[cfg(target_os = "windows")]
+mod page;
+#[cfg(target_os = "windows")]
+mod windows;
 
 /// The popup's size when its page has not said how big it is, and how far it may shrink and grow:
 /// Chrome's own bounds for an extension's popup (`ExtensionPopup::kMinSize`, `kMaxSize`).
@@ -92,6 +98,8 @@ fn measuring_script() -> &'static str {
 
 #[cfg(target_os = "macos")]
 pub(crate) use mac::ExtensionPopup;
+#[cfg(target_os = "windows")]
+pub(crate) use windows::ExtensionPopup;
 
 #[cfg(target_os = "macos")]
 mod mac {
@@ -421,7 +429,7 @@ mod mac {
 }
 
 /// Where this system cannot show an extension's popup (Linux has no pages of Chrome style).
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub(crate) fn unsupported() -> std::io::Error {
     std::io::Error::other("Extension popups are not available on this system yet.")
 }

@@ -138,6 +138,12 @@ pub enum BrowserShortcut {
     DevToolsConsole,
     /// Developer Tools' switch for picking an element out of the page.
     InspectElements,
+    /// F11: the window over the whole screen, and back.
+    #[cfg(not(target_os = "macos"))]
+    FullScreen,
+    /// Every tab at once (Ctrl+Shift+\ on Windows and Linux).
+    #[cfg(not(target_os = "macos"))]
+    TabOverview,
     /// ⌘1 to ⌘8 select the tab at that place in the strip; ⌘9 the last one (`9`).
     SelectTab(u8),
 }
@@ -191,6 +197,9 @@ pub enum EngineEvent {
         active: i32,
     },
     Focused(TabId),
+    /// A page asked for the whole screen (a video's button), or gave it back.
+    #[cfg(not(target_os = "macos"))]
+    FullScreen(TabId, bool),
     Permission(TabId, PermissionPrompt),
     /// A link the page opened with a modifier key, or a middle click.
     OpenLink(TabId, String, LinkTarget),

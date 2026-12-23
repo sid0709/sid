@@ -1,8 +1,9 @@
 //! The conversation (docs/full-agent-harness.md): the lines of the mission picked, as the harness keeps them
 //! in its snapshot, as the panel draws them. The person's words in a bubble, Sid's beside his mark, each question
 //! (its card while it is open, Sid's words once it is not), an answer offered to keep, a yes-or-no, a picture, the
-//! answer a search drafted, the pages an answer drew on. The lines of a run's work are on its card (`run.rs`),
-//! which comes after the person's first words.
+//! answer a search drafted, the pages an answer drew on, the pieces worked on side by side (`crew.rs`), the files handed
+//! over and made (`files.rs`). The lines of a run's work are on its card (`run.rs`), which comes after the person's first
+//! words.
 
 use std::{collections::HashMap, rc::Rc};
 
@@ -15,7 +16,7 @@ use gpui::{
 use sid_harness::mission::{Draft, DraftState, How, Line, Source};
 
 use super::{
-    asks,
+    asks, files,
     parts::{link, sid},
     run,
 };
@@ -36,10 +37,14 @@ pub(super) fn entries(
     let mut asked_before: HashMap<&str, usize> = HashMap::new();
     // The run's card comes after the person's first words.
     let mut ran = false;
+    // The words that come next only name the files over them.
+    let mut named = false;
     for (at, line) in lines.iter().enumerate() {
         match line {
             Line::Person { text } => {
-                out.push(person(text, theme).into_any_element());
+                if !std::mem::take(&mut named) {
+                    out.push(person(text, theme).into_any_element());
+                }
                 if !ran && run::wanted(mission) {
                     ran = true;
                     out.push(run::render(home, mission, theme, cx).into_any_element());
@@ -90,7 +95,18 @@ pub(super) fn entries(
                 if let Some(picture) = home.pictures.get(path) {
                     out.push(
                         div()
+                            .id(("fa-picture", at))
                             .pl(px(32.))
+                            .cursor_pointer()
+                            .on_click(cx.listener({
+                                let path = path.clone();
+                                move |_, _, _, cx| {
+                                    cx.emit(crate::LiveRequest::Picture {
+                                        mission: key,
+                                        path: path.clone(),
+                                    });
+                                }
+                            }))
                             .child(
                                 img(picture.clone())
                                     .w_full()
@@ -114,6 +130,18 @@ pub(super) fn entries(
             }
             // A run's work is on its card, and how long it took is the card's too.
             Line::Step { .. } | Line::Note { .. } | Line::Resource { .. } | Line::Took { .. } => {}
+            Line::Crew { crew } => {
+                out.push(
+                    super::crew::render(home, mission, at, crew, theme, cx).into_any_element(),
+                );
+            }
+            Line::Given { files, alone } => {
+                named = *alone;
+                out.push(files::given(mission, at, files, theme, cx).into_any_element());
+            }
+            Line::File { file } => {
+                out.push(files::made(home, mission, at, file, theme, cx).into_any_element());
+            }
         }
     }
     if !ran && run::wanted(mission) {

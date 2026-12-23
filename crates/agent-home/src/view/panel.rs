@@ -4,13 +4,18 @@
 //! any mission is shown, it says what it is for.
 
 use design_tokens::full;
-use gpui::{Context, Div, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    Context, Div, ExternalPaths, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px,
+};
 
 use super::{
     chat, composer,
     parts::{panel, round, sid},
 };
 use crate::{AgentHome, named::Named as _, theme::SfTheme};
+
+/// The panel as a group of elements: its composer shows that files held over the panel go into it.
+pub(super) const GROUP: &str = "fa-panel";
 
 pub(super) fn render(
     home: &AgentHome,
@@ -20,9 +25,16 @@ pub(super) fn render(
 ) -> Div {
     panel(theme)
         .named(|| "fa-panel".into())
+        .group(GROUP)
         .w(full::PANEL_WIDTH)
         .flex_1()
         .min_h_0()
+        // Files dropped on the conversation are for it. Beside the panel they are the window's, which opens them.
+        .on_drop(cx.listener(|home, dropped: &ExternalPaths, window, cx| {
+            let paths = dropped.paths().to_vec();
+            home.files.update(cx, |files, cx| files.take_files(paths, cx));
+            home.focus_prompt(window, cx);
+        }))
         .child(top(home, theme, cx))
         .child(flow(home, theme, window, cx))
         .child(composer::render(home, theme, window, cx))

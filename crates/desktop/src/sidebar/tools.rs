@@ -32,6 +32,12 @@ impl Sidebar {
         self.open && self.tool == SideTool::Runs
     }
 
+    /// Brings `tool` in front.
+    pub(super) fn show_tool(&mut self, tool: SideTool) {
+        self.composer.cancel_voice();
+        self.tool = tool;
+    }
+
     pub(super) fn tools_row(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
         let tokens = Tokens::of(palette.dark);
         // What waits on the person is counted on the chat's tab, in amber.
@@ -120,8 +126,7 @@ impl Sidebar {
                             })
                             .keeps_press()
                             .on_click(cx.listener(move |browser, _, _, cx| {
-                                browser.sidebar.composer.cancel_voice();
-                                browser.sidebar.tool = tool;
+                                browser.sidebar.show_tool(tool);
                                 cx.notify();
                             }))
                     }),

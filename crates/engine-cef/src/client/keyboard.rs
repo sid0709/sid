@@ -260,6 +260,8 @@ pub(crate) fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<Bro
         (0x27, false, false, false, true, false) => Some(Forward),
         (0x1b, false, false, false, false, false) if loading => Some(Stop),
         (0x1b, false, false, false, false, true) => Some(TaskManager),
+        #[cfg(not(target_os = "macos"))]
+        (0x7a, false, false, false, false, false) if !mac => Some(FullScreen),
         // F5 reloads, and with Ctrl or Shift without the cache, on Windows and Linux.
         (0x74, _, false, false, false, false) if !mac => Some(Reload),
         (0x74, _, true, false, false, false) | (0x74, _, false, false, false, true) if !mac => {
@@ -303,6 +305,8 @@ pub(crate) fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<Bro
             (0x59, false) => Some(History),
             (0xbc, false) => Some(Settings),
             (0x4b, false) => Some(AgentPanel),
+            #[cfg(not(target_os = "macos"))]
+            (0xdc, true) if !mac => Some(TabOverview),
             (0xdb, false) if mac => Some(Back),
             (0xdd, false) if mac => Some(Forward),
             _ => None,
@@ -351,6 +355,19 @@ mod tests {
             type_: KeyEventType::RAWKEYDOWN,
             ..Default::default()
         }
+    }
+
+    // The two shortcuts exist off the Mac only.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn full_screen_and_all_tabs_have_keys_off_the_mac() {
+        let full = press(0x7a, &[]);
+        let tabs = press(0xdc, &[Flags::EVENTFLAG_CONTROL_DOWN, Flags::EVENTFLAG_SHIFT_DOWN]);
+        assert!(matches!(shortcut(&full, false, false), Some(BrowserShortcut::FullScreen)));
+        assert!(matches!(shortcut(&tabs, false, false), Some(BrowserShortcut::TabOverview)));
+        // On the Mac the menu bar has them.
+        assert!(shortcut(&full, false, true).is_none());
+        assert!(shortcut(&tabs, false, true).is_none());
     }
 
     #[test]

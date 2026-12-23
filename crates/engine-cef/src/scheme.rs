@@ -1,4 +1,5 @@
 mod https;
+mod papers;
 mod shields;
 
 use std::{
@@ -12,6 +13,7 @@ use std::{
 use cef::*;
 
 pub(crate) use https::{HttpsPolicy, fallback as https_fallback};
+pub use papers::Paper;
 pub(crate) use shields::{PageCounts, PageRules, worker_handler};
 
 pub struct InternalPage {
@@ -203,7 +205,11 @@ wrap_scheme_handler_factory! {
                 return None;
             }
             let pages = self.routes.routes().get(&id).cloned()?;
-            pages.respond(request?, self.routes.visited())
+            let request = request?;
+            if let Some(paper) = papers::answer(&text(request.url())) {
+                return Some(paper);
+            }
+            pages.respond(request, self.routes.visited())
         }
     }
 }
@@ -385,42 +391,14 @@ wrap_resource_handler! {
                 }
                 return;
             }
-            response.set_status(self.page.status);
-            let status_text = match self.page.status {
-                204 => "No Content",
-                400 => "Bad Request",
-                403 => "Forbidden",
-                404 => "Not Found",
-                503 => "Service Unavailable",
-                _ => "OK",
-            };
-            response.set_status_text(Some(&CefString::from(status_text)));
-            response.set_mime_type(Some(&CefString::from(self.page.mime.as_str())));
-            response.set_charset(Some(&CefString::from("utf-8")));
             // Only Settings pages talk back to Sid after they load.
             let connect = if self.connects {
                 "; connect-src sid://settings"
             } else {
                 ""
             };
-            let csp = CefString::from(
-                format!("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action sid:{connect}").as_str(),
-            );
-            response.set_header_by_name(
-                Some(&CefString::from("Content-Security-Policy")),
-                Some(&csp),
-                1,
-            );
-            response.set_header_by_name(
-                Some(&CefString::from("Cache-Control")),
-                Some(&CefString::from("no-store")),
-                1,
-            );
-            response.set_header_by_name(
-                Some(&CefString::from("Referrer-Policy")),
-                Some(&CefString::from("no-referrer")),
-                1,
-            );
+            let policy = format!("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action sid:{connect}");
+            tell(response, self.page.status, &self.page.mime, Some("utf-8"), &policy);
             if let Some(length) = response_length {
                 *length = self.page.body.len() as i64;
             }
@@ -433,28 +411,86 @@ wrap_resource_handler! {
             bytes_read: Option<&mut c_int>,
             _callback: Option<&mut ResourceReadCallback>,
         ) -> c_int {
-            if data_out.is_null() || bytes_to_read <= 0 {
-                return 0;
-            }
-            let offset = self.offset.get();
-            let rest = self.page.body.len().saturating_sub(offset);
-            if rest == 0 {
-                if let Some(read) = bytes_read {
-                    *read = 0;
-                }
-                return 0;
-            }
-            let count = rest.min(bytes_to_read as usize);
-            // SAFETY: Chromium hands over a writable buffer of `bytes_to_read` bytes.
-            // `count` is smaller than that buffer and smaller than the unread body.
-            unsafe {
-                std::ptr::copy_nonoverlapping(self.page.body.as_ptr().add(offset), data_out, count);
-            }
-            self.offset.set(offset + count);
-            if let Some(read) = bytes_read {
-                *read = c_int::try_from(count).unwrap_or(0);
-            }
-            1
+            give(&self.page.body, &self.offset, data_out, bytes_to_read, bytes_read)
         }
+    }
+}
+
+/// The head of an answer: what it is, and what a page made of it may do.
+fn tell(response: &mut Response, status: i32, mime: &str, letters: Option<&str>, policy: &str) {
+    response.set_status(status);
+    let status_text = match status {
+        204 => "No Content",
+        400 => "Bad Request",
+        403 => "Forbidden",
+        404 => "Not Found",
+        503 => "Service Unavailable",
+        _ => "OK",
+    };
+    response.set_status_text(Some(&CefString::from(status_text)));
+    response.set_mime_type(Some(&CefString::from(mime)));
+    if let Some(letters) = letters {
+        response.set_charset(Some(&CefString::from(letters)));
+    }
+    for (name, value) in [
+        ("Content-Security-Policy", policy),
+        ("Cache-Control", "no-store"),
+        ("Referrer-Policy", "no-referrer"),
+    ] {
+        response.set_header_by_name(
+            Some(&CefString::from(name)),
+            Some(&CefString::from(value)),
+            1,
+        );
+    }
+}
+
+/// Copies what is left of an answer's body, as much as fits, into Chromium's buffer. 0 once all of it is given.
+fn give(
+    body: &[u8],
+    offset: &Cell<usize>,
+    data_out: *mut u8,
+    bytes_to_read: c_int,
+    bytes_read: Option<&mut c_int>,
+) -> c_int {
+    if data_out.is_null() || bytes_to_read <= 0 {
+        return 0;
+    }
+    let begin = offset.get();
+    let count = body.len().saturating_sub(begin).min(bytes_to_read as usize);
+    if let Some(read) = bytes_read {
+        *read = c_int::try_from(count).unwrap_or(0);
+    }
+    if count == 0 {
+        return 0;
+    }
+    // SAFETY: Chromium hands over a writable buffer of `bytes_to_read` bytes, and `count` is no more than that and than
+    // what is left of the body.
+    unsafe {
+        std::ptr::copy_nonoverlapping(body.as_ptr().add(begin), data_out, count);
+    }
+    offset.set(begin + count);
+    1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_body_is_given_piece_by_piece_and_once() {
+        let (body, offset) = (b"seven letters".as_slice(), Cell::new(0));
+        let mut got = Vec::new();
+        loop {
+            let (mut piece, mut read) = ([0_u8; 5], -1);
+            let more = give(body, &offset, piece.as_mut_ptr(), 5, Some(&mut read));
+            got.extend_from_slice(&piece[..read as usize]);
+            if more == 0 {
+                break;
+            }
+        }
+        assert_eq!(got, body);
+        assert_eq!(give(b"", &Cell::new(0), [0_u8; 1].as_mut_ptr(), 1, None), 0);
+        assert_eq!(give(body, &Cell::new(0), std::ptr::null_mut(), 5, None), 0);
     }
 }

@@ -113,9 +113,13 @@ impl BrowserWindow {
             site_page: SitePage::default(),
             context_submenu: None,
             popup_anchor: None,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             menu_panel: Default::default(),
             proxy_chip: Default::default(),
+            #[cfg(target_os = "windows")]
+            top_edge: 0.,
+            #[cfg(target_os = "windows")]
+            caption_clear: 0.,
             popup_openers: Default::default(),
             tab_search_folded: Default::default(),
             command_scroll: Default::default(),
@@ -133,6 +137,7 @@ impl BrowserWindow {
             extension_bar: Default::default(),
             extension_popup: None,
             link_preview: None,
+            picture: None,
             out_of_sight: false,
             rail: RailMotion::default(),
             peek: Default::default(),
@@ -174,6 +179,8 @@ impl BrowserWindow {
             sidebar,
             agent: None,
             full_agent: false,
+            #[cfg(not(target_os = "macos"))]
+            page_full_screen: None,
             annotations: Default::default(),
             web_app: None,
             full: Default::default(),
@@ -194,6 +201,9 @@ impl BrowserWindow {
         app::install_window_lifecycle(window, cx);
         browser.refresh_default_browser(window, cx);
         cx.observe_window_activation(window, |browser, window, cx| {
+            // Windows draws every menu in a panel of its own, which goes when the window is left.
+            #[cfg(target_os = "windows")]
+            browser.dismiss_left_menu(window, cx);
             if window.is_window_active() {
                 // The system's Reduce motion may have changed while Sid was away.
                 let reduce = cx
@@ -295,6 +305,11 @@ impl BrowserWindow {
             cx.on_blur(&focus, window, |_, _, cx| cx.notify()).detach();
         }
         cx.observe(&browser.sidebar.input, |_, _, cx| cx.notify())
+            .detach();
+        cx.observe(browser.sidebar.files(), |_, _, cx| cx.notify())
+            .detach();
+        let files = browser.sidebar.files().clone();
+        cx.subscribe_in(&files, window, BrowserWindow::see_waiting_picture)
             .detach();
         cx.observe(browser.sidebar.model_search(), |view, _, cx| {
             view.sidebar.model_searched(cx);

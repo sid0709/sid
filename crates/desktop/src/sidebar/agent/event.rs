@@ -13,7 +13,7 @@ use sid_harness::{
     mission::{Teller, Told},
 };
 
-use super::pictures;
+use super::{parts::NewPart, pictures};
 
 pub(crate) enum Event {
     Page(PageRequest, Sender<PageReply>),
@@ -31,10 +31,18 @@ pub(crate) enum Event {
     /// unanswered on web pages, and every look waited out the 10 seconds a page request is given.
     TabState(Sender<PageReply>),
     TabAction(Kind, Sender<PageReply>),
+    /// A part of the task begins beside the others: it needs a tab of its own (`parts.rs`).
+    Beside(NewPart),
+    /// Said by a part, on its own channel, as it is over: whether its tab is left for the person.
+    Over(bool),
+    /// The files the run's tabs gave the browser (`cef_page/downloads.rs`); with an address, that file is downloaded first.
+    Downloads(Option<String>, Sender<PageReply>),
     OpenResearch(Vec<String>, Sender<PageReply>),
     /// A request on the page of a site the run's skills reach, kept out of sight (`site_pages.rs`):
     /// the site's origin, the address on it to open first, and the request.
     SitePage((String, String), PageRequest, Sender<PageReply>),
+    /// The run is done with a page it had opened out of sight (one it printed): the address it was opened at.
+    LeavePage(String),
     ResearchPage(usize, PageRequest, Sender<PageReply>),
     CloseResearch,
     CursorWorld(i64),
@@ -71,8 +79,12 @@ impl Event {
             Self::BrowserData(..) => "browser_data",
             Self::TabState(..) => "tab_state",
             Self::TabAction(..) => "tab_action",
+            Self::Beside(..) => "beside",
+            Self::Over(..) => "over",
+            Self::Downloads(..) => "downloads",
             Self::OpenResearch(..) => "open_research",
             Self::SitePage(..) => "site_page",
+            Self::LeavePage(..) => "leave_page",
             Self::ResearchPage(..) => "research_page",
             Self::CloseResearch => "close_research",
             Self::CursorWorld(..) => "cursor_world",

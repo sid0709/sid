@@ -1,5 +1,6 @@
 use std::{
     cell::Cell,
+    future::Future,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -97,7 +98,7 @@ impl MessagePump {
 
     /// How long to wait before the next `run`: until CEF's work is due, at most 33 ms
     /// (`pump_schedule.rs`), and soon while pages or windows are still being closed.
-    pub fn next_wait(&self) -> std::time::Duration {
+    fn next_wait(&self) -> std::time::Duration {
         // Only the Mac runs CEF with an external pump, which says when its work is due; elsewhere
         // CEF's work is looked for every 10 ms, as before.
         if !cfg!(target_os = "macos") {
@@ -113,6 +114,11 @@ impl MessagePump {
         } else {
             wait
         }
+    }
+
+    /// Rests until the next `run` (`pump_schedule.rs`). `timer` makes what waits for a time.
+    pub async fn rest<T: Future + Unpin>(&self, timer: impl Fn(Duration) -> T) {
+        super::pump_schedule::rest(self.next_wait(), timer).await;
     }
 
     /// Pump CEF on the main thread between application updates.

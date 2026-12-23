@@ -7,6 +7,8 @@ mod clock;
 #[cfg(unix)]
 mod control;
 mod controls;
+#[cfg(target_os = "macos")]
+mod foundation;
 mod hint;
 mod history_index;
 mod icons;
@@ -19,6 +21,7 @@ mod panic_log;
 mod private_data;
 mod profile_picker;
 mod profile_transfer;
+mod programs;
 mod relative;
 mod services;
 mod shortcuts;

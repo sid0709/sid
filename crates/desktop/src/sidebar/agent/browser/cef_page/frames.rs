@@ -12,9 +12,10 @@ use engine_cef::PageRequest;
 use serde_json::Value;
 use sid_harness::browse::{ChildFrame, PageError, PageId};
 
-use super::{super::Event, CefPage, failed};
+use super::{super::Event, CefPage, PAGE_WAIT, failed};
 
-/// How long a frame of another origin is given to answer: a look does not wait long on one that is stuck.
+/// How long a frame of another origin is given to answer: a look does not wait long on one that is stuck. What is done in it
+/// over a time (a form filled in) has a page's.
 const FRAME_WAIT: Duration = Duration::from_secs(3);
 
 /// A frame of another origin on the run's tab.
@@ -164,13 +165,14 @@ impl CefPage {
         args: Value,
     ) -> Result<Value, PageError> {
         let (world, session) = self.frame_world(page, frame)?;
+        let wait = if sid_harness::page::answers_later(operation) { PAGE_WAIT } else { FRAME_WAIT };
         let operation = operation.to_owned();
         let request = match session {
             Some(session) => PageRequest::FrameScript { session, world, operation, args },
             None => PageRequest::Script { world, operation, args },
         };
         let reply = self
-            .call_for(|reply| Event::Page(request, reply), FRAME_WAIT)
+            .call_for(|reply| Event::Page(request, reply), wait)
             .map_err(failed)?;
         Ok(reply.pointer("/result/value").cloned().unwrap_or(Value::Null))
     }

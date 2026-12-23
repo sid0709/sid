@@ -1,3 +1,5 @@
+use gpui::{AppContext as _, TestAppContext};
+
 use super::*;
 
 // As the text view of the original composer selects in this line:
@@ -77,4 +79,29 @@ fn the_nearer_end_is_counted_in_letters_not_in_bytes() {
     let (a, e) = (text.find('a').unwrap(), text.find('e').unwrap());
     assert_eq!(pressed(a), a..text.len());
     assert_eq!(pressed(e), 0..e);
+}
+
+#[test]
+fn an_empty_field_says_what_it_is_asked_to_and_its_placeholder_until_then() {
+    let app = TestAppContext::single();
+    let ink = Hsla {
+        h: 0.5,
+        s: 0.5,
+        l: 0.5,
+        a: 1.,
+    };
+    let color = Hsla { l: 0.2, ..ink };
+    let field = |cx: &mut Context<AddressBar>| {
+        AddressBar::with_placeholder(cx, "", "Search")
+            .placeholder_strength(0.4)
+            .multiline(8)
+    };
+    app.update(|cx| cx.new(field)).read_with(&app, |field, _| {
+        let faint = Hsla { a: 0.4, ..ink };
+        assert_eq!(field.empty_words(ink), ("Search".into(), faint));
+        for words in ["Give a task", "Type an answer"] {
+            field.ask_for(words, color);
+            assert_eq!(field.empty_words(ink), (words.into(), color));
+        }
+    });
 }

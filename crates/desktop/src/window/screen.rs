@@ -65,8 +65,21 @@ pub(crate) fn pointer_in_window(window: &Window) -> Option<Point<Pixels>> {
 }
 
 /// Where the pointer is now, measured from the window's top left corner, or None when the platform
+/// does not tell. It is asked of the system: the pointer may be over a menu's panel.
+#[cfg(target_os = "windows")]
+pub(crate) fn pointer_in_window(window: &Window) -> Option<Point<Pixels>> {
+    let handle = crate::app::hwnd::of(window).ok()?;
+    let (x, y) = platform_windows::panel::pointer_in(handle).ok()?;
+    let scale = window.scale_factor();
+    Some(gpui::point(
+        gpui::px(x as f32 / scale),
+        gpui::px(y as f32 / scale),
+    ))
+}
+
+/// Where the pointer is now, measured from the window's top left corner, or None when the platform
 /// does not tell.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub(crate) fn pointer_in_window(_window: &Window) -> Option<Point<Pixels>> {
     None
 }

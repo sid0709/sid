@@ -19,10 +19,11 @@ def apply_thinlto_jobs(ctx: Context, say=print) -> str:
     path = ctx.src / "build/config/compiler/BUILD.gn"
     if not path.is_file():
         return "missing"
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     new, result = thinlto_patch_text(text, ctx.resources.thinlto_jobs if ctx.options.profile == "official" else None)
     if result in ("set", "restored"):
-        path.write_text(new)
+        # In bytes, so that Chromium's file keeps its LF line endings on Windows too.
+        path.write_bytes(new.encode("utf-8"))
     say(f"    ThinLTO link threads: {result}"
         + (f" ({ctx.resources.thinlto_jobs})" if result == "set" else "")
         + ("" if result != "missing" else " (Chromium's build files changed: the limit could not be applied)"))

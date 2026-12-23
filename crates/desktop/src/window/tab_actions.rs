@@ -129,17 +129,6 @@ impl BrowserWindow {
         true
     }
 
-    pub(crate) fn preload_agent_tab(
-        &mut self,
-        tab: TabId,
-        address: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.preload_link(tab, address, window);
-        self.selection_changed(window, cx);
-    }
-
     /// Gives the group of a tab a new name. The group keeps its tabs, color and collapsed state.
     pub(crate) fn rename_group_of(&mut self, id: TabId, title: &str) {
         let Some(group) = self

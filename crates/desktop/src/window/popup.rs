@@ -167,6 +167,34 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    /// Puts away a menu in a panel of its own once the window is left, unless it is the panel
+    /// itself that has the keyboard now.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn dismiss_left_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !window.is_window_active()
+            && self.popup.is_some_and(Popup::in_own_window)
+            && !self.menu_panel.is_active(cx)
+        {
+            self.dismiss_own_window_menu(window, cx);
+        }
+    }
+
+    /// Puts away a menu in a window of its own when the person leaves the browser window: without
+    /// giving the page the keys, which would bring this window back, and at once, as the window may
+    /// not draw again soon.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn dismiss_own_window_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.popup == Some(Popup::Page) {
+            self.engine.cancel_page_menu();
+        }
+        self.dismiss_popup();
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        self.menu_panel.sync(None, window, cx);
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let _ = window;
+        cx.notify();
+    }
+
     pub(crate) fn begin_input(
         &mut self,
         popup: Popup,

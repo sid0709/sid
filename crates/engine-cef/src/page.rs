@@ -285,14 +285,20 @@ impl Page {
     }
 
     /// Whether the page's own window has the keyboard: a page of Chrome style on the Mac is a
-    /// window over Sid's, and Sid's is not the key window then. A page drawn inside Sid's window
-    /// never has a window of its own to have it.
+    /// window over Sid's, and Sid's is not the key window then; on Windows it is a window inside
+    /// Sid's, which holds the keyboard. A page drawn inside Sid's window (Linux) never has a
+    /// window of its own to have it.
     pub(crate) fn has_keyboard(&self) -> bool {
         #[cfg(target_os = "macos")]
         {
             self.platform.has_keyboard()
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "windows")]
+        {
+            self.host()
+                .is_some_and(|host| self.platform.has_keyboard(&host))
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             false
         }
@@ -306,6 +312,11 @@ impl Page {
                 self.platform.focus_page();
             } else {
                 self.platform.focus_chrome();
+            }
+            // CEF moves the keyboard to a page on Windows, but not back.
+            #[cfg(target_os = "windows")]
+            if !active {
+                self.platform.release_keyboard();
             }
         }
     }

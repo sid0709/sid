@@ -16,7 +16,7 @@ use std::{cell::Cell, ops::Range, time::Instant};
 
 use gpui::{
     Bounds, Context, Div, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point,
-    ScrollWheelEvent, Window, point, prelude::*, px,
+    ScrollWheelEvent, SharedString, Window, point, prelude::*, px,
 };
 
 use super::{AddressBar, rows};
@@ -98,8 +98,8 @@ impl Grab {
 pub(super) struct Multiline {
     /// Past this many rows the field scrolls.
     most: usize,
-    /// The placeholder's color, which whoever shows the field gives it.
-    faint: Cell<Option<Hsla>>,
+    /// What the empty field asks for and the color of that, which whoever shows the field gives it.
+    asks: Cell<Option<(&'static str, Hsla)>>,
     /// How far the rows have been scrolled up.
     scroll: f32,
     /// The caret is to be brought into view at the next paint.
@@ -127,7 +127,7 @@ impl Multiline {
     pub(super) fn new(most: usize) -> Self {
         Self {
             most,
-            faint: Cell::new(None),
+            asks: Cell::new(None),
             scroll: 0.,
             follow: true,
             column: None,
@@ -155,11 +155,26 @@ impl Multiline {
 }
 
 impl AddressBar {
-    /// The color a field of many lines draws its placeholder in. Its text and its caret take the
-    /// color of the text round it.
-    pub(crate) fn tint_placeholder(&self, color: Hsla) {
+    /// What a field of many lines asks for while it is empty, in place of its placeholder, and in what color. Its text
+    /// and its caret take the color of the text round it.
+    pub(crate) fn ask_for(&self, words: &'static str, color: Hsla) {
         if let Some(field) = &self.multiline {
-            field.faint.set(Some(color));
+            field.asks.set(Some((words, color)));
+        }
+    }
+
+    /// What the field says while it is empty, and in what color where its text is `ink`.
+    fn empty_words(&self, ink: Hsla) -> (SharedString, Hsla) {
+        let asks = self.multiline.as_ref().and_then(|field| field.asks.get());
+        match asks {
+            Some((words, color)) => (words.into(), color),
+            None => {
+                let faint = Hsla {
+                    a: self.placeholder_strength,
+                    ..ink
+                };
+                (self.placeholder.clone(), faint)
+            }
         }
     }
 

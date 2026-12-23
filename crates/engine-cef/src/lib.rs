@@ -50,7 +50,7 @@ pub use runtime::{
     PageCertificate, ProxyRoute, Runtime, Startup, Storage, TaskKind,
 };
 pub use runtime_style::chrome_style_active;
-pub use scheme::{Extension, InternalPage, InternalRequest};
+pub use scheme::{Extension, InternalPage, InternalRequest, Paper};
 pub use session_fetch::SessionRequest;
 pub use sid_engine::actions::{ActionSnapshot, ExtensionAction, RunOutcome};
 pub use sid_engine::install::InstallOutcome;

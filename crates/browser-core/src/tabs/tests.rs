@@ -324,3 +324,42 @@ fn a_group_is_one_run_of_tabs_and_a_tab_opened_from_it_joins_it() {
             .is_none()
     );
 }
+
+#[test]
+fn a_tab_opened_behind_goes_with_the_one_it_came_from_and_leaves_the_person_where_they_are() {
+    let mut tabs = Tabs::default();
+    let work = tabs.open("https://work.example/".into());
+    assert!(tabs.group_tabs(&[work], "Sid", GroupColor::Green));
+    assert!(tabs.set_container(work, Some(CONTAINERS[0].into())));
+    let last = tabs.open("https://last.example/".into());
+    // The person is in another workspace, on the second of two tabs, both picked.
+    tabs.switch_workspace(1);
+    let first = tabs.open("https://first.example/".into());
+    let second = tabs.open("https://second.example/".into());
+    tabs.toggle_selection(first);
+    tabs.toggle_selection(second);
+    tabs.toggle_selection(second);
+    let (front, picked) = (tabs.active().unwrap().id, tabs.targets(first));
+
+    let behind = tabs.open_behind(work, "https://behind.example/".into());
+    assert_eq!(tabs.workspace(), 1);
+    assert_eq!(tabs.active().unwrap().id, front);
+    assert_eq!(tabs.targets(first), picked);
+    assert!(!tabs.visible().any(|tab| tab.id == behind));
+    let order: Vec<_> = tabs.iter().map(|tab| tab.id).collect();
+    assert_eq!(order[..3], [work, behind, last]);
+    let tab = tabs.iter().find(|tab| tab.id == behind).unwrap();
+    assert_eq!((tab.workspace, tab.group.as_deref()), (0, Some("Sid")));
+    assert_eq!(tab.group_color, GroupColor::Green);
+    assert_eq!(tab.container.as_deref(), Some(CONTAINERS[0]));
+
+    // One that came from a pinned tab, which every workspace shows, is where the person is.
+    tabs.toggle_pin(first);
+    let near = tabs.open_behind(first, "https://near.example/".into());
+    let tab = tabs.iter().find(|tab| tab.id == near).unwrap();
+    assert_eq!(
+        (tab.workspace, tab.group.as_deref(), tab.pinned),
+        (1, None, false)
+    );
+    assert_eq!(tabs.active().unwrap().id, front);
+}

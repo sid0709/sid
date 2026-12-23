@@ -25,6 +25,8 @@ const OTHER_TABS: usize = 40;
 pub(super) struct RunTabs {
     entries: Vec<RunTab>,
     next: u32,
+    /// The run is told of its own tabs alone: the others are for whoever gave it its part of the task.
+    alone: bool,
     /// The window's other tabs, numbered as the run was told of them, which it may go to.
     others: Vec<(TabId, u32)>,
     /// The group the run's tabs are in, and the group each of them was in before.
@@ -43,24 +45,41 @@ impl RunTabs {
                 adopted: false,
             }],
             next: 2,
+            alone: false,
             others: Vec::new(),
             group: None,
             before: Vec::new(),
         }
     }
 
+    /// The tabs of a part of a task, which has only its own: two parts never work in one tab, nor in the person's.
+    pub(super) fn of_part(root: TabId) -> Self {
+        Self {
+            alone: true,
+            ..Self::new(root)
+        }
+    }
+
+    pub(super) fn ids(&self) -> impl Iterator<Item = TabId> + '_ {
+        self.entries.iter().map(|entry| entry.id)
+    }
+
     pub(super) fn contains(&self, id: TabId) -> bool {
         self.entries.iter().any(|entry| entry.id == id)
     }
 
-    pub(super) fn list(&mut self, tabs: &Tabs, current: TabId) -> Vec<TabInfo> {
+    /// The run's tabs, and the person's others. `taken` are at work on parts of the task: those are neither.
+    pub(super) fn list(&mut self, tabs: &Tabs, current: TabId, taken: &[TabId]) -> Vec<TabInfo> {
         let mut list = self.own_list(tabs, current);
+        if self.alone {
+            return list;
+        }
         // The person's other tabs in the window, which the run may read and go to: as many as a
         // look can carry.
         let others: Vec<TabId> = tabs
             .visible()
             .map(|tab| tab.id)
-            .filter(|id| !self.contains(*id))
+            .filter(|id| !self.contains(*id) && !taken.contains(id))
             .take(OTHER_TABS)
             .collect();
         self.others.retain(|(id, _)| others.contains(id));
@@ -123,20 +142,23 @@ impl RunTabs {
 
     fn open(&mut self, tabs: &mut Tabs, current: TabId, address: &str, background: bool) -> TabId {
         let parent = self.entries.iter().find(|entry| entry.id == current);
-        let container = tabs
-            .iter()
-            .find(|tab| tab.id == current)
-            .and_then(|tab| tab.container.clone());
-        let id = tabs.keep_selection(|tabs| {
-            let id = tabs.open_after(current, address.to_owned());
-            if background {
-                tabs.activate(current);
-            }
-            id
-        });
-        if container.is_some() {
-            tabs.set_container(id, container);
-        }
+        // Where the person is not, a tab opens behind the one they look at.
+        let here = tabs.visible().any(|tab| tab.id == current);
+        let id = if background || !here {
+            tabs.open_behind(current, address.to_owned())
+        } else {
+            let container = tabs
+                .iter()
+                .find(|tab| tab.id == current)
+                .and_then(|tab| tab.container.clone());
+            tabs.keep_selection(|tabs| {
+                let id = tabs.open_after(current, address.to_owned());
+                if container.is_some() {
+                    tabs.set_container(id, container);
+                }
+                id
+            })
+        };
         self.entries.push(RunTab {
             id,
             number: self.next,
@@ -163,6 +185,20 @@ impl RunTabs {
         self.entries.retain(|entry| {
             let keep = index == 0 || entry.written;
             index += 1;
+            if !keep {
+                closing.push(entry.id);
+            }
+            keep
+        });
+        closing
+    }
+
+    /// Takes out the tabs of a part that is over, and returns the ones to close: all of them, but for the ones in `stay`
+    /// and, when `typed` stays too, those that input went to.
+    pub(super) fn drain_part(&mut self, stay: &[TabId], typed: bool) -> Vec<TabId> {
+        let mut closing = Vec::new();
+        self.entries.retain(|entry| {
+            let keep = entry.adopted || stay.contains(&entry.id) || (typed && entry.written);
             if !keep {
                 closing.push(entry.id);
             }
@@ -221,7 +257,7 @@ impl RunTabs {
         self.join_group(tabs, self.root());
     }
 
-    fn join_group(&mut self, tabs: &mut Tabs, id: TabId) {
+    pub(super) fn join_group(&mut self, tabs: &mut Tabs, id: TabId) {
         let Some(group) = self.group.clone() else {
             return;
         };
@@ -405,109 +441,4 @@ impl Run {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn research_tabs_return_to_the_original_page_without_touching_unrelated_tabs() {
-        let mut tabs = Tabs::default();
-        let unrelated = tabs.open("https://unrelated.example/".into());
-        let root = tabs.open("https://workspace.example/draft".into());
-        let mut run = RunTabs::new(root);
-
-        let research = run.open(&mut tabs, root, "https://source.example/", false);
-        assert_eq!(tabs.active().map(|tab| tab.id), Some(research));
-        let views = run.list(&tabs, research);
-        assert_eq!(views.len(), 3);
-        assert_eq!(views[0].state, TabState::Waiting);
-        assert_eq!(views[1].from, Some(1));
-        // The person's other tab is listed too, after the run's, for the run to read or go to.
-        assert_eq!(views[2].url, "https://unrelated.example/");
-        assert_eq!(views[2].state, TabState::Left);
-        assert_eq!(run.resolve(2), Some(research));
-        assert!(run.leave(&mut tabs, research, Some(1), true).is_err());
-
-        assert_eq!(
-            run.leave(&mut tabs, research, None, true),
-            Ok((research, root))
-        );
-        assert_eq!(tabs.active().map(|tab| tab.id), Some(root));
-        assert_eq!(
-            tabs.active().unwrap().address,
-            "https://workspace.example/draft"
-        );
-        assert!(tabs.iter().any(|tab| tab.id == unrelated));
-        assert!(!tabs.iter().any(|tab| tab.id == research));
-
-        let background = run.open(&mut tabs, root, "https://another-source.example/", true);
-        assert_eq!(tabs.active().map(|tab| tab.id), Some(root));
-        assert_eq!(run.resolve(2), None);
-        assert_eq!(run.resolve(3), Some(unrelated));
-        assert_eq!(run.resolve(4), Some(background));
-    }
-
-    fn tab(tabs: &Tabs, id: TabId) -> &browser_core::Tab {
-        tabs.iter().find(|tab| tab.id == id).unwrap()
-    }
-
-    #[test]
-    fn the_run_goes_to_a_tab_of_the_persons_works_in_a_group_and_gives_everything_back() {
-        let mut tabs = Tabs::default();
-        let theirs = tabs.open("https://mail.example/".into());
-        assert!(tabs.group_tabs(&[theirs], "Mail", GroupColor::Red));
-        let root = tabs.open("https://workspace.example/".into());
-        let mut run = RunTabs::new(root);
-        run.start_group(&mut tabs);
-        assert_eq!(tab(&tabs, root).group.as_deref(), Some("Sid"));
-        // A tab the run opens joins its group.
-        let opened = run.open(&mut tabs, root, "https://source.example/", true);
-        assert_eq!(tab(&tabs, opened).group.as_deref(), Some("Sid"));
-        // The person's tab is listed with a number, and going to it makes it the run's.
-        let listed = run.list(&tabs, root);
-        let number = listed
-            .iter()
-            .find(|info| info.url == "https://mail.example/")
-            .unwrap()
-            .number;
-        assert_eq!(run.resolve(number), Some(theirs));
-        run.adopt(&mut tabs, theirs);
-        assert!(run.contains(theirs));
-        assert_eq!(tab(&tabs, theirs).group.as_deref(), Some("Sid"));
-        // It is never closed by the run.
-        assert!(run.leave(&mut tabs, root, Some(number), true).is_err());
-        // At the end every tab is back in its own group, or in none.
-        run.release_group(&mut tabs);
-        assert_eq!(tab(&tabs, theirs).group.as_deref(), Some("Mail"));
-        assert_eq!(tab(&tabs, theirs).group_color, GroupColor::Red);
-        assert!(tab(&tabs, root).group.is_none());
-        assert!(tab(&tabs, opened).group.is_none());
-        // Its own tab that nothing was typed in closes; the person's stays.
-        let closing = run.drain_temporary();
-        assert!(closing.contains(&opened));
-        assert!(!closing.contains(&theirs));
-    }
-
-    #[test]
-    fn ending_a_run_closes_its_unwritten_tabs_and_keeps_the_original_and_any_written_one() {
-        let mut tabs = Tabs::default();
-        let unrelated = tabs.open("https://unrelated.example/".into());
-        let root = tabs.open("https://workspace.example/draft".into());
-        let mut run = RunTabs::new(root);
-
-        let source = run.open(&mut tabs, root, "https://source.example/", true);
-        let draft = run.open(&mut tabs, root, "https://editor.example/new", true);
-        let other = run.open(&mut tabs, root, "https://other.example/", true);
-        run.mark_written(draft);
-        run.mark_written(root);
-
-        assert_eq!(run.root(), root);
-        assert_eq!(run.drain_temporary(), vec![source, other]);
-        assert!(run.contains(root));
-        assert!(run.contains(draft));
-        assert!(!run.contains(source));
-        assert!(!run.contains(other));
-        assert!(tabs.iter().any(|tab| tab.id == unrelated));
-        assert!(tabs.iter().any(|tab| tab.id == draft));
-        assert!(run.drain_temporary().is_empty());
-    }
-}
+mod tests;

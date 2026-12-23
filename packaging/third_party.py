@@ -163,7 +163,10 @@ def read_manifest_version() -> str:
 
 def lock_digest(root: Path = ROOT) -> str:
     lock = root / "Cargo.lock"
-    return hashlib.sha256(lock.read_bytes()).hexdigest() if lock.is_file() else "none"
+    if not lock.is_file():
+        return "none"
+    # A Windows checkout may hold CRLF; the stamp in THIRD_PARTY.md is of the LF file.
+    return hashlib.sha256(lock.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def cef_notice(cef_version: str) -> str:

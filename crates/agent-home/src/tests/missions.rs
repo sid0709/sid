@@ -9,7 +9,11 @@ use crate::LiveRequest;
 const FLIGHT: &str = "Find a morning flight to Jeju";
 
 fn tell(mission: u64, intent: Intent) -> Vec<LiveRequest> {
-    vec![LiveRequest::Tell { mission, intent }]
+    vec![LiveRequest::Tell {
+        mission,
+        intent,
+        files: Vec::new(),
+    }]
 }
 
 #[test]
@@ -24,7 +28,8 @@ fn the_first_state_is_sid_and_the_composer_and_words_begin_a_mission() {
     assert_eq!(
         stage.asked(),
         [LiveRequest::Start {
-            goal: FLIGHT.into()
+            goal: FLIGHT.into(),
+            files: Vec::new(),
         }]
     );
     // Return in the composer sends too, and empty words send nothing.
@@ -40,14 +45,43 @@ fn the_first_state_is_sid_and_the_composer_and_words_begin_a_mission() {
     assert_eq!(
         stage.asked(),
         [LiveRequest::Start {
-            goal: FLIGHT.into()
+            goal: FLIGHT.into(),
+            files: Vec::new(),
         }]
     );
     stage.click("fa-starter-0");
     let start = LiveRequest::Start {
         goal: "What can you do?".into(),
+        files: Vec::new(),
     };
     assert_eq!(stage.asked(), [start]);
+}
+
+/// The window counts, and the card of the mission's run says it: while it works, and once it is over.
+#[test]
+fn a_mission_says_how_long_it_has_gone_and_what_it_has_cost() {
+    let mut app = TestAppContext::single();
+    let mut stage = Stage::open(&mut app);
+    let key = stage.begin(FLIGHT);
+    let step = Change::Step {
+        text: "Opening the list of flights".into(),
+    };
+    stage.run_says(key, step);
+    assert!(!stage.shows("fa-count-1"), "nothing was counted yet");
+    stage.count = Some("0:42 · $0.04");
+    stage.hand_in();
+    // At the right end of the card's first row.
+    let count = stage.at("fa-count-1").expect("the count is on the card");
+    let panel = stage.at("fa-panel").expect("the panel is drawn");
+    assert!(count.left() > panel.center().x && count.right() < panel.right());
+    let answer = Change::Finished {
+        answered: true,
+        text: "The first one leaves at 6:30.".into(),
+        sources: Vec::new(),
+    };
+    stage.count = Some("1:05 · $0.06");
+    stage.run_says(key, answer);
+    assert!(stage.shows("fa-count-1"));
 }
 
 #[test]
@@ -138,7 +172,8 @@ fn the_composer_takes_several_lines_and_return_still_sends() {
     assert_eq!(
         stage.asked(),
         [LiveRequest::Start {
-            goal: "Find a morning flight\nto Jeju\nand back on Sunday!".into()
+            goal: "Find a morning flight\nto Jeju\nand back on Sunday!".into(),
+            files: Vec::new(),
         }]
     );
 }
@@ -184,6 +219,7 @@ fn the_composer_speaks_to_the_mission_shown_and_new_mission_begins_another() {
     stage.send("Summarize my unread mail");
     let start = LiveRequest::Start {
         goal: "Summarize my unread mail".into(),
+        files: Vec::new(),
     };
     assert_eq!(stage.asked(), [start]);
     let second = stage.begin("Summarize my unread mail");

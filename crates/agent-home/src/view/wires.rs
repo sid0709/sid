@@ -5,7 +5,7 @@
 //! when the pointer rests on it and is no control: what a mission uses is the agent's choice.
 
 use crate::named::Named as _;
-use design_tokens::{AGENT_MARK, Hue, full};
+use design_tokens::{AGENT_MARK, full};
 use gpui::{
     Bounds, Div, FontWeight, Length, Rgba, SharedString, Window, canvas, div, fill, point,
     prelude::*, px, relative, size,
@@ -17,6 +17,7 @@ use crate::{
     AgentHome,
     assets::sf_icon_w,
     home::{Node, Shape, combined, nodes},
+    resource_tile::resource_tile,
     theme::SfTheme,
 };
 
@@ -227,50 +228,10 @@ fn pill(at: usize, node: &Node, theme: SfTheme) -> impl IntoElement {
         .tooltip(hint(help, theme))
 }
 
-/// The tile that says what sort of resource a node is: a note for memory, the first letter in a colour of the
-/// name's own for the rest.
+/// The tile that says what sort of resource a node is.
 fn mark_of(node: &Node, theme: SfTheme) -> Div {
-    let t = theme.t;
-    let tile = div()
-        .flex_none()
-        .size(px(20.))
-        .flex()
-        .items_center()
-        .justify_center();
-    match node.shape {
-        Shape::Memory | Shape::Kept => tile
-            .rounded_full()
-            .bg(t.memory_wash)
-            .child(sf_icon_w("doc", 12., "2", t.memory)),
-        Shape::Skill | Shape::App | Shape::Tool => {
-            let hues = [
-                Hue::Blue,
-                Hue::Green,
-                Hue::Pink,
-                Hue::Purple,
-                Hue::Cyan,
-                Hue::Yellow,
-                Hue::Red,
-            ];
-            let hash = node.title.bytes().fold(0usize, |hash, byte| {
-                hash.wrapping_mul(31) + usize::from(byte)
-            });
-            let tone = hues[hash % hues.len()].tone(theme.dark);
-            tile.rounded(px(6.))
-                .bg(tone.tray)
-                .text_color(tone.ink)
-                .text_size(px(10.))
-                .line_height(px(10.))
-                .font_weight(FontWeight::BOLD)
-                .child(SharedString::from(
-                    node.title
-                        .chars()
-                        .next()
-                        .map(|letter| letter.to_uppercase().to_string())
-                        .unwrap_or_default(),
-                ))
-        }
-    }
+    let memory = matches!(node.shape, Shape::Memory | Shape::Kept);
+    resource_tile(memory, &node.title, 20., theme.dark)
 }
 
 /// What ends a node: a dot with a halo while it is in use, a question mark while it asks, a tick once it was used.

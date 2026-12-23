@@ -8,6 +8,7 @@ mod site_page;
 mod tests;
 mod unattended;
 
+pub(super) use cef_page::downloads;
 pub(crate) use unattended::{Gate, Request};
 
 use std::sync::{Arc, atomic::AtomicBool, mpsc::Sender};

@@ -182,7 +182,7 @@ impl PetView {
     /// The sloth's menu at `position`, drawn by the system; a dance where there is none.
     fn open_menu(&mut self, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         self.press = None;
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if let Some(target) = self.target
             && crate::chrome::popup::native::show_pet_menu(target, position, window, cx)
         {

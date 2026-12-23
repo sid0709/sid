@@ -55,11 +55,14 @@ pub(crate) fn sf_icon_w(name: &'static str, size: f32, stroke: &'static str, col
 /// The line icons, on a 24 by 24 grid.
 const ICON_PATHS: &[(&str, &str)] = &[
     ("up", r#"<path d="M12 19V5M6 11l6-6 6 6"/>"#),
+    ("minus", r#"<path d="M5 12h14"/>"#),
     ("plus", r#"<path d="M12 5v14M5 12h14"/>"#),
     ("x", r#"<path d="M6 6l12 12M18 6L6 18"/>"#),
     ("check", r#"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#),
     ("diamond", r#"<path d="M12 4.5l7.5 7.5-7.5 7.5L4.5 12z"/>"#),
     ("chev", r#"<path d="M6 9l6 6 6-6"/>"#),
+    // A quarter of a ring, from its top to its right.
+    ("quarter", r#"<path d="M12 2a10 10 0 0 1 10 10"/>"#),
     ("arrow", r#"<path d="M7 17L17 7M9 7h8v8"/>"#),
     (
         "panel-l",
@@ -124,6 +127,48 @@ const ICON_PATHS: &[(&str, &str)] = &[
     (
         "tool",
         r#"<path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/>"#,
+    ),
+    // The kinds of files (`files/mark.rs`), and what is done with one.
+    ("file", r#"<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>"#),
+    (
+        "picture",
+        r#"<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="8.8" cy="9.6" r="1.5"/><path d="M4 17.2l4.8-4.6 3.6 3.4 3.2-3 4.6 4.2"/>"#,
+    ),
+    (
+        "sound",
+        r#"<path d="M9.5 17.5V6l9-2v11.5"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16" cy="15.5" r="2.5"/>"#,
+    ),
+    (
+        "film",
+        r#"<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M10.4 9.2v5.6l4.7-2.8z"/>"#,
+    ),
+    (
+        "table",
+        r#"<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 9.7h17M3.5 14.3h17M10 9.7V19"/>"#,
+    ),
+    (
+        "archive",
+        r#"<rect x="3.5" y="4" width="17" height="4.5" rx="1.5"/><path d="M5 8.5V18a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5M10 12.5h4"/>"#,
+    ),
+    (
+        "code",
+        r#"<path d="M8.5 8l-4 4 4 4M15.5 8l4 4-4 4M13.3 5.5l-2.6 13"/>"#,
+    ),
+    (
+        "slides",
+        r#"<rect x="3.5" y="4.5" width="17" height="11.5" rx="2.5"/><path d="M12 16v4.5M8.5 20.5h7"/>"#,
+    ),
+    (
+        "folder",
+        r#"<path d="M3.5 18V7A2.5 2.5 0 0 1 6 4.5h3.6L12 7h6a2.5 2.5 0 0 1 2.5 2.5V18a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18z"/>"#,
+    ),
+    (
+        "download",
+        r#"<path d="M12 4v11M7.5 10.8l4.5 4.5 4.5-4.5M5 19.5h14"/>"#,
+    ),
+    (
+        "clip",
+        r#"<path d="M20 11.3l-8 8a5 5 0 0 1-7.1-7.1l8.4-8.4a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.6"/>"#,
     ),
 ];
 

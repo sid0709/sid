@@ -112,6 +112,7 @@ fn the_rail_shows_what_waits_and_its_lines_send_what_the_person_does() {
     stage.click("fa-send");
     let start = LiveRequest::Start {
         goal: "Call the dentist".into(),
+        files: Vec::new(),
     };
     assert_eq!(stage.asked(), [start]);
 }

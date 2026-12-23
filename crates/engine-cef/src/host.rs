@@ -6,7 +6,7 @@ pub(crate) use macos::{InspectorHost, PageHost};
 #[cfg(target_os = "windows")]
 pub(crate) mod capture;
 #[cfg(target_os = "windows")]
-mod windows;
+pub(crate) mod windows;
 #[cfg(target_os = "windows")]
 pub(crate) use windows::{InspectorHost, PageHost};
 

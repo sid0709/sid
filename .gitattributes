@@ -1,3 +1,6 @@
 # The golden vault file is what Sid 2.75.1 writes, byte for byte, and a test compares against it.
 # Keep it LF on every checkout: Git for Windows would otherwise turn it into CRLF.
 crates/memory-vault/tests/golden/** text eol=lf
+# Sid's changes to CEF and Chromium go into their checkouts byte for byte, and those are LF: a patch or a file in CRLF does
+# not apply there, or mixes line endings.
+packaging/cef-build/engine/** text eol=lf

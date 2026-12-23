@@ -6,7 +6,9 @@
 mod asks;
 mod chat;
 mod composer;
+mod crew;
 mod dock;
+mod files;
 mod header;
 mod page;
 mod panel;
@@ -18,6 +20,7 @@ mod remembered;
 mod run;
 mod wires;
 
+pub(crate) use parts::hint;
 pub use participation::Participation;
 pub use pointer::Pointer;
 

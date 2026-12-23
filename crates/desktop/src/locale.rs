@@ -53,6 +53,12 @@ pub(crate) fn t(english: &'static str) -> &'static str {
     }
 }
 
+/// A text of Sid's as its screens have it in each of their languages: to know it again in what was
+/// kept, whichever they were in then.
+pub(crate) fn in_each(english: &'static str) -> [&'static str; 2] {
+    [english, ko::word(english).unwrap_or(english)]
+}
+
 /// `english` in the language of Sid's screens where the same English word is another word of
 /// Korean in another place: the Korean is looked up as `"context|english"`.
 pub(crate) fn t_in(context: &'static str, english: &'static str) -> &'static str {
@@ -174,4 +180,16 @@ fn system_language() -> Option<String> {
     ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]
         .into_iter()
         .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+        .or_else(display_language)
+}
+
+/// The language Windows shows itself in: it names none in the environment.
+#[cfg(target_os = "windows")]
+fn display_language() -> Option<String> {
+    platform_windows::preferences::ui_language().ok().flatten()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn display_language() -> Option<String> {
+    None
 }

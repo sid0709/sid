@@ -2,7 +2,7 @@
 //! transcript was when a question was sent, and then what came of it (`app::ask_anywhere`).
 //! Nothing here changes a run or the chat.
 
-use super::{Entry, Sidebar};
+use super::{Entry, Sidebar, crew, timer::Count};
 
 /// What came of a question so far.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,7 +53,7 @@ impl Sidebar {
             .is_some_and(|ending| ending.how == sid_harness::mission::How::Failed);
         pulse_of(
             self.has_run(),
-            self.waiting || self.awaiting || !self.questions.is_empty(),
+            self.needs_person(),
             mission.is_some_and(|mission| mission.taken),
             failed,
         )
@@ -66,9 +66,11 @@ impl Sidebar {
             .then(|| ending.text.clone())
     }
 
-    /// What a run that is on says of itself in a line: what holds it up, or how long it has gone on.
+    /// What a run that is on says of itself in a line: what holds it up, or how long it has gone on and what it has
+    /// cost.
     pub(crate) fn pulse_detail(&self) -> Option<String> {
-        self.status.clone().or_else(|| self.count())
+        let count = || self.count().map(Count::words);
+        self.status.clone().or_else(count)
     }
 
     /// Where the chat on screen is now, for `glance` to read on from.
@@ -79,8 +81,7 @@ impl Sidebar {
     /// What came of the question sent when the chat was at `mark`.
     pub(crate) fn glance(&self, mark: usize) -> Glance {
         let new = self.transcript.get(mark..).unwrap_or_default();
-        let held = self.waiting || self.awaiting || !self.questions.is_empty();
-        glance_of(new, self.has_run(), held)
+        glance_of(new, self.has_run(), self.needs_person())
     }
 }
 
@@ -105,8 +106,9 @@ fn glance_of(new: &[Entry], running: bool, held: bool) -> Glance {
             return Glance::NeedsYou;
         }
         let doing = new.iter().rev().find_map(|entry| match entry {
-            Entry::Activity(text) | Entry::Note { text, .. } => Some(text.clone()),
-            _ => None,
+            Entry::Note { text, .. } => Some(text.clone()),
+            Entry::Crew { crew, .. } => Some(crew::line(crew)),
+            entry => entry.line().map(str::to_owned),
         });
         return Glance::Working(doing);
     }
@@ -157,6 +159,43 @@ mod tests {
         assert_eq!(glance_of(&no_key, false, false), Glance::NeedsYou);
         assert_eq!(glance_of(&[asked], false, false), Glance::Ended);
         assert_eq!(glance_of(&[], false, false), Glance::Ended);
+    }
+
+    #[test]
+    fn what_a_run_does_now_is_the_last_line_or_note_it_left() {
+        let note = Entry::Note {
+            text: "Compare desk lamps".into(),
+            detail: "Starting at https://lamps.example/".into(),
+        };
+        let doing = Entry::Activity("Opening a page".into());
+        let now = |new: &[Entry]| glance_of(new, true, false);
+        let says = |text: &str| Glance::Working(Some(text.into()));
+        assert_eq!(now(&[]), Glance::Working(None));
+        assert_eq!(
+            now(&[doing.clone(), note.clone()]),
+            says("Compare desk lamps")
+        );
+        // What the person says to the run, an answer and its pages are not what it does.
+        let said = Entry::User("The brass one".into());
+        let pages = Entry::Sources(Vec::new());
+        let answer = Entry::Reply("Sign in on the page.".into());
+        assert_eq!(
+            now(&[note, doing, said, answer, pages]),
+            says("Opening a page")
+        );
+    }
+
+    #[test]
+    fn a_line_a_run_told_is_what_it_does_now_as_one_of_the_window_s_own() {
+        let told = Entry::Worked {
+            text: "Scrolling".into(),
+            kind: super::super::entry::Work::Did,
+        };
+        let window = Entry::Activity("Opening a page".into());
+        let doing = |new: &[Entry]| glance_of(new, true, false);
+        let says = |text: &str| Glance::Working(Some(text.into()));
+        assert_eq!(doing(&[window.clone(), told.clone()]), says("Scrolling"));
+        assert_eq!(doing(&[told, window]), says("Opening a page"));
     }
 
     #[test]

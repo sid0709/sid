@@ -167,12 +167,21 @@ impl Engine {
     }
 
     pub fn download_with_prompt(&self, id: TabId, address: &str) {
-        if let Some(page) = self.pages.get(&id) {
-            self.downloads.prompt_for(address);
-            if !page.download(address) {
-                self.downloads.clear_prompt(address);
-            }
+        self.download(id, address, true);
+    }
+
+    /// Downloads the file at `address` from a tab's page, asking where it is to go or not, whatever the person's preference
+    /// says. False when the tab has no page to do it, or the address is none of the web's.
+    pub fn download(&self, id: TabId, address: &str, asks: bool) -> bool {
+        let Some(page) = self.pages.get(&id) else {
+            return false;
+        };
+        self.downloads.prompt_for(address, asks);
+        let begun = page.download(address);
+        if !begun {
+            self.downloads.clear_prompt(address);
         }
+        begun
     }
 
     /// The memory a tab's page takes, as Chromium's task manager measures it: its process's, which

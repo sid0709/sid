@@ -3,19 +3,33 @@
 //! the harness's `Tab`), and the
 //! sites a scheduled task's browser is held to.
 
-use std::sync::{Arc, atomic::AtomicBool, mpsc::Sender};
+use std::{
+    sync::{
+        Arc,
+        atomic::AtomicBool,
+        mpsc::{self, Sender},
+    },
+    time::Duration,
+};
 
 use sid_harness::{
     browse::Hand,
-    conduct::{RunBrowser, RunHost},
+    conduct::{Beside, RunBrowser, RunHost},
+    mission::PieceId,
+    work::Workshop,
 };
 
 use super::{
     Event,
     browser::{Gate, tab_browser},
-    tab_state,
+    parts::NewPart,
+    tab_state, tools,
+    workshop::Desk,
 };
-use crate::vault::Kit;
+use crate::{private_data::Store, vault::Kit};
+
+/// How long the window is given to open a tab for a part of the task.
+const OPENING: Duration = Duration::from_secs(10);
 
 /// The window a run answers to: where its tab is asked, and what its browser is given.
 pub(super) struct TabHost {
@@ -28,6 +42,18 @@ pub(super) struct TabHost {
     pub gate: Option<Gate>,
     /// The person's hand on the run's tab; a scheduled run's is never taken.
     pub hand: Option<Hand>,
+    /// What parts of its task are worked on with at the same time; none for a run that gives out no parts.
+    pub parts: Option<Parts>,
+    /// The person is shown the run's tab as it looks at it (`Event::Preview`).
+    pub looked_at: bool,
+}
+
+/// What a run needs to have parts of its task worked on beside each other (`parts.rs`).
+pub(super) struct Parts {
+    /// Where the apps the person connected are kept, whose tools each part has.
+    pub store: Option<Store>,
+    /// How many are worked on at the same time.
+    pub carried: usize,
 }
 
 impl RunHost for TabHost {
@@ -51,12 +77,62 @@ impl RunHost for TabHost {
         .with_vault(self.kit.run.clone(), self.kit.secrets.clone())
         .reading_only(read_only)
         .with_view(self.view);
-        Box::new(browser)
+        if self.looked_at {
+            return Box::new(browser);
+        }
+        Box::new(browser.with_previews(None))
     }
 
     /// By the rule the scheduled run's gate holds its browser to (`browser_core::judge`).
     fn on_sites(&self, sites: &[String], address: &str) -> bool {
         browser_core::address_allowed(sites, address)
+    }
+
+    fn workshop(&self) -> Option<Arc<dyn Workshop>> {
+        Some(Arc::new(Desk {
+            stopped: self.cancelled.clone(),
+            events: self.events.clone(),
+        }))
+    }
+
+    fn carries(&self) -> usize {
+        self.parts.as_ref().map_or(0, |parts| parts.carried)
+    }
+
+    /// A tab of its own for a part of the task, behind the one in front, with a channel, a stop and a hand of its own.
+    fn beside(&self, piece: PieceId, _title: &str) -> Option<Beside> {
+        let parts = self.parts.as_ref()?;
+        let (events, asked) = mpsc::channel();
+        let (tools, _) = tools::of_a_run(parts.store.clone(), &events).ok()?;
+        let (hand, stopped) = (Hand::default(), Arc::new(AtomicBool::new(false)));
+        let (opened, answer) = mpsc::channel();
+        let part = NewPart {
+            piece,
+            events: asked,
+            hand: hand.clone(),
+            stopped: stopped.clone(),
+            opened,
+        };
+        self.events.send(Event::Beside(part)).ok()?;
+        answer.recv_timeout(OPENING).ok().filter(|opened| *opened)?;
+        let host = Self {
+            events,
+            cancelled: stopped,
+            kit: self.kit.clone(),
+            view: self.view,
+            gate: None,
+            hand: Some(hand),
+            parts: None,
+            looked_at: false,
+        };
+        Some(Beside {
+            host: Box::new(host),
+            tools: Box::new(tools),
+        })
+    }
+
+    fn over(&self, keep: bool) {
+        let _ = self.events.send(Event::Over(keep));
     }
 }
 
@@ -87,7 +163,12 @@ mod tests {
             view: "sidebar",
             gate: None,
             hand: None,
+            parts: None,
+            looked_at: true,
         };
+        // A run that gives out no parts has no tab for one.
+        assert_eq!(host.carries(), 0);
+        assert!(host.beside(PieceId::default(), "").is_none());
         let seen = host.page_in_view();
         page.join().unwrap();
         assert_eq!(
