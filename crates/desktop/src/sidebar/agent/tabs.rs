@@ -141,7 +141,6 @@ impl RunTabs {
     }
 
     fn open(&mut self, tabs: &mut Tabs, current: TabId, address: &str, background: bool) -> TabId {
-        let parent = self.entries.iter().find(|entry| entry.id == current);
         // Where the person is not, a tab opens behind the one they look at.
         let here = tabs.visible().any(|tab| tab.id == current);
         let id = if background || !here {
@@ -159,15 +158,32 @@ impl RunTabs {
                 id
             })
         };
+        self.add(current, id);
+        id
+    }
+
+    /// A tab opened from the one the run is in is the run's too.
+    fn add(&mut self, from: TabId, id: TabId) {
+        let from = self.entries.iter().find(|entry| entry.id == from);
         self.entries.push(RunTab {
             id,
             number: self.next,
-            from: parent.map(|entry| entry.number),
+            from: from.map(|entry| entry.number),
             written: false,
             adopted: false,
         });
         self.next += 1;
-        id
+    }
+
+    /// Takes out a tab that is gone, and says which one it came from. None for the first, and for one that is not the run's.
+    fn forget(&mut self, id: TabId) -> Option<TabId> {
+        let at = self.entries.iter().position(|entry| entry.id == id)?;
+        if at == 0 {
+            return None;
+        }
+        let from = self.entries.remove(at).from;
+        let from = from.and_then(|from| self.entries.iter().find(|entry| entry.number == from));
+        Some(from.map_or(self.root(), |entry| entry.id))
     }
 
     /// Notes that input went to a tab of the run, so that it is kept when the run ends.
@@ -344,6 +360,33 @@ impl RunTabs {
 }
 
 impl Run {
+    /// The window the run's page opened is in the tab `popup` now: the run goes on there.
+    pub(crate) fn goes_to_window(&mut self, popup: TabId, tabs: &mut Tabs) {
+        let Some(set) = &mut self.tab_set else {
+            return;
+        };
+        set.add(self.tab, popup);
+        set.join_group(tabs, popup);
+        self.switch_page(popup);
+    }
+
+    /// A page of the run's closed itself, as a sign-in's window does once it is done: the run that was in it is back in the
+    /// tab it came from. The run's first tab is no such page: with it the run is over.
+    pub(crate) fn leaves_closed(&mut self, closed: TabId, tabs: &mut Tabs) {
+        let Some(set) = &mut self.tab_set else {
+            return;
+        };
+        let Some(back) = set.forget(closed) else {
+            return;
+        };
+        if self.tab == closed {
+            if !self.in_background {
+                tabs.activate_any(back);
+            }
+            self.switch_page(back);
+        }
+    }
+
     fn switch_page(&mut self, tab: TabId) {
         self.tab = tab;
         self.cursor_world = None;

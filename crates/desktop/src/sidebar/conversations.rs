@@ -249,11 +249,11 @@ impl Sidebar {
                 .any(|chat| chat.serial == serial && chat.run.is_some())
     }
 
-    /// Whether the run of a waiting chat, not held up, just made the page of `tab` open a popup.
-    pub(super) fn parked_follows_popup(&self, tab: TabId) -> bool {
-        self.parked.iter().any(|chat| {
-            !chat.waiting && chat.run.as_ref().is_some_and(|run| run.follows_popup(tab))
-        })
+    /// The runs that are at work: one that waits for the person said so in its chat, on screen or not.
+    pub(super) fn runs_at_work(&self) -> impl Iterator<Item = &Run> {
+        let shown = self.run.iter().filter(|_| !self.waiting);
+        let parked = self.parked.iter().filter(|chat| !chat.waiting);
+        shown.chain(parked.filter_map(|chat| chat.run.as_ref()))
     }
 
     /// The chat ids of the waiting chats, which the list of earlier chats leaves out.

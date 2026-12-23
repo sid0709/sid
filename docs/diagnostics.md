@@ -143,8 +143,8 @@ under Chromium's work; and one the person opened, 0.9 s. No window left its Spac
   closed from inside its own loop with `cancelTrackingWithoutAnimation`, as Chromium closes a
   page's menu (`-[WebMenuRunner cancelSynchronously]`), with Chromium's fix for macOS 14. The
   dropdown keeps the focus with its value unchanged, which is what the harness tells the model a
-  click on a dropdown does (sid-harness `llm/prompts/system.md`: it opens no list, then "choose"
-  picks the option); letters typed into a focused dropdown still pick by their first letters,
+  click on a dropdown does (sid-harness `llm/prompts/image/actions.md`: it opens no list, then
+  "choose" picks the option); letters typed into a focused dropdown still pick by their first letters,
   while Enter, Space and the arrows open the list again, and it is closed again. The harness is
   not told that a menu was closed.
 - **A window in no Space is brought back** (2.5.2, ways changed in 2.7.3, `host/macos/lost_windows.rs`,

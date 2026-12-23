@@ -34,6 +34,14 @@ pub(crate) struct Popups(Rc<State>);
 #[derive(Clone, Default)]
 pub(crate) struct PopupLink(Weak<State>);
 
+/// How the opener's page asked for a popup.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Wanted {
+    pub(crate) background: bool,
+    /// A window of its own beside the page, and not a tab.
+    pub(crate) is_window: bool,
+}
+
 /// What a popup's page was made with, kept until it is taken into its tab.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) struct Parts {
@@ -187,7 +195,7 @@ impl PopupLink {
         _route: Option<crate::client::PageRoute>,
         _request: (i32, i32),
         _address: String,
-        _background: bool,
+        _asked: Wanted,
         _chrome_opener: bool,
     ) -> Option<(Option<cef::WindowInfo>, cef::Client)> {
         None
@@ -207,7 +215,7 @@ impl PopupLink {
         route: Option<crate::client::PageRoute>,
         request: (i32, i32),
         address: String,
-        background: bool,
+        asked: Wanted,
         chrome_opener: bool,
     ) -> Option<(Option<cef::WindowInfo>, cef::Client)> {
         let address = if address.is_empty() {
@@ -257,7 +265,8 @@ impl PopupLink {
             opener: opener.id(),
             tab: id,
             address,
-            background,
+            background: asked.background,
+            is_window: asked.is_window,
         });
         Some((info, client))
     }
@@ -373,7 +382,7 @@ mod tests {
     use browser_core::{EngineEvent, Tabs};
     use raw_window_handle::{AppKitWindowHandle, RawWindowHandle};
 
-    use super::{Popups, Shared};
+    use super::{Popups, Shared, Wanted};
     use crate::client::Events;
 
     fn popups() -> Popups {
@@ -404,20 +413,21 @@ mod tests {
 
         // No window yet, then no id at hand: the caller opens a plain tab.
         assert!(
-            link.open(&opener, None, (1, 1), String::new(), false, false)
+            link.open(&opener, None, (1, 1), String::new(), Wanted::default(), false)
                 .is_none()
         );
         popups.set_parent(window());
         assert!(
-            link.open(&opener, None, (1, 1), String::new(), false, false)
+            link.open(&opener, None, (1, 1), String::new(), Wanted::default(), false)
                 .is_none()
         );
 
         while popups.wants_id() {
             popups.give_id(tabs.reserve_id());
         }
+        let window_of_its_own = Wanted { is_window: true, ..Wanted::default() };
         assert!(
-            link.open(&opener, None, (1, 2), String::new(), false, false)
+            link.open(&opener, None, (1, 2), String::new(), window_of_its_own, false)
                 .is_some()
         );
         let Ok(EngineEvent::PopupOpened {
@@ -425,13 +435,14 @@ mod tests {
             tab,
             address,
             background,
+            is_window,
         }) = events.try_recv()
         else {
             panic!("the window is told of the popup");
         };
         assert_eq!(from, opener_id);
         assert_eq!(address, "about:blank");
-        assert!(!background);
+        assert!(!background && is_window);
         assert!(popups.is_waiting(tab));
         assert!(popups.wants_id(), "the id taken is to be given again");
 
@@ -456,7 +467,7 @@ mod tests {
                 None,
                 (3, 1),
                 "https://pay.example/".into(),
-                true,
+                Wanted { background: true, ..Wanted::default() },
                 false
             )
             .is_some()

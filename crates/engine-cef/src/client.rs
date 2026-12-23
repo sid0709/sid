@@ -360,7 +360,13 @@ wrap_life_span_handler! {
                     self.route.clone(),
                     (opener.identifier(), popup_id),
                     requested.clone(),
-                    disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB,
+                    crate::popups::Wanted {
+                        background: disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB,
+                        is_window: matches!(
+                            disposition,
+                            WindowOpenDisposition::NEW_POPUP | WindowOpenDisposition::NEW_WINDOW
+                        ),
+                    },
                     opener_style == popup::Opener::Chrome,
                 )
             {

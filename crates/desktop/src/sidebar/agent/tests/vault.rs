@@ -134,6 +134,11 @@ impl Chromium {
             PageRequest::Script { operation, .. } if operation == "input" => {
                 json!({"result": {"value": {"dropdown": self.page.dropdown}}})
             }
+            // The page says that it has the file once it was handed one.
+            PageRequest::Script { operation, .. } if operation == "fill" => {
+                let holds = self.done.iter().any(|line| line.starts_with("set "));
+                json!({"result": {"value": [{"holds": holds, "said": 0}]}})
+            }
             _ => json!({}),
         })
     }

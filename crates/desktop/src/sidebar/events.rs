@@ -289,6 +289,7 @@ impl Sidebar {
                         .collect();
                     sidebar.append(Entry::Sources(sources));
                 }
+                sidebar.files_under(text);
                 sidebar.end_task(if *answered {
                     timer::How::Done
                 } else {

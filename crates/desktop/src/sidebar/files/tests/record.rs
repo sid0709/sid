@@ -21,6 +21,30 @@ fn made(files: &Workspace, name: &str, words: &str, note: &str) -> MadeFile {
     MadeFile::of(&file, files)
 }
 
+#[test]
+fn the_files_an_answer_names_stand_right_under_it() {
+    in_a_panel(|sidebar, cx| {
+        let files = files(sidebar);
+        begin(sidebar, cx);
+        for name in ["plan.pdf", "photo.png"] {
+            let file = made(&files, name, "one", "");
+            show(sidebar, Change::File { file }, cx);
+        }
+        show(sidebar, finished("It is all in plan.pdf."), cx);
+        let kinds: Vec<&str> = sidebar
+            .transcript
+            .iter()
+            .filter_map(|entry| match entry {
+                Entry::File(file) => Some(file.name.as_str()),
+                Entry::Reply(_) => Some("answer"),
+                Entry::Took { .. } => Some("took"),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(kinds, ["photo.png", "answer", "plan.pdf", "took"]);
+    });
+}
+
 /// The names of the files the record has a line for, each with its size.
 fn listed(sidebar: &Sidebar) -> Vec<(String, u64)> {
     let file = |entry: &Entry| match entry {
