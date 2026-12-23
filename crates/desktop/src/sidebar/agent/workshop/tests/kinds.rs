@@ -112,7 +112,17 @@ fn pictures_of_the_kinds_chromium_does_not_show_are_drawn_upright() {
     let (left, right) = (drawn.get_pixel(10, 20), drawn.get_pixel(50, 20));
     assert!(left[0] > 150 && left[2] < 90, "{left:?}");
     assert!(right[2] > 150 && right[0] < 90, "{right:?}");
-    assert!(desk().draw(&tiff, 2).is_err(), "it holds one picture");
+    for none in [0, 2] {
+        let why = desk().draw(&tiff, none).unwrap_err();
+        assert_eq!(
+            why,
+            format!("There is no picture {none} in the file: it holds 1.")
+        );
+    }
+    let broken = folder.path().join("broken.png");
+    std::fs::write(&broken, &std::fs::read(&png).unwrap()[..20]).unwrap();
+    let why = desk().draw(&broken, 1).unwrap_err();
+    assert!(why.starts_with("The picture is broken"), "{why}");
     // One as large as a screen keeps its size: it is not looked at as a document is.
     let wide = folder.path().join("wide.png");
     image::RgbImage::new(1_900, 40).save(&wide).unwrap();
