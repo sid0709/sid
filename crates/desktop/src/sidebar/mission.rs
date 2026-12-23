@@ -83,6 +83,17 @@ impl BrowserWindow {
             .map(|event| event.change)
     }
 
+    /// Records a change of the mission of the chat on screen and shows it, with the files the person handed over right before
+    /// the words they go with.
+    pub(super) fn keep_change(&mut self, change: Change, cx: &mut Context<Self>) {
+        let given = self.sidebar.given_with(&change);
+        for change in given.into_iter().chain([change]) {
+            if let Some(change) = self.record_change(change) {
+                self.show_change(&change, cx);
+            }
+        }
+    }
+
     /// Shows a change of the chat's mission in the panel's chat. Every change is shown this way: what the run
     /// said, what the person did in either view, and the beginning of a run. The Full Agent draws the mission from
     /// its snapshot, which the change is in already (`sync_full_missions`).
@@ -158,9 +169,7 @@ impl BrowserWindow {
             keeper.intended(&effects, &mission, view);
         }
         for change in effects.changes.iter().cloned() {
-            if let Some(change) = self.record_change(change) {
-                self.show_change(&change, cx);
-            }
+            self.keep_change(change, cx);
         }
         let note = effects.refused.as_ref().and_then(typed_refusal);
         if let Some(note) = note {

@@ -16,7 +16,7 @@ use browser_core::TabId;
 use gpui::{Context, Task};
 use sid_harness::{mission::PieceId, run::Question};
 
-use super::{Chat, Entry, Run, Sidebar, scroll::Scroll, timer};
+use super::{Chat, Entry, Run, Sidebar, files::Handing, scroll::Scroll, timer};
 use crate::window::BrowserWindow;
 
 /// A chat that is not on screen, with everything the panel would show of it.
@@ -40,6 +40,7 @@ pub(super) struct Conversation {
     timer: timer::TaskTimer,
     opened: HashMap<usize, Open>,
     scroll: Scroll,
+    handing: Handing,
     /// Its mission in the window's host (`mission.rs`).
     mission: String,
 }
@@ -73,9 +74,12 @@ impl Conversation {
         self.belongs.contains(&tab) || self.run.as_ref().is_some_and(|run| run.owns(tab))
     }
 
-    /// Whether there is anything to come back to: a task going on, or something said.
+    /// Whether there is anything to come back to: a task going on or on its way, or something said.
     fn worth_keeping(&self) -> bool {
-        self.run.is_some() || self.selection.is_some() || !self.transcript.is_empty()
+        self.run.is_some()
+            || self.selection.is_some()
+            || self.handing.is_on()
+            || !self.transcript.is_empty()
     }
 }
 
@@ -101,6 +105,7 @@ impl Sidebar {
         swap(&mut self.timer, &mut other.timer);
         swap(&mut self.opened, &mut other.opened);
         swap(&mut self.scroll, &mut other.scroll);
+        swap(&mut self.handing, &mut other.handing);
         swap(&mut self.mission, &mut other.mission);
     }
 

@@ -14,7 +14,7 @@ mod kept;
 #[cfg(test)]
 mod tests;
 
-pub(super) use kept::Kept;
+pub(super) use kept::{Kept, names};
 
 use std::{
     fs,

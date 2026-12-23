@@ -131,6 +131,10 @@ The sidebar reads what a run tells. It adds nothing to what a run is told, asked
   - Two functions in files that are edited: `poll_chat_run` (`sidebar/events.rs:29`) and `box_width`
     (`sidebar.rs:50`).
 
+What a run can do with files, code and several tabs at once is another order of the owner's (2026-12-22), and its
+commits change the frozen files and `sid-harness`: a person hands over files with what they say, and a run makes some
+(§7.8). Without a file, what the panel says to a run is word for word what it was, and S0's tests are as they were.
+
 ## 3. Every way from the sidebar to the agent
 
 A run never waits for the sidebar to show something: `Told` goes over a channel and carries no reply. These are the
@@ -142,6 +146,7 @@ ways that do exist.
 | What the next run is told of the chat | `Run::start` takes the thread (`Chat`), never the record | New fields go in the record only. Test: a chat saved with them hands on the same thread |
 | What a button says | `Intent` → `intend` → `RunCommand`. An answer goes to the run word for word. **The permission buttons send their own words** (`answer_agent(&id, answer, allow)`, `sidebar/view/questions.rs`), so rewording one changes what the run hears | Intents and words stay. What a button sends stands apart from how it is drawn, in `sidebar/sent.rs`, and S0's tests pin it |
 | The request itself | A suggestion's text is put in the field and becomes the request when the person sends it | The four texts stay as they are |
+| Files with a request | The chat gets copies of them, and the harness names them to the run beside the words (§7.8) | With no file nothing is added to the words |
 | The size of the page | The panel's width (400 px and 8 px of room on each side) sets the page's viewport | The canvas's panel is 400 px too. `box_width` is not touched; its test stays |
 | How soon a page request is answered | The window's thread answers them, once a tick (every 10 ms while a run works, `window/poll_pace.rs`). Drawing uses the same thread | §7.6: fewer rows than before S1, and nothing that moves draws the window again. Measured (§9) |
 | The keyboard | A field that takes it blurs the page (`Engine::focus(false)`) | No card takes the keyboard by itself, as today |
@@ -382,8 +387,9 @@ In `crates/desktop/src/sidebar/`, with their lines. The limit is 500.
 
 | File | Lines | What it does | Still changed by |
 | --- | --- | --- | --- |
-| `../sidebar.rs` | 456 | The panel's state, `append` (:276), `keep` (:315), `restore_chat` (:359), `box_width` (:50, frozen) | none |
-| `entry.rs` | 128 | `Entry`; what a line that a run told was, `Work` (§7.2); which entries take the chat to its end | none |
+| `../sidebar.rs` | **498** | The panel's state, `append`, `keep`, `restore_chat`, `box_width` (frozen) | none |
+| `files.rs`, `files/{cards,handing,press,says,clipboard}.rs` | 119, 102, 188, 189, 36, 137 | The files of a chat (§7.8): where they are, their cards, how they go with words, what a press on one does, what the cards say, the files on the Mac's clipboard | none |
+| `entry.rs` | 145 | `Entry`; what a line that a run told was, `Work` (§7.2); which entries take the chat to its end | none |
 | `run_card.rs`, `run_card/lines.rs`, `run_card/says.rs` | 236, 154, 56 | What the panel knows of a run for its card, and what a press on it does; the record as the grouping reads it; the card's words | S3, S5 |
 | `crew.rs` | 203 | The parts of a task that are worked on side by side: one entry that goes on in place, what the panel says of a run meanwhile, what a press on their card does (§7.5) | none |
 | `timer.rs`, `spent.rs` | 340, 105 | The count of the run that is on, its stages, "Took…"; what the run has cost so far (§7.5) | none |
@@ -397,17 +403,17 @@ In `crates/desktop/src/sidebar/`, with their lines. The limit is 500.
 | `view/spend.rs` | 158 | The money chip | none |
 | `view/choice.rs` | 64 | A question with answers, through `agent_home::choice_card` | S3 |
 | `view/stage.rs` | 65 | The tests' window, in which a part of the panel is drawn and pressed | none |
-| `events.rs` | 243 | `poll_chat_run` (:29, frozen), `hear` (:64), `show_in_panel` (:109), and `Sidebar::show` (:120): what a change leaves in the chat, with no window | none |
-| `mission.rs`, `submit.rs`, `agent.rs` | 357, 261, 499 | Frozen | none |
+| `events.rs` | 306 | `poll_chat_run` (:29, frozen), `hear` (:64), `show_in_panel` (:109), and `Sidebar::show` (:120): what a change leaves in the chat, with no window | none |
+| `mission.rs`, `submit.rs`, `agent.rs` | 370, 306, 386 | Frozen | none |
 | `tools.rs` | 217 | The tabs Chat, History, Runs, and the history list | S4 |
-| `composer.rs`, `composer/row.rs` | 396, 167 | The field, what it asks for, and where the menus hang (`Anchors`); the line under it | none |
+| `composer.rs`, `composer/row.rs` | 450, 171 | The field with the files over it, what it asks for, and where the menus hang (`Anchors`); the line under it | none |
 | `composer/buttons.rs`, `hints.rs`, `menus.rs`, `picker.rs`, `voice.rs` | 80, 63, 374, 445, 379 | Send and Stop, help, the menus over the page, the models, the microphone | none |
 | `ask.rs`, `ask/cards.rs`, `ask/cards/offers.rs`, `ask/cards/remembered.rs` | 380, 436, 121, 48 | Questions for a detail, the look of a card that waits, offers, what was remembered | S3 |
-| `saved.rs` | **500** | Chats on disk, 50 for each profile. Before a line is added, its tests move to `saved/tests.rs` | none |
+| `saved.rs`, `saved/kept.rs` | 258, 215 | Chats on disk, 50 for each profile; what of each entry is kept | none |
 | `glance.rs`, `logs.rs`, `copy.rs` | 224, 350, 257 | The lines of HutchPet and of the agent's card in the tab sidebar, `conversation.md`, Copy | none |
-| `conversations.rs` | **495** | A chat for each tab: what belongs to a chat is swapped when another comes in front. Before S3 adds its field, its tests move to `conversations/tests.rs` | S3 |
+| `conversations.rs` | 473 | A chat for each tab: what belongs to a chat is swapped when another comes in front. Before S3 adds its field, its tests move to `conversations/tests.rs` | S3 |
 | `words.rs`, `draft.rs`, `selection.rs` | 475, 222, 240 | Selectable words, a draft from a web search, selected text | none |
-| `today.rs`, `reminders.rs`, `full_view.rs`, `relay.rs` | 324, 170, 385, 121 | Full Agent's day rail and reminders, its view, the debug relay | read by S4 |
+| `today.rs`, `reminders.rs`, `full_view.rs`, `full_view/telling.rs`, `relay.rs` | 324, 170, 299, 383, 121 | Full Agent's day rail and reminders, its view, what the person says there, the debug relay | read by S4 |
 | `tests.rs`, `tests/{sent,record,kept}.rs` | 47, 168, 496, 173 | S0's tests | none: they are not edited |
 
 Outside it: `agent-home/src/run_card.rs` (320) with `run_card/{group,steps,marks,parts,cut,crew}.rs` (386, 115, 160, 332,
@@ -426,7 +432,7 @@ The card must not change what any of these gives.
 | `glance_of` (`glance.rs`) | The last line, `Note` or crew | What HutchPet says the agent does |
 | `conversation_text` (`logs.rs`) | Every entry | `conversation.md`, word for word |
 | `Entry::copyable` (`copy.rs`) | What has a Copy button | The words that are copied |
-| `Entry::kept`, `Kept::entry` (`saved.rs`) | Every entry but the cards and pictures. A crew is kept as a line with the crew beside it, so an older build opens the chat and shows the line | Chats on disk, both ways |
+| `Entry::kept`, `Kept::entry` (`saved/kept.rs`) | Every entry but the cards and pictures. A crew and files are kept as a line with what they are beside it, so an older build opens the chat and shows the line | Chats on disk, both ways |
 | `Sidebar::show`, at `Change::Finished` (`events.rs:218`) | The last entry | An answer that repeats the last line is not added |
 | `begin_run` (`submit.rs:177`, frozen) | The last `Reply` | An error is not said twice |
 | `chat_cost` (`timer.rs`) | Every `Took` | The money of the chat |
@@ -552,8 +558,8 @@ and which buttons there are; the panel says how the run stands and what a press 
 9. `Used` goes under the step it came after, once for a resource, with how that went last. One that failed says so.
 10. What the person says to a run that is on, or answers, is a chip under the step, "You said {x}", cut to one line.
     So the card stays the last thing of the chat while the run is on.
-11. **The answer** is what Sid told last, and keeps its own place after the card, as its sources, a card, a picture and
-    a draft do, in their order. An answer that the run had said already is not told twice (`Sidebar::show`), so that
+11. **The answer** is what Sid told last, and keeps its own place after the card, as its sources, a card, a picture, a
+    file and a draft do, in their order. An answer that the run had said already is not told twice (`Sidebar::show`), so that
     line is it.
 12. **A run with a plan** lists its stages in place of its steps, and under the one it is at the last thing it said.
     When it is at none, that stands as a step of its own before those to come. The harness's `Waiting` is to come,
@@ -642,6 +648,34 @@ What is there stands in §6.2. To come:
 | `sidebar/tools/{history,memory,routines,reminders}.rs` | One file for each list | S4 |
 | `chrome/rings/kinds.rs` | What moves besides an icon that turns | S5 |
 
+### 7.8 Files
+
+Both views show files alike: the cards and the files over a field are `agent_home::files`, and what they say comes from
+`sidebar/files/says.rs`.
+
+- **They go in** by the clip under the field (the system's own window), dropped anywhere on the panel, or pasted: files
+  copied in Finder and pictures. Pasted words go into the field, also when a picture comes with them. Beside the panel a
+  dropped file opens in a tab, as before. Any kind and size is taken; a folder, and a file that is gone or cannot be
+  read, is named under the cards with the reason.
+- **They wait over the words** as small cards until the message is sent or the person takes them back. Files can be sent
+  alone; they are then said by their names, which are not drawn under their cards.
+- **A message goes with all of its files or not at all.** The chat's folder gets copies, made off the window's thread, and
+  only then are the words said (`files/handing.rs`). What stopped it, a file that went meanwhile, a full disk, a run that
+  was stopped, puts files and words back where they were and leaves nothing in the chat. The person may go to another tab
+  in the meantime.
+- **They stay with the chat**: `Change::Given` comes right before the person's words, so it stands before them in the
+  record, before the run and outside its card. The files lie in a folder beside the chat's own file, come back with it
+  and are deleted with it. A private window has them in a folder that goes when it closes.
+- **A file a run made** is one entry, however often the run writes it anew, at the place where it came first. It stands
+  after the run's card and stays when that is folded. A later run that changes it shows it again.
+- **A press opens it** in a tab beside the chat when a browser shows it by itself, else in the program the person has for
+  it. An archive, whatever could run, and what Sid does not know is only shown in its folder. A page a run made opens as a
+  file of its own, which can read no other file and nothing of Sid's. A copy goes to the person's downloads and never
+  takes the place of a file that is there.
+- **On disk** an entry of files is an `activity` line with their names, and the files beside it in a field that an older
+  build does not read. Where they are is looked up anew when the chat is opened, by their names within its folder: a file
+  that is gone has a card that says so.
+
 ## 8. The steps
 
 - In this order. S1 stands on S0, S3 and S5 on S1, S4 on S2 and S3. S6 is last.
@@ -718,15 +752,16 @@ later steps build on these:
   question. By the harness's rule (`mission/intend.rs`) that is while the first open question is one for an answer: a
   detail has a field of its own, and leave is given with a button.
 - **The line under the field** (`composer/row.rs`) says at the left what the chosen way of taking part does, and opens
-  its menu. At the right are how it sees the page, the model and the microphone. The sentences leave no room for a
-  symbol before them. The long explanations (`ASKS`, `DECIDES`, `READS`, `CHECKS`) are the line's help, and the model's
-  name is the help of its button, which has the amber sign when the model does not read images. The way and the model
-  are held while a run is on. What the microphone does has a line of its own over this one.
+  its menu. At the right are the clip for files (§7.8), how it sees the page, the model and the microphone. The sentences
+  leave no room for a symbol before them: the longest is 239 px wide in the app's font, of the 242 there are. The long
+  explanations (`ASKS`, `DECIDES`, `READS`, `CHECKS`) are the line's help, and the model's name is the help of its
+  button, which has the amber sign when the model does not read images. The way and the model are held while a run is
+  on. What the microphone does has a line of its own over this one.
 
   | Way | The line |
   | --- | --- |
-  | Ask first | "Asks before it agrees, submits or signs up for you" |
-  | Auto | "Decides by itself. What you write is the only limit" |
+  | Ask first | "Asks before it agrees, submits or signs up" |
+  | Auto | "Decides by itself, within what you write" |
   | Read only | "Reads and searches. Never clicks or types" |
   | Step by step | "Checks with you before each important step" |
 
@@ -951,7 +986,7 @@ tests changed, or when a run hears or is asked anything it was not before.
 - Most runs have no plan, so most cards have steps and no progress bar.
 - Under a step there is what the agent does, not what came of it.
 - Answers to pick have no pictures, prices or facts, and a suggestion has no second line.
-- The header has the money and ⋯ besides the canvas's two buttons, and the line under the field three small ones.
+- The header has the money and ⋯ besides the canvas's two buttons, and the line under the field four small ones.
 - GPUI cannot shrink a button while it is pressed. A new card fades in without rising. The turning ring has four
   colours side by side, not one flowing into the next.
 
@@ -998,6 +1033,9 @@ Not verified:
 - The owner has used the card in the app, with the header and the empty chat of S2. The field with its line, and the
   time and cost while a run is on, were not seen there yet. Of S3 to S6 nothing was built: what is written of them is a
   design, and that of S5 most of all.
+- Files were not handed over or opened in the app yet: what the system's own window for choosing files, a drop from
+  Finder and Finder's "Show" do there is for a person to try. The tests stand in for the first and the last, and GPUI
+  lets no test drop a file that has a path.
 - That a form of Settings can be sent with a web page in front, and leaves a run alone, is read from the code and was
   not tried. S4 begins with that.
 - How much of a title two lines hold beside the status. By estimate about 60 characters, where the median is 98.

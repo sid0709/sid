@@ -2,7 +2,33 @@
 //! chat's own beside the file the chat is kept in (`saved.rs`), so they come back with it and go with it. A window whose
 //! chats nobody keeps has them in a folder of its own, which goes when the window closes.
 
-use super::{Sidebar, saved};
+mod cards;
+mod clipboard;
+mod handing;
+mod press;
+mod says;
+
+pub(super) use cards::{Said, given, made};
+use clipboard::copied_files;
+pub(super) use handing::{Handing, Message, send};
+pub(super) use says::{PASTED, says};
+
+use std::path::Path;
+
+use agent_home::files::Tray;
+use gpui::{App, AppContext as _, Entity};
+use sid_harness::mission::MadeFile;
+
+use super::{Entry, Sidebar, saved};
+
+/// The files that go with the next message, as the panel's box keeps them.
+pub(super) fn tray(cx: &mut App) -> Entity<Tray> {
+    cx.new(|_| {
+        let mut tray = Tray::default();
+        tray.copied_by(copied_files);
+        tray
+    })
+}
 
 impl Sidebar {
     /// Gives the chat on screen its folder, before the first file comes. Nothing is made on the disk for it.
@@ -25,6 +51,62 @@ impl Sidebar {
             self.passing = tempfile::Builder::new().prefix("sid-files-").tempdir().ok();
         }
         self.passing.as_ref().map(|home| home.path().to_owned())
+    }
+
+    /// A run made this file, or made it anew: then it stands where it stood in the chat, as it is now.
+    pub(super) fn file_made(&mut self, file: &MadeFile) {
+        let ended = |entry: &Entry| matches!(entry, Entry::Took { .. });
+        let run = self.transcript.iter().rposition(ended);
+        let of_run = self.transcript[run.map_or(0, |at| at + 1)..].iter_mut();
+        let mut known = of_run.filter_map(|entry| match entry {
+            Entry::File(known) if known.path == file.path => Some(known),
+            _ => None,
+        });
+        match known.next() {
+            Some(known) => known.clone_from(file),
+            None => self.append(Entry::File(file.clone())),
+        }
+    }
+
+    /// Finds the files of a chat that is read from the disk where its files are now: the folder of a profile can stand
+    /// elsewhere than when the chat was kept. One that is gone has no place, and its card says so.
+    pub(super) fn find_files(&mut self) {
+        let folder = self.chat.workspace().map(|files| files.folder().to_owned());
+        for entry in &mut self.transcript {
+            let files = match entry {
+                Entry::Given { files, .. } => files.as_mut_slice(),
+                Entry::File(file) => std::slice::from_mut(file),
+                _ => continue,
+            };
+            for file in files {
+                // A name alone, as every file of a chat has: it never leads out of the folder.
+                let name = Path::new(&file.name)
+                    .file_name()
+                    .filter(|name| **name == *file.name);
+                let place = name.and_then(|name| Some(folder.as_ref()?.join(name)));
+                file.path = place.filter(|place| place.is_file()).unwrap_or_default();
+            }
+        }
+    }
+
+    /// The files over the panel's field, which the window draws again when they change.
+    pub(crate) fn files(&self) -> &Entity<Tray> {
+        &self.tray
+    }
+
+    /// Whether the entry at `at` is what the person said with files alone: their names, which stand on the cards before it.
+    pub(super) fn said_by_files(&self, at: usize) -> bool {
+        let before = at.checked_sub(1).map(|before| &self.transcript[before]);
+        matches!(self.transcript[at], Entry::User(_))
+            && matches!(before, Some(Entry::Given { alone: true, .. }))
+    }
+
+    /// The tab shows a file of the chat on screen, which stays beside it. The tabs the chat works in come last: its next run
+    /// begins in one of those.
+    pub(crate) fn shows_beside(&mut self, tab: browser_core::TabId) {
+        if !self.belongs.contains(&tab) {
+            self.belongs.insert(0, tab);
+        }
     }
 
     /// The window closes: files that no chat on disk stands beside go with it.

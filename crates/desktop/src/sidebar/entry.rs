@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use sid_harness::{
-    mission::{Crew, board::Stage},
+    mission::{Crew, MadeFile, board::Stage},
     resource::{ResourceKind, ResourceStatus},
 };
 
@@ -38,6 +38,14 @@ pub(super) enum Entry {
     /// The answer a web search drafted, and how checking it on its page went.
     Draft(Draft),
     Picture(agent::Picture),
+    /// The files the person handed over with what they say in the entry after it. `alone`: with no words of their own, so
+    /// that what they say is only the names of the files.
+    Given {
+        files: Vec<MadeFile>,
+        alone: bool,
+    },
+    /// A file a run made, as it is now.
+    File(MadeFile),
     /// A task that waits for a model key.
     NeedsKey {
         task: String,
@@ -84,7 +92,11 @@ impl Entry {
     pub(super) fn is_for_the_person(&self) -> bool {
         !matches!(
             self,
-            Self::Worked { .. } | Self::Note { .. } | Self::Crew { .. } | Self::Remembered(_)
+            Self::Worked { .. }
+                | Self::Note { .. }
+                | Self::File(_)
+                | Self::Crew { .. }
+                | Self::Remembered(_)
         )
     }
 }

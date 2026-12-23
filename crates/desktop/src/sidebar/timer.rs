@@ -311,16 +311,17 @@ impl Sidebar {
     }
 
     /// The clock of the panel, asked as the window polls: whether what it shows is another, because
-    /// the count on screen has moved to another second, or because the word that a copy was made
-    /// has run its time. The tasks of the chats out of sight are counted as well, their runs being
-    /// kept in `runs` too.
+    /// the count on screen has moved to another second, or because the word that a copy was made, or
+    /// what came of a press on a file, has been said long enough. The tasks of the chats out of sight
+    /// are counted as well, their runs being kept in `runs` too.
     fn tick(&mut self, runs: &Path) -> bool {
         let mut counted = false;
         for (at, (timer, chat)) in self.every_timer().enumerate() {
             counted |= timer.tick(chat, runs) && at == 0;
         }
         let copied = self.expire_copied();
-        counted || copied
+        let told = self.expire_told();
+        counted || copied || told
     }
 }
 

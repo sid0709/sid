@@ -11,13 +11,15 @@ impl BrowserWindow {
         // What is sent goes to the chat of the tab in front.
         self.follow_active_chat(cx);
         let text = self.sidebar.input.read(cx).text().trim().to_owned();
-        if text.is_empty() || self.sidebar.selection.is_some() || !self.uses_ai() {
+        let tray = self.sidebar.tray.read(cx);
+        let (ready, files) = (composer::is_ready(tray, &text), tray.has_files());
+        if !ready || self.sidebar.selection.is_some() || !self.uses_ai() {
             return;
         }
         self.sidebar.composer.cancel_voice();
         // A question about the browsing history, asked as the History page asks it: never a run,
         // and the model is told the history only because the person asked so here.
-        if let Some(question) = history_question(&text) {
+        if let Some(question) = history_question(&text).filter(|_| !files) {
             if question.is_empty() {
                 self.sidebar.say(crate::locale::t(
                     "Write what you remember after @history, for example: @history the recipe I saw last week",
@@ -32,33 +34,77 @@ impl BrowserWindow {
             return;
         }
         // The words the person chose to give a question's card, in place of its answers.
-        if let Some(id) = self.sidebar.answering.take()
-            && self
-                .sidebar
-                .questions
-                .iter()
-                .any(|question| question.id == id)
-        {
-            self.answer_agent(&id, text, None, cx);
-            self.sidebar
-                .input
-                .update(cx, |input, cx| input.set_text("", cx));
-            window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
-            cx.notify();
-            return;
-        }
-        // The words go through the one rule of both views (`mission.rs`): with no run going on they begin one;
-        // otherwise they answer the run's first plain question, or the run goes on with them.
-        let acted = self.act_on_mission(sid_harness::mission::Intent::Type { text }, cx);
-        if acted.effects.refused.is_some() || acted.began == Some(false) {
+        let answers = self.sidebar.answering.take();
+        if !files && !self.say_to_agent(text.clone(), answers.clone(), cx) {
             // The words stay in the field, and the chat says why.
             return;
         }
         self.sidebar
             .input
             .update(cx, |input, cx| input.set_text("", cx));
+        if files {
+            self.submit_with_files(text, answers, window, cx);
+        }
         window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
         cx.notify();
+    }
+
+    /// Says `words` to the agent of the chat on screen: to the question they were written for, while it is open, else through
+    /// the one rule of both views (`mission.rs`), by which they begin a run when none goes on, and otherwise answer the
+    /// run's first plain question, or the run goes on with them. Whether they were taken; the chat says why they were not.
+    fn say_to_agent(
+        &mut self,
+        words: String,
+        answers: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let questions = &self.sidebar.questions;
+        let open = |id: &String| questions.iter().any(|question| question.id == *id);
+        let intent = match answers.filter(open) {
+            Some(id) => super::mission::answer_intent(self.sidebar.leg(), &id, words, None),
+            None => sid_harness::mission::Intent::Type { text: words },
+        };
+        let acted = self.act_on_mission(intent, cx);
+        acted.effects.refused.is_none() && acted.began != Some(false)
+    }
+
+    /// Says `words` with the files that stand over the field, once the chat has its copies of them. What does not go comes
+    /// back there, and the words with it unless the person writes others by then.
+    fn submit_with_files(
+        &mut self,
+        words: String,
+        answers: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let message = files::Message {
+            chat: self.sidebar.serial(),
+            words: words.clone(),
+            files: self.sidebar.tray.update(cx, |tray, cx| tray.go(cx)),
+        };
+        let chat = message.chat;
+        files::send(
+            self,
+            message,
+            window,
+            cx,
+            move |browser, words, _, cx| {
+                browser.with_chat(chat, |browser| browser.say_to_agent(words, answers, cx)) == Some(true)
+            },
+            move |browser, went, _, cx| {
+                let Err(back) = went else {
+                    browser.sidebar.tray.update(cx, |tray, cx| tray.went(cx));
+                    return;
+                };
+                let tray = &browser.sidebar.tray;
+                tray.update(cx, |tray, cx| tray.came_back(back.unfit(), cx));
+                browser.sidebar.input.update(cx, |input, cx| {
+                    if input.text().trim().is_empty() {
+                        input.set_text(words, cx);
+                    }
+                });
+            },
+        );
     }
 
     /// Sends a task that waited for a model key.
@@ -119,8 +165,7 @@ impl BrowserWindow {
         }
         if cx.global::<AgentHub>().provider().is_err() {
             self.sidebar.has_key = false;
-            self.sidebar.append(Entry::User(text.clone()));
-            self.sidebar.append(Entry::NeedsKey { task: text });
+            self.sidebar.wait_for_key(text);
             return true;
         }
         let kit = self.vault_kit(cx);
@@ -169,9 +214,7 @@ impl BrowserWindow {
                 // The run begins in the chat's mission, with the person's words and its first
                 // lines, and both views show it from there (`show_change`).
                 for change in changes {
-                    if let Some(change) = self.record_change(change) {
-                        self.show_change(&change, cx);
-                    }
+                    self.keep_change(change, cx);
                 }
                 true
             }

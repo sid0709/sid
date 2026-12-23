@@ -33,6 +33,7 @@ mod tools;
 mod view;
 pub(crate) mod words;
 
+use agent_home::files::Tray;
 use browser_core::TabId;
 use gpui::{App, AppContext as _, Context, Entity, Focusable as _, Window};
 use sid_harness::{
@@ -126,6 +127,12 @@ pub(crate) struct Sidebar {
     opened: std::collections::HashMap<usize, agent_home::run_card::Open>,
     /// The message whose copy button was pressed last, for the moment it says so.
     copied: Option<copy::Copied>,
+    /// The files that go with the next message, over the field.
+    tray: Entity<Tray>,
+    /// The files on their way into the chat on screen.
+    handing: files::Handing,
+    /// What came of the last press on a file of the chat, for the moment its card says so.
+    said_of_file: Option<files::Said>,
     /// The number of the chat on screen (`conversations`), and the last number given to one.
     serial: u64,
     next_serial: u64,
@@ -183,6 +190,9 @@ impl Sidebar {
             timer: timer::TaskTimer::default(),
             opened: Default::default(),
             copied: None,
+            tray: files::tray(cx),
+            handing: Default::default(),
+            said_of_file: None,
             serial: 0,
             next_serial: 0,
             belongs: Vec::new(),
@@ -262,11 +272,15 @@ impl Sidebar {
         self.mission = self.missions.open();
         self.runs = 0;
         self.left_open.clear();
+        self.handing = files::Handing::default();
     }
 
     /// Whether the chat on screen has nothing in it yet: no line, no task and no thread.
     fn is_blank(&self) -> bool {
-        self.transcript.is_empty() && !self.has_run() && self.chat.is_empty()
+        self.transcript.is_empty()
+            && !self.has_run()
+            && !self.handing.is_on()
+            && self.chat.is_empty()
     }
 
     /// The last thing the chat on screen said of a task, such as why it could not begin.
@@ -390,6 +404,7 @@ impl Sidebar {
         self.new_mission();
         self.chat_id = Some(loaded.id);
         self.keep_files();
+        self.find_files();
         self.started = loaded.started;
         self.history_open = false;
         self.refresh_history();
@@ -435,6 +450,7 @@ impl Sidebar {
     ) {
         if self.has_run() {
             self.cleanup(engine, tabs);
+            self.handing.call_off();
             self.append(Entry::Reply(message.into()));
             self.end_task(timer::How::Stopped);
             let mission = self.mission.clone();

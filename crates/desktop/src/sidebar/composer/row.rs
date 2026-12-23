@@ -1,8 +1,8 @@
 //! The line under the field. The canvas has one sentence there; ours says what the way of taking part that the person
-//! chose does, and a press on it opens the choice. At its right are three small buttons, for how Sid sees the page, the
-//! model and the microphone.
+//! chose does, and a press on it opens the choice. At its right are four small buttons, for files to go with the words, how
+//! Sid sees the page, the model and the microphone.
 
-use agent_home::Participation;
+use agent_home::{Participation, files::Says};
 use design_tokens::{Tokens, radius};
 use gpui::{ClickEvent, Context, Div, Pixels, Stateful, Window, div, prelude::*, px};
 
@@ -12,6 +12,7 @@ use crate::{
     icons::icon,
     lively::Palette,
     locale::t,
+    sidebar::files,
 };
 
 /// How far the buttons stand out over the line of the words, and under it.
@@ -37,11 +38,8 @@ pub(super) struct Line<'a> {
 /// What a way of taking part does, in the words the line has room for and in full.
 pub(super) fn says(part: Participation) -> (&'static str, &'static str) {
     match part {
-        Participation::AskFirst => ("Asks before it agrees, submits or signs up for you", ASKS),
-        Participation::Auto => (
-            "Decides by itself. What you write is the only limit",
-            DECIDES,
-        ),
+        Participation::AskFirst => ("Asks before it agrees, submits or signs up", ASKS),
+        Participation::Auto => ("Decides by itself, within what you write", DECIDES),
         Participation::ReadOnly => ("Reads and searches. Never clicks or types", READS),
         Participation::Steps => ("Checks with you before each important step", CHECKS),
     }
@@ -91,6 +89,11 @@ impl Line<'_> {
                     .child(chevron(palette))
                     .on_click(pressed(Press::Menu(Popup::SidAutonomy)))
             });
+        let attach = small("sid-attach", "agent-home/icon/clip", palette, false)
+            .debug_selector(|| "line attach".into())
+            .hover(move |style| style.bg(tokens.hover_ghost))
+            .tooltip(tip(files::says(Says::Attach), palette))
+            .on_click(pressed(Press::Attach));
         let sees = small("sid-options", "sliders", palette, self.warning.is_some())
             .debug_selector(|| "line sees".into())
             .child(self.anchors.mark(Popup::SidOptions))
@@ -143,6 +146,7 @@ impl Line<'_> {
             .line_height(px(16.))
             .text_color(tokens.ink_secondary)
             .child(div().flex_1().min_w_0().flex().child(part))
+            .child(attach)
             .child(sees)
             .child(model)
             .children(voice)

@@ -47,6 +47,8 @@ impl Sidebar {
         let mut shown = Shown::Nothing;
         for block in blocks(&lines::lines(&self.transcript), on) {
             let drawn = match block {
+                // Their cards are drawn: the words are only the names on them.
+                Block::Entry(at) if self.said_by_files(at) => continue,
                 Block::Entry(at) => self.entry(at, &self.transcript[at], vault, inner, palette, cx),
                 Block::Run(run) => {
                     let live = live.take_if(|_| run.end.is_none());

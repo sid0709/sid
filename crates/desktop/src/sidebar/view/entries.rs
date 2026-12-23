@@ -1,10 +1,14 @@
 //! One entry of the record, as the chat shows it.
 
+use agent_home::files::Press;
 use design_tokens::{Tokens, agent, radius};
-use gpui::{Context, Div, FontWeight, div, prelude::*, px, relative, rgb};
+use gpui::{Context, Div, FontWeight, Window, div, prelude::*, px, relative, rgb};
+use sid_harness::mission::MadeFile;
 
 use super::{
-    super::{Entry, Sidebar, copy::copy_button, key_card::key_card, timer::took_row, words::Words},
+    super::{
+        Entry, Sidebar, copy::copy_button, files, key_card::key_card, timer::took_row, words::Words,
+    },
     parts::activity,
 };
 use crate::{chrome::KeepsPress, icons::site_tone, lively::Palette, window::BrowserWindow};
@@ -148,6 +152,14 @@ impl Sidebar {
                         }),
                 )
             }
+            Entry::Given { files, .. } => {
+                files::given(index, files, palette.dark, cx, press_in(self.serial()))
+            }
+            Entry::File(file) => {
+                let told = self.told_of_file(file);
+                let press = press_in(self.serial());
+                files::made(index, file, told, palette.dark, cx, press)
+            }
             Entry::Activity(message) | Entry::Worked { text: message, .. } => {
                 activity(palette, self.words.text(message.clone()))
             }
@@ -190,4 +202,12 @@ impl Sidebar {
             }
         }
     }
+}
+
+/// What a press on a file of the chat numbered `chat` does.
+fn press_in(
+    chat: u64,
+) -> impl Fn(&mut BrowserWindow, &MadeFile, Press, &mut Window, &mut Context<BrowserWindow>) + Clone
+{
+    move |browser, file, press, window, cx| browser.press_file(chat, file, press, window, cx)
 }

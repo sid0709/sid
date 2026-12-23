@@ -263,8 +263,11 @@ impl Sidebar {
                 open: false,
             }),
             Change::Piece { id, piece } => sidebar.piece(*id, piece),
-            // Files: not drawn here yet.
-            Change::Given { .. } | Change::File { .. } => {}
+            Change::Given { files, alone } => sidebar.append(Entry::Given {
+                files: files.clone(),
+                alone: *alone,
+            }),
+            Change::File { file } => sidebar.file_made(file),
             Change::Draft { note } => sidebar.show_draft(note),
             Change::Finished {
                 answered,

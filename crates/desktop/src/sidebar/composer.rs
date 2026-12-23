@@ -1,5 +1,5 @@
-//! The field a task is written in, with Send in it (`buttons.rs`), and under it one quiet line about how the agent
-//! works (`row.rs`).
+//! The field a task is written in, with Send in it (`buttons.rs`) and the files that go with the words over them, and
+//! under it one quiet line about how the agent works (`row.rs`).
 
 mod buttons;
 mod hints;
@@ -18,16 +18,18 @@ use row::Line;
 
 use std::{cell::Cell, rc::Rc};
 
+use agent_home::files::{Tray, tray};
 use browser_core::AgentViewMode;
 use design_tokens::{Layer, Tokens, agent, shadow};
 use gpui::{
     AnyElement, AnyView, App, AppContext as _, Bounds, ClickEvent, Context, CursorStyle, Div,
-    Focusable as _, FontWeight, IntoElement, Pixels, Render, SharedString, Stateful, TextRun,
-    Window, canvas, div, prelude::*, px, rgb,
+    Entity, ExternalPaths, Focusable as _, FontWeight, IntoElement, Pixels, Render, SharedString,
+    Stateful, TextRun, Window, canvas, div, prelude::*, px, rgb,
 };
 use sid_harness::mission::{AskKind, AskState, MissionSnapshot};
 
 use crate::{
+    address_bar::{AddressBar, Paste},
     agent_settings::{AgentHub, CatalogModel, Subscription},
     chrome::{KeepsPress, popup::Popup},
     icons::icon,
@@ -36,12 +38,18 @@ use crate::{
     window::BrowserWindow,
 };
 
-use super::{Sidebar, full_participation};
+use super::{
+    Sidebar,
+    files::{PASTED, says},
+    full_participation,
+};
 
 /// What the empty field asks for: with no run on, while one is on, and while one waits for an answer in words.
 const IDLE: &str = "Ask about this tab, or give a task";
 const BUSY: &str = "Tell Sid something while it works";
 const ASKED: &str = "Type an answer, or ask something else";
+/// The panel as a group of elements: its field shows that files held over the panel go into it.
+const PANEL: &str = "sid-panel";
 /// How strongly a control that cannot be pressed shows.
 const HELD: f32 = 0.5;
 const BLIND: &str = "This model does not read images, and the agent sends it a screenshot every step. Switch to Page, which sends none.";
@@ -112,6 +120,8 @@ enum Press {
     Field,
     Send,
     Stop,
+    /// Files are to go with the words.
+    Attach,
     /// One of the menus that hang over the line.
     Menu(Popup),
     Voice,
@@ -121,7 +131,8 @@ enum Press {
 struct Field {
     input: AnyElement,
     focused: bool,
-    /// It holds words that can be sent.
+    files: Entity<Tray>,
+    /// It holds words or files that can be sent.
     ready: bool,
     /// Something is on that can be stopped.
     on: bool,
@@ -155,10 +166,12 @@ impl Sidebar {
             asks_for(self.run.is_some(), self.missions.snapshot(&self.mission)),
             rgb(palette.tertiary()).into(),
         );
+        let ready = is_ready(self.tray.read(cx), input.text());
         let field = Field {
             input: self.input.clone().into_any_element(),
             focused: input.focus_handle(cx).is_focused(window),
-            ready: self.selection.is_none() && !input.text().trim().is_empty(),
+            files: self.tray.clone(),
+            ready: self.selection.is_none() && ready,
             on: self.has_run(),
             card,
         };
@@ -218,31 +231,32 @@ impl Field {
     ) -> Stateful<Div> {
         let tokens = Tokens::of(palette.dark);
         // The line takes no room; the focus makes it ink, as it does for the fields of Settings.
-        let mut edge = shadow(&[Layer {
-            y: 0.,
-            blur: 0.,
-            spread: 1.,
-            color: if self.focused {
-                tokens.ink
-            } else {
-                agent::input_line(palette.dark)
-            },
-        }]);
-        edge.extend(shadow(tokens.shadow_field));
+        let edge = |color| {
+            let line = Layer {
+                y: 0.,
+                blur: 0.,
+                spread: 1.,
+                color,
+            };
+            let mut edge = shadow(&[line]);
+            edge.extend(shadow(tokens.shadow_field));
+            edge
+        };
+        let line = if self.focused {
+            tokens.ink
+        } else {
+            agent::input_line(palette.dark)
+        };
+        let over = edge(tokens.link);
         let (stop, send) = shown(self.ready, self.on, self.card);
         let press = act.clone();
-        div()
-            .id("sid-composer")
-            // The field is pressed for itself; the room round it moves the window.
-            .keeps_press()
+        let files = tray(&self.files, palette.dark, says, cx);
+        let pasted = self.files.clone();
+        let row = div()
             .min_h(agent::INPUT_MIN_HEIGHT)
             .flex()
             // The buttons stay at the foot as the field grows with its lines.
             .items_end()
-            .rounded(agent::INPUT_RADIUS)
-            .bg(tokens.card)
-            .shadow(edge)
-            .debug_selector(|| "field".into())
             .child(
                 div()
                     .id("sid-composer-field")
@@ -278,8 +292,47 @@ impl Field {
                     .when(send, |row| {
                         row.child(send_button(palette, self.ready, self.on, cx, act))
                     }),
-            )
+            );
+        div()
+            .id("sid-composer")
+            // The field is pressed for itself; the room round it moves the window.
+            .keeps_press()
+            .flex()
+            .flex_col()
+            .rounded(agent::INPUT_RADIUS)
+            .bg(tokens.card)
+            .shadow(edge(line))
+            .group_drag_over::<ExternalPaths>(PANEL, move |style| style.shadow(over.clone()))
+            // Files and pictures come in here; words that are pasted go on to the field.
+            .capture_action(move |_: &Paste, _, cx| {
+                let name = t(PASTED).to_owned();
+                if pasted.update(cx, |files, cx| files.paste(name, cx)) {
+                    cx.stop_propagation();
+                }
+            })
+            .debug_selector(|| "field".into())
+            .children(files.map(|files| div().px(px(10.)).pt(px(10.)).child(files)))
+            .child(row)
     }
+}
+
+/// Files dropped anywhere on `panel` go with what the person says next. Beside it they are the window's, which opens them
+/// (`window/file_drop.rs`).
+pub(super) fn takes_files(panel: Div, files: &Entity<Tray>, input: &Entity<AddressBar>) -> Div {
+    let (files, input) = (files.clone(), input.clone());
+    panel
+        .group(PANEL)
+        .on_drop(move |dropped: &ExternalPaths, window, cx| {
+            let paths = dropped.paths().to_vec();
+            files.update(cx, |files, cx| files.take_files(paths, cx));
+            window.focus(&input.read(cx).focus_handle(cx));
+        })
+}
+
+/// Whether the field holds something that can be sent: words, or files alone. The words wait for files that are still being
+/// looked at, or on their way with the words before.
+pub(super) fn is_ready(files: &Tray, words: &str) -> bool {
+    !files.is_busy() && (files.has_files() || !words.trim().is_empty())
 }
 
 /// What the empty field asks for: words typed in it begin a run, or go to the one that is on, as the answer to a
@@ -319,6 +372,7 @@ impl BrowserWindow {
             Press::Field => window.focus(&self.sidebar.input.read(cx).focus_handle(cx)),
             Press::Send => self.submit_agent(window, cx),
             Press::Stop => self.stop_agent(t("Stopped."), cx),
+            Press::Attach => self.sidebar.tray.update(cx, |files, cx| files.choose(cx)),
             Press::Menu(menu) => self.toggle_composer_menu(menu, window, cx),
             Press::Voice => self.toggle_voice(window, cx),
         }

@@ -1,3 +1,5 @@
+mod files;
+
 use agent_home::Participation;
 use gpui::{
     Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, VisualTestContext,
@@ -101,16 +103,33 @@ fn drawn(
     Entity<AddressBar>,
     &mut VisualTestContext,
 ) {
+    let files = app.update(|cx| cx.new(|_| Tray::default()));
+    drawn_with(app, 400., case, files)
+}
+
+/// The composer with these files over its field, in a panel `width` wide that takes files.
+fn drawn_with(
+    app: &mut TestAppContext,
+    width: f32,
+    case: Case,
+    files: Entity<Tray>,
+) -> (
+    Entity<Stage<Press>>,
+    Anchors,
+    Entity<AddressBar>,
+    &mut VisualTestContext,
+) {
     let input =
         app.update(|cx| cx.new(|cx| AddressBar::with_placeholder(cx, case.typed, "").multiline(8)));
     let anchors = Anchors::default();
     let (marks, text) = (anchors.clone(), input.clone());
-    let (stage, cx) = staged(app, 400., move |window, cx| {
+    let (stage, cx) = staged(app, width, move |window, cx| {
         let held = text.read(cx);
         let field = Field {
             input: text.clone().into_any_element(),
             focused: held.focus_handle(cx).is_focused(window),
-            ready: !held.text().is_empty(),
+            files: files.clone(),
+            ready: is_ready(files.read(cx), held.text()),
             on: case.on,
             card: case.card,
         };
@@ -128,7 +147,8 @@ fn drawn(
             |stage: &mut Stage<Press>, press, _: &mut Window, _: &mut Context<Stage<Press>>| {
                 stage.pressed.push(press);
             };
-        composed(field, status, line, LIGHT, cx, keep).into_any_element()
+        let composer = composed(field, status, line, LIGHT, cx, keep);
+        takes_files(div().w_full().child(composer), &files, &text).into_any_element()
     });
     (stage, anchors, input, cx)
 }
@@ -144,8 +164,9 @@ fn the_composer_has_the_measures_of_the_canvas() {
     assert_eq!(measured(cx, "send"), [344., 15., 38., 38.]);
     let [left, top, width, height] = measured(cx, "line words");
     assert_eq!([left, top, height], [22., 66., 16.]);
-    // The longest of the lines is 263.5 wide in the font.
-    assert!(width >= 266., "{width}");
+    // The longest of the lines is 239 wide in the font.
+    assert!(width >= 241., "{width}");
+    assert_eq!(measured(cx, "line attach"), [282., 62., 24., 24.]);
     assert_eq!(measured(cx, "line sees"), [308., 62., 24., 24.]);
     assert_eq!(measured(cx, "line model"), [334., 62., 24., 24.]);
     assert_eq!(measured(cx, "line voice"), [360., 62., 24., 24.]);
@@ -221,7 +242,14 @@ fn each_part_of_the_composer_is_pressed_for_itself() {
         ..IDLE_CASE
     };
     let (stage, _, _, cx) = drawn(&mut app, typed);
-    for name in ["send", "line part", "line sees", "line model", "line voice"] {
+    for name in [
+        "send",
+        "line part",
+        "line attach",
+        "line sees",
+        "line model",
+        "line voice",
+    ] {
         press(cx, name);
     }
     // Beside the words, where the field's own edge is.
@@ -236,6 +264,7 @@ fn each_part_of_the_composer_is_pressed_for_itself() {
             [
                 Press::Send,
                 Press::Menu(Popup::SidAutonomy),
+                Press::Attach,
                 Press::Menu(Popup::SidOptions),
                 Press::Menu(Popup::SidModel),
                 Press::Voice,
@@ -262,16 +291,24 @@ fn a_run_holds_the_model_and_the_way_of_taking_part() {
         ..IDLE_CASE
     };
     let (stage, _, _, cx) = drawn(&mut app, on);
-    for name in ["line part", "line model", "line sees", "line voice", "stop"] {
+    for name in [
+        "line part",
+        "line model",
+        "line sees",
+        "line attach",
+        "line voice",
+        "stop",
+    ] {
         press(cx, name);
     }
-    // How the page is seen can be looked at, with its choices held in the menu itself.
-    stage.read_with(cx, |stage, _| {
-        assert_eq!(
-            stage.pressed,
-            [Press::Menu(Popup::SidOptions), Press::Voice, Press::Stop]
-        );
-    });
+    // How the page is seen can be looked at, with its choices held in the menu itself, and files go to the run that is on.
+    let pressed = [
+        Press::Menu(Popup::SidOptions),
+        Press::Attach,
+        Press::Voice,
+        Press::Stop,
+    ];
+    stage.read_with(cx, |stage, _| assert_eq!(stage.pressed, pressed));
 }
 
 #[test]

@@ -23,6 +23,7 @@ pub(super) use entries::site_tile;
 
 use super::{
     Sidebar,
+    composer::takes_files,
     run_card::Shown,
     words::{CopyWords, SelectAllWords},
 };
@@ -73,6 +74,7 @@ impl Sidebar {
                         .child(content),
                 )
                 .child(self.composer(browser, card, palette, window, cx))
+                .map(|panel| takes_files(panel, &self.tray, &self.input))
         } else {
             panel.child(
                 div()

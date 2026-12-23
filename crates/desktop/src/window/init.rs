@@ -296,6 +296,8 @@ impl BrowserWindow {
         }
         cx.observe(&browser.sidebar.input, |_, _, cx| cx.notify())
             .detach();
+        cx.observe(browser.sidebar.files(), |_, _, cx| cx.notify())
+            .detach();
         cx.observe(browser.sidebar.model_search(), |view, _, cx| {
             view.sidebar.model_searched(cx);
             cx.notify();

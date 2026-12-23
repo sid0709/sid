@@ -1,6 +1,10 @@
 //! The folder of a chat's files: made with the first of them, found again with the chat, and gone with a window that keeps
 //! nothing.
 
+mod cards;
+mod handing;
+mod record;
+
 use std::{fs, path::Path};
 
 use sid_harness::work::{Origin, Workspace};

@@ -69,6 +69,8 @@ fn line<'a>(entry: &'a Entry, next: Option<&Entry>) -> Line<'a> {
             stages,
         },
         Entry::Picture(_)
+        | Entry::Given { .. }
+        | Entry::File(_)
         | Entry::NeedsKey { .. }
         | Entry::Ask(_)
         | Entry::Offer(_)

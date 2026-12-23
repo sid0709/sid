@@ -95,10 +95,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Ask" => "묻기",
         "Ask first" => "먼저 묻기",
         "Auto" => "자동",
-        "Asks before it agrees, submits or signs up for you" => "동의, 제출, 가입 전에 먼저 물어봄",
-        "Decides by itself. What you write is the only limit" => {
-            "스스로 결정함. 적은 내용만이 한계"
-        }
+        "Asks before it agrees, submits or signs up" => "동의, 제출, 가입 전에 먼저 물어봄",
+        "Decides by itself, within what you write" => "적은 내용 안에서 스스로 결정함",
         "Reads and searches. Never clicks or types" => "읽고 검색만 함. 클릭과 입력은 안 함",
         "Checks with you before each important step" => "중요한 단계마다 먼저 확인함",
         "Step by step" => "단계마다 확인",

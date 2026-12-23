@@ -48,6 +48,8 @@ impl Sidebar {
                 Entry::Picture(picture) => {
                     format!("- A picture was made: {}", picture.path.display())
                 }
+                Entry::Given { files, .. } => format!("**Files:** {}", saved::names(files)),
+                Entry::File(file) => format!("- Made the file {}", file.name),
                 Entry::NeedsKey { task } => format!("- Waiting for a model key to do: {task}"),
                 Entry::Ask(ask) => format!("- {}", ask.log_text()),
                 Entry::Offer(offer) => format!("- {}", offer.log_text()),

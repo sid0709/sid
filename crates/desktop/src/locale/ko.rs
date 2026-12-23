@@ -14,6 +14,7 @@ mod devtools;
 mod dock_menu;
 mod downloads;
 mod extension_menu;
+mod files;
 mod fingerprint;
 mod forms;
 mod gestures;
@@ -342,6 +343,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| devtools::word(english))
                 .or_else(|| crash_reports::word(english))
                 .or_else(|| crew::word(english))
+                .or_else(|| files::word(english))
                 .or_else(|| aliases::word(english))
                 .or_else(|| ip_protection::word(english))
                 .or_else(|| account::word(english))
