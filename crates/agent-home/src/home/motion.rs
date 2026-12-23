@@ -24,11 +24,14 @@ fn wall_ms() -> u64 {
 }
 
 impl AgentHome {
-    /// When the view is to be drawn again for what changes by itself, `wall_ms` on the wall clock: when the note's
-    /// time is over, and when the next minute begins, for what says how long ago. The sooner of these.
+    /// When the view is to be drawn again for what changes by itself, `wall_ms` on the wall clock: when the time of the
+    /// note, or of what a file's card says, is over, and when the next minute begins, for what says how long ago. The
+    /// soonest of these.
     pub(crate) fn next_beat_at(&self, wall_ms: u64) -> Duration {
         let mut beat = Duration::from_millis(MINUTE_MS - wall_ms % MINUTE_MS + 20);
-        if let Some((_, until)) = &self.note {
+        let note = self.note.as_ref().map(|(_, until)| *until);
+        let said = self.said.as_ref().map(|said| said.until);
+        for until in [note, said].into_iter().flatten() {
             let left_ms = (until - self.now_ms()).max(0.0) + 1.0;
             beat = beat.min(Duration::from_secs_f64(left_ms / 1000.0));
         }

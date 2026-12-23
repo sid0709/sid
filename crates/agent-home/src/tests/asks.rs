@@ -34,7 +34,11 @@ fn answer(mission: u64, id: &str, answer: AskAnswer) -> Vec<LiveRequest> {
         ask: ask(id),
         answer,
     };
-    vec![LiveRequest::Tell { mission, intent }]
+    vec![LiveRequest::Tell {
+        mission,
+        intent,
+        files: Vec::new(),
+    }]
 }
 
 fn choice(label: &str, recommended: bool) -> Choice {
@@ -90,6 +94,7 @@ fn a_question_with_answers_is_answered_by_one_of_them_or_in_the_person_s_own_wor
     let told = vec![LiveRequest::Tell {
         mission: key,
         intent: steer,
+        files: Vec::new(),
     }];
     assert_eq!(stage.asked(), told);
 }
@@ -233,6 +238,7 @@ fn a_detail_is_answered_in_its_own_field_kept_private_when_the_person_says_so_or
     let told = vec![LiveRequest::Tell {
         mission: key,
         intent: skip,
+        files: Vec::new(),
     }];
     assert_eq!(stage.asked.borrow().as_slice(), told);
     stage.carry_out();
@@ -261,6 +267,7 @@ fn a_yes_or_no_and_an_answer_offered_to_keep_are_settled_on_their_cards() {
     let told = vec![LiveRequest::Tell {
         mission: key,
         intent: yes,
+        files: Vec::new(),
     }];
     assert_eq!(stage.asked.borrow().as_slice(), told);
     assert_eq!(
@@ -290,6 +297,7 @@ fn a_yes_or_no_and_an_answer_offered_to_keep_are_settled_on_their_cards() {
     let told = vec![LiveRequest::Tell {
         mission: key,
         intent: keep,
+        files: Vec::new(),
     }];
     assert_eq!(stage.asked.borrow().as_slice(), told);
     stage.carry_out();

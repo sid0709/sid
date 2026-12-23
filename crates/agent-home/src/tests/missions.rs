@@ -9,7 +9,11 @@ use crate::LiveRequest;
 const FLIGHT: &str = "Find a morning flight to Jeju";
 
 fn tell(mission: u64, intent: Intent) -> Vec<LiveRequest> {
-    vec![LiveRequest::Tell { mission, intent }]
+    vec![LiveRequest::Tell {
+        mission,
+        intent,
+        files: Vec::new(),
+    }]
 }
 
 #[test]
@@ -24,7 +28,8 @@ fn the_first_state_is_sid_and_the_composer_and_words_begin_a_mission() {
     assert_eq!(
         stage.asked(),
         [LiveRequest::Start {
-            goal: FLIGHT.into()
+            goal: FLIGHT.into(),
+            files: Vec::new(),
         }]
     );
     // Return in the composer sends too, and empty words send nothing.
@@ -40,12 +45,14 @@ fn the_first_state_is_sid_and_the_composer_and_words_begin_a_mission() {
     assert_eq!(
         stage.asked(),
         [LiveRequest::Start {
-            goal: FLIGHT.into()
+            goal: FLIGHT.into(),
+            files: Vec::new(),
         }]
     );
     stage.click("fa-starter-0");
     let start = LiveRequest::Start {
         goal: "What can you do?".into(),
+        files: Vec::new(),
     };
     assert_eq!(stage.asked(), [start]);
 }
@@ -165,7 +172,8 @@ fn the_composer_takes_several_lines_and_return_still_sends() {
     assert_eq!(
         stage.asked(),
         [LiveRequest::Start {
-            goal: "Find a morning flight\nto Jeju\nand back on Sunday!".into()
+            goal: "Find a morning flight\nto Jeju\nand back on Sunday!".into(),
+            files: Vec::new(),
         }]
     );
 }
@@ -211,6 +219,7 @@ fn the_composer_speaks_to_the_mission_shown_and_new_mission_begins_another() {
     stage.send("Summarize my unread mail");
     let start = LiveRequest::Start {
         goal: "Summarize my unread mail".into(),
+        files: Vec::new(),
     };
     assert_eq!(stage.asked(), [start]);
     let second = stage.begin("Summarize my unread mail");

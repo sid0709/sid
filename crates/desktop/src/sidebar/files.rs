@@ -9,8 +9,8 @@ mod press;
 mod says;
 
 pub(super) use cards::{Said, given, made};
-use clipboard::copied_files;
-pub(super) use handing::{Handing, Message, send};
+pub(crate) use clipboard::copied_files;
+pub(super) use handing::{Back, Handing, Message, send};
 pub(super) use says::{PASTED, says};
 
 use std::path::Path;

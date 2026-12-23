@@ -8,6 +8,7 @@ mod asks;
 mod board;
 mod crew;
 mod drop;
+mod files;
 mod layout;
 mod missions;
 mod top_bar;
@@ -153,7 +154,7 @@ impl<'a> Stage<'a> {
     /// means, its changes are recorded, and the view is handed the mission again. What the harness said.
     fn carry_out(&mut self) -> Effects {
         let asked = self.asked();
-        let [LiveRequest::Tell { mission, intent }] = asked.as_slice() else {
+        let [LiveRequest::Tell { mission, intent, .. }] = asked.as_slice() else {
             panic!("the view asked {asked:?}, not one thing of one mission");
         };
         let id = self.id(*mission);

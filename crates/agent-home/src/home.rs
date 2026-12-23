@@ -6,6 +6,7 @@
 
 mod act;
 mod day;
+mod files;
 mod motion;
 mod resources;
 
@@ -32,6 +33,7 @@ use sid_harness::mission::{
 };
 
 use crate::{
+    files::Tray,
     profile::ProfileBadge,
     prompt::AgentPrompt,
     theme::SfTheme,
@@ -106,6 +108,10 @@ pub struct AgentHome {
     ground: gpui::Rgba,
     /// The composer.
     pub(crate) prompt: Entity<AgentPrompt>,
+    /// The files that go with its words.
+    pub(crate) files: Entity<Tray>,
+    /// What came of the last press on a file.
+    said: Option<files::Said>,
     /// The field of the card of a question for a detail.
     pub(crate) detail: Entity<AgentPrompt>,
     /// The open question for a detail the field is for, and whether its answer is kept private.
@@ -157,12 +163,16 @@ impl AgentHome {
         let detail = cx.new(|cx| AgentPrompt::new(cx, "Type it here"));
         // The composer's buttons follow what is typed: the arrow, and beside the Stop of a mission at work.
         cx.observe(&prompt, |_, _, cx| cx.notify()).detach();
+        let files = cx.new(|_| Tray::default());
+        cx.observe(&files, |_, _, cx| cx.notify()).detach();
         let home = Self {
             drawn_minute: 0,
             started: Instant::now(),
             dark: false,
             ground: design_tokens::plain_frame(false),
             prompt,
+            files,
+            said: None,
             detail,
             detail_for: None,
             private: false,
@@ -293,10 +303,7 @@ impl AgentHome {
         why: impl Into<SharedString>,
         cx: &mut Context<Self>,
     ) {
-        if self.prompt.read(cx).text().trim().is_empty() {
-            self.prompt
-                .update(cx, |prompt, cx| prompt.set_text(words, cx));
-        }
+        self.words_came_back(words, cx);
         self.say(why, cx);
     }
 
@@ -412,6 +419,9 @@ impl AgentHome {
         let now = self.now_ms();
         if self.note.as_ref().is_some_and(|(_, until)| now >= *until) {
             self.note = None;
+        }
+        if self.said.as_ref().is_some_and(|said| now >= said.until) {
+            self.said = None;
         }
         if let Some((mission, ask)) = &self.answering
             && !self.asks_still(*mission, ask)

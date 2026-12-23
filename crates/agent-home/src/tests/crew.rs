@@ -68,6 +68,7 @@ fn the_pieces_of_a_mission_are_in_the_conversation_and_open_their_pages() {
     let word = LiveRequest::Tell {
         mission: key,
         intent: Intent::Continue,
+        files: Vec::new(),
     };
     assert_eq!(stage.asked(), [word]);
     let message = "Room 2: sign in on its page.".into();

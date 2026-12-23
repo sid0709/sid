@@ -90,6 +90,11 @@ impl BrowserWindow {
     /// Says it on the file's card, in whichever view the person sees it.
     fn say_of_file(&mut self, file: &MadeFile, told: Told, cx: &mut Context<Self>) {
         self.sidebar.tell_of_file(file, told);
+        if let Some(home) = &self.agent {
+            home.update(cx, |home, cx| {
+                home.tell_of_file(file.path.clone(), told, cx)
+            });
+        }
         cx.notify();
     }
 }

@@ -45,6 +45,7 @@ use crate::{address_bar::AddressBar, agent_settings::AgentHub, window::BrowserWi
 
 use agent::{Chat, Event, Run, RunCommand};
 use entry::Entry;
+pub(crate) use files::copied_files;
 pub(crate) use full_view::{FullMissions, full_participation};
 pub(crate) use glance::{Glance, Pulse};
 

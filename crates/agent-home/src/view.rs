@@ -8,6 +8,7 @@ mod chat;
 mod composer;
 mod crew;
 mod dock;
+mod files;
 mod header;
 mod page;
 mod panel;

@@ -3,16 +3,31 @@
 //! person's words came from (the composer, a question's card) and never what they mean.
 
 use gpui::{Context, EventEmitter, Focusable as _, Window};
-use sid_harness::mission::{AskAnswer, AskId, Intent, OfferId, PieceId};
+use sid_harness::{
+    mission::{AskAnswer, AskId, Intent, MadeFile, OfferId, PieceId},
+    work::Handed,
+};
 
 use super::{AgentHome, SettingsPage, TodayAction};
+use crate::files::Press;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum LiveRequest {
-    /// A new mission, begun on these words.
-    Start { goal: String },
-    /// What the person did in a mission, for the harness to decide.
-    Tell { mission: u64, intent: Intent },
+    /// A new mission, begun on these words, or on `files` alone. The window says how the files went (`files_went`,
+    /// `files_came_back`).
+    Start { goal: String, files: Vec<Handed> },
+    /// What the person did in a mission, for the harness to decide, with the files that go with their words.
+    Tell {
+        mission: u64,
+        intent: Intent,
+        files: Vec<Handed>,
+    },
+    /// What the person did with a file of a mission's chat. The window says what came of it (`tell_of_file`).
+    File {
+        mission: u64,
+        file: MadeFile,
+        press: Press,
+    },
     /// Show the mission's tab in the browser, where its run goes on.
     OpenTab { mission: u64 },
     /// Show the page of a piece of its task: the tab the piece is worked on in or was left open in, when `piece` says
@@ -41,35 +56,54 @@ impl EventEmitter<LiveRequest> for AgentHome {}
 
 impl AgentHome {
     fn tell(&mut self, mission: u64, intent: Intent, cx: &mut Context<Self>) {
-        cx.emit(LiveRequest::Tell { mission, intent });
+        self.tell_with(mission, intent, Vec::new(), cx);
+    }
+
+    fn tell_with(
+        &mut self,
+        mission: u64,
+        intent: Intent,
+        files: Vec<Handed>,
+        cx: &mut Context<Self>,
+    ) {
+        cx.emit(LiveRequest::Tell {
+            mission,
+            intent,
+            files,
+        });
         cx.notify();
     }
 
     /// Enter in a field: the detail's own field answers its question, the composer speaks to the mission shown or
-    /// begins a new one.
+    /// begins a new one. Its files go with the words, or by themselves.
     pub(crate) fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.detail.read(cx).focus_handle(cx).is_focused(window) {
             self.answer_detail(cx);
             return;
         }
+        // The words wait for files that are still being looked at, or on their way with the words before.
+        if self.files.read(cx).is_busy() {
+            return;
+        }
         let text = self.prompt.read(cx).text().trim().to_owned();
-        if text.is_empty() {
+        if text.is_empty() && !self.files.read(cx).has_files() {
             self.focus_prompt(window, cx);
             return;
         }
         self.prompt.update(cx, |prompt, cx| prompt.set_text("", cx));
+        let files = self.files.update(cx, |files, cx| files.go(cx));
         // The words are the answer to the question whose card sent the person here, while it is open.
         if let Some((mission, ask)) = self.answering.take()
             && self.asks_still(mission, &ask)
         {
             let answer = AskAnswer::Text { text };
-            self.tell(mission, Intent::Answer { ask, answer }, cx);
+            self.tell_with(mission, Intent::Answer { ask, answer }, files, cx);
             return;
         }
         match self.shown_key() {
-            Some(mission) => self.tell(mission, Intent::Type { text }, cx),
+            Some(mission) => self.tell_with(mission, Intent::Type { text }, files, cx),
             None => {
-                cx.emit(LiveRequest::Start { goal: text });
+                cx.emit(LiveRequest::Start { goal: text, files });
                 cx.notify();
             }
         }
@@ -107,6 +141,7 @@ impl AgentHome {
         self.fresh = true;
         cx.emit(LiveRequest::Start {
             goal: goal.to_owned(),
+            files: Vec::new(),
         });
         cx.notify();
     }
