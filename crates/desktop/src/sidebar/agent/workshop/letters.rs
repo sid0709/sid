@@ -57,3 +57,54 @@ pub(super) fn are_words<'a>(words: impl Iterator<Item = &'a str>) -> bool {
     }
     odd * 3 <= signs
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A search for a word finds it however the document draws it.
+    #[test]
+    fn a_word_is_the_letters_it_is_made_of() {
+        for (drawn, plain_word) in [
+            ("\u{FB01}nance", "finance"),
+            ("o\u{FB03}ce", "office"),
+            (
+                "\u{FEE3}\u{FEDC}\u{FE98}\u{FE90}",
+                "\u{645}\u{643}\u{62A}\u{628}",
+            ),
+            // The letter of Greenland is meant in a word of its own language, and never in a Russian one.
+            ("\u{138}\u{430}\u{43A}", "\u{43A}\u{430}\u{43A}"),
+            ("illo\u{138}", "illo\u{138}"),
+            // A fraction, a power and a wide letter are what they are.
+            ("x\u{B2}", "x\u{B2}"),
+            ("\u{FF21}", "\u{FF21}"),
+        ] {
+            assert_eq!(plain(drawn), plain_word, "{drawn}");
+        }
+        assert_eq!(composed("\u{1112}\u{1161}\u{11AB}"), "\u{D55C}");
+    }
+
+    #[test]
+    fn what_shows_nothing_is_between_words() {
+        for between in [
+            ' ', '\u{A0}', '\n', '\u{1}', '\u{FFFC}', '\u{200B}', '\u{FEFF}',
+        ] {
+            assert!(is_gap(between as u16), "{between:?}");
+        }
+        for sign in ['a', '-', '\u{D55C}', '\u{200C}'] {
+            assert!(!is_gap(sign as u16), "{sign:?}");
+        }
+        assert!(!is_gap(0xD83D), "half of a sign is no gap");
+    }
+
+    /// A few signs of no language are a font's bullets; more than a third of them are a font that says nothing.
+    #[test]
+    fn a_page_of_signs_that_no_language_has_holds_no_words() {
+        assert!(are_words(
+            ["\u{F0B7}", "one", "\u{F0B7}", "two"].into_iter()
+        ));
+        assert!(are_words(["\u{E000}ab"].into_iter()));
+        assert!(!are_words(["\u{E000}\u{E001}ab"].into_iter()));
+        assert!(!are_words(["\u{FFFD}\u{FFFD}"].into_iter()) && are_words([].into_iter()));
+    }
+}

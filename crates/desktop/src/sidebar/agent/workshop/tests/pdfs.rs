@@ -226,6 +226,15 @@ fn a_page_shown_turned_or_cut_is_looked_at_as_it_is_shown() {
     }
     let cut = paper::by_hand(&words_only, "/CropBox[50 200 500 800]");
     assert!(!words(&folder.by_hand(&cut)).contains("Besides"));
+    // Only a corner of the page is shown, far from where its places are counted from.
+    let corner: String = (0..12)
+        .map(|at| paper::words(310., 800. - 32. * f64::from(at), "WWWWWWWWWWWWWWWWWWWW"))
+        .collect();
+    for turned in [0, 90] {
+        let page = format!("/CropBox[300 400 595 842]/Rotate {turned}");
+        let read = words(&folder.by_hand(&paper::by_hand(&corner, &page)));
+        assert!(read.contains("WWWW") && !read.contains("Besides"), "{read}");
+    }
 }
 
 #[test]
@@ -268,6 +277,11 @@ fn what_was_filled_in_noted_and_linked_is_read_with_the_words() {
         mark("/Subtype/Text/Contents(Is this so?)/Rect[60 600 80 620]"),
         mark("/Subtype/Link/Rect[60 560 200 575]/A<</S/URI/URI(https://example.com/house)>>"),
         mark("/Subtype/Link/Rect[60 540 200 555]/A<</S/URI/URI(https://example.com/mill)>>"),
+        // A link over two lines is two of them; a button to press and the window of a note say nothing of their own.
+        mark("/Subtype/Link/Rect[60 500 200 515]/A<</S/URI/URI(https://example.com/long)>>"),
+        mark("/Subtype/Link/Rect[60 480 200 495]/A<</S/URI/URI(https://example.com/long)>>"),
+        mark("/Subtype/Widget/FT/Btn/Ff 65536/T(send)/V(pressed)/Rect[60 440 120 455]"),
+        mark("/Subtype/Popup/Contents(Is this so?)/Rect[60 400 200 430]"),
         "<</Type/Annot/Subtype/Widget/FT/Tx/F 2/T(hidden)/V(not seen)/Rect[300 738 400 754]>>"
             .to_owned(),
     ];
@@ -277,6 +291,8 @@ fn what_was_filled_in_noted_and_linked_is_read_with_the_words() {
         (80., 682., "I do not"),
         (60., 563., "The house"),
         (60., 543., "example.com/mill"),
+        (60., 503., "A name over"),
+        (60., 483., "two lines"),
     ]
     .into_iter()
     .map(|(left, bottom, words)| paper::words(left, bottom, words))
@@ -295,7 +311,9 @@ fn what_was_filled_in_noted_and_linked_is_read_with_the_words() {
             "typed on",
             "[note: Is this so?]",
             "The house (https://example.com/house)",
-            "example.com/mill"
+            "example.com/mill",
+            "A name over",
+            "two lines (https://example.com/long)"
         ]
     );
 }
