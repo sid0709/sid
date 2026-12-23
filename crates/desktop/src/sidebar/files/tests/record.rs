@@ -72,7 +72,8 @@ fn the_files_of_a_chat_are_found_where_they_are_now() {
         let change = Change::given(&taken, &files, "Read the notes").unwrap();
         show(sidebar, change, cx);
         begin(sidebar, cx);
-        for name in ["report.txt", "lost.txt"] {
+        // What a part of a task made stands in a folder of the part's own.
+        for name in ["report.txt", "lost.txt", "North shop/report.txt"] {
             let file = made(&files, name, "words", "The answer in short");
             show(sidebar, Change::File { file }, cx);
         }
@@ -98,10 +99,10 @@ fn the_files_of_a_chat_are_found_where_they_are_now() {
         let paths: Vec<_> = paths.collect();
         // One that is gone has no place: its card says so.
         let note = "The answer in short";
-        assert_eq!(
-            paths,
-            [(folder.join("report.txt"), note), (PathBuf::new(), note)]
-        );
+        let place = |name: &str| (folder.join(name), note);
+        let gone = (PathBuf::new(), note);
+        let found = [place("report.txt"), gone, place("North shop/report.txt")];
+        assert_eq!(paths, found);
     });
 }
 
@@ -125,6 +126,7 @@ fn a_name_never_leads_out_of_the_chats_folder() {
         let names = [
             "own.txt",
             "../../secret.txt",
+            "own/../../../secret.txt",
             out.to_str().unwrap(),
             "..",
             ".",

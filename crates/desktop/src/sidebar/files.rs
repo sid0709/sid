@@ -13,7 +13,7 @@ pub(crate) use clipboard::copied_files;
 pub(super) use handing::{Back, Handing, Message, send};
 pub(super) use says::{PASTED, says};
 
-use std::path::Path;
+use std::path::{Component, Path};
 
 use agent_home::files::Tray;
 use gpui::{App, AppContext as _, Entity};
@@ -79,11 +79,12 @@ impl Sidebar {
                 _ => continue,
             };
             for file in files {
-                // A name alone, as every file of a chat has: it never leads out of the folder.
-                let name = Path::new(&file.name)
-                    .file_name()
-                    .filter(|name| **name == *file.name);
-                let place = name.and_then(|name| Some(folder.as_ref()?.join(name)));
+                let name = Path::new(&file.name);
+                // It may stand in a folder of its own there, as what a part of a task made does. No name leads out.
+                let mut steps = name.components();
+                let within = steps.all(|step| matches!(step, Component::Normal(_)));
+                let place = folder.as_ref().filter(|_| within);
+                let place = place.map(|folder| folder.join(name));
                 file.path = place.filter(|place| place.is_file()).unwrap_or_default();
             }
         }
