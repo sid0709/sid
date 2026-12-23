@@ -190,6 +190,20 @@ fn a_scan_has_no_words_and_a_page_that_is_one_says_so() {
     );
 }
 
+/// A font may keep to itself which letters its signs are: what comes out of it is no word, and the page has to be looked at.
+#[test]
+fn signs_that_no_language_has_are_no_words() {
+    let folder = Folder::new();
+    let drawing = paper::words(60., 750., "Scanned 12 May");
+    let read = |first: char| {
+        let file = folder.by_hand(&paper::in_letters_from(first, &drawing));
+        desk().read(&file).unwrap()
+    };
+    assert_eq!(read(' ').words, "Scanned 12 May");
+    let kept = read('\u{E020}');
+    assert_eq!((kept.words.as_str(), kept.pages), ("", 1));
+}
+
 #[test]
 fn a_page_shown_turned_or_cut_is_looked_at_as_it_is_shown() {
     let folder = Folder::new();
@@ -230,6 +244,11 @@ fn a_locked_a_broken_and_an_empty_pdf_say_what_they_are() {
     assert_eq!(why(&broken), "The PDF is broken: it cannot be opened.");
     let none = folder.by_hand(b"");
     assert!(desk().read(&none).is_err());
+    let why = |number: usize| desk().draw(&file, number).unwrap_err();
+    assert_eq!(why(0), "There is no page 0: the PDF has 1 page.");
+    let two = folder.pdf(&[vec![], vec![]]);
+    let why = desk().draw(&two, 3).unwrap_err();
+    assert_eq!(why, "There is no page 3: the PDF has 2 pages.");
     assert!(desk().read(&folder.0.path().join("not there.pdf")).is_err());
 }
 

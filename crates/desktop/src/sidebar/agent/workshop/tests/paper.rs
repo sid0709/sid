@@ -85,15 +85,33 @@ pub(super) fn locked(file: &Path, shut: &Path) {
 
 /// A PDF of one page written by hand: what draws it, and what else is said of the page.
 pub(super) fn by_hand(drawing: &str, page: &str) -> Vec<u8> {
-    let objects = [
+    made_of(drawing, page, None)
+}
+
+/// The same with a font that says of its signs from the space on that they are the letters from `first` on.
+pub(super) fn in_letters_from(first: char, drawing: &str) -> Vec<u8> {
+    made_of(drawing, "", Some(first))
+}
+
+fn made_of(drawing: &str, page: &str, letters: Option<char>) -> Vec<u8> {
+    let said = letters.map_or("", |_| "/ToUnicode 6 0 R");
+    let letters = letters.map(|first| {
+        format!(
+            "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapName /Own def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\n\
+             endcodespacerange\n1 beginbfrange\n<20> <7E> <{:04X}>\nendbfrange\nendcmap\nend\nend",
+            u32::from(first)
+        )
+    });
+    let mut objects = vec![
         "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[]>>>>".to_owned(),
         "<</Type/Pages/Count 1/Kids[4 0 R]>>".to_owned(),
-        "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>".to_owned(),
+        format!("<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding{said}>>"),
         format!(
             "<</Type/Page/Parent 2 0 R/MediaBox[0 0 {WIDTH} {HEIGHT}]/Resources<</Font<</F 3 0 R>>>>/Contents 5 0 R{page}>>"
         ),
         format!("<</Length {}>>stream\n{drawing}\nendstream", drawing.len()),
     ];
+    objects.extend(letters.map(|map| format!("<</Length {}>>stream\n{map}\nendstream", map.len())));
     let mut out = b"%PDF-1.7\n".to_vec();
     let mut starts = Vec::new();
     for (at, object) in objects.iter().enumerate() {
