@@ -113,6 +113,14 @@ impl Popup {
         )
     }
 
+    /// Windows: drawn in a panel of its own, past the browser window's edges, so that those do not
+    /// cut it off (`toolbar/panel/windows.rs`). The toolbar's menus and the menus opened at the
+    /// pointer are.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn in_own_window(self) -> bool {
+        self.toolbar_menu() || (self.at_pointer() && !matches!(self, Self::LassoActions))
+    }
+
     /// The context menus of the tabs and of the strip they stand in, which the window draws
     /// itself on every system, 240 wide as the canvas draws them, rather than asking the system
     /// for a menu.
@@ -262,6 +270,8 @@ pub(crate) fn panel(
     } else {
         measure::ENTER_MS
     };
+    #[cfg(target_os = "windows")]
+    let in_panel = toolbar::drawing_in_panel();
     div()
         .id("browser-popup")
         .relative()
@@ -285,6 +295,12 @@ pub(crate) fn panel(
         )
         .on_mouse_down_out(
             cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
+                // Windows: a panel of its own closes the menu itself; positions there are not the
+                // browser window's.
+                #[cfg(target_os = "windows")]
+                if in_panel {
+                    return;
+                }
                 // A press on the button that opened a panel is that button's click, which closes it.
                 // A menu that hangs from a button of the toolbar (a split view's) marks it, and the
                 // menus opened where the pointer was have no button to mark.

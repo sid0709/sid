@@ -43,6 +43,12 @@ impl RegistryValue {
     }
 }
 
+/// Writes one value below `HKEY_CURRENT_USER`.
+#[cfg(windows)]
+pub(crate) fn set_value(value: &RegistryValue) -> Result<()> {
+    imp::set_value(value)
+}
+
 /// Everything [`register`] writes for a Sid installed at `exe`, in the order it is written.
 /// `exe` is the full path of `SID.exe`, without quotes.
 pub fn registry_values(exe: &str) -> Vec<RegistryValue> {
@@ -173,7 +179,7 @@ mod imp {
         Ok(())
     }
 
-    fn set_value(value: &RegistryValue) -> Result<()> {
+    pub(super) fn set_value(value: &RegistryValue) -> Result<()> {
         let key_name = native::wide(&value.key);
         let mut opened = HKEY::default();
         // SAFETY: the key name is NUL-terminated and `opened` is a valid out-parameter.

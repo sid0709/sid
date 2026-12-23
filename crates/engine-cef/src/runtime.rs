@@ -57,6 +57,8 @@ use std::{
 };
 
 use browser_core::{EngineEvent, NavigationCommand, SitePreferences, TabId, WebPreferences};
+#[cfg(not(target_os = "macos"))]
+use cef::ImplBrowserHost as _;
 use cef::{ImplWindow as _, RequestContext};
 
 use crate::{
@@ -112,13 +114,13 @@ pub struct Engine {
     /// own pages that Sid's address rules would not let through.
     start_overrides: HashMap<TabId, String>,
     /// The popup of an extension's button, while one is open.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     extension_popup: RefCell<Option<crate::extensions::ExtensionPopup>>,
     /// An extension's side panel, while one is open, and the one last closed, kept out of sight
     /// since then (`runtime/extension_panel.rs`).
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     extension_panel: RefCell<Option<crate::extensions::ExtensionPanel>>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     parked_panel: RefCell<Option<(crate::extensions::ExtensionPanel, Instant)>>,
 }
 
@@ -220,11 +222,11 @@ impl Engine {
             #[cfg(target_os = "macos")]
             chrome_pending: HashMap::new(),
             start_overrides: HashMap::new(),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             extension_popup: RefCell::new(None),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             extension_panel: RefCell::new(None),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             parked_panel: RefCell::new(None),
         }
     }
@@ -403,6 +405,14 @@ impl Engine {
         self.active
             .and_then(|id| self.pages.get(&id))
             .is_some_and(Page::has_keyboard)
+    }
+
+    /// Has the page of `tab` give the screen back, as its own way out would.
+    #[cfg(not(target_os = "macos"))]
+    pub fn exit_full_screen(&self, tab: TabId) {
+        if let Some(host) = self.pages.get(&tab).and_then(Page::host) {
+            host.exit_fullscreen(1);
+        }
     }
 
     pub fn answer_permission(&self, tab: TabId, id: u64, allow: bool) {

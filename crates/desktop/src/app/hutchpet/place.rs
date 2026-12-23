@@ -54,7 +54,7 @@ pub(super) fn origin(window: &Window) -> Point<Pixels> {
 }
 
 /// The window's frame at `height`, its feet on the same line and its middle where it was: a sloth grows up and to
-/// both sides. False where Sid cannot change a window's frame (only macOS can).
+/// both sides. False where Sid cannot change a window's frame (macOS and Windows can).
 pub(super) fn resize(window: &Window, height: f32) -> bool {
     let now = Bounds::new(origin(window), window.bounds().size);
     set_bounds(window, grown(now, size_at(height)))
@@ -70,13 +70,18 @@ fn grown(now: Bounds<Pixels>, size: Size<Pixels>) -> Bounds<Pixels> {
 }
 
 /// Gives the window these bounds, from the primary screen's top left as GPUI opens windows. False where Sid cannot
-/// (only macOS can).
+/// (macOS and Windows can).
 #[cfg(target_os = "macos")]
 pub(super) fn set_bounds(window: &Window, bounds: Bounds<Pixels>) -> bool {
     macos::set_frame(window, bounds)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
+pub(super) fn set_bounds(window: &Window, bounds: Bounds<Pixels>) -> bool {
+    win32::set_frame(window, bounds)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub(super) fn set_bounds(_window: &Window, _bounds: Bounds<Pixels>) -> bool {
     false
 }
@@ -99,10 +104,15 @@ pub(super) fn bare(window: &Window) {
     let _ = window;
 }
 
-/// The main screen less the menu bar and the Dock, from the top left of the primary screen, as GPUI places windows.
+/// The main screen less the menu bar and the Dock (or the taskbar), from the top left of the primary screen, as GPUI
+/// places windows.
 fn free_area(cx: &App) -> Bounds<Pixels> {
     #[cfg(target_os = "macos")]
     if let Some(area) = macos::free_area() {
+        return area;
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(area) = win32::free_area(cx) {
         return area;
     }
     cx.primary_display().map_or_else(
@@ -113,8 +123,8 @@ fn free_area(cx: &App) -> Bounds<Pixels> {
 
 /// A drag of the window under way: where the pointer and the window stood when the button went down. Sid moves the
 /// window itself while the button is down, because GPUI moves no window on macOS (`Window::start_window_move` does
-/// nothing there).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+/// nothing there), nor a popup on Windows.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub(super) struct Drag {
     /// The pointer on the screen, in AppKit's points (up from the bottom left of the primary screen).
     #[cfg(target_os = "macos")]
@@ -122,10 +132,16 @@ pub(super) struct Drag {
     /// The window's bottom-left corner, in the same points.
     #[cfg(target_os = "macos")]
     frame: (f64, f64),
+    /// The pointer on the screen, in physical pixels.
+    #[cfg(target_os = "windows")]
+    pointer: (i32, i32),
+    /// Where the window stood, in the same pixels.
+    #[cfg(target_os = "windows")]
+    frame: platform_windows::panel::Rect,
 }
 
 impl Drag {
-    /// A drag from where the pointer is now, where Sid can move the window itself (macOS).
+    /// A drag from where the pointer is now, where Sid can move the window itself (macOS and Windows).
     #[cfg(target_os = "macos")]
     pub(super) fn begin(window: &Window) -> Option<Self> {
         Some(Self {
@@ -134,7 +150,16 @@ impl Drag {
         })
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    pub(super) fn begin(window: &Window) -> Option<Self> {
+        let handle = crate::app::hwnd::of(window).ok()?;
+        Some(Self {
+            pointer: platform_windows::panel::pointer().ok()?.0,
+            frame: platform_windows::panel::frame(handle).ok()?,
+        })
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub(super) fn begin(_window: &Window) -> Option<Self> {
         None
     }
@@ -151,9 +176,74 @@ impl Drag {
         down
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    pub(super) fn follow(&self, window: &Window) -> bool {
+        let (Ok(((x, y), down)), Ok(handle)) = (
+            platform_windows::panel::pointer(),
+            crate::app::hwnd::of(window),
+        ) else {
+            return false;
+        };
+        let moved = platform_windows::panel::Rect {
+            left: self.frame.left + x - self.pointer.0,
+            top: self.frame.top + y - self.pointer.1,
+            ..self.frame
+        };
+        platform_windows::panel::place(handle, moved, false).is_ok() && down
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub(super) fn follow(&self, _window: &Window) -> bool {
         false
+    }
+}
+
+#[cfg(target_os = "windows")]
+mod win32 {
+    use gpui::{App, Bounds, Pixels, Window, point, size};
+    use platform_windows::panel::{self, Rect};
+
+    /// The part of the primary screen `screen` that the taskbar leaves free. GPUI measures a
+    /// screen in logical pixels and Windows in physical ones: the free part is taken as a share.
+    fn free_part(screen: Bounds<Pixels>) -> Bounds<Pixels> {
+        let Ok(monitor) = panel::primary_monitor() else {
+            return screen;
+        };
+        let (whole, work) = (monitor.whole, monitor.work);
+        if whole.width <= 0 || whole.height <= 0 {
+            return screen;
+        }
+        let across = |length: i32| screen.size.width * (length as f32 / whole.width as f32);
+        let down = |length: i32| screen.size.height * (length as f32 / whole.height as f32);
+        Bounds::new(
+            point(
+                screen.origin.x + across(work.left - whole.left),
+                screen.origin.y + down(work.top - whole.top),
+            ),
+            size(across(work.width), down(work.height)),
+        )
+    }
+
+    /// The free part of the primary screen.
+    pub(super) fn free_area(cx: &App) -> Option<Bounds<Pixels>> {
+        cx.primary_display()
+            .map(|display| free_part(display.bounds()))
+    }
+
+    /// Gives the window `bounds`, in GPUI's logical pixels of the screen it is on.
+    pub(super) fn set_frame(window: &Window, bounds: Bounds<Pixels>) -> bool {
+        let Ok(handle) = crate::app::hwnd::of(window) else {
+            return false;
+        };
+        let scale = window.scale_factor();
+        let pixels = |length: Pixels| (f32::from(length) * scale).round() as i32;
+        let rect = Rect {
+            left: pixels(bounds.origin.x),
+            top: pixels(bounds.origin.y),
+            width: pixels(bounds.size.width).max(1),
+            height: pixels(bounds.size.height).max(1),
+        };
+        panel::place(handle, rect, false).is_ok()
     }
 }
 

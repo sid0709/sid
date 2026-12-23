@@ -54,12 +54,12 @@ impl Engine {
         parent: raw_window_handle::WindowHandle<'_>,
         anchor: (i32, i32),
     ) -> io::Result<()> {
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             let _ = (id, parent, anchor);
             Err(crate::extensions::unsupported())
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             if self.guest || !crate::runtime_style::chrome() {
                 return Err(io::Error::other(
@@ -105,7 +105,7 @@ impl Engine {
 
     /// Closes the extension popup, when one is open.
     pub fn close_extension_popup(&self) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if let Some(popup) = self.extension_popup.borrow_mut().take() {
             popup.close();
         }
@@ -114,11 +114,11 @@ impl Engine {
     /// Whether an extension popup is open. One closes itself when its page closes it, Escape is
     /// pressed or the keyboard goes to another window.
     pub fn extension_popup_open(&self) -> bool {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             self.extension_popup.borrow().is_some()
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             false
         }
@@ -126,7 +126,7 @@ impl Engine {
 
     /// Closes the extension popup that should close: called every turn.
     pub(super) fn watch_extension_popup(&self) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             let closing = self
                 .extension_popup

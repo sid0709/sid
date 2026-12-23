@@ -9,7 +9,7 @@ use super::Engine;
 use crate::Viewport;
 
 /// How long a closed panel's page is kept for opening again.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 const KEEP: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 
 impl Engine {
@@ -20,14 +20,14 @@ impl Engine {
         id: &str,
         parent: raw_window_handle::WindowHandle<'_>,
     ) -> io::Result<bool> {
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             let _ = (id, parent);
             Err(io::Error::other(
                 "Side panels of extensions are not available on this system yet.",
             ))
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             if self.extension_panel_id().as_deref() == Some(id) {
                 self.close_extension_panel();
@@ -46,14 +46,14 @@ impl Engine {
         path: Option<&str>,
         parent: raw_window_handle::WindowHandle<'_>,
     ) -> io::Result<bool> {
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             let _ = (id, path, parent);
             Err(io::Error::other(
                 "Side panels of extensions are not available on this system yet.",
             ))
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             let wanted = path
                 .map(|path| path.trim_start_matches('/'))
@@ -131,14 +131,14 @@ impl Engine {
 
     /// The extension whose side panel is open.
     pub fn extension_panel_id(&self) -> Option<String> {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             self.extension_panel
                 .borrow()
                 .as_ref()
                 .map(|panel| panel.extension().to_owned())
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             None
         }
@@ -147,14 +147,14 @@ impl Engine {
     /// Whether the open side panel has come into full view (its page loaded and faded in): the
     /// window shows a spinner in the column until then.
     pub fn extension_panel_revealed(&self) -> bool {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             self.extension_panel
                 .borrow()
                 .as_ref()
                 .is_some_and(|panel| panel.revealed())
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             false
         }
@@ -162,18 +162,18 @@ impl Engine {
 
     /// Puts the side panel over the column the window drew for it, or out of sight.
     pub fn place_extension_panel(&self, bounds: Option<Viewport>) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if let Some(panel) = self.extension_panel.borrow().as_ref() {
             panel.place(bounds);
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         let _ = bounds;
     }
 
     /// Closes the side panel: its page is kept out of sight for a while, in place of one kept
     /// before, so that opening it again is at once.
     pub fn close_extension_panel(&self) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if let Some(panel) = self.extension_panel.borrow_mut().take() {
             panel.park();
             let older = self
@@ -188,7 +188,7 @@ impl Engine {
 
     /// Ends the side panel, open or kept: the window closes.
     pub(super) fn end_extension_panels(&self) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             let open = self.extension_panel.borrow_mut().take();
             let kept = self.parked_panel.borrow_mut().take();
@@ -202,7 +202,7 @@ impl Engine {
     /// has drawn, closes a panel whose page closed it and lets go of a kept one after `KEEP`:
     /// called every turn.
     pub(super) fn watch_extension_panel(&self) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             let owner = self.active_browser_id();
             let closing = self.extension_panel.borrow().as_ref().is_some_and(|panel| {

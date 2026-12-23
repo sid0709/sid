@@ -9,6 +9,11 @@ use crate::keymap::*;
 
 impl BrowserWindow {
     pub(super) fn shortcut_handlers(&self, handlers: Div, cx: &Context<Self>) -> Div {
+        // F11, and the key that gives the screen back. A Mac has the system's own.
+        #[cfg(not(target_os = "macos"))]
+        let handlers = handlers.on_action(cx.listener(|view, _: &ToggleFullScreen, window, _| {
+            view.toggle_full_screen(window)
+        }));
         handlers
             .on_action(cx.listener(|view, _: &HardReload, _, _| {
                 view.command(NavigationCommand::ReloadIgnoringCache)

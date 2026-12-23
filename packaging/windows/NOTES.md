@@ -8,7 +8,8 @@ Written 2026-12-06 on a Mac, so nothing here has met Windows or WiX yet. The own
 |---|---|
 | `Sid.wxs` | The per-user MSI (WiX 5): `%LOCALAPPDATA%\Programs\Sid`, no UAC, Start Menu shortcut with the AppUserModelID `Sid.Browser`, the default-browser registry layout, clean uninstall. |
 | `build_msi.py` | Checks `target/SID-windows`, writes `Sid.ico` and `Files.wxs` (one component per folder) to a temporary folder, runs `wix build`, then `wix msi validate`, signs through `packaging/sign.py`, copies `SID-windows-<arch>.msi` to `target/dist/<version>/` and rewrites `SHA256SUMS`. |
-| `brand_exe.py` | `SID.exe` is CEF's `bootstrap.exe`: this gives it Sid's icon (group id 1, which GPUI loads: `gpui/src/platform/windows/platform.rs`) and version information, and `SID.dll` its version information; signs both; makes the zip and `SHA256SUMS` again. |
+| `brand_exe.py` | `SID.exe` is CEF's `bootstrap.exe`: this gives it Sid's icon (group id 1, which GPUI loads: `gpui/src/platform/windows/platform.rs`) and version information, and `SID.dll` its version information; signs both; makes the zip and `SHA256SUMS` again. `build.py` calls its `brand` itself, so that an unsigned local build has the icon too. |
+| `render_icon.ps1` | Draws `assets/icon/AppIcon-Windows.svg` (the sloth without the tile) into the PNG sizes of the icon, with Windows' own renderer. |
 | `winget/*.yaml`, `winget.py` | Manifest templates (schema 1.10.0) and the script that fills them from `SHA256SUMS`. |
 | `sidwin_common.py` | Shared helpers (versions, product code, checksums, the signing hook). |
 | `tests/` | 94 unit tests. |
@@ -34,7 +35,7 @@ WiX is installed once: `dotnet tool install --global wix --version 5.0.2` and `w
 - That Windows accepts the shortcut property `System.AppUserModel.ID` and groups the taskbar button with the jump list (the app sets the same ID at start).
 - That `.sid-package` (a dotfile) lands in the install folder: the file is listed, but a name that begins with a dot is rare in an MSI. It is the first thing to look at after an install, because without it the in-app updater refuses the folder.
 - PNG-compressed icon frames below 256 pixels (Vista and later read them; not tried).
-- The resource update of `brand_exe.py` (ctypes over `BeginUpdateResourceW`): written from the API, never run.
+- The signing and the zip of `brand_exe.py`. (Its resource update ran on Windows 11 on 2026-12-22, from `build.py`.)
 - `CloseApplication` on a running Sid (helper processes share the name `SID.exe`) and Restart Manager behaviour in a silent install.
 - Authenticode signing: `packaging/sign.py` (stream C) exists now and `sidwin_common.sign_files` calls its `sign_authenticode(paths) -> bool`; the variables it reads (`SID_WINDOWS_CERT_PFX_BASE64`, `SID_WINDOWS_CERT_PASSWORD`, or Trusted Signing) are listed in `docs/windows-linux.md`. No certificate has been tried: `signtool` itself never ran.
 - ARM64: `-arch arm64` is passed through; no CEF ARM64 SDK was at hand.

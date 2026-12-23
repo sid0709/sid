@@ -37,6 +37,8 @@ const SLIP: f32 = 4.;
 
 /// What is behind the picture. It is dark in both themes, as a picture is best seen.
 const BEHIND: u32 = 0x1012_15f2;
+/// About how that looks over the window, for what the system draws on it.
+pub const GROUND: u32 = 0x1a1c1f;
 const INK: u32 = 0xf4f5f7;
 
 /// What the window is to do.
@@ -81,6 +83,8 @@ pub struct PictureView {
     stage: Rc<Cell<Option<Bounds<Pixels>>>>,
     press: Option<Press>,
     focus: FocusHandle,
+    /// What of the window's top is not seen, and what the system's buttons take of the bar's right end.
+    kept: (f32, f32),
 }
 
 impl EventEmitter<Asked> for PictureView {}
@@ -112,11 +116,18 @@ impl PictureView {
             stage: Rc::default(),
             press: None,
             focus: cx.focus_handle(),
+            kept: (0., 0.),
         }
     }
 
     pub fn focus(&self) -> &FocusHandle {
         &self.focus
+    }
+
+    /// Keeps `top` of the window clear, and `right` of the bar: what is above the screen, and the system's own buttons, where
+    /// they stand on what the app draws (Windows).
+    pub fn keep_clear(&mut self, top: f32, right: f32) {
+        self.kept = (top, right);
     }
 
     /// Lets go of what the window keeps to draw it, as it closes.
@@ -225,7 +236,7 @@ impl PictureView {
             .flex_none()
             .h(BAR)
             .pl(WINDOW_BUTTONS)
-            .pr(px(14.))
+            .pr(px(14. + self.kept.1))
             .flex()
             .items_center()
             .gap(px(4.))
@@ -333,6 +344,7 @@ impl Render for PictureView {
             .on_key_down(cx.listener(Self::typed))
             .flex()
             .flex_col()
+            .pt(px(self.kept.0))
             .bg(rgba(BEHIND))
             .text_color(rgb(INK))
             .font_family(design_tokens::text::FAMILY)

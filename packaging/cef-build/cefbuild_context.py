@@ -129,13 +129,20 @@ class Context:
             env["DEPOT_TOOLS_WIN_TOOLCHAIN"] = "0"
         if self.host.os == "linux":
             env["CEF_INSTALL_SYSROOT"] = "arm64" if self.host.arch == "arm64" else "amd64"
-        env.update({
-            "GIT_CONFIG_COUNT": "4",
-            "GIT_CONFIG_KEY_0": "fetch.negotiationAlgorithm", "GIT_CONFIG_VALUE_0": "noop",
-            "GIT_CONFIG_KEY_1": "pack.threads", "GIT_CONFIG_VALUE_1": str(self.resources.cores),
-            "GIT_CONFIG_KEY_2": "pack.windowMemory", "GIT_CONFIG_VALUE_2": "1g",
-            "GIT_CONFIG_KEY_3": "feature.manyFiles", "GIT_CONFIG_VALUE_3": "true",
-        })
+        git = [
+            ("fetch.negotiationAlgorithm", "noop"),
+            ("pack.threads", str(self.resources.cores)),
+            ("pack.windowMemory", "1g"),
+            ("feature.manyFiles", "true"),
+        ]
+        if self.host.os == "windows":
+            # Git for Windows rewrites line endings unless told not to: CEF's patches then do not apply, and
+            # depot_tools' shell scripts do not run.
+            git += [("core.autocrlf", "false"), ("core.longpaths", "true")]
+        env["GIT_CONFIG_COUNT"] = str(len(git))
+        for index, (key, value) in enumerate(git):
+            env[f"GIT_CONFIG_KEY_{index}"] = key
+            env[f"GIT_CONFIG_VALUE_{index}"] = value
         return env
 
 
@@ -186,14 +193,20 @@ def stage_steps(ctx: Context, stage: str) -> List[Step]:
     if stage == "tools":
         steps: List[Step] = []
         if not ctx.depot_tools.exists():
-            steps.append(Step(stage, "depot_tools", ["git", "clone", DEPOT_TOOLS_URL, str(ctx.depot_tools)], ctx.work, retries=options.retries))
+            # Windows' Git has to keep depot_tools' line endings from the clone on.
+            steps.append(Step(stage, "depot_tools", ["git", "clone", DEPOT_TOOLS_URL, str(ctx.depot_tools)], ctx.work,
+                              env if host.os == "windows" else {}, retries=options.retries))
         # depot_tools must unpack its own Python once ("python3_bin_reldir.txt not found" otherwise, seen at `gn gen`). The
         # script ends with a gsutil/luci-auth step that fails without Google credentials: only the Python marker matters.
         marker = ctx.depot_tools / "python3_bin_reldir.txt"
         if not marker.is_file():
-            steps.append(Step(stage, "depot_tools bootstrap (its own Python)",
-                              ["sh", "-c", f"B='{ctx.depot_tools / 'ensure_bootstrap'}'; if [ -x \"$B\" ]; then \"$B\"; fi; "
-                               f"[ -f '{marker}' ] || [ ! -x \"$B\" ]"], ctx.work, retries=1))
+            if host.os == "windows":
+                # On Windows depot_tools sets up its Python with this script, which ensure_bootstrap leaves to it.
+                argv, extra = [str(ctx.depot_tools / "bootstrap" / "win_tools.bat")], env
+            else:
+                argv, extra = ["sh", "-c", f"B='{ctx.depot_tools / 'ensure_bootstrap'}'; if [ -x \"$B\" ]; then \"$B\"; fi; "
+                               f"[ -f '{marker}' ] || [ ! -x \"$B\" ]"], {}
+            steps.append(Step(stage, "depot_tools bootstrap (its own Python)", argv, ctx.work, extra, retries=1))
         return steps
     if stage == "update":
         argv = [python, str(ctx.automate), f"--download-dir={ctx.work}", f"--depot-tools-dir={ctx.depot_tools}",

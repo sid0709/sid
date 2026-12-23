@@ -180,4 +180,16 @@ fn system_language() -> Option<String> {
     ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]
         .into_iter()
         .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+        .or_else(display_language)
+}
+
+/// The language Windows shows itself in: it names none in the environment.
+#[cfg(target_os = "windows")]
+fn display_language() -> Option<String> {
+    platform_windows::preferences::ui_language().ok().flatten()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn display_language() -> Option<String> {
+    None
 }

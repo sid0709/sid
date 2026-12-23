@@ -114,7 +114,15 @@ def stop_group(process: "subprocess.Popen") -> None:
 
 
 def start_caffeinate(say) -> Optional["subprocess.Popen"]:
-    """Keeps the Mac awake for as long as this script runs (caffeinate exits when its watched process does)."""
+    """Keeps the machine awake for as long as this script runs: caffeinate on the Mac (it exits when its watched
+    process does), an execution state on Windows (the system drops it with the process)."""
+    if platform.system() == "Windows":
+        import ctypes
+        # ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED. The display too: a Modern Standby PC that turns it
+        # off stands by, which cuts the network and holds the build up.
+        if ctypes.windll.kernel32.SetThreadExecutionState(0x80000003):
+            say("The screen and the PC stay on while the build runs. Locking or closing it still makes it stand by.")
+        return None
     if platform.system() != "Darwin" or not shutil.which("caffeinate"):
         return None
     say("caffeinate -i -m: the Mac will not sleep while the build runs")

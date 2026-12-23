@@ -380,7 +380,9 @@ fn show_window_at(
                 }
                 .into(),
             ),
-            appears_transparent: cfg!(target_os = "macos"),
+            // The chrome runs up into the title bar: the tabs stand beside the window's buttons,
+            // which on Windows stay the system's own (`window/caption.rs`).
+            appears_transparent: cfg!(any(target_os = "macos", target_os = "windows")),
             // In the middle of the strip's row across the top (and about that of the sidebar's top
             // row), where the canvas draws them, as far down as the title bar lets them go.
             traffic_light_position: super::window_buttons::position_in(

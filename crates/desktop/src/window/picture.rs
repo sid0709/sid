@@ -6,7 +6,7 @@ use agent_home::{
     picture::{Asked, PictureView, Words},
 };
 use gpui::{
-    AppContext as _, Context, Entity, FocusHandle, IntoElement, Subscription, Window, deferred,
+    AppContext as _, Context, Deferred, Entity, FocusHandle, Subscription, Window, deferred,
     div, prelude::*,
 };
 use sid_harness::work::Handed;
@@ -96,7 +96,7 @@ impl BrowserWindow {
     }
 
     /// The picture over all else in the window, the page included, which is cut open for it.
-    pub(super) fn picture_shown(&self) -> Option<impl IntoElement + use<>> {
+    pub(super) fn picture_shown(&self) -> Option<Deferred> {
         let shown = self.picture.as_ref()?;
         let layer = div()
             .absolute()
@@ -104,5 +104,21 @@ impl BrowserWindow {
             .child(self.viewport.capture_overlay(0))
             .child(shown.view.clone());
         Some(deferred(layer).with_priority(3))
+    }
+
+    /// The same over the browser, whose top row has the system's buttons in it: the picture's bar is that row now. It keeps
+    /// clear of them, and they stand on its colour.
+    #[cfg(target_os = "windows")]
+    pub(super) fn picture_beside_buttons(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Deferred> {
+        let shown = self.picture.as_ref()?;
+        let room = super::caption::room(window);
+        shown
+            .view
+            .update(cx, |view, _| view.keep_clear(room.hidden, room.width));
+        self.picture_shown()
     }
 }

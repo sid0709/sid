@@ -91,7 +91,7 @@ from cefbuild_engine import (  # noqa: E402,F401
     engine_summary, register_sid_patches, run_check, run_compile_first, run_engine, take_back_changed_patches,
 )
 from cefbuild_state import (  # noqa: E402,F401
-    State, fingerprint,
+    State, fingerprint, one_build_at_a_time,
 )
 from cefbuild_install import (  # noqa: E402,F401
     archive_json_text, build_record, do_install, find_distribution, index_document, layout_like_download_cef,
@@ -209,9 +209,9 @@ def run_stage(ctx: Context, state: State, stage: str, say) -> None:
         # CEF's patcher runs again on the tree: give it Chromium's file as it expects it, and edit after.
         path = ctx.src / "build/config/compiler/BUILD.gn"
         if path.is_file():
-            restored, result = thinlto_patch_text(path.read_text(), None)
+            restored, result = thinlto_patch_text(path.read_text(encoding="utf-8"), None)
             if result == "restored":
-                path.write_text(restored)
+                path.write_bytes(restored.encode("utf-8"))
     if stage == "build" and ctx.options.compile_first:
         run_compile_first(ctx, logs / f"{stage}-{stamp}.log", say)
     for step in stage_steps(ctx, stage):
@@ -272,7 +272,7 @@ def parse_options(argv: Optional[Sequence[str]] = None) -> Tuple[Options, argpar
     parser.add_argument("--jobs", type=int, help="ninja -j (default: from the memory)")
     parser.add_argument("--thinlto-jobs", help="threads of the ThinLTO link: a number, all, or auto (default: from the memory)")
     parser.add_argument("--low-memory", action="store_true", help="fewer compile jobs and link threads: slower, less swapping")
-    parser.add_argument("--no-caffeinate", action="store_true", help="do not keep the Mac awake")
+    parser.add_argument("--no-caffeinate", action="store_true", help="do not keep the machine awake")
     parser.add_argument("--target", help="ninja targets, comma separated (default: cefclient, the one CEF's own distribution is made from)")
     parser.add_argument("--no-pgo", action="store_true", help="official profile without the PGO profile")
     parser.add_argument("--gn-define", action="append", default=[], metavar="NAME=VALUE", help="another GN argument (repeatable)")
@@ -331,7 +331,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if options.dry_run:
         return dry_run(ctx)
     try:
-        return run_pipeline(ctx)
+        with one_build_at_a_time(options.work_dir):
+            return run_pipeline(ctx)
     except Failure as error:
         print(f"\nStopped: {error}", file=sys.stderr)
         return 1

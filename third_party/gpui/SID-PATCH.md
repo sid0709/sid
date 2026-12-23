@@ -1,0 +1,29 @@
+# gpui 0.2.2, patched for Windows
+
+This is `gpui` 0.2.2 from crates.io (Apache-2.0, by the authors of Zed; see `LICENSE-APACHE`) with changes to
+`src/platform/windows` only. macOS and Linux build from the same source as upstream's. The root `Cargo.toml` replaces
+the crate with this folder (`[patch.crates-io]`). Its `examples`, `docs` and `tests` folders, its `Cargo.lock` and the
+`[[example]]`, `[[test]]` and `[[bench]]` entries of its manifest are left out. Each change is marked `Sid:`.
+
+- **Web pages are no longer hidden.** The composition target is under the window's child windows, not over them
+  (`directx_renderer.rs`). A web page is a child window; Sid cuts it where the app draws over it.
+- **The system's caption buttons in an app-drawn title bar** (`caption.rs`, new). A window with
+  `appears_transparent` had no minimize, maximize or close button unless the app drew its own. Now the frame is
+  extended into the client area, so DWM keeps drawing them; the renderer leaves their rectangle clear, DWM answers
+  the hit test over them (hover, snap layouts) and presses on them go to the default window procedure. Without
+  composition (`GPUI_DISABLE_DIRECT_COMPOSITION`) such a window keeps the system's whole title bar.
+- **The client area of such a window begins at the window's top** (`events.rs`). DWM answers the hit test over its
+  buttons only then (seen on Windows 11: with any margin over the client area, the buttons take no press). Maximized,
+  the window hangs over its monitor's edge by its frame, so the top of the client area is not seen; the app keeps it
+  clear.
+- **`start_window_move` and `titlebar_double_click`** do something on Windows (`window.rs`). Sid decides which press
+  moves the window, as on Linux, so the system is not told of `WindowControlArea::Drag` areas (`events.rs`): it would
+  take their presses for itself, those on what lies over them among them, and move or zoom the window a second time.
+- **Popups are bare** (`window.rs`). A `WindowKind::PopUp` window was an overlapped one, which keeps a frame: a white
+  border round a transparent popup. It is now a `WS_POPUP` panel over other windows (`WS_EX_TOPMOST`), as on macOS,
+  and one opened with `focus: false` is shown and pressed without taking the focus (`WS_EX_NOACTIVATE`, and
+  `MA_NOACTIVATE` to the question a press asks: the style alone did not keep a real press from activating it).
+- **A press takes the keyboard from a child window** (`events.rs`). A web page is a child window and kept the
+  keyboard after a press on the address bar, so what was typed went into the page.
+
+Remove this folder and the patch line when GPUI offers these itself.

@@ -28,6 +28,12 @@ const RING_GAP: f32 = 4.;
 const RING_WIDTH: f32 = 3.;
 
 impl BrowserWindow {
+    /// Windows: this screen's own colour, for the strip over it that the system's buttons stand on.
+    #[cfg(target_os = "windows")]
+    pub(in crate::window) fn overview_backdrop(palette: Palette) -> u32 {
+        backdrop(palette)
+    }
+
     pub(in crate::window) fn tab_overview_view(
         &mut self,
         window: &mut Window,

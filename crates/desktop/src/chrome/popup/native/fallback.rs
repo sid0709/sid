@@ -9,6 +9,8 @@ use design_tokens::{Tokens, popup as measure};
 use gpui::{AnyElement, Context, Div, SharedString, Window, div, prelude::*, px, rgb};
 
 use super::{Entry, Item, Popup, Shortcut, entries};
+#[cfg(target_os = "windows")]
+use crate::chrome::popup::toolbar::InBrowserWindow;
 use crate::chrome::popup::{look, menu_body, separator};
 use crate::{icons::icon, lively::Palette, window::BrowserWindow};
 
@@ -44,6 +46,9 @@ fn rows(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Vec<AnyElement> {
+    // Windows: these menus stand in panels of their own too, and their rows act on the browser window.
+    #[cfg(target_os = "windows")]
+    let cx = &InBrowserWindow(cx);
     entries
         .into_iter()
         .enumerate()
@@ -93,6 +98,8 @@ fn rows(
 /// A row that does something, or would if it could: its icon (a tick when it is chosen), its
 /// words, and the keys that do the same.
 fn item_row(index: usize, item: Item, palette: Palette, cx: &Context<BrowserWindow>) -> AnyElement {
+    #[cfg(target_os = "windows")]
+    let cx = &InBrowserWindow(cx);
     let tokens = Tokens::of(palette.dark);
     let glyph = if item.checked {
         Some("menu-check")

@@ -209,6 +209,14 @@ impl BrowserWindow {
         let (on_rail, on_flyout) = if held {
             (false, false)
         } else {
+            // Windows: the chrome begins under what of the window lies above the screen.
+            #[cfg(target_os = "windows")]
+            {
+                let edge = gpui::px(self.top_edge);
+                let pointer = gpui::point(pointer.x, pointer.y - edge);
+                places(pointer, window.viewport_size().height - edge, self.peek.open)
+            }
+            #[cfg(not(target_os = "windows"))]
             places(pointer, window.viewport_size().height, self.peek.open)
         };
         // A name typed in the flyout keeps it open, wherever the pointer goes.

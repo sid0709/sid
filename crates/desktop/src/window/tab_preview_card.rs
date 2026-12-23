@@ -32,6 +32,9 @@ pub(super) fn render(
     } else {
         preview.anchor.y - px(16.)
     };
+    // Windows: a maximized window's top row begins under the screen's edge.
+    #[cfg(target_os = "windows")]
+    let top = if horizontal { px(browser.top_edge) + top } else { top };
     let left = left
         .max(px(8.))
         .min((size.width - width - px(8.)).max(px(8.)));

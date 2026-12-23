@@ -1,4 +1,6 @@
-//! Windows media controls. Not built yet: the Now Playing item and the media keys stay inert.
+//! Windows media controls are Chromium's own (its `HardwareMediaKeyHandling`, on by default):
+//! it takes the media keys and fills the system's media card. Sid adds no item of its own, which
+//! would be a second one beside Chromium's.
 
 use super::{MediaCommand, PlaybackState};
 
