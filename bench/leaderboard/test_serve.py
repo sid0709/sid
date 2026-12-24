@@ -164,6 +164,18 @@ class SidsKeys(Temporary):
         self.assertEqual(env, {"OPENROUTER_API_KEY": "from-sid"})
         self.assertIsNone(keys.sid_keys_file({}, "win32"), "no environment, no file of anyone's is read")
 
+    def test_a_key_in_the_credential_store_is_read_and_a_line_written_by_hand_comes_first(self):
+        sid = self.root / "SID/.env"
+        sid.parent.mkdir()
+        env = {}
+        store = {sid.parent: {"OPENROUTER_API_KEY": "stored"}}
+        held = keys.Keys(self.root / "keys.env", env, sid, lambda folder: store.get(folder, {}))
+        held.load()
+        self.assertEqual(env, {"OPENROUTER_API_KEY": "stored"})
+        sid.write_text("OPENROUTER_API_KEY=by-hand\n", encoding="utf-8")
+        held.load()
+        self.assertEqual(env, {"OPENROUTER_API_KEY": "by-hand"})
+
 
 class Fetching(Temporary):
     def test_files_are_put_in_place_together_and_the_key_goes_only_where_it_is_asked_for(self):

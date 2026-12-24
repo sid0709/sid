@@ -144,6 +144,34 @@ pub(crate) fn set_account_session(folder: &Path, value: Option<&[u8]>) -> accoun
     .map_err(account::Error::Store)
 }
 
+const MODEL_KEY_SERVICE: &str = "org.sid.browser.model-key";
+
+/// A model provider's key of the data folder `root`, when one is kept. The benchmark's tools name
+/// the item the same way (`bench/leaderboard/keys.py`).
+fn model_key_account(root: &Path, provider: &str) -> Result<String, String> {
+    Ok(format!("{}:{provider}", folder_account(root)?))
+}
+
+pub(crate) fn model_key(root: &Path, provider: &str) -> Result<Option<Zeroizing<String>>, String> {
+    let account = model_key_account(root, provider)?;
+    system::read(MODEL_KEY_SERVICE, &account)?
+        .map(|secret| {
+            String::from_utf8(secret)
+                .map(Zeroizing::new)
+                .map_err(|_| "The model key is invalid.".into())
+        })
+        .transpose()
+}
+
+/// Keeps a model provider's key, or forgets it with none.
+pub(crate) fn set_model_key(root: &Path, provider: &str, key: Option<&str>) -> Result<(), String> {
+    let account = model_key_account(root, provider)?;
+    match key {
+        Some(key) => system::save(MODEL_KEY_SERVICE, &account, "Sid model key", key.as_bytes()),
+        None => system::delete(MODEL_KEY_SERVICE, &account),
+    }
+}
+
 const WEB_RISK_SERVICE: &str = "org.sid.browser.web-risk";
 
 pub(crate) fn valid_web_risk_key(key: &str) -> bool {

@@ -1,8 +1,9 @@
 //! The agent's settings that are the whole app's: the models and run choices (`agent.json`), the
-//! model key (`.env`) and OpenRouter's model list. Every window and every settings page share
+//! model key (the system's credential store) and OpenRouter's model list. Every window and every settings page share
 //! them, and a count of changes tells the windows to draw them again.
 
 mod catalog;
+mod key_store;
 mod migration;
 pub(crate) mod model_key;
 mod provider;
@@ -41,8 +42,10 @@ struct Shared {
     spend: Mutex<spend::Spending>,
     revision: AtomicU64,
     writer: mpsc::Sender<Write>,
-    /// Another Sid's `.env`, read for its keys while this one has none of its own (`lend_keys`).
-    lent: OnceLock<PathBuf>,
+    /// The model keys of this data folder.
+    keys: key_store::KeyStore,
+    /// Another Sid's keys, read while this one has none of its own (`lend_keys`).
+    lent: OnceLock<key_store::KeyStore>,
 }
 
 impl gpui::Global for AgentHub {}
@@ -98,21 +101,23 @@ impl AgentHub {
     /// an earlier Sid kept in the last used profile and in `agent.toml`.
     pub(crate) fn open(root: &Path, last_used: u64) -> io::Result<Self> {
         let earlier = migration::Earlier::find(root);
-        if let Some(earlier) = &earlier {
-            earlier.move_keys(&root.join(".env"));
-        }
         let (settings, first) = match AgentSettings::load(&root.join("agent.json")) {
             Ok(Some(settings)) => (settings, false),
-            Ok(None) => (
-                migration::first_settings(root, last_used, earlier.as_ref()),
-                true,
-            ),
+            Ok(None) => {
+                // Only now: a key taken out of this Sid later is not to come back from `agent.toml`.
+                if let Some(earlier) = &earlier {
+                    earlier.move_keys(&root.join(".env"));
+                }
+                let settings = migration::first_settings(root, last_used, earlier.as_ref());
+                (settings, true)
+            }
             Err(error) => {
                 eprintln!("Sid: could not read the agent settings: {error}");
                 (AgentSettings::default(), false)
             }
         };
         let hub = Self::start(root, settings.clone())?;
+        hub.0.keys.move_file_keys();
         if first {
             hub.save(settings);
         }
@@ -153,6 +158,7 @@ impl AgentHub {
             spend: Mutex::new(spend::Spending::default()),
             revision: AtomicU64::new(1),
             writer,
+            keys: key_store::KeyStore::of(root),
             lent: OnceLock::new(),
         })))
     }
@@ -205,6 +211,8 @@ impl AgentHub {
         &self.0.root
     }
 
+    /// The file an earlier Sid kept the keys in.
+    #[cfg(test)]
     pub(crate) fn env_file(&self) -> PathBuf {
         self.0.root.join(".env")
     }
@@ -214,23 +222,18 @@ impl AgentHub {
         self.0.root.join("runs")
     }
 
-    /// Has the model keys read from `env_file` while none is saved here. Nothing is written there: a key saved in this
-    /// Sid goes to its own `.env`, and is the one used from then on.
-    pub(crate) fn lend_keys(&self, env_file: PathBuf) {
-        let _ = self.0.lent.set(env_file);
-    }
-
-    /// Where the model keys are read from.
-    fn key_file(&self) -> PathBuf {
-        let own = self.env_file();
-        match self.0.lent.get() {
-            Some(lent) if !own.exists() => lent.clone(),
-            _ => own,
-        }
+    /// Has the model keys of the data folder `root` read while none is saved here. Nothing is written there: a key saved
+    /// in this Sid is its own, and is the one used from then on.
+    pub(crate) fn lend_keys(&self, root: &Path) {
+        let _ = self.0.lent.set(key_store::KeyStore::of(root));
     }
 
     pub(crate) fn keys(&self) -> model_key::Kept {
-        model_key::kept(&self.key_file())
+        let own = self.0.keys.kept();
+        match self.0.lent.get() {
+            Some(lent) if own.in_use().is_none() => lent.kept(),
+            _ => own,
+        }
     }
 
     /// What the agent runs on: a model server of the person's own when one is set, else the plan
@@ -242,11 +245,10 @@ impl AgentHub {
         }
         if let Some(plan) = Subscription::from_key(&settings.subscription) {
             // A key the person keeps is not set aside for it: the plan runs the models, and the key checks the screen.
-            return Ok(
-                ProviderConfig::plan(plan).with_key(ProviderConfig::find(&self.key_file()).ok())
-            );
+            return Ok(ProviderConfig::plan(plan).with_key(ProviderConfig::find(&self.keys()).ok()));
         }
-        ProviderConfig::find(&self.key_file())
+        // A credential store that could not be read says why, rather than that there is no key.
+        ProviderConfig::find(&self.keys()).map_err(|none| self.0.keys.failure().unwrap_or(none))
     }
 
     /// The plan the agent's models run on: the one the person chose, unless a model server of their own takes every call.
@@ -317,8 +319,8 @@ impl AgentHub {
             .spawn(move || {
                 let title = provider.title();
                 let outcome = model_key::check(&key, provider).and_then(|()| {
-                    model_key::keep(Some(&key), provider, &hub.env_file()).map_err(|error| {
-                        format!("The key works, but Sid's .env file could not be written: {error}")
+                    hub.0.keys.keep(provider, &key).map_err(|error| {
+                        format!("The key works, but it could not be kept: {error}")
                     })
                 });
                 let (ok, message) = match outcome {
@@ -350,17 +352,15 @@ impl AgentHub {
     }
 
     pub(crate) fn remove_key(&self, provider: KeyProvider, request: String) {
-        let (ok, message) = match model_key::keep(None, provider, &self.env_file()) {
+        let title = provider.title();
+        let (ok, message) = match self.0.keys.remove(provider) {
             Ok(()) => (
                 true,
-                format!(
-                    "The {} key was taken out of Sid's .env file.",
-                    provider.title()
-                ),
+                format!("The {title} key was removed from this computer."),
             ),
             Err(error) => (
                 false,
-                format!("Sid's .env file could not be written: {error}"),
+                format!("The {title} key could not be removed: {error}"),
             ),
         };
         self.tell_key(request, ok, message);

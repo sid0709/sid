@@ -18,14 +18,6 @@ impl BrowserWindow {
         for request in self.internal_pages.take_agent_requests() {
             let hub = cx.global::<AgentHub>().clone();
             match request {
-                AgentRequest::RevealKey => {
-                    let file = hub.env_file();
-                    if file.exists() {
-                        cx.reveal_path(&file);
-                    } else {
-                        self.open_agent_folder(hub.root(), cx);
-                    }
-                }
                 AgentRequest::OpenRuns => self.open_agent_folder(&hub.runs_folder(), cx),
                 AgentRequest::ShowPanel(open) => {
                     let changed = self.sidebar.open != open;

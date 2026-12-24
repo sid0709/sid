@@ -62,7 +62,7 @@ class Site:
 
     def __init__(self, root: Path, runs: stored.Runs | None = None, get=fetch.fetch, env=os.environ):
         self.root, self.env, self.get = root, env, get
-        self.keys = keys.Keys(root / "keys.env", env, keys.sid_keys_file(env))
+        self.keys = keys.Keys(root / "keys.env", env, keys.sid_keys_file(env), keys.stored)
         self.runs = runs or stored.Runs(root)
         self.fetching: dict[str, str] = {}
         self.lock = threading.Lock()

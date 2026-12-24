@@ -133,7 +133,7 @@ fn removing_a_key_tells_the_page_that_asked() {
     assert_eq!(result.request, "r1");
     assert_eq!(
         result.message,
-        "The OpenAI key was taken out of Sid's .env file."
+        "The OpenAI key was removed from this computer."
     );
     assert_eq!(hub.keys().in_use(), None);
 }
@@ -141,20 +141,44 @@ fn removing_a_key_tells_the_page_that_asked() {
 #[test]
 fn keys_lent_by_another_sid_are_read_and_never_written() {
     let temp = tempfile::tempdir().unwrap();
-    let theirs = temp.path().join("theirs.env");
-    model_key::keep(Some("sk-theirs-1234"), KeyProvider::OpenRouter, &theirs).unwrap();
+    let theirs = temp.path().join("theirs");
+    let file = theirs.join(".env");
+    model_key::keep(Some("sk-theirs-1234"), KeyProvider::OpenRouter, &file).unwrap();
     let own = temp.path().join("bench");
     std::fs::create_dir_all(&own).unwrap();
     let hub = AgentHub::start(&own, AgentSettings::default()).unwrap();
     assert_eq!(hub.keys().in_use(), None, "it has no key of its own");
-    hub.lend_keys(theirs.clone());
+    hub.lend_keys(&theirs);
     assert_eq!(hub.keys().in_use(), Some(KeyProvider::OpenRouter));
-    let before = std::fs::read_to_string(&theirs).unwrap();
+    let before = std::fs::read_to_string(&file).unwrap();
     model_key::keep(Some("sk-own-5678"), KeyProvider::OpenAi, &hub.env_file()).unwrap();
     assert_eq!(
         hub.keys().in_use(),
         Some(KeyProvider::OpenAi),
         "one saved here comes first"
     );
-    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), before);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+}
+
+#[test]
+fn opening_moves_an_earlier_sids_keys_into_the_credential_store() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("agent.json"), "{}").unwrap();
+    model_key::keep(
+        Some("sk-or-v1-abcdefbeef"),
+        KeyProvider::OpenRouter,
+        &temp.path().join(".env"),
+    )
+    .unwrap();
+    let hub = AgentHub::open(temp.path(), 0).unwrap();
+    assert_eq!(std::fs::read_to_string(hub.env_file()).unwrap(), "");
+    assert_eq!(
+        hub.keys().get(KeyProvider::OpenRouter),
+        Some("sk-or-v1-abcdefbeef")
+    );
+    // The person's own Sid lends a benchmark's what it keeps in the store, not only in a file.
+    let bench = tempfile::tempdir().unwrap();
+    let other = AgentHub::start(bench.path(), AgentSettings::default()).unwrap();
+    other.lend_keys(temp.path());
+    assert_eq!(other.keys().in_use(), Some(KeyProvider::OpenRouter));
 }
