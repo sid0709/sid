@@ -1,0 +1,8 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+# Made from ../leaderboard and sid's design tokens by scripts/sync.py.
+src/generated/
+# Written by the Next CLI as it runs.
+AGENTS.md

@@ -1,0 +1,6 @@
+model|harness|setting|org|score|note|self
+Muse Spark 1.1|OpenClaw||Meta|69|Harness as BenchLM reads it from Meta's report.|S
+Qwen3.8 Max|||Alibaba|66.8||S
+Qwen3.8-27B|||Alibaba|64.8||S
+LFM3-1.7B|||LiquidAI|38.4||S
+LFM2.5-24B-A2B|||LiquidAI|26.8||S

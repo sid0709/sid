@@ -1,0 +1,143 @@
+{
+ "id": "20261223-222139-odysseys",
+ "suite": "odysseys",
+ "name": "Odysseys",
+ "started": "2026-12-23T22:21:39",
+ "state": "stopped",
+ "asked": {
+  "tasks": 30,
+  "parallel": 3,
+  "driving": "~deepseek/deepseek-flash-latest",
+  "judge": "openai/gpt-6-luna"
+ },
+ "driving": "~deepseek/deepseek-flash-latest",
+ "app": "2.36.1",
+ "harness": "6da0b0cf-dirty",
+ "judge": "openai/gpt-6-luna",
+ "total": 200,
+ "ended": 11,
+ "carried_out": 11,
+ "scored": 10,
+ "adjusted": 0,
+ "score": 80.0,
+ "whole": 8,
+ "cut": {
+  "hands": 2,
+  "ended": 1
+ },
+ "cost": 1.7283,
+ "cost_per_task": 0.1571,
+ "median_seconds": 1025.2,
+ "results": [
+  {
+   "task_id": "440ed7f388a2a4528a8d9fb75f83e11f934b5b5d",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 344.7407795,
+   "cost": 0.044200627,
+   "steps": 13
+  },
+  {
+   "task_id": "082aa17f3e88c3ce10796244e3677c5643dd19c9",
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "Cannot be judged: YouTube asked every video to sign in to prove it is not a bot, so no video could be played.",
+    "ko": "판정 불가: YouTube가 모든 영상에 '봇이 아님을 확인하려면 로그인'을 요구해 재생할 수 없었습니다."
+   },
+   "done": false,
+   "cut": "hands",
+   "seconds": 1714.8752652,
+   "cost": 0.2041833643,
+   "steps": 90
+  },
+  {
+   "task_id": "156e2acc95361db4145f5bc313abb63807750089",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 1034.8857291,
+   "cost": 0.15287789999999996,
+   "steps": 55
+  },
+  {
+   "task_id": "9cf9ea2af003a1efe18b079f18f4824cc581ccb0",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 1715.300992,
+   "cost": 0.2711497688,
+   "steps": 132
+  },
+  {
+   "task_id": "62689a0f29cfc6bd0b4510c240dec4de17a361e5",
+   "score": 1,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "The judge's mistake: the article Sid named is first under Latest News on CNN's Iran page, its title and time match the record.",
+    "ko": "채점 오류: Sid가 말한 기사는 CNN Iran 페이지의 최신 뉴스 첫 번째이고, 제목과 시각이 기록과 일치합니다."
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 1539.6992827,
+   "cost": 0.2824327619999999,
+   "steps": 62
+  },
+  {
+   "task_id": "0ce94d4e773eff1042a6920232f929a1da98c44d",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 1255.7837348,
+   "cost": 0.3866198500000001,
+   "steps": 59
+  },
+  {
+   "task_id": "4246dec196c9a3382b4224c7ec3a34a20be9f43f",
+   "score": 0.0,
+   "done": false,
+   "cut": "hands",
+   "seconds": 1025.1551705,
+   "cost": 0.10561772299999997,
+   "steps": 70
+  },
+  {
+   "task_id": "b1bd700090c23df9e9f6b7b9557ac418df602b8d",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 547.5657403,
+   "cost": 0.054909460000000014,
+   "steps": 18
+  },
+  {
+   "task_id": "256342f13c0a03e080f92ee073153fe33a6881c0",
+   "score": 0.0,
+   "done": false,
+   "cut": "ended",
+   "seconds": 318.1500036,
+   "cost": 0.05979669759999999,
+   "steps": 18
+  },
+  {
+   "task_id": "3868f9b52e96067b4f55834a3b110e1228b48e65",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 473.7349749,
+   "cost": 0.11748246199999997,
+   "steps": 48
+  },
+  {
+   "task_id": "139b0e467c6e335945c64249c22929516253c1bb",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 362.4609689,
+   "cost": 0.04906565860000001,
+   "steps": 31
+  }
+ ]
+}

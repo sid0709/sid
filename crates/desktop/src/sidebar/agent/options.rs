@@ -9,7 +9,7 @@ use std::{sync::Arc, time::Duration};
 use browser_core::{AgentSettings, AgentViewMode, AnswerDepth, BrowserPreferences, model_id};
 use memory_vault::RunVault;
 use sid_harness::{
-    conduct::options::{Clients, DEFAULT_FACTS, Depth, Models},
+    conduct::options::{Clients, DEFAULT_FACTS, Depth, Models, THINKING},
     mission::picture::Drawer,
     openrouter::OpenRouter,
     ports::{Decider, Model},
@@ -160,8 +160,8 @@ impl Clients for ProviderClients {
     }
 
     /// The model that drives the page. On a plan it thinks as much as the person chose in Settings (the efforts that
-    /// plan's program takes); a key's models are asked for no reasoning, whatever the setting holds, since the efforts
-    /// of one company's models are not the efforts of another's.
+    /// plan's program takes); a key's models think as much as the harness says (`THINKING`), whatever the setting holds,
+    /// since the efforts of a plan's program are not a key's. A server of the person's own is asked for no reasoning.
     fn driver(&self, model: &str) -> Box<dyn Model + Send + Sync> {
         match self.provider.subscription() {
             Some(plan) => Box::new(self.provider.engine(
@@ -169,7 +169,8 @@ impl Clients for ProviderClients {
                 plan.effort_or_least(&self.effort),
                 None,
             )),
-            None => self.client(model),
+            None if self.provider.own_server() => self.client(model),
+            None => self.thinking(model, THINKING),
         }
     }
 

@@ -1,0 +1,16 @@
+model|harness|setting|org|easy|medium|hard|score|date|self|unranked|source|note
+Hark Handoff|Hark||Hark|100|95|100|97.7|2026-08-04||||
+n1.5-latest|Navigator||Yutori|100|96.5|96.1|97.3|2026-06-28||||
+GPT-5.4|ACT-2||Enhans|93|94.3|89.9|92.7|2026-08-04||||
+n1-preview-11-2025|Navigator||Yutori|90.1|76.2|71.1|78.7|2025-11-18||||
+MolmoWeb2-27B|MolmoWeb2||Allen AI|83.8|68.1|69.6|72.7|2026-12-02||||
+Gemini 2.5 Computer Use|Google Computer Use (09-2025)||Google DeepMind|77.1|71.3|55.4|69|2025-09-29||||
+OpenAI Computer-Using Agent|Operator||OpenAI|83.1|58|43.2|61.3|2025-03-22||||
+o3 + Claude Sonnet 4|ACT-1-20250814||Enhans|81.9|54.5|35.1|57.3|2025-08-23||||
+Claude 3.7 Sonnet|Claude Computer Use 3.7 (w/o thinking)||Anthropic|90.4|49|32.4|56.3|2025-04-20||||
+o3 + Claude Sonnet 4|ACT-1-20250703||Enhans|65.1|46.2|23|45.7|2025-07-16||||
+GPT-4o|SeeAct||OSU|60.2|25.2|8.1|30.7|2025-03-22||||
+GPT-4o|Browser Use||Browser Use|55.4|26.6|8.1|30|2025-03-22||||
+Claude 3.5 Sonnet|Claude Computer Use 3.5||Anthropic|56.6|20.3|14.9|29|2025-03-22||||
+GPT-4o|Agent-E||Emergence AI|49.4|26.6|6.8|28|2025-03-22||||
+GPT-5.5|Aside||Aside||||99|2026-05|S|yes|https://github.com/at-inc/aside-benchmarks|Aside's own run, graded by GPT-5.4: 297 passed, 2 failed, 1 impossible.

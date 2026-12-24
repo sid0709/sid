@@ -1,0 +1,29 @@
+model|harness|setting|org|score|date|self|note|test|unranked|source
+Claude Fable 5|browser-control||Om Labs|99.19|2026-06|S||||
+Claude Sonnet 4.6 + GPT-5 nano|Claude Code + Alumnium MCP||Alumnium|98.5|2026-03|||||
+Qwen3.8-Max|Webwright||Beijing XingYun Digital Technology Co., Ltd|97.39|2026-11-17|S||||
+|Surfer 2||H Company|97.1|2025-10|||||
+Claude Sonnet 4|Magnitude||Magnitude|93.9|2025-07|||||
+Kimi K3|Lingxi AI Assistant||China Mobile (Hangzhou) Information Technology Co., Ltd|92.68|2026-12-15|S||||
+Holo1|Surfer-H||H Company|92.2|2025-06|||||
+Claude Opus 4.8|browser-control||browser-control|90.41|2026-06|S||||
+|Browserable||Browserable|90.4|2025-04|||||
+|Browser Use||Browser Use|89.1|2024-12|||||
+GLM-5V-Turbo|||Z.ai|88.5|2026-04|||||
+|Kura||Kura|87|2024-11|||||
+|Operator||OpenAI|87|2025-01|||||
+|Notte||Notte|86.2|2025-04|S||||
+|Skyvern 2.0||Skyvern|85.85|2025-01|||||
+Gemini|Project Mariner||Google|83.5|2024-12|||||
+Wuying-Browser-Agent-27B|Custom browser-use||Alibaba Cloud|80.6|2026-08-18|||||
+|Agent-E||Emergence AI|73.2|2024-07|||||
+|WebSight||Academic Research|68|2025-08|||||
+|Runner H 0.1||H Company|67|2025-03|||||
+|WebVoyager baseline agent||Academic Research|59.1|2024-01|||||
+Claude 3.5|Anthropic Computer Use||Anthropic|56|2024-11|||||
+|WILBUR||Bardeen / UC Berkeley|53|2024-04|||||
+GPT-4|ChatGPT (All Tools)||OpenAI|30.8|2024-01|||||
+n1.5|Yutori Navigator|||88|2026-05-06|S|From a search excerpt of Yutori's post; the page could not be opened.|Navi-Bench v2|yes|https://yutori.com/blog/introducing-n1-5
+Claude Opus 4.7||||80.5|2026-05-06|S|Measured by Yutori, for comparison.|Navi-Bench v2|yes|https://yutori.com/blog/introducing-n1-5
+GPT-5.5||||75|2026-05-06|S|Measured by Yutori, for comparison.|Navi-Bench v2|yes|https://yutori.com/blog/introducing-n1-5
+Gemini 3 Flash||||64|2026-05-06|S|Measured by Yutori, for comparison.|Navi-Bench v2|yes|https://yutori.com/blog/introducing-n1-5

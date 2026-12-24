@@ -137,3 +137,24 @@ fn removing_a_key_tells_the_page_that_asked() {
     );
     assert_eq!(hub.keys().in_use(), None);
 }
+
+#[test]
+fn keys_lent_by_another_sid_are_read_and_never_written() {
+    let temp = tempfile::tempdir().unwrap();
+    let theirs = temp.path().join("theirs.env");
+    model_key::keep(Some("sk-theirs-1234"), KeyProvider::OpenRouter, &theirs).unwrap();
+    let own = temp.path().join("bench");
+    std::fs::create_dir_all(&own).unwrap();
+    let hub = AgentHub::start(&own, AgentSettings::default()).unwrap();
+    assert_eq!(hub.keys().in_use(), None, "it has no key of its own");
+    hub.lend_keys(theirs.clone());
+    assert_eq!(hub.keys().in_use(), Some(KeyProvider::OpenRouter));
+    let before = std::fs::read_to_string(&theirs).unwrap();
+    model_key::keep(Some("sk-own-5678"), KeyProvider::OpenAi, &hub.env_file()).unwrap();
+    assert_eq!(
+        hub.keys().in_use(),
+        Some(KeyProvider::OpenAi),
+        "one saved here comes first"
+    );
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), before);
+}

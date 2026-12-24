@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sid Bench leaderboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+/*{{FONTS}}*/
+/*{{TOKENS}}*/
+/*{{STYLE}}*/
+</style>
+</helmet>
+<div class="{{ appCls }}">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><span>sid bench</span></div>
+    <div class="search">
+      <label class="field"><span>{{ t.search }}</span>
+        <input type="search" value="{{ query }}" onChange="{{ onQuery }}" placeholder="{{ t.searchHint }}"></label>
+      <div class="field sorter">
+        <span>{{ t.sortBy }}</span>
+        <button type="button" class="select" aria-haspopup="listbox" aria-expanded="{{ menuOpen }}" onClick="{{ toggleMenu }}" onKeyDown="{{ menuKey }}">
+          <span>{{ sortLabel }}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+        </button>
+        <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+          <button type="button" class="backdrop" aria-label="{{ t.close }}" onClick="{{ closeMenu }}"></button>
+          <div class="menu">
+            <sc-for list="{{ sorts }}" as="o" hint-placeholder-count="6">
+              <button type="button" class="{{ o.cls }}" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}" onKeyDown="{{ menuKey }}">
+                <span>{{ o.label }}</span><span aria-hidden="true">{{ o.mark }}</span>
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+    <div class="actions">
+      <div class="segmented" role="group" aria-label="Language">
+        <button type="button" class="{{ enCls }}" aria-pressed="{{ enOn }}" onClick="{{ english }}">EN</button>
+        <button type="button" class="{{ koCls }}" aria-pressed="{{ koOn }}" onClick="{{ korean }}">KO</button>
+      </div>
+      <label class="button file">{{ t.addRun }}<input type="file" accept=".json" aria-label="{{ t.addRun }}" onChange="{{ onFile }}"></label>
+      <button type="button" class="button" onClick="{{ toggleTheme }}">{{ t.theme }}</button>
+    </div>
+  </header>
+
+  <nav class="families" aria-label="Benchmarks">
+    <sc-for list="{{ families }}" as="f" hint-placeholder-count="15">
+      <button type="button" class="{{ f.cls }}" aria-pressed="{{ f.on }}" onClick="{{ f.pick }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ f.icon }}"></path></svg>
+        <span>{{ f.name }}</span>
+      </button>
+    </sc-for>
+  </nav>
+
+  <main>
+    <section class="intro">
+      <div class="words">
+        <h1>{{ title }}</h1>
+        <p class="about">{{ about }}</p>
+        <p class="flags">
+          <sc-if value="{{ publisher }}" hint-placeholder-val="{{ true }}"><span class="vendor">{{ publisher }}</span></sc-if>
+          <sc-if value="{{ warning }}" hint-placeholder-val="{{ true }}"><span class="warning">{{ warning }}</span></sc-if>
+          <sc-if value="{{ message }}" hint-placeholder-val="{{ false }}"><span class="warning" role="alert">{{ message }}</span></sc-if>
+        </p>
+      </div>
+      <button type="button" class="button" aria-expanded="{{ guideOn }}" onClick="{{ toggleGuide }}">{{ guideLabel }}</button>
+    </section>
+
+    <sc-if value="{{ guideOn }}" hint-placeholder-val="{{ true }}">
+      <section class="guide">
+        <article><h2>{{ t.what }}</h2><p>{{ guide.what }}</p></article>
+        <article><h2>{{ t.measured }}</h2><p>{{ guide.measured }}</p></article>
+        <article class="example"><h2>{{ t.task }}</h2><p>{{ guide.task }}</p>
+          <p class="{{ exampleCls }}">{{ exampleKind }}</p></article>
+        <article class="answer"><h2>{{ t.answer }}</h2><p>{{ guide.answer }}</p>
+          <p><a href="{{ exampleSource }}" target="_blank" rel="noreferrer">{{ t.source }}</a></p></article>
+      </section>
+    </sc-if>
+
+    <div class="bar-row">
+      <div class="filters">
+        <sc-if value="{{ hasVariants }}" hint-placeholder-val="{{ false }}">
+          <div class="chips" role="group">
+            <sc-for list="{{ variants }}" as="v" hint-placeholder-count="2">
+              <button type="button" class="{{ v.cls }}" aria-pressed="{{ v.on }}" onClick="{{ v.pick }}">{{ v.name }}</button>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{ hasMakers }}" hint-placeholder-val="{{ true }}">
+          <div class="chips small" role="group">
+            <sc-for list="{{ makers }}" as="m" hint-placeholder-count="6">
+              <button type="button" class="{{ m.cls }}" aria-pressed="{{ m.on }}" onClick="{{ m.pick }}">{{ m.name }}</button>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+      <div class="tools">
+        <div class="segmented" role="group">
+          <button type="button" class="{{ tableCls }}" aria-pressed="{{ tableOn }}" onClick="{{ showTable }}">{{ t.table }}</button>
+          <button type="button" class="{{ cardsCls }}" aria-pressed="{{ cardsOn }}" onClick="{{ showCards }}">{{ t.cards }}</button>
+        </div>
+        <sc-if value="{{ canMap }}" hint-placeholder-val="{{ true }}">
+          <button type="button" class="button" aria-pressed="{{ mapOn }}" onClick="{{ toggleMap }}">{{ mapLabel }}</button>
+        </sc-if>
+      </div>
+    </div>
+
+    <div class="{{ layoutCls }}">
+      <section class="results" aria-live="polite">
+        <sc-if value="{{ isTable }}" hint-placeholder-val="{{ true }}">
+          <div class="scroll">
+            <table class="t" style="width: 100%">
+              <thead>
+                <tr>
+                  <th scope="col" style="width: 6%">#</th>
+                  <th scope="col" style="width: 21%">{{ t.model }}</th>
+                  <th scope="col" style="width: 19%">{{ t.harness }}</th>
+                  <th scope="col" style="width: 9%">{{ t.setting }}</th>
+                  <th scope="col" style="width: 10%">{{ metric }}</th>
+                  <th scope="col" style="width: 7%">{{ t.cost }}</th>
+                  <th scope="col" style="width: 6%">{{ t.minutes }}</th>
+                  <th scope="col" style="width: 7%">{{ t.date }}</th>
+                  <th scope="col" style="width: 15%">{{ t.details }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <sc-for list="{{ rows }}" as="r" hint-placeholder-count="10">
+                  <tr class="{{ r.rowCls }}" onMouseEnter="{{ r.enter }}">
+                    <td><span class="rankcell"><b>{{ r.rankCell }}</b>
+                      <button type="button" class="{{ r.pickCls }}" aria-pressed="{{ r.picked }}" aria-label="{{ r.pickLabel }}" onClick="{{ r.toggle }}">{{ r.pickMark }}</button></span></td>
+                    <th scope="row"><button type="button" class="link" aria-label="{{ r.label }}" onClick="{{ r.open }}">
+                      <span class="{{ r.dotCls }}"></span><span class="{{ r.modelCls }}">{{ r.model }}</span></button>
+                      <span class="sub">{{ r.maker }}</span>
+                      <span class="tags"><span class="tag self">{{ r.selfChip }}</span><span class="tag other">{{ r.testChip }}</span></span></th>
+                    <td><span class="{{ r.harnessCls }}">{{ r.harness }}</span><span class="sub">{{ r.org }}</span></td>
+                    <td>{{ r.settingCell }}</td>
+                    <td><b class="value">{{ r.scoreText }}</b><span class="{{ r.lowerCls }}"><span style="width: {{ r.width }}"></span></span></td>
+                    <td>{{ r.costCell }}</td>
+                    <td>{{ r.minutesCell }}</td>
+                    <td>{{ r.dateCell }}</td>
+                    <td class="small">{{ r.detail }}</td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isCards }}" hint-placeholder-val="{{ false }}">
+          <div class="grid">
+            <sc-for list="{{ cards }}" as="c" hint-placeholder-count="8">
+              <article class="{{ c.cls }}" onMouseEnter="{{ c.enter }}">
+                <div class="frame">
+                  <button type="button" class="{{ c.coverCls }}" aria-label="{{ c.label }}" onClick="{{ c.open }}">
+                    <span class="badge">{{ c.badge }}</span>
+                    <span class="rank">{{ c.rankText }}</span>
+                    <span class="big">{{ c.scoreText }}</span>
+                    <span class="unit">{{ c.unit }}</span>
+                    <span class="meter"><span style="width: {{ c.width }}"></span></span>
+                  </button>
+                  <button type="button" class="{{ c.pickCls }}" aria-pressed="{{ c.picked }}" aria-label="{{ c.pickLabel }}" onClick="{{ c.toggle }}">{{ c.pickMark }}</button>
+                </div>
+                <div class="body">
+                  <p class="pair"><span class="key">{{ t.model }}</span><span class="{{ c.dotCls }}"></span><span class="{{ c.modelCls }}">{{ c.model }}</span></p>
+                  <p class="pair"><span class="key">{{ t.harness }}</span><span class="{{ c.harnessCls }}">{{ c.harness }}</span></p>
+                  <span class="tags"><span class="tag self">{{ c.selfChip }}</span><span class="tag other">{{ c.testChip }}</span></span>
+                  <p class="quiet">{{ c.setting }}</p>
+                  <sc-if value="{{ c.hasPrice }}" hint-placeholder-val="{{ true }}"><p class="price"><b>{{ c.cost }}</b>{{ c.costTail }}{{ c.time }}</p></sc-if>
+                  <p class="note">{{ c.perfect }}</p>
+                  <p class="note">{{ c.facts }}</p>
+                  <p class="note">{{ c.note }}</p>
+                </div>
+              </article>
+            </sc-for>
+            <sc-if value="{{ invite }}" hint-placeholder-val="{{ true }}">
+              <article class="card">
+                <label class="add"><strong>{{ t.invite }}</strong>
+                  <span class="quiet">{{ t.inviteText }}</span>
+                  <span class="button">{{ t.addRun }}</span>
+                  <input type="file" accept=".json" aria-label="{{ t.addRun }}" onChange="{{ onFile }}"></label>
+              </article>
+            </sc-if>
+          </div>
+          <sc-if value="{{ hasMore }}" hint-placeholder-val="{{ false }}">
+            <div class="more"><button type="button" class="button primary" onClick="{{ showMore }}">{{ moreLabel }}</button></div>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><p class="empty">{{ t.empty }}</p></sc-if>
+      </section>
+
+      <sc-if value="{{ showMap }}" hint-placeholder-val="{{ false }}">
+        <aside class="map" aria-label="{{ t.mapTitle }}">
+          <h2>{{ t.mapTitle }}</h2>
+          <div class="plot">
+            <sc-for list="{{ gridlines }}" as="g" hint-placeholder-count="4">
+              <div class="gridline" style="top: {{ g.top }}"><span>{{ g.label }}</span></div>
+            </sc-for>
+            <sc-for list="{{ ticks }}" as="x" hint-placeholder-count="5">
+              <span class="tick" style="left: {{ x.left }}">{{ x.label }}</span>
+            </sc-for>
+            <sc-for list="{{ points }}" as="p" hint-placeholder-count="12">
+              <button type="button" class="{{ p.cls }}" style="left: {{ p.left }}; top: {{ p.top }}" aria-label="{{ p.label }}" onMouseEnter="{{ p.enter }}" onClick="{{ p.open }}"></button>
+            </sc-for>
+          </div>
+          <p class="axis">{{ t.axis }}</p>
+          <p class="tip">{{ tip }}</p>
+        </aside>
+      </sc-if>
+    </div>
+  </main>
+
+  <sc-if value="{{ hasTray }}" hint-placeholder-val="{{ false }}">
+    <div class="tray">
+      <span>{{ trayLabel }}</span>
+      <button type="button" class="button" onClick="{{ clearPicked }}">{{ t.clear }}</button>
+      <button type="button" class="button primary" onClick="{{ compare }}">{{ t.compare }}</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ sheet }}" hint-placeholder-val="{{ false }}">
+    <div class="scrim">
+      <section class="{{ sheetCls }}" role="dialog" aria-label="{{ sheetTitle }}">
+        <div class="line">
+          <h2>{{ sheetTitle }}</h2>
+          <button type="button" class="button" onClick="{{ close }}">{{ t.close }}</button>
+        </div>
+        <div class="columns">
+          <sc-for list="{{ sheetCards }}" as="s" hint-placeholder-count="2">
+            <div class="column">
+              <div class="{{ s.coverCls }}">
+                <span class="badge">{{ s.badge }}</span>
+                <span class="rank">{{ s.rankText }}</span>
+                <span class="big">{{ s.scoreText }}</span>
+                <span class="unit">{{ s.unit }}</span>
+                <span class="meter"><span style="width: {{ s.width }}"></span></span>
+              </div>
+              <p class="pair"><span class="key">{{ t.model }}</span><span class="{{ s.dotCls }}"></span><span class="{{ s.modelCls }}">{{ s.model }}</span></p>
+              <p class="pair"><span class="key">{{ t.harness }}</span><span class="{{ s.harnessCls }}">{{ s.harness }}</span></p>
+              <span class="tags"><span class="tag self">{{ s.selfChip }}</span><span class="tag other">{{ s.testChip }}</span></span>
+              <p class="quiet">{{ s.setting }}</p>
+              <p class="quiet">{{ s.org }}</p>
+              <p class="quiet">{{ s.when }}</p>
+              <p class="price"><b>{{ s.cost }}</b>{{ s.costTail }}{{ s.time }}</p>
+              <p>{{ s.perfect }}</p>
+              <p>{{ s.facts }}</p>
+              <p class="note">{{ s.note }}</p>
+            </div>
+          </sc-for>
+        </div>
+        <div class="line">
+          <a href="{{ sheetSource }}" target="_blank" rel="noreferrer">{{ t.openSource }}</a>
+          <sc-if value="{{ canRemove }}" hint-placeholder-val="{{ false }}"><button type="button" class="button" onClick="{{ removeRun }}">{{ t.remove }}</button></sc-if>
+        </div>
+      </section>
+    </div>
+  </sc-if>
+
+  <footer>
+    {{ t.footChecked }}: {{ checked }}. {{ t.footSource }}: <a href="{{ source }}" target="_blank" rel="noreferrer">{{ source }}</a>. {{ t.footCare }}
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2400}}'>
+const DATA = /*{{DATA}}*/null;
+/*{{SCRIPT}}*/
+</script>
+</body>
+</html>

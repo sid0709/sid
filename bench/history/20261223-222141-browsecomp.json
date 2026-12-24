@@ -1,0 +1,95 @@
+{
+ "id": "20261223-222141-browsecomp",
+ "suite": "browsecomp",
+ "name": "BrowseComp",
+ "started": "2026-12-23T22:21:41",
+ "state": "stopped",
+ "asked": {
+  "tasks": 30,
+  "parallel": 3,
+  "driving": "~deepseek/deepseek-flash-latest",
+  "judge": "openai/gpt-6-luna"
+ },
+ "driving": "~deepseek/deepseek-flash-latest",
+ "app": "2.36.1",
+ "harness": "6da0b0cf-dirty",
+ "judge": "openai/gpt-6-luna",
+ "total": 1266,
+ "ended": 7,
+ "carried_out": 7,
+ "scored": 7,
+ "adjusted": 0,
+ "score": 85.7,
+ "whole": 6,
+ "cut": {
+  "time": 1
+ },
+ "cost": 1.977,
+ "cost_per_task": 0.2824,
+ "median_seconds": 1514.5,
+ "results": [
+  {
+   "task_id": "bc-0000",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 36.1822906,
+   "cost": 0.006328218,
+   "steps": 2
+  },
+  {
+   "task_id": "bc-0012",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 1176.3052944,
+   "cost": 0.13944568200000002,
+   "steps": 57
+  },
+  {
+   "task_id": "bc-0025",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 1574.1434036,
+   "cost": 0.27784517099999984,
+   "steps": 92
+  },
+  {
+   "task_id": "bc-0037",
+   "score": 0.0,
+   "done": false,
+   "cut": "time",
+   "seconds": 3606.535956,
+   "cost": 1.3072245735000003,
+   "steps": 95
+  },
+  {
+   "task_id": "bc-0050",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 2175.1019104,
+   "cost": 0.14877075200000003,
+   "steps": 47
+  },
+  {
+   "task_id": "bc-0063",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 142.7554083,
+   "cost": 0.020701933560000003,
+   "steps": 11
+  },
+  {
+   "task_id": "bc-0075",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 1514.4773245,
+   "cost": 0.076659904,
+   "steps": 41
+  }
+ ]
+}

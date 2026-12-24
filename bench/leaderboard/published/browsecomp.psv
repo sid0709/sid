@@ -1,0 +1,105 @@
+model|harness|setting|org|score|date|self
+GPT-5.6 Sol|Ultra mode, 4 parallel agents||OpenAI|92.2|2026-07-09|
+GPT-6 Astra|||OpenAI|91.5|2026-09-03|
+Kimi K3|||Moonshot AI|91.2|2026-07-16|S
+Claude Opus 5|Single agent: search, fetch, code||Anthropic|90.8|2026-07-24|S
+GPT-5.6 Sol|||OpenAI|90.4|2026-07-09|
+GPT-5.5 Pro|||OpenAI|90.1|2026-04|
+GPT-5.4 Pro|||OpenAI|89.3|2026-04|
+MiroThinker-H1|MiroMind research agent||MiroMind|88.2|2026-03-16|
+Claude Mythos 5|Single agent: search, fetch, code||Anthropic|88|2026-06|S
+Claude Fable 5|||Anthropic|88|2026-07|
+Claude Mythos Preview|||Anthropic|86.9|2026-04-07|
+Kimi K2.6|Agent Swarm||Moonshot AI|86.3|2026-04-20|
+Gemini 3.1 Pro|Search + Python + Browse||Google|85.9|2026-02-19|
+Claude Sonnet 5|Single agent: programmatic tool calls||Anthropic|84.7|2026-06-30|S
+GPT-5.5|||OpenAI|84.4|2026-04|
+Claude Opus 4.8|Single agent: search, fetch, code||Anthropic|84.3|2026-05-28|S
+AREX-2 (Qwen3.8-27B)|AREX research agent||Beijing Academy of Artificial Intelligence|84|2026-09-29|
+Claude Opus 4.6|Search, fetch, tool calls||Anthropic|83.7|2026-04-07|
+DeepSeek-V4-Pro-Max|||DeepSeek|83.4|2026-04-24|
+GPT-5.4|||OpenAI|82.7|2026-03-05|
+Claude Opus 4.7|||Anthropic|79.3|2026-04-16|
+GLM-5.1|||Zhipu AI|79.3|2026-04|
+Qwen3.5-397B-A17B|||Alibaba Cloud / Qwen Team|78.6|2026-02|
+Kimi K2.5|Agent Swarm||Moonshot AI|78.4|2026-02|
+GPT-5.2 Pro|||OpenAI|77.9|2025-12-11|
+GPT-5.3-Codex|||OpenAI|77.3|2026-03-05|
+Seed 2.0 Pro|||ByteDance|77.3|2026-02-15|S
+Inkling|||Thinking Machines|77.1|2026-07|S
+MiniMax M2.5|WebExplorer||MiniMax|76.3|2026-04|
+Claude Sonnet 4.6|Single agent: search, fetch, tool calls||Anthropic|76.2|2026-06-30|S
+GLM-5|||Zhipu AI|75.9|2026-02|S
+Agents-A1|3-tool agent: search, visit, code||Academic Research|75.5|2026-06-29|S
+Agents-A1-SFT|3-tool agent: search, visit, code||Academic Research|74.6|2026-06-29|S
+|Exa Agent (High)||Exa|74|2026-06-16|S
+DeepSeek-V4-Flash-Max|||DeepSeek|73.2|2026-04-24|
+LongCat-Flash-Thinking-2601|||Meituan|73.1|2026-01|
+Traverse-35B|Rubric / Answer / Verify agent||ByteDance / Peking University|72.83|2026-09-30|
+Nemotron 3.5 Bolt 74B-A9B-BF16|Exa search, 400 steps||NVIDIA|70|2026-10-15|S
+Step-3.5-Flash|||StepFun|69|2026-02|
+GLM-4.7|||Zhipu AI|67.5|2025-12|
+Nemotron 3.5 Bolt 74B-A9B-24GB|Exa search, 400 steps||NVIDIA|66.75|2026-10-15|S
+GPT-5.2|||OpenAI|65.8|2025-12-11|
+Qwen3.5-122B-A10B|Search agent||Alibaba Cloud / Qwen Team|63.8|2026-02|S
+MiniMax M2.1|||MiniMax|62|2025-12|
+LongSeeker (Qwen3-30B-A3B)|Context-ReAct agent||Academic Research|61.5|2026-05-06|
+Qwen3.5-27B|Search agent||Alibaba Cloud / Qwen Team|61|2026-02|S
+Qwen3.5-35B-A3B|Search agent||Alibaba Cloud / Qwen Team|61|2026-02|S
+Kimi K2 Thinking 0905|With tools||Moonshot AI|60.2|2025-11|
+Gemini 3 Pro|Search + Python + Browse||Google|59.2|2026-02-19|
+MiMo-V2-Flash|||Xiaomi|58.3|2026-01|
+|Parallel Task API (Ultra8x)||Parallel|58|2025-08|
+|Parallel Task API (Ultra4x)||Parallel|56|2025-08|
+GPT-5|||OpenAI|54.9|2025-08|
+GPT-5.4|Parallel research harness (Basic)||Parallel|53|2026-04-21|
+|Exa Agent (Medium)||Exa|52.8|2026-06-16|S
+|OpenAI Deep Research||OpenAI|51.5|2025-04-10|
+DeepSeek-V3.2|Search agent||DeepSeek|51.4|2025-12-01|
+DeepSeek-V3.2 (Thinking)|||DeepSeek|51.4|2025-12-01|
+GPT-5.4|Parallel research harness (Advanced)||Parallel|51|2026-04-21|
+|Parallel Task API (Ultra2x)||Parallel|51|2025-08|
+o3|Python + browsing tools||OpenAI|49.7|2025-04-16|
+Sarvam-105B|||Sarvam AI|49.5|2026-03-06|S
+|Perplexity Agent (Advanced)||Perplexity|49|2026-06-16|
+|Search More, Think Less agent||Academic Research|48.6|2026-02-27|
+MiroThinker v1.0-72B|MiroMind research agent||MiroMind|47.1|2026-04-21|
+|Perplexity Agent (Deep)||Perplexity|47|2026-06-16|
+OpenSeeker-v2|ReAct search agent||PolarSeeker|46|2026-05-05|
+WebAnchor-30B|||Academic Research|46|2026-01-07|
+GLM-4.6|||Zhipu AI|45.1|2025-10|
+|Parallel Task API (Ultra)||Parallel|45|2025-08|
+Grok 4 Fast|||xAI|44.9|2025-09-22|
+MiniMax M2|||MiniMax|44|2025-10|
+|Exa Agent (Low)||Exa|43.5|2026-06-16|S
+|Tongyi DeepResearch||Alibaba Cloud / Tongyi Lab|43.4|2025-09-16|
+GLM-4.7-Flash|||Zhipu AI|42.8|2026-02|
+GPT-5.4|Parallel harness + Tavily search||Tavily|42|2026-04-21|
+DeepSeek-V3.2-Exp|||DeepSeek|40.1|2025-09-30|
+GPT-5.4|Parallel harness + Exa search||Exa|40|2026-04-21|
+AgentFounder-30B|||Alibaba Cloud / Tongyi Lab|39.9|2025-09-16|
+Sarvam-30B|||Sarvam AI|35.5|2026-03-06|S
+DeepMiner-32B|Deep search agent||Academic Research|33.5|2025-10-09|
+Nemotron 3 Super (120B A12B)|||NVIDIA|31.3|2026-03-11|
+DeepSeek-V3.1|Search agent||DeepSeek|30|2025-08|
+|BrowseMaster||Academic Research|30|2025-08-12|
+OpenSeeker|Search agent||PolarSeeker|29.5|2026-03-16|
+o4-mini|Python + browsing tools||OpenAI|28.3|2025-04-16|
+GLM-4.5|||Zhipu AI|26.4|2025-07|
+GLM-4.5-Air|||Zhipu AI|21.3|2025-07|
+|Perplexity Agent (Pro)||Perplexity|20|2026-06-16|
+WebExplorer-8B (RL)|||HKUST NLP Group|15.7|2025-09-08|
+InfoAgent (Qwen3-14B)|InfoAgent||Academic Research|15.3|2025-09-29|
+DeepDive-32B|Deep search agent||THUDM / Tsinghua University|15.3|2025-09-12|
+|Exa Research Pro||Exa|14|2025-08|
+WebSailor-72B|||Alibaba Cloud / Tongyi Lab|12|2025-07|
+WebSailor-32B|||Alibaba Cloud / Tongyi Lab|10.5|2025-09-08|
+|Perplexity Agent (Fast)||Perplexity|10|2026-06-16|
+OpenAI o1|||OpenAI|9.9|2025-04-10|
+DeepSeek-R1-0528|Workflow search agent||DeepSeek|8.9|2025-05-28|
+Claude Opus 4.1|Parallel's benchmark setup||Anthropic|7|2025-08|
+WebSailor-7B|||Alibaba Cloud / Tongyi Lab|6.7|2025-09-08|
+|Perplexity Sonar Deep Research||Perplexity|6|2025-08|
+GPT-4o|Browsing tool||OpenAI|1.9|2025-04-10|
+GPT-4.5|||OpenAI|0.9|2025-04-10|
+GPT-4o|||OpenAI|0.6|2025-04-10|

@@ -1,0 +1,6 @@
+model|harness|setting|score|accuracy|falsePositives|self
+BrowseSafe-Guard|n/a||93.32|93.36|6.08|S
+Gemini Flash-Lite|n/a||78.7|77.55|28.08|
+Claude Haiku 4.5|n/a||64.81|65.24|33.83|
+GPT-5.4 nano|n/a||37.53|59.15|6.72|
+Qwen3-VL 30B|n/a||34.46|55.51|12.47|
