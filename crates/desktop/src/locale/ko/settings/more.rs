@@ -141,8 +141,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Paste a new {} key to replace it" => "교체할 새 {} 키를 붙여넣으세요",
         "Paste your {} key" => "{} 키를 붙여넣으세요",
         "Remove the {} key" => "{} 키 삭제",
-        "The key is checked with {} once, then kept in Sid's .env file on this {}, where the agent reads it. Nothing goes to a server of Sid's." => {
-            "키는 {0}에서 한 번 확인한 뒤, 에이전트가 읽는 이 {1}의 Sid .env 파일에 저장됩니다. Sid의 서버로는 아무것도 전송되지 않습니다."
+        "The key is checked with {} once, then kept in the system's credential store on this {}, where the agent reads it. Nothing goes to a server of Sid's." => {
+            "키는 {0}에서 한 번 확인한 뒤, 이 {1}의 시스템 자격 증명 저장소에 보관되며 에이전트는 거기에서 읽습니다. Sid의 서버로는 아무것도 전송되지 않습니다."
         }
         "Mac" => "Mac",
         "computer" => "컴퓨터",

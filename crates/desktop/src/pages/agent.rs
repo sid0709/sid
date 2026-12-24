@@ -29,8 +29,6 @@ const MAX_KEY: usize = 512;
 /// What the page asks of its window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AgentRequest {
-    /// Show Sid's `.env` file, or the folder it would be in.
-    RevealKey,
     /// Open the folder the runs are kept in.
     OpenRuns,
     /// Show or hide the agent panel.
@@ -152,7 +150,6 @@ impl Pages {
                 hub.remove_key(provider, request);
             }
             "reveal" => state.agent_requests.push(match field("target").as_str() {
-                "env" => AgentRequest::RevealKey,
                 "runs" => AgentRequest::OpenRuns,
                 _ => return refused(400, "That folder is not one of Sid's."),
             }),

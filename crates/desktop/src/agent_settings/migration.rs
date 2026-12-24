@@ -69,7 +69,7 @@ impl Earlier {
             .collect()
     }
 
-    /// Moves the keys into `.env` when Sid has none of its own yet.
+    /// Writes the keys into `.env` when Sid has none of its own yet; `KeyStore` takes them from there.
     pub(super) fn move_keys(&self, env_file: &Path) {
         if env_file.exists() {
             return;

@@ -1,6 +1,7 @@
 //! The model key, typed in the app. It is the person's own key for their own provider, checked
-//! with that provider once and kept in Sid's `.env` (`<data>/.env`, this user's alone), where the
-//! app reads it for each run. Nothing passes through a server of Sid's.
+//! with that provider once and kept in the system's credential store (`key_store`). Here is what a
+//! key is, and how the lines of a `.env` that holds one are read and written. Nothing passes
+//! through a server of Sid's.
 
 use std::{
     fs,
@@ -66,7 +67,7 @@ impl KeyProvider {
     }
 }
 
-/// The keys a `.env` file holds.
+/// The keys kept: a `.env` file's, the credential store's, or both together.
 #[derive(Clone, Default)]
 pub(crate) struct Kept {
     openrouter: Option<Zeroizing<String>>,
@@ -80,6 +81,21 @@ impl Kept {
             KeyProvider::OpenAi => self.openai.as_ref(),
         }
         .map(|key| key.as_str())
+    }
+
+    pub(super) fn set(&mut self, provider: KeyProvider, key: Option<Zeroizing<String>>) {
+        match provider {
+            KeyProvider::OpenRouter => self.openrouter = key,
+            KeyProvider::OpenAi => self.openai = key,
+        }
+    }
+
+    /// These keys, and `other`'s for a provider these have none of.
+    pub(super) fn or(self, other: &Kept) -> Kept {
+        Kept {
+            openrouter: self.openrouter.or_else(|| other.openrouter.clone()),
+            openai: self.openai.or_else(|| other.openai.clone()),
+        }
     }
 
     /// The provider whose key the agent runs on: OpenRouter's when it is there, else OpenAI's.
@@ -201,6 +217,7 @@ fn verdict(provider: KeyProvider, status: u16) -> Result<(), String> {
 }
 
 /// Writes `key` as `provider`'s line of `.env`, every other line kept; none takes the line out.
+/// Sid itself only takes lines out: a key it keeps goes to the credential store.
 /// A file that is there but cannot be read is not written over. The file is this user's alone; it
 /// is written whole to a new file beside it, then put in its place in one step. A link is
 /// followed, so the file it points to is the one written.

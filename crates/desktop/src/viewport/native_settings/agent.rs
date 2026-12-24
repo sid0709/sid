@@ -153,25 +153,10 @@ fn key_card(view: &AgentView, look: &Look, cx: &Context<BrowserWindow>) -> AnyEl
         .or(view.in_use)
         .unwrap_or(KeyProvider::OpenRouter);
     let title = chosen.title();
-    let reveal = t(if cfg!(target_os = "macos") {
-        "Show in Finder"
-    } else {
-        "Show in folder"
-    });
     let mut head = Vec::new();
     if !view.kept.is_empty() {
         head.push(icon("settings/check-circle-fill", px(16.), tk.success).into_any_element());
     }
-    head.push(
-        button(
-            tk,
-            medium,
-            "agent-reveal-env",
-            reveal,
-            agent_change(cx, "reveal", vec![("target", "env".into())]),
-        )
-        .into_any_element(),
-    );
     let providers = KeyProvider::ALL
         .into_iter()
         .map(|provider| design_ui::Choice {
@@ -230,7 +215,7 @@ fn key_card(view: &AgentView, look: &Look, cx: &Context<BrowserWindow>) -> AnyEl
         rows.extend(credit::rows(view, look, cx));
     }
     let foot = phrase(
-        "The key is checked with {} once, then kept in Sid's .env file on this {}, where the agent reads it. Nothing goes to a server of Sid's.",
+        "The key is checked with {} once, then kept in the system's credential store on this {}, where the agent reads it. Nothing goes to a server of Sid's.",
         &[&title, &machine()],
     );
     rows.push(link_row(
