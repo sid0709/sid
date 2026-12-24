@@ -323,6 +323,10 @@ impl Platform for WindowsPlatform {
         let mut msg = MSG::default();
         unsafe {
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                // Sid: a key makes its characters where it is taken off the queue, here as in Chromium's loop, which
+                // runs on this thread inside its work and takes some keys first. The key handler made them instead:
+                // a key Chromium's loop took typed twice in the app, and one this loop took typed nothing in a page.
+                _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
         }

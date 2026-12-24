@@ -119,3 +119,27 @@ pub(super) fn below(window: &Window, color: u32, dark: bool, content: AnyElement
         .child(div().flex_1().min_h_0().child(content))
         .into_any_element()
 }
+
+#[cfg(test)]
+mod tests {
+    /// A web page hands the Alt or F10 it does not use to the window GPUI runs. Left to the system
+    /// it hangs Sid in a menu mode (`third_party/gpui/SID-PATCH.md`). GPUI's own tests cannot run
+    /// here, so its patch is checked from this side.
+    #[test]
+    fn a_pages_unused_alt_opens_no_menu_mode() {
+        let events = include_str!("../../../../third_party/gpui/src/platform/windows/events.rs");
+        assert!(events.contains("WM_SYSCOMMAND => self.handle_system_command(wparam, lparam),"));
+        assert!(events.contains("(handled || lparam.0 != VK_SPACE.0 as isize).then_some(0)"));
+    }
+
+    /// Chromium's loop translates what it takes off the thread's queue, so GPUI's does too and its
+    /// key handler never does: a key types once, whichever loop takes it.
+    #[test]
+    fn a_key_is_translated_by_the_loop_that_takes_it() {
+        let platform = include_str!("../../../../third_party/gpui/src/platform/windows/platform.rs");
+        let events = include_str!("../../../../third_party/gpui/src/platform/windows/events.rs");
+        assert!(platform.contains("_ = TranslateMessage(&msg);"));
+        assert!(!events.contains("TranslateMessage(&msg)"));
+        assert!(events.contains("drop_typed_characters(handle);"));
+    }
+}
