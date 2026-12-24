@@ -204,9 +204,10 @@ def line(result: dict) -> str:
 
 
 def summary(results: list[dict]) -> dict:
-    """The set in numbers. A task with no score is not a zero: it is counted apart."""
+    """The set in numbers. A task with no score is not a zero: it is counted apart. So is one cut because it was handed to
+    a person and nobody came (`cut` is `hands`): a run with no person says nothing of how it goes with one."""
     ran = [result for result in results if "cost" in result]
-    scores = [result["score"] for result in ran if "score" in result]
+    scores = [result["score"] for result in ran if "score" in result and result.get("cut") != "hands"]
     return {
         "tasks": len(results),
         "carried_out": len(ran),

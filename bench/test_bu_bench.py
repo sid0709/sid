@@ -206,6 +206,11 @@ class Benchmark(unittest.TestCase):
         self.assertEqual(bu_bench.spent({"cost": 0.5, "folder": None}), 0.5)
         self.assertEqual(str(bu_bench.spent({"cost": -0.0, "folder": None})), "0.0")
 
+    def test_a_task_nobody_came_to_is_not_counted(self):
+        results = [{"score": 1.0, "cost": 0.1, "seconds": 1.0, "cut": ""}, {"score": 0.0, "cost": 0.2, "seconds": 2.0, "cut": "hands"}]
+        told = bu_bench.summary(results)
+        self.assertEqual((told["score"], told["scored"], told["carried_out"], told["cost"]), (100.0, 1, 2, 0.3))
+
     def test_a_second_time_pays_for_nothing_again(self):
         self.run_it("--ids", "t1", "t2")
         first = len(sys.modules["evaluation"].CALLS)

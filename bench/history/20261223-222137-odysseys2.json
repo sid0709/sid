@@ -17,52 +17,75 @@
  "total": 100,
  "ended": 4,
  "carried_out": 4,
- "scored": 4,
+ "scored": 3,
  "adjusted": 0,
- "score": 50.1,
+ "score": 34.2,
  "whole": 0,
  "cut": {
-  "time": 2
+  "time": 1,
+  "hands": 1,
+  "ended": 1
  },
- "cost": 1.3267,
- "cost_per_task": 0.3317,
- "median_seconds": 3303.6,
+ "cost": 1.1108,
+ "cost_per_task": 0.2777,
+ "median_seconds": 2214.9,
  "results": [
   {
    "task_id": "cmub-001",
-   "score": 0.6363636363636364,
-   "done": true,
-   "cut": "",
-   "seconds": 3001.1278734,
-   "cost": 0.41741052750000013,
-   "steps": 150
+   "score": 0.18181818181818182,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": false,
+   "cut": "time",
+   "seconds": 3602.0329697,
+   "cost": 0.16640385924999995,
+   "steps": 23
   },
   {
    "task_id": "cmub-002",
-   "score": 0.6666666666666666,
+   "score": 0.4444444444444444,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
    "done": true,
    "cut": "",
-   "seconds": 768.564809,
-   "cost": 0.05600214699999998,
-   "steps": 35
+   "seconds": 556.1551718,
+   "cost": 0.05736274900000001,
+   "steps": 28
   },
   {
    "task_id": "cmub-003",
-   "score": 0.4,
+   "judged": 0.5,
+   "ignored": true,
+   "why": {
+    "en": "handed to a person, and nobody answered",
+    "ko": "사람에게 넘겼지만 응답이 없어 점수에서 제외"
+   },
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
    "done": false,
-   "cut": "time",
-   "seconds": 3606.506305,
-   "cost": 0.18601623290000002,
-   "steps": 85
+   "cut": "hands",
+   "seconds": 2222.5908763,
+   "cost": 0.4655762652,
+   "steps": 142
   },
   {
    "task_id": "cmub-004",
-   "score": 0.3,
+   "score": 0.4,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
    "done": false,
-   "cut": "time",
-   "seconds": 3606.1500349,
-   "cost": 0.6672443510000001,
-   "steps": 131
+   "cut": "ended",
+   "seconds": 2207.1163332,
+   "cost": 0.4214073489999998,
+   "steps": 155
   }
  ]
 }

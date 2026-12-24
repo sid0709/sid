@@ -15,18 +15,18 @@
  "harness": "6da0b0cf-dirty",
  "judge": "openai/gpt-6-luna",
  "total": 1266,
- "ended": 7,
- "carried_out": 7,
- "scored": 7,
+ "ended": 19,
+ "carried_out": 19,
+ "scored": 19,
  "adjusted": 0,
- "score": 85.7,
- "whole": 6,
+ "score": 94.7,
+ "whole": 18,
  "cut": {
-  "time": 1
+  "ended": 1
  },
- "cost": 1.977,
- "cost_per_task": 0.2824,
- "median_seconds": 1514.5,
+ "cost": 5.8376,
+ "cost_per_task": 0.3072,
+ "median_seconds": 543.5,
  "results": [
   {
    "task_id": "bc-0000",
@@ -58,11 +58,15 @@
   {
    "task_id": "bc-0037",
    "score": 0.0,
+   "rerun": {
+    "en": "run again with the pushed build",
+    "ko": "새 빌드로 다시 실행"
+   },
    "done": false,
-   "cut": "time",
-   "seconds": 3606.535956,
-   "cost": 1.3072245735000003,
-   "steps": 95
+   "cut": "ended",
+   "seconds": 2378.3678736,
+   "cost": 0.7268722650000002,
+   "steps": 146
   },
   {
    "task_id": "bc-0050",
@@ -90,6 +94,162 @@
    "seconds": 1514.4773245,
    "cost": 0.076659904,
    "steps": 41
+  },
+  {
+   "task_id": "bc-0295",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 1415.3662713,
+   "cost": 0.8538206599999998,
+   "steps": 64
+  },
+  {
+   "task_id": "bc-0337",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 1526.5754574,
+   "cost": 1.4954792549999996,
+   "steps": 73
+  },
+  {
+   "task_id": "bc-0379",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 289.7192874,
+   "cost": 0.046382866,
+   "steps": 44
+  },
+  {
+   "task_id": "bc-0422",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 645.3500887,
+   "cost": 0.06526688500000002,
+   "steps": 73
+  },
+  {
+   "task_id": "bc-0464",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 127.7429442,
+   "cost": 0.09208535900000002,
+   "steps": 9
+  },
+  {
+   "task_id": "bc-0548",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 39.3865423,
+   "cost": 0.011949235,
+   "steps": 4
+  },
+  {
+   "task_id": "bc-0590",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 154.4502559,
+   "cost": 0.015712749999999998,
+   "steps": 16
+  },
+  {
+   "task_id": "bc-0633",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 543.5162374,
+   "cost": 0.10357760899999999,
+   "steps": 25
+  },
+  {
+   "task_id": "bc-0675",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 523.2932542,
+   "cost": 0.04190706100000001,
+   "steps": 56
+  },
+  {
+   "task_id": "bc-0717",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 383.208124,
+   "cost": 0.174447109,
+   "steps": 15
+  },
+  {
+   "task_id": "bc-0759",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 447.525125,
+   "cost": 0.08527167880000001,
+   "steps": 8
+  },
+  {
+   "task_id": "bc-0801",
+   "score": 1.0,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 1221.160925,
+   "cost": 1.4550452557999995,
+   "steps": 43
   }
  ]
 }

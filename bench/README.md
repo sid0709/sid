@@ -22,6 +22,14 @@ Linux), outside every repository, because they hold the benchmarks' task text.
 `history/` keeps what was tested, one file a run: each task's id, verdict, ruling, cost and time, and none of its words.
 After runs or rulings, write it again with `python bench/leaderboard/history.py <data folder>/runs`.
 
+## Several tasks in one window
+
+`python bench/together.py --root <data folder> --at-once 10 <benchmark>:<id>,<id> ...` has one Sid carry up to ten tasks, a tab
+and an agent for each, and judges them when it ends. A task in a tab behind the front one is worked without pictures, so
+its score is not the same measure as a Sid of its own.
+
+A task cut because it was handed to a person, and nobody came, is left out of the score; its cost and time are kept.
+
 ## What a run is
 
 For each task, `sid_runner.py` starts Sid as a program's own, with a new, empty data folder, and in bench mode

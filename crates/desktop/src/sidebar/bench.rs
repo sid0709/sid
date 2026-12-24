@@ -38,6 +38,21 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    /// The same for the chat on screen as it is, without following the tab in front: for a chat brought in for it.
+    pub(crate) fn bench_tell(&mut self, intent: Intent, cx: &mut Context<Self>) {
+        self.act_on_mission(intent, cx);
+        cx.notify();
+    }
+
+    /// The number of the chat on screen, and the name its files are kept under.
+    pub(crate) fn bench_serial(&self) -> u64 {
+        self.sidebar.serial
+    }
+
+    pub(crate) fn bench_chat(&self) -> Option<String> {
+        self.sidebar.chat_id.clone()
+    }
+
     pub(crate) fn bench_standing(&self) -> Standing {
         let mission = self.sidebar.missions.snapshot(&self.sidebar.mission);
         Standing {

@@ -196,6 +196,11 @@ fn task_file(automation: bool, named: Option<OsString>) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// How many tasks this Sid may carry at once, when it was started for a benchmark.
+pub(crate) fn slots() -> Option<usize> {
+    requested().map(|_| together::SLOTS)
+}
+
 /// The task's file, when this Sid was started for a benchmark.
 pub(crate) fn requested() -> Option<PathBuf> {
     task_file(browser_core::automation(), std::env::var_os(TASK))
@@ -218,14 +223,19 @@ pub(super) fn start(cx: &mut App) {
 async fn drive(path: &Path, cx: &mut AsyncApp) -> Result<(), String> {
     let began = Instant::now();
     let text = fs::read(path).map_err(|error| format!("the task cannot be read: {error}"))?;
-    let task: Task =
-        serde_json::from_slice(&text).map_err(|error| format!("the task is no task: {error}"))?;
+    let no_task = |error| format!("the task is no task: {error}");
+    let asked: serde_json::Value = serde_json::from_slice(&text).map_err(no_task)?;
     let window = browser_window(cx).await?;
     Timer::after(SETTLE).await;
     let gone = |error| format!("the window is gone: {error}");
     let runs = cx
         .update(|cx| cx.global::<AgentHub>().runs_folder())
         .map_err(gone)?;
+    if asked.get("tasks").is_some() {
+        let batch = serde_json::from_value(asked).map_err(no_task)?;
+        return together::drive(batch, window, runs, cx).await;
+    }
+    let task: Task = serde_json::from_value(asked).map_err(no_task)?;
     let started = window
         .update(cx, |view, _, cx| view.bench_begin(task.task.clone(), cx))
         .map_err(gone)?;
@@ -284,7 +294,7 @@ async fn browser_window(cx: &mut AsyncApp) -> Result<WindowHandle<BrowserWindow>
 }
 
 /// Written beside and moved over, so that a stop in the middle leaves no half of it.
-fn write(out: &Path, outcome: &Outcome) -> Result<(), String> {
+fn write(out: &Path, outcome: &impl Serialize) -> Result<(), String> {
     let beside = out.with_extension("writing");
     serde_json::to_vec(outcome)
         .map_err(|error| error.to_string())
@@ -298,3 +308,4 @@ fn write(out: &Path, outcome: &Outcome) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests;
+mod together;

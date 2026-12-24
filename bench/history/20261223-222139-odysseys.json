@@ -17,17 +17,16 @@
  "total": 200,
  "ended": 11,
  "carried_out": 11,
- "scored": 10,
+ "scored": 8,
  "adjusted": 0,
- "score": 80.0,
+ "score": 100.0,
  "whole": 8,
  "cut": {
-  "hands": 2,
-  "ended": 1
+  "hands": 2
  },
- "cost": 1.7283,
- "cost_per_task": 0.1571,
- "median_seconds": 1025.2,
+ "cost": 1.6135,
+ "cost_per_task": 0.1467,
+ "median_seconds": 516.8,
  "results": [
   {
    "task_id": "440ed7f388a2a4528a8d9fb75f83e11f934b5b5d",
@@ -43,14 +42,18 @@
    "judged": 0.0,
    "ignored": true,
    "why": {
-    "en": "Cannot be judged: YouTube asked every video to sign in to prove it is not a bot, so no video could be played.",
-    "ko": "판정 불가: YouTube가 모든 영상에 '봇이 아님을 확인하려면 로그인'을 요구해 재생할 수 없었습니다."
+    "en": "handed to a person, and nobody answered",
+    "ko": "사람에게 넘겼지만 응답이 없어 점수에서 제외"
+   },
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
    },
    "done": false,
    "cut": "hands",
-   "seconds": 1714.8752652,
-   "cost": 0.2041833643,
-   "steps": 90
+   "seconds": 516.7519991,
+   "cost": 0.08022718899999995,
+   "steps": 73
   },
   {
    "task_id": "156e2acc95361db4145f5bc313abb63807750089",
@@ -96,12 +99,21 @@
   },
   {
    "task_id": "4246dec196c9a3382b4224c7ec3a34a20be9f43f",
-   "score": 0.0,
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "handed to a person, and nobody answered",
+    "ko": "사람에게 넘겼지만 응답이 없어 점수에서 제외"
+   },
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
    "done": false,
    "cut": "hands",
-   "seconds": 1025.1551705,
-   "cost": 0.10561772299999997,
-   "steps": 70
+   "seconds": 471.0484576,
+   "cost": 0.069985765,
+   "steps": 43
   },
   {
    "task_id": "b1bd700090c23df9e9f6b7b9557ac418df602b8d",
@@ -114,12 +126,21 @@
   },
   {
    "task_id": "256342f13c0a03e080f92ee073153fe33a6881c0",
-   "score": 0.0,
-   "done": false,
-   "cut": "ended",
-   "seconds": 318.1500036,
-   "cost": 0.05979669759999999,
-   "steps": 18
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "Cannot be judged: the spreadsheet needs a Google sign-in and nobody was there to sign in.",
+    "ko": "판정 불가: 스프레드시트에 Google 로그인이 필요했지만 로그인해 줄 사람이 없었습니다."
+   },
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 264.5835115,
+   "cost": 0.10452533419999999,
+   "steps": 30
   },
   {
    "task_id": "3868f9b52e96067b4f55834a3b110e1228b48e65",

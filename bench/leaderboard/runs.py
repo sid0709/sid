@@ -26,6 +26,10 @@ def read(path: Path) -> dict:
         return {}
 
 
+# Why a task that waited for a person who never came is left out of the score.
+UNANSWERED = {"en": "handed to a person, and nobody answered", "ko": "사람에게 넘겼지만 응답이 없어 점수에서 제외"}
+
+
 def reviewed(results: list[dict], review: dict) -> list[dict]:
     """The results as a person ruled on them. A run's `review.json` names tasks: `score` replaces the judge's verdict,
     which is kept as `judged`, and `ignore` leaves the task unscored; `why` says it for the page. `rerun` says that the
@@ -33,6 +37,8 @@ def reviewed(results: list[dict], review: dict) -> list[dict]:
     shown = []
     for result in results:
         ruling = review.get(result["task_id"])
+        if result.get("cut") == "hands" and not (ruling and "score" in ruling):
+            ruling = {"why": UNANSWERED, **(ruling or {}), "ignore": True}
         if ruling and "rerun" in ruling:
             result = {**result, "rerun": ruling["rerun"]}
         if ruling and (ruling.get("ignore") or "score" in ruling):

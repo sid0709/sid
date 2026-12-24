@@ -2,7 +2,7 @@ use super::*;
 
 impl BrowserWindow {
     pub(crate) fn run_slot_available(&self) -> bool {
-        self.run_slots_in_use() < MAX_ACTIVE
+        self.run_slots_in_use() < crate::app::bench::slots().unwrap_or(MAX_ACTIVE)
     }
 
     pub(crate) fn background_run_owns(&self, tab: TabId) -> bool {
