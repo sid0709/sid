@@ -290,6 +290,9 @@ mod mac {
                 sizing: Cell::new(false),
             };
             popup.place();
+            // Before the page's script runs, which may ask for the tab under it at once. A
+            // browser that is not there yet is told at the first tick.
+            popup.attach_to_owner();
             Ok(popup)
         }
 

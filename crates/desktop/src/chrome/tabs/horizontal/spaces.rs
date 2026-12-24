@@ -1,20 +1,27 @@
 //! The group of spaces in the strip, each a chip with its glyph in its ink, the space in front
-//! showing its name.
+//! showing its name. As at the foot of the sidebar, a press on the glyph of the space in front
+//! offers others, and a press on its name types over it.
 
 use design_tokens::{Fills, Tokens, shadow, strip};
-use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
+use gpui::{Context, Div, FontWeight, MouseButton, SharedString, Stateful, div, prelude::*, px};
 
 use crate::{
     chrome::{
+        name_field::{self, INSET},
         plain,
         popup::Popup,
         space_ink,
         tabs::{DraggedTab, list_spaces},
         workspace_mark::Mark,
     },
+    hint::hint,
     icons::icon,
     lively::Palette,
-    window::BrowserWindow,
+    locale::t,
+    window::{
+        BrowserWindow,
+        workspace_name::{NameEdit, NamePlace},
+    },
 };
 
 use super::{
@@ -40,6 +47,11 @@ const FRONT_PAD: f32 = 8. + 16. + 6. + 10.;
 const NAME_CUSHION: f32 = 4.;
 /// A name shown on the chip in front is cut at this width.
 const NAME_MAX: f32 = 120.;
+/// The square of the glyph of the chip in front, which is its button.
+const GLYPH_BUTTON: f32 = 24.;
+/// The field the name of the space in front is typed over in, and the chip round it.
+const EDIT_WIDTH: f32 = NAME_MAX + 2. * INSET;
+const FRONT_EDIT: f32 = 4. + GLYPH_BUTTON + 2. + EDIT_WIDTH + 4.;
 /// Whether the chip in front shows its name. The canvas draws it so only in a window wider than
 /// 1,320 px, and as its glyph alone at 1,320 and under, which left the space in front without its
 /// name in the windows people mostly work in. Here it has its name as long as the strip, with the
@@ -57,12 +69,19 @@ fn names_fit(strip_width: f32, leading: f32, with_names: f32) -> bool {
 /// How wide the group of spaces is drawn.
 pub(super) fn width(browser: &BrowserWindow, names: bool) -> f32 {
     let front = browser.tabs.workspace();
+    let typed_over = NameEdit {
+        index: front,
+        place: NamePlace::Strip,
+    };
+    let editing = browser.workspace_edit == Some(typed_over);
     let chips: f32 = browser
         .workspace_names()
         .enumerate()
         .map(|(index, name)| {
             if index != front {
                 CHIP_MIN
+            } else if editing {
+                FRONT_EDIT
             } else if names {
                 FRONT_PAD + estimate(name, 24).min(NAME_MAX) + NAME_CUSHION
             } else {
@@ -93,15 +112,26 @@ pub(super) fn group(
         .p(px(GROUP_PAD))
         .rounded(strip::SPACES_RADIUS)
         .bg(fills.group)
-        .on_mouse_down(gpui::MouseButton::Right, list_spaces(cx))
+        .on_mouse_down(MouseButton::Right, list_spaces(cx))
         .children(browser.workspace_names().enumerate().map(|(index, name)| {
             let mark = browser.workspace_mark(index);
-            chip(index, name, mark, index == front, names, palette, cx)
+            chip(
+                browser,
+                index,
+                name,
+                mark,
+                index == front,
+                names,
+                palette,
+                cx,
+            )
         }))
         .child(add(browser, palette, cx))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn chip(
+    browser: &BrowserWindow,
     index: usize,
     name: &str,
     mark: Mark,
@@ -111,8 +141,6 @@ fn chip(
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let (fills, tokens) = (Fills::of(palette.dark), Tokens::of(palette.dark));
-    let ink = space_ink(index, palette.dark);
-    let glyph = mark.element(16., if front { ink } else { plain(tokens.ink_icon) });
     div()
         .id(("workspace", index))
         .flex_none()
@@ -121,35 +149,21 @@ fn chip(
         .flex()
         .items_center()
         .justify_center()
-        .gap(px(6.))
         .rounded(strip::SPACE_RADIUS)
         .text_size(px(13.))
         .line_height(px(18.))
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
-        .when(front, |chip| {
-            let chip = chip.bg(tokens.card).shadow(shadow(tokens.shadow_chip));
-            if names {
-                chip.pl(px(8.)).pr(px(10.))
+        .map(|chip| {
+            if front {
+                let chip = chip.bg(tokens.card).shadow(shadow(tokens.shadow_chip));
+                in_front(chip, browser, index, name, mark, names, palette, cx)
             } else {
                 chip.px(px(6.))
+                    .hover(move |style| style.bg(fills.ghost))
+                    .drag_over::<DraggedTab>(move |style, _, _, _| style.bg(fills.ghost))
+                    .child(mark.element(16., plain(tokens.ink_icon)))
             }
-        })
-        .when(!front, |chip| {
-            chip.px(px(6.))
-                .hover(move |style| style.bg(fills.ghost))
-                .drag_over::<DraggedTab>(move |style, _, _, _| style.bg(fills.ghost))
-        })
-        .child(glyph)
-        .when(front && names, |chip| {
-            chip.child(
-                div()
-                    .max_w(px(NAME_MAX))
-                    .truncate()
-                    // The glyph has the space's ink, the name the plain one, as the canvas has it.
-                    .text_color(tokens.ink)
-                    .child(SharedString::from(name.to_owned())),
-            )
         })
         .on_click(cx.listener(move |view, _, window, cx| view.switch_workspace(index, window, cx)))
         .on_drop(cx.listener(move |view, dragged: &DraggedTab, window, cx| {
@@ -163,6 +177,83 @@ fn chip(
                 view.selection_changed(window, cx);
             }
         }))
+}
+
+/// What the chip of the space in front holds: its glyph, which offers others, and its name,
+/// which is typed over when pressed.
+#[allow(clippy::too_many_arguments)]
+fn in_front(
+    chip: Stateful<Div>,
+    browser: &BrowserWindow,
+    index: usize,
+    name: &str,
+    mark: Mark,
+    names: bool,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    let (fills, tokens) = (Fills::of(palette.dark), Tokens::of(palette.dark));
+    let glyph = div()
+        .id(("workspace-strip-icon", index))
+        .flex_none()
+        .size(px(GLYPH_BUTTON))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(7.))
+        .cursor_pointer()
+        .hover(move |style| style.bg(fills.ghost))
+        // The glyph has the space's ink, the name the plain one, as the canvas has it.
+        .child(mark.element(16., space_ink(index, palette.dark)))
+        .child(browser.popup_openers.mark(Popup::WorkspaceIcon(index)))
+        .when(browser.popup.is_none(), |glyph| {
+            glyph.tooltip(hint(
+                t("Change Icon"),
+                browser.viewport.overlay_cell(),
+                palette.dark,
+            ))
+        })
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(move |view, _, window, cx| {
+            cx.stop_propagation();
+            view.toggle_popup(Popup::WorkspaceIcon(index), window, cx)
+        }));
+    let chip = chip.child(glyph);
+    let field = name_field::editor(
+        browser,
+        index,
+        NamePlace::Strip,
+        Some(EDIT_WIDTH),
+        palette,
+        cx,
+    );
+    if let Some(field) = field {
+        return chip.gap(px(2.)).px(px(4.)).child(field);
+    }
+    if !names {
+        return chip.px(px(3.));
+    }
+    let label = div()
+        .id(("workspace-strip-name", index))
+        .min_w_0()
+        .pl(px(2.))
+        .pr(px(INSET));
+    let label = name_field::pressable(label, index, NamePlace::Strip, palette, cx)
+        .when(browser.popup.is_none(), |label| {
+            label.tooltip(hint(
+                t("Rename"),
+                browser.viewport.overlay_cell(),
+                palette.dark,
+            ))
+        })
+        .child(
+            div()
+                .max_w(px(NAME_MAX))
+                .truncate()
+                .text_color(tokens.ink)
+                .child(SharedString::from(name.to_owned())),
+        );
+    chip.px(px(4.)).child(label)
 }
 
 /// The button that adds a space: the name is asked for under it.

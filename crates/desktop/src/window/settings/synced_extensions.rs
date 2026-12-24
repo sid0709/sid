@@ -16,44 +16,32 @@ impl BrowserWindow {
             .iter()
             .map(|extension| extension.id.clone())
             .collect();
-        let wanted = self
-            .account
-            .as_ref()
-            .map(|account| account.view().extensions_to_install)
-            .unwrap_or_default();
-        let engine = self.engine.installs_synced_extensions()
-            && self.profile.preferences.account.syncs("extensions");
-        let choices = &mut self.profile.preferences.account;
-        let before = (
-            choices.pending_extensions.len(),
-            choices.offered_extensions.len(),
-        );
-        choices
-            .pending_extensions
-            .retain(|id, _| !installed.contains(id));
-        if engine {
-            for extension in wanted {
-                if installed.contains(&extension.id)
-                    || choices.offered_extensions.contains(&extension.id)
-                {
-                    continue;
-                }
-                let outcome = self
-                    .engine
-                    .install_synced_extension(&extension.id, &extension.version);
-                // A failure (no page yet) is asked again after a later sync.
-                if outcome != engine_cef::InstallOutcome::Failed {
-                    choices.offered_extensions.insert(extension.id);
-                }
-            }
-        }
-        let after = (
-            choices.pending_extensions.len(),
-            choices.offered_extensions.len(),
-        );
-        if before != after {
+        let pending = &mut self.profile.preferences.account.pending_extensions;
+        let waiting = pending.len();
+        pending.retain(|id, _| !installed.contains(id));
+        if pending.len() != waiting {
             self.save_profile();
             cx.notify();
+        }
+        let Some(account) = &self.account else {
+            return;
+        };
+        if !self.engine.installs_synced_extensions()
+            || !self.profile.preferences.account.syncs("extensions")
+        {
+            return;
+        }
+        for extension in account.view().extensions_to_install {
+            if installed.contains(&extension.id) || account.extension_asked(&extension.id) {
+                continue;
+            }
+            let outcome = self
+                .engine
+                .install_synced_extension(&extension.id, &extension.version);
+            // A failure (no page yet) is asked again after the next part of a sync.
+            if outcome != engine_cef::InstallOutcome::Failed {
+                account.mark_extension_asked(extension.id);
+            }
         }
     }
 }

@@ -44,6 +44,7 @@ impl From<records::Record> for crate::Extension {
             id: record.id,
             name: record.name,
             version: record.version,
+            install_version: record.install_version,
             description: record.description,
             enabled: record.enabled,
             pinned: record.pinned,

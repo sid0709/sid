@@ -267,6 +267,8 @@ mod tests {
         std::fs::create_dir(place.join("chat")).unwrap();
         std::fs::write(place.join("private.txt"), "of somebody else").unwrap();
         std::fs::write(place.join("chat/plan.html"), "a plan").unwrap();
+        // Windows lets few accounts make links; there `link.png` is simply not there.
+        #[cfg(unix)]
         std::os::unix::fs::symlink(place.join("private.txt"), place.join("chat/link.png")).unwrap();
         let paper = Paper::lay(&place.join("chat/plan.html")).unwrap();
         for way in [

@@ -72,9 +72,12 @@ impl Worker {
                     if !self.sync_consent_is_current(consent_revision) {
                         continue;
                     }
-                    let result = self.sync(*input, consent_revision);
+                    let result = self.sync(*input, consent_revision, &mut |part| {
+                        self.publish_part(&part);
+                        let _ = reply.unbounded_send(SyncUpdate::Part(part));
+                    });
                     self.publish_sync(&result, &mut backoff);
-                    let _ = reply.send(result);
+                    let _ = reply.unbounded_send(SyncUpdate::Done(result));
                 }
                 Ok(Message::Applied(applied)) => {
                     if let (Ok(account), Some(folder)) = (self.account(), self.folder.as_deref()) {
@@ -294,7 +297,12 @@ impl Worker {
         lock(&self.state).consent_revision == revision
     }
 
-    fn sync(&self, input: sync::Input, consent_revision: u64) -> account::Result<sync::Output> {
+    fn sync(
+        &self,
+        input: sync::Input,
+        consent_revision: u64,
+        progress: &mut dyn FnMut(sync::Output),
+    ) -> account::Result<sync::Output> {
         let folder = self
             .folder
             .as_deref()
@@ -303,9 +311,22 @@ impl Worker {
         if account.device_id()? != input.device {
             return Err(Error::SignedOut);
         }
-        sync::run(&account, folder, input, || {
-            self.sync_consent_is_current(consent_revision)
-        })
+        // The sync's threads ask too, so the question stands on the shared state alone.
+        let state = self.state.clone();
+        let consented = move || lock(&state).consent_revision == consent_revision;
+        sync::run(&account, folder, input, consented, progress)
+    }
+
+    /// What has come in so far of a sync that goes on; its end says the rest.
+    fn publish_part(&self, part: &sync::Output) {
+        let mut state = lock(&self.state);
+        if part.has(account::Collection::Tabs) {
+            state.view.other_tabs = part.other_tabs();
+        }
+        if part.has(account::Collection::Extensions) {
+            state.view.extensions_to_install = part.suggested_extensions();
+        }
+        state.view.revision = state.view.revision.wrapping_add(1);
     }
 
     fn publish_sync(

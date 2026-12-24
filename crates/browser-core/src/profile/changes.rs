@@ -49,7 +49,6 @@ impl Profile {
             preferences.account.sync,
             preferences.account.bring_chrome,
             preferences.account.pending_extensions,
-            preferences.account.offered_extensions,
             preferences.account.brought_extension_data,
             preferences.home_url,
             preferences.open_startup_pages,
@@ -193,11 +192,6 @@ mod tests {
                 version: "1.0".into(),
             },
         );
-        edited
-            .preferences
-            .account
-            .offered_extensions
-            .insert("cjpalhdlnbpafiamejdnhcphjbkeiagm".into());
         let mut stored = previous.clone();
         assert!(stored.apply_changes(&previous, &edited));
         assert_eq!(stored.preferences.account, edited.preferences.account);

@@ -35,6 +35,8 @@ pub struct Extension {
     pub id: String,
     pub name: String,
     pub version: String,
+    /// The manifest's `version`, which an install elsewhere asks the Web Store for.
+    pub install_version: String,
     pub description: String,
     pub enabled: bool,
     /// Pinned to the toolbar, and where among the pinned ones (the order of the toolbar).

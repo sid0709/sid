@@ -20,6 +20,9 @@ pub(crate) struct Record {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) version: String,
+    /// The manifest's `version`, which the Web Store has; `version` may be its `version_name`,
+    /// which is text to show and no version to install.
+    pub(crate) install_version: String,
     pub(crate) description: String,
     pub(crate) enabled: bool,
     pub(crate) pinned: bool,
@@ -134,10 +137,6 @@ fn record(
     let localized = |value: &str| messages.resolve(value);
     let name = localized(text("name"));
     let state = entry.get("state").and_then(Value::as_i64).unwrap_or(1);
-    let disable_reasons = entry
-        .get("disable_reasons")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
     let action = ["action", "browser_action", "page_action"]
         .into_iter()
         .find_map(|key| manifest.get(key));
@@ -169,8 +168,9 @@ fn record(
             .and_then(Value::as_str)
             .unwrap_or_else(|| text("version"))
             .to_owned(),
+        install_version: text("version").to_owned(),
         description: localized(text("description")),
-        enabled: state == 1 && disable_reasons == 0,
+        enabled: state == 1 && !disabled(entry),
         pinned,
         pin_position: 0,
         incognito: entry
@@ -203,6 +203,16 @@ fn record(
 /// An extension ID: 32 letters from `a` to `p`.
 pub fn is_extension_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|byte| (b'a'..=b'p').contains(&byte))
+}
+
+/// Whether Chromium keeps the extension off. It lists its reasons; an older profile has them as
+/// the bits of a number.
+fn disabled(entry: &Value) -> bool {
+    match entry.get("disable_reasons") {
+        Some(Value::Array(reasons)) => !reasons.is_empty(),
+        Some(mask) => mask.as_i64().unwrap_or(0) != 0,
+        None => false,
+    }
 }
 
 /// The folder an extension's files are in: an unpacked one by the path it was loaded from, an
