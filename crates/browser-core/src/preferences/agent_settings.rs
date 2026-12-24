@@ -61,9 +61,11 @@ pub struct AgentSettings {
     /// key; a model server of their own still comes first. Blank, a key is used.
     pub subscription: String,
     /// How much the driving model thinks before it answers, when the agent runs on a plan: one of the efforts
-    /// the plan's program takes (`low`, `medium`, `high`, ...). Blank, the least. A key's models think as much as the
-    /// harness asks of them, whatever this says.
+    /// the plan's program takes (`low`, `medium`, `high`, ...). Blank, the least. A key's model goes by `thinking`.
     pub effort: String,
+    /// Whether the driving model thinks before each step when the agent runs on a key. Off unless the person turns it on:
+    /// it thinks for longer than it takes to answer, at every step.
+    pub thinking: bool,
     /// The agent panel's header shows the money left on the OpenRouter key, in place of what was
     /// spent today.
     pub show_balance: bool,
@@ -89,6 +91,7 @@ impl Default for AgentSettings {
             local_server: String::new(),
             subscription: String::new(),
             effort: String::new(),
+            thinking: false,
             show_balance: true,
         }
     }
@@ -153,6 +156,7 @@ impl AgentSettings {
             local_server: String::new(),
             subscription: String::new(),
             effort: String::new(),
+            thinking: false,
             show_balance: true,
         }))
     }
@@ -185,6 +189,11 @@ mod tests {
         settings.depth = AnswerDepth::Deep;
         settings.decides = true;
         settings.subscription = "claude".into();
+        assert!(
+            !settings.thinking,
+            "the driving model answers at once until the person turns its thinking on"
+        );
+        settings.thinking = true;
         settings.save(&path).unwrap();
         assert_eq!(AgentSettings::load(&path).unwrap(), Some(settings.clone()));
         // Step by step is kept too, and said as the permission when nothing wins over it.
@@ -239,6 +248,7 @@ mod tests {
                 local_server: String::new(),
                 subscription: String::new(),
                 effort: String::new(),
+                thinking: false,
                 show_balance: true,
             }
         );

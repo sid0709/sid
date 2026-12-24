@@ -22,6 +22,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "OpenRouter 목록에 있는 모든 모델을 사용할 수 있습니다. 작업 묶음 사이의 확인에는 실행기 자체의 판단 모델을 사용합니다."
         }
         "Model that drives the page" => "페이지를 조작하는 모델",
+        "Think before each step" => "단계마다 먼저 생각하기",
+        "The driving model thinks before it answers. Better at hard tasks, but slower at every step and costs more. Off, it answers at once." => {
+            "조작을 맡는 모델이 답하기 전에 먼저 생각합니다. 어려운 작업에는 유리하지만 단계마다 느려지고 비용이 늘어납니다. 끄면 바로 답합니다."
+        }
         "The driving model" => "조작을 맡는 모델",
         "Use the driving model" => "조작을 맡는 모델 사용",
         "CAPTCHA reader" => "CAPTCHA 판독 모델",

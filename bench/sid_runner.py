@@ -194,8 +194,9 @@ def attempt(asked: dict, sid: Path, runs: Path, launch, stop, clock, start: int)
     when it hung before its first step and another is to be started."""
     # A short path of its own: a browser's profile nests deep, and Windows stops a path at 260 characters.
     data = Path(tempfile.mkdtemp(prefix="sid-bench-"))
-    # The driving model the run is asked for, and no question the agent can settle by itself.
-    (data / "agent.json").write_text(json.dumps({"driving": asked["driving"], "decides": True}), encoding="utf-8")
+    # The driving model the run is asked for, which thinks before each step (Sid's own default is that it does not), and no
+    # question the agent can settle by itself.
+    (data / "agent.json").write_text(json.dumps({"driving": asked["driving"], "decides": True, "thinking": True}), encoding="utf-8")
     outcome_file, task_file = runs / "sid-outcome.json", runs / "sid-task.json"
     outcome_file.unlink(missing_ok=True)
     minutes = asked.get("minutes")

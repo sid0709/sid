@@ -94,6 +94,8 @@ impl CefPage {
         self.events
             .send(send(reply))
             .map_err(|_| "The browser window closed.".to_owned())?;
+        // The run goes on once it is answered: the window hears it now, not at its next tick.
+        crate::window::bell::ring();
         let mut deadline = Instant::now() + wait;
         loop {
             deadline += self.pace.wait_for_unpause()?;

@@ -13,7 +13,7 @@ use super::{
         choices::chips,
         forms::sheet as sheet_over,
         parts::{button, link_pill, plain, row, switch},
-        wire::{close_sheet, form_field, form_row},
+        wire::{close_sheet, form_field, form_row, turned},
     },
     agent_change,
     model_rows::{filter_bar, model_row, nothing_found},
@@ -141,6 +141,19 @@ pub(super) fn card(view: &AgentView, look: &Look, cx: &Context<BrowserWindow>) -
                 .push(link_pill(tk, ("agent-model", index), Some(shown), open).into_any_element());
         }
         rows.push(row(tk, medium, t(title), Some(t(detail).into()), controls));
+        // A plan's program has efforts of its own, chosen in the model's picker, and what a server of their own takes is
+        // not known: the switch is a key's.
+        if role == "driving" && view.subscription.is_none() && !view.server {
+            let on = view.settings.thinking;
+            let press = agent_change(cx, "thinking", vec![("value", turned(on).into())]);
+            rows.push(row(
+                tk,
+                medium,
+                t("Think before each step"),
+                Some(t("The driving model thinks before it answers. Better at hard tasks, but slower at every step and costs more. Off, it answers at once.").into()),
+                vec![switch(tk, "agent-thinking", on, press).into_any_element()],
+            ));
+        }
     }
     for (field, title, detail, placeholder, value) in [
         (

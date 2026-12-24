@@ -72,7 +72,7 @@ class Runner(unittest.TestCase):
         outcome = self.run_with(sid)
         self.assertEqual(sid.command, ["SID.exe", sid_runner.START])
         self.assertEqual(sid.env["SID_AUTOMATION"], "1")
-        self.assertEqual(sid.agent, {"driving": "a/b", "decides": True})
+        self.assertEqual(sid.agent, {"driving": "a/b", "decides": True, "thinking": True})
         self.assertEqual((sid.task["task"], sid.task["minutes"]), ("What does it cost?", 2))
         self.assertEqual((outcome["answer"], outcome["hung"], sid.stopped), ("20 euros", False, False))
 

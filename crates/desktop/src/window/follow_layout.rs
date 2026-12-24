@@ -5,6 +5,9 @@
 //! poll later than the frame: while the window is resized the page lagged behind its frame and
 //! the edges shook. Each frame now ends with the pages on show put where that frame drew them,
 //! right after the frame and before the system shows it, since it is done in the same turn.
+//!
+//! A frame that shows another tab, or something in place of its page, has the window tick right after
+//! it, which puts the page that belongs there in front (`place_pages.rs`).
 
 use browser_core::TabId;
 use engine_cef::Viewport;
@@ -31,11 +34,13 @@ impl BrowserWindow {
     }
 
     fn follow_page_layout(&mut self) {
-        if self.closing
-            || self.full_agent
-            || self.tab_overview.is_open()
-            || self.private_lock.locked()
-        {
+        if self.closing {
+            return;
+        }
+        if self.engine.shown_pages()[0] != self.page_in_front() {
+            super::bell::ring();
+        }
+        if self.full_agent || self.tab_overview.is_open() || self.private_lock.locked() {
             return;
         }
         for id in self.engine.shown_pages().into_iter().flatten() {

@@ -251,9 +251,8 @@ impl WindowsWindowInner {
 
     fn handle_timer_msg(&self, handle: HWND, wparam: WPARAM) -> Option<isize> {
         if wparam.0 == SIZE_MOVE_LOOP_TIMER_ID {
-            for runnable in self.main_receiver.drain() {
-                runnable.run();
-            }
+            // Sid: one at a time (`main_thread.rs`).
+            super::main_thread::run_waiting_tasks(&self.main_receiver);
             self.handle_paint_msg(handle)
         } else {
             None
@@ -261,7 +260,17 @@ impl WindowsWindowInner {
     }
 
     fn handle_paint_msg(&self, handle: HWND) -> Option<isize> {
-        self.draw_window(handle, false)
+        // Sid: frames take at most half of the main thread's time (`main_thread.rs`). One put off is asked for again at
+        // the display's next refresh.
+        let window = handle.0 as isize;
+        if !super::main_thread::may_draw(window) {
+            unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+            return Some(0);
+        }
+        let began = std::time::Instant::now();
+        let drawn = self.draw_window(handle, false);
+        super::main_thread::drew(window, began);
+        drawn
     }
 
     fn handle_close_msg(&self) -> Option<isize> {

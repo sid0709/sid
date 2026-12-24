@@ -201,12 +201,14 @@ fn describe(model: &dyn Model, job: &Job) -> Result<(String, Usage), String> {
                     text: SYSTEM.to_owned(),
                     images: Vec::new(),
                     cache: true,
+                    ..Message::default()
                 },
                 Message {
                     role: Role::User,
                     text: body,
                     images,
                     cache: false,
+                    ..Message::default()
                 },
             ],
             // Asked for in words: a memo is a line, not a shape.

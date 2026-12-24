@@ -762,9 +762,8 @@ impl WindowsPlatformInner {
 
     #[inline]
     fn run_foreground_task(&self) -> Option<isize> {
-        for runnable in self.main_receiver.drain() {
-            runnable.run();
-        }
+        // Sid: one at a time, as a task of Sid's runs a message loop of its own (`main_thread.rs`).
+        super::main_thread::run_waiting_tasks(&self.main_receiver);
         Some(0)
     }
 

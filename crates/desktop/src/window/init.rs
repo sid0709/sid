@@ -334,11 +334,14 @@ impl BrowserWindow {
         })
         .detach();
         cx.spawn_in(window, async move |view, cx| {
-            // Quick while anything happens, slower once the window is quiet (`poll_pace.rs`).
+            // Quick while anything happens, slower once the window is quiet (`poll_pace.rs`), and at
+            // once when something waits for the tick (`bell.rs`).
             let mut pace = super::poll_pace::Pace::new(std::time::Instant::now());
-            let mut wait = Duration::from_millis(10);
+            let mut bell = super::bell::Bell::new();
+            let mut wait = super::poll_pace::BUSY;
+            let mut fine = None;
             loop {
-                Timer::after(wait).await;
+                bell.wait(Timer::after(wait)).await;
                 let tick = view.update_in(cx, |browser, window, cx| {
                     let busy = browser.poll(window, cx)?;
                     let look = super::poll_pace::Look {
@@ -348,10 +351,19 @@ impl BrowserWindow {
                     };
                     Some((busy, look))
                 });
-                let Ok(Some((busy, look))) = tick else {
-                    break;
+                let (busy, look) = match tick {
+                    Ok(Some(tick)) => tick,
+                    // A loop of the system's own (a menu, a drag) runs inside the app's work, which
+                    // the tick waits out. It was the window's last: no page was placed after it.
+                    Err(error) if error.is::<std::cell::BorrowMutError>() => continue,
+                    _ => break,
                 };
                 wait = pace.after_tick(busy, look, std::time::Instant::now());
+                // Its waits are short while things happen, and end on time then.
+                fine = (wait == super::poll_pace::BUSY).then(|| {
+                    fine.take()
+                        .unwrap_or_else(platform_windows::fine_timers::FineTimers::hold)
+                });
             }
         })
         .detach();

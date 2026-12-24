@@ -61,7 +61,7 @@ def carry(sid: Path, wanted: list[dict], at_once: int, log: Path) -> None:
     """One Sid for all of them. What it wrote and recorded is moved into each task's folder before the profile goes."""
     data = Path(tempfile.mkdtemp(prefix="sid-bench-"))
     try:
-        (data / "agent.json").write_text(json.dumps({"driving": DRIVING, "decides": True}), encoding="utf-8")
+        (data / "agent.json").write_text(json.dumps({"driving": DRIVING, "decides": True, "thinking": True}), encoding="utf-8")
         asked = [{"task": one["task"]["confirmed_task"], "out": str(one["folder"] / "runs/sid-outcome.json"),
                   "minutes": bu_bench.MINUTES} for one in wanted]
         task_file = log / "sid-tasks.json"

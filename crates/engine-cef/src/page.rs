@@ -27,6 +27,9 @@ pub(crate) struct Page {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     docked: inspector::Docked,
     closing: bool,
+    /// Whether Sid has the page's window on the screen, in front or parked beside the window.
+    #[cfg(target_os = "windows")]
+    shown: std::cell::Cell<bool>,
     idle: idle::Idle,
     sound: sound::Sound,
     /// What the blocker did on the page, counted on Chromium's IO thread.
@@ -51,6 +54,8 @@ impl Page {
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             docked: Default::default(),
             closing: false,
+            #[cfg(target_os = "windows")]
+            shown: std::cell::Cell::new(false),
             idle: idle::Idle::default(),
             sound: sound::Sound::default(),
             counts,
@@ -262,6 +267,8 @@ impl Page {
     }
 
     fn set_visible(&self, visible: bool) {
+        #[cfg(target_os = "windows")]
+        self.shown.set(visible);
         if let Some(host) = self.host() {
             self.platform.set_visible(&host, visible);
         }
@@ -269,6 +276,28 @@ impl Page {
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         if !visible {
             self.docked.set_visible(false);
+        }
+    }
+
+    /// Has the page's window stand as Sid put it last, when Chromium showed or hid it since.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn settle(&self) {
+        let shown = self.shown.get();
+        if let Some(host) = self.host()
+            && self
+                .platform
+                .is_visible(&host)
+                .is_some_and(|visible| visible != shown)
+        {
+            crate::diagnostics::line(
+                "page",
+                if shown {
+                    "a page on show had no window on the screen: shown again"
+                } else {
+                    "a page that was hidden stood on the screen: hidden again"
+                },
+            );
+            self.platform.set_visible(&host, shown);
         }
     }
 

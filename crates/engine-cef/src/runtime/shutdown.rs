@@ -100,7 +100,8 @@ impl MessagePump {
     /// (`pump_schedule.rs`), and soon while pages or windows are still being closed.
     fn next_wait(&self) -> std::time::Duration {
         // Only the Mac runs CEF with an external pump, which says when its work is due; elsewhere
-        // CEF's work is looked for every 10 ms, as before.
+        // CEF's work is looked for every 10 ms, and sooner while an answer of a page is waited for
+        // (`pump_schedule::rest`).
         if !cfg!(target_os = "macos") {
             return std::time::Duration::from_millis(10);
         }

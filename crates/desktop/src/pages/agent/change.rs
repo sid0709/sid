@@ -25,6 +25,15 @@ fn valid_model(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"-_./:@~+".contains(&byte))
 }
 
+/// What a switch is turned to.
+fn turned(value: &str) -> Option<bool> {
+    match value {
+        "on" => Some(true),
+        "off" => Some(false),
+        _ => None,
+    }
+}
+
 /// The settings change a posted form asks for. `None` when it asks for something else.
 pub(super) fn change(hub: &AgentHub, name: &str, field: &dyn Fn(&str) -> String) -> Option<()> {
     match name {
@@ -61,12 +70,12 @@ pub(super) fn change(hub: &AgentHub, name: &str, field: &dyn Fn(&str) -> String)
                 .find(|effort| *effort == value.trim())?;
             hub.change(|settings| settings.effort = effort.to_owned());
         }
+        "thinking" => {
+            let on = turned(&field("value"))?;
+            hub.change(|settings| settings.thinking = on);
+        }
         "balance" => {
-            let show = match field("value").as_str() {
-                "on" => true,
-                "off" => false,
-                _ => return None,
-            };
+            let show = turned(&field("value"))?;
             hub.change(|settings| settings.show_balance = show);
         }
         "balance-check" => hub.refresh_spend(true, std::time::Duration::ZERO),
