@@ -150,6 +150,16 @@ def runtime_dir(release):
     return newer if (newer / "locales").is_dir() else release
 
 
+def add_vc_runtime(staging):
+    """vcruntime140.dll beside SID.dll: Windows does not come with it (packaging/windows/msvc_env.py)."""
+    sys.path.insert(0, str(ROOT / "packaging" / "windows"))
+    import msvc_env
+
+    architecture = "aarch64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+    for library in msvc_env.runtime_dlls(architecture):
+        shutil.copy2(library, staging / library.name)
+
+
 def package_windows(target_dir, sdk, version):
     release = target_dir / "release"
     bootstrap = next((directory / "bootstrap.exe" for directory in (sdk / "Release", sdk)
@@ -168,6 +178,7 @@ def package_windows(target_dir, sdk, version):
             if item.is_file() and item.name != "sid_app.dll" and item.suffix in WINDOWS_RUNTIME_SUFFIXES:
                 shutil.copy2(item, staging / item.name)
         shutil.copytree(runtime / "locales", staging / "locales")
+        add_vc_runtime(staging)
         brand_windows(staging, version)
         add_notices(staging, sdk, "flat")
         (staging / PACKAGE_MARKER).write_text(f"{version}\n")

@@ -10,6 +10,8 @@ import os
 from pathlib import Path
 import zipfile
 
+import setup_payload
+
 # The Windows files of a release come from packaging/release_windows.py on a Windows PC, which writes this beside them
 # (version, commit, architecture, update key); packaging/release_join.py adds them to the Mac's release.
 WINDOWS_ARCHES = ("x86_64", "arm64")
@@ -58,8 +60,17 @@ def folder_names(dist):
 
 
 def windows_names(arch):
-    """The two files of a Windows release: the zip the app updates from and the installer."""
-    return [f"SID-windows-{arch}.zip", f"SID-windows-{arch}.msi"]
+    """The two files of a Windows release: the zip the app updates from and the setup program."""
+    return [f"SID-windows-{arch}.zip", f"SID-windows-{arch}-setup.exe"]
+
+
+def windows_setup_problems(setup, archive):
+    """What is wrong with the setup program: it must carry exactly the release's zip."""
+    try:
+        carried = setup_payload.payload_sha256(setup)
+    except (OSError, ValueError) as error:
+        return [f"{setup.name} cannot be read: {error}"]
+    return [] if carried == sha256(archive) else [f"{setup.name} carries another zip than {archive.name}"]
 
 
 def windows_record(folder):
@@ -90,7 +101,7 @@ def windows_zip_problems(archive, version, public_key):
     try:
         with zipfile.ZipFile(archive) as zipped:
             held = set(zipped.namelist())
-            wanted = ("SID.exe", "SID.dll", "libcef.dll", ".sid-package")
+            wanted = ("SID.exe", "SID.dll", "libcef.dll", "vcruntime140.dll", ".sid-package")
             missing = [f"{archive.name} has no SID-windows/{name}" for name in wanted if f"SID-windows/{name}" not in held]
             if missing:
                 return missing
@@ -135,4 +146,6 @@ def windows_problems(folder, version, commit=None, public_key=None):
             problems.append(f"SHA256SUMS has no line for {name} with its digest")
     if (folder / names[0]).is_file():
         problems += windows_zip_problems(folder / names[0], record["version"], record["public_key"])
+        if (folder / names[1]).is_file():
+            problems += windows_setup_problems(folder / names[1], folder / names[0])
     return problems

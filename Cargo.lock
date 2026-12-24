@@ -8380,6 +8380,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "windows-setup"
+version = "2.39.1"
+dependencies = [
+ "platform-windows",
+ "windows 0.61.3",
+]
+
+[[package]]
 name = "windows-strings"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -127,6 +127,10 @@ class PackagingTests(unittest.TestCase):
         branding = unittest.mock.patch.object(build, "brand_windows")
         self.brand = branding.start()
         self.addCleanup(branding.stop)
+        # No Visual Studio is needed to lay out a folder (windows/tests/test_build_setup.py covers the runtime).
+        runtime = unittest.mock.patch.object(build, "add_vc_runtime")
+        self.runtime = runtime.start()
+        self.addCleanup(runtime.stop)
 
     def fake_sdk(self, folder, windows=False):
         sdk = Path(folder) / "sdk"

@@ -2,11 +2,11 @@
 """Makes the Windows files of a release on a Windows PC, for packaging/release-mac.sh --windows to sign and publish.
 
     python packaging/release_windows.py check     what a release build needs is there
-    python packaging/release_windows.py build     check, then build the zip and the MSI and verify them
+    python packaging/release_windows.py build     check, then build the zip and the setup program and verify them
     python packaging/release_windows.py verify    check the files of the last build again
 
 The build is of this checkout's commit, which must be the one the Mac releases: clean, and level with origin/main. It
-leaves target/dist/<version> with the zip the app updates from, the MSI, their SHA256SUMS and windows-release.json
+leaves target/dist/<version> with the zip the app updates from, the setup program, their SHA256SUMS and windows-release.json
 (version, commit, update key). Copy that folder to the Mac. The private key is never needed here: the Mac joins these
 checksum lines into its own list and signs that.
 
@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
 sys.path.insert(0, str(ROOT / "packaging/windows"))
 
-import build_msi  # noqa: E402
+import build_setup  # noqa: E402
 import harness_pin  # noqa: E402
 import release  # noqa: E402
 import release_files  # noqa: E402
@@ -117,8 +117,6 @@ def problems(environ):
     found += release.client_problems(config) + release.crash_problems(config)
     if not shutil.which("cargo"):
         found.append("cargo is not on PATH: install Rust")
-    if not shutil.which("wix"):
-        found.append("wix is not on PATH, and the installer needs it. " + build_msi.install_hint())
     return found
 
 
@@ -135,16 +133,17 @@ def architecture():
 
 
 def build(environ):
-    """The zip and the MSI in target/dist/<version>, verified, with the record the Mac checks. Returns that folder."""
+    """The zip and the setup program in target/dist/<version>, verified, with the record the Mac checks. Returns that
+    folder."""
     check(environ)
     version, head, key = workspace_version(), git("rev-parse", "HEAD"), public_key(environ)
     dist = release.dist_dir(version)
     shutil.rmtree(dist, ignore_errors=True)  # no stale file may end up in the checksums
     env = release.build_env(settings(environ), key)
-    say(f"Building Sid {version} for Windows: compile, package, the MSI (this takes a long time)")
+    say(f"Building Sid {version} for Windows: compile, package, the setup program (this takes a long time)")
     release.run([sys.executable, ROOT / "packaging/build.py"], env=env, capture=False)
-    release.run([sys.executable, ROOT / "packaging/windows/build_msi.py", "--version", version,
-                 "--source", dist.parent.parent / "SID-windows", "--output-dir", dist], env=env, capture=False)
+    release.run([sys.executable, ROOT / "packaging/windows/build_setup.py", "--version", version,
+                 "--output-dir", dist], env=env, capture=False)
     record = dist / release_files.WINDOWS_RECORD
     record.write_text(json.dumps({"version": version, "commit": head, "arch": architecture(), "public_key": key},
                                  indent=2) + "\n", encoding="utf-8")

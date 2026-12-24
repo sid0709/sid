@@ -34,7 +34,7 @@ def ensure_third_party(generate: bool = True) -> Path:
         raise SystemExit("THIRD_PARTY.md is missing or older than Cargo.lock: run python3 packaging/third_party.py")
     print("THIRD_PARTY.md is missing or older than Cargo.lock: making it again")
     try:
-        THIRD_PARTY.write_text(third_party.generate(ROOT))
+        THIRD_PARTY.write_text(third_party.generate(ROOT), encoding="utf-8")
     except (SystemExit, OSError, subprocess.SubprocessError) as error:
         raise SystemExit(f"THIRD_PARTY.md could not be made: {error}")
     return THIRD_PARTY
