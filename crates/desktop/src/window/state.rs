@@ -45,6 +45,8 @@ impl BrowserWindow {
     }
 
     pub(crate) fn selection_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The page of the tab now in front goes there at once, not when the next tick is due.
+        bell::ring();
         // The agent panel shows the chat of the tab now in front.
         self.follow_active_chat(cx);
         self.hide_tab_preview(cx);

@@ -27,6 +27,7 @@ pub mod caption;
 pub mod credentials;
 pub mod default_browser;
 pub mod download_drag;
+pub mod fine_timers;
 pub mod hello;
 pub mod jump_list;
 pub mod outside_press;

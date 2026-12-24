@@ -10,8 +10,8 @@ use windows_sys::Win32::{
     UI::{
         Input::KeyboardAndMouse::{GetFocus, SetFocus},
         WindowsAndMessaging::{
-            IsChild, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER, SetParent, SetWindowPos,
-            ShowWindow, WS_VISIBLE,
+            GWL_STYLE, GetWindowLongW, IsChild, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER,
+            SetParent, SetWindowPos, ShowWindow, WS_VISIBLE,
         },
     },
 };
@@ -125,6 +125,15 @@ impl PageHost {
                 if visible { SW_SHOWNA } else { SW_HIDE },
             );
         }
+    }
+
+    /// Whether the page's window is one that is shown, whatever Sid's own window is. None when it is
+    /// gone.
+    pub(crate) fn is_visible(&self, host: &BrowserHost) -> Option<bool> {
+        let window: HWND = host.window_handle().0.cast();
+        // SAFETY: the call takes any handle. A window's style is 0 only when there is no window.
+        let style = unsafe { GetWindowLongW(window, GWL_STYLE) } as u32;
+        (style != 0).then_some(style & WS_VISIBLE != 0)
     }
 
     pub(crate) fn detach_for_close(&self, host: &BrowserHost) {

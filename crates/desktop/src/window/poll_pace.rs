@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use gpui::{Bounds, Pixels, Point};
 
 /// A tick while anything happens.
-const BUSY: Duration = Duration::from_millis(10);
+pub(super) const BUSY: Duration = Duration::from_millis(10);
 /// A tick of a quiet window in front.
 const QUIET_FRONT: Duration = Duration::from_millis(33);
 /// A tick of a quiet window behind others.

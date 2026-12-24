@@ -10,6 +10,8 @@ mod dispatcher;
 mod display;
 mod events;
 mod keyboard;
+// Sid: the main thread shared with Chromium's work (SID-PATCH.md).
+mod main_thread;
 mod platform;
 mod system_settings;
 mod util;

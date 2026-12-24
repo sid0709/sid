@@ -25,4 +25,14 @@ impl Engine {
     pub fn shown_pages(&self) -> [Option<TabId>; 2] {
         [self.active, self.secondary]
     }
+
+    /// Has the windows of the pages stand as Sid put them last. Chromium shows such a window itself
+    /// at times (a page that brings itself to the front), and tells nobody: a page Sid had hidden
+    /// then stood over the one of the tab in front.
+    #[cfg(target_os = "windows")]
+    pub fn settle_pages(&self) {
+        for page in self.pages.values() {
+            page.settle();
+        }
+    }
 }

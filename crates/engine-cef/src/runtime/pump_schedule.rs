@@ -9,6 +9,10 @@
 //! (`Awaited`), it does: an agent asks its page thousands of things in a run, one after the other,
 //! and each answer lay there until the rest was over (38 ms a question in the runs of 2026-12-19 to
 //! 12-22, of which the page needed a few).
+//!
+//! On the other systems CEF runs a message pump of its own and tells nobody when it has work. While
+//! an answer is waited for there, CEF's work is run after the shortest rest, one time after the other,
+//! until the answer is found (on Windows a question took two or three turns of 17 ms, 2026-12-24).
 
 use std::{
     future::{Future, poll_fn},
@@ -24,6 +28,8 @@ pub const IDLE: Duration = Duration::from_millis(33);
 const SOONEST: Duration = Duration::from_millis(2);
 
 struct Schedule {
+    /// Whether CEF says when it has work (`request`).
+    told: bool,
     /// The earliest time CEF asked its work to be run at, since the last run.
     due: Option<Instant>,
     /// How many answers of pages are waited for.
@@ -33,13 +39,15 @@ struct Schedule {
 }
 
 impl Schedule {
-    /// Whether CEF has work now that an answer someone waits for may hang on.
+    /// Whether CEF has work now that an answer someone waits for may hang on, or may have it and
+    /// would not say.
     fn pressing(&self, now: Instant) -> bool {
-        self.awaited > 0 && self.due.is_some_and(|at| at <= now)
+        self.awaited > 0 && (!self.told || self.due.is_some_and(|at| at <= now))
     }
 }
 
 static SCHEDULE: Mutex<Schedule> = Mutex::new(Schedule {
+    told: cfg!(target_os = "macos"),
     due: None,
     awaited: 0,
     sleeper: None,
@@ -158,9 +166,36 @@ mod tests {
     /// The schedule is the process's: one test at a time reads it. Pages of other tests ask nothing.
     static ONE: Mutex<()> = Mutex::new(());
 
+    /// The one test, with a CEF that says when it has work, as on the Mac, or one that does not.
+    fn one(told: bool) -> std::sync::MutexGuard<'static, ()> {
+        let one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        schedule().told = told;
+        one
+    }
+
+    #[test]
+    fn an_answer_nobody_tells_of_is_looked_for_after_each_shortest_rest() {
+        let _one = one(false);
+        let (bell, now) = (Arc::new(Bell::default()), Instant::now());
+        let waker = Waker::from(bell.clone());
+        running();
+        assert!(
+            !called(&waker, now),
+            "nobody waits: the rest is as long as it is"
+        );
+        let answer = Awaited::new();
+        assert_eq!(bell.0.load(Ordering::SeqCst), 1, "the rest it is in ends");
+        for _ in 0..3 {
+            assert!(called(&waker, now), "and each one after it");
+            running();
+        }
+        drop(answer);
+        assert!(!called(&waker, now));
+    }
+
     #[test]
     fn an_answer_someone_waits_for_does_not_lie_until_the_rest_is_over() {
-        let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let _one = one(true);
         let (bell, now) = (Arc::new(Bell::default()), Instant::now());
         let waker = Waker::from(bell.clone());
         let rung = || bell.0.load(Ordering::SeqCst);
@@ -212,7 +247,7 @@ mod tests {
                 if self.0.get() { Poll::Ready(()) } else { Poll::Pending }
             }
         }
-        let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let _one = one(true);
         let asleep = |wait: Duration| {
             let alarms = Rc::new(RefCell::new(Vec::<(Duration, Rc<Cell<bool>>)>::new()));
             let made = alarms.clone();
@@ -264,7 +299,7 @@ mod tests {
     #[test]
     fn work_runs_when_cef_asks_and_at_least_thirty_times_a_second() {
         // One test, since the schedule is the process's.
-        let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let _one = one(true);
         let now = Instant::now();
         running();
         assert_eq!(wait(now), IDLE);

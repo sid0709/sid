@@ -1,6 +1,5 @@
 use browser_core::{EngineEvent, NavigationCommand};
-use gpui::{Context, SharedString, Window};
-use raw_window_handle::HasWindowHandle;
+use gpui::{Context, Window};
 
 use super::BrowserWindow;
 
@@ -310,81 +309,8 @@ impl BrowserWindow {
             };
             crate::app::ask_anywhere::want(keys, Window::window_handle(window), cx);
         }
-        // A link's preview over the page is shown in place of the pages behind it.
-        let previewing = self.show_link_preview(window, cx);
-        let hide_primary = previewing
-            || self.out_of_sight
-            || self.full_agent
-            || self.tab_overview.is_open()
-            || self.private_lock.locked()
-            || self.shows_native_page()
-            || self.shows_renderer_exit_page();
-        // The corner each page of a split view gives up for its chip goes to the engine before the
-        // pages are placed, so that the page's cut and where it is drawn stay in step.
-        #[cfg(target_os = "macos")]
-        self.engine.set_notches(&self.viewport.notches());
-        let shown = [
-            if previewing {
-                self.link_preview_page().map(|(page, _)| page)
-            } else {
-                self.tabs
-                    .active()
-                    .filter(|_| !hide_primary)
-                    .map(|tab| tab.id)
-            },
-            self.visible_split_partner()
-                .filter(|_| !self.private_lock.locked() && !previewing && !self.out_of_sight),
-        ];
-        self.park_scheduled(window, &shown);
-        self.park_parallel_runs(window, &shown);
-        self.park_agent_runs(window, &shown);
-        if previewing {
-            // The preview's page is the page in front (`show_link_preview`).
-        } else if hide_primary {
-            if self.engine.has_active_page() {
-                self.engine.focus(false);
-                self.engine.hide_active();
-            }
-        } else if let (Some(viewport), Some(tab), Ok(parent)) = (
-            self.tabs
-                .active()
-                .and_then(|tab| self.viewport.bounds_for(tab.id)),
-            self.tabs.active(),
-            HasWindowHandle::window_handle(window),
-        ) {
-            let error = match self.engine.show(tab.id, &tab.address, parent, viewport) {
-                Ok(changed) => {
-                    if changed {
-                        self.apply_tab_mute(tab.id);
-                        self.engine.focus(self.page_focus.is_focused(window));
-                    }
-                    None
-                }
-                Err(error) => Some(SharedString::from(error.to_string())),
-            };
-            #[cfg(any(target_os = "macos", target_os = "windows"))]
-            {
-                self.engine.set_overlay(self.viewport.overlay());
-                self.engine.set_card(self.viewport.card());
-            }
-            if self.error != error {
-                self.error = error;
-                cx.notify();
-            }
-        }
-        self.sync_split(window);
-        self.sync_devtools(window, cx);
-        // An extension's side panel goes over the column the last layout drew for it.
-        let panel = self.viewport.extension_panel_bounds().filter(|_| {
-            !self.private_lock.locked() && !self.full_agent && !self.tab_overview.is_open()
-        });
-        self.engine.place_extension_panel(panel);
-        // The pages of runs that are not in front keep painting out of sight; a page that is
-        // shown again left the background when it was shown.
-        let agent_pages = self.sidebar.run_pages();
+        self.place_pages(window, cx);
         let runs = &self.runs;
-        self.engine
-            .retain_background(|tab| runs.owns(tab) || agent_pages.contains(&tab) || self.sidebar.research_owns(tab));
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {

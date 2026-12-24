@@ -43,4 +43,12 @@ and `[[bench]]` entries of its manifest are left out. Each change is marked `Sid
   method takes reaches the shortcuts as `VK_PROCESSKEY` (`ImmGetVirtualKey` tells which key only before
   translation), so none of them.
 
+- **The main thread is shared with what else runs on it** (`main_thread.rs`, new; `platform.rs`, `events.rs`).
+  Chromium's work runs in a task, as a message loop of its own that takes GPUI's messages too and returns only once it
+  finds neither a message nor work. The tasks that waited were all taken off the queue before the first of them ran, so
+  those behind Chromium's could not run while it did; and a window was drawn at every refresh of the display, so that
+  frames about as long as a refresh (240 Hz) left no moment without a message. Sid's tick, which puts the page of the tab
+  in front, then waited for up to 22 seconds while the strip of tabs went on: the page of the tab before stayed. Now each
+  task is taken as its turn comes, so a loop inside one runs the others, and frames take at most half of the time.
+
 Remove this folder and the patch line when GPUI offers these itself.

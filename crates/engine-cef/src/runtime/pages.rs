@@ -15,6 +15,9 @@ use crate::{Viewport, client, host, page::Page, scheme::InternalPages};
 use super::{Engine, ProxyRoute};
 
 impl Engine {
+    /// Puts the page of `id` in front. Returns whether it came there now. The page of another tab
+    /// leaves at once, also while this one is not made yet, or cannot be made: it stood there under
+    /// the name of the tab that was picked.
     pub fn show(
         &mut self,
         id: TabId,
@@ -22,8 +25,12 @@ impl Engine {
         parent: WindowHandle<'_>,
         viewport: Viewport,
     ) -> io::Result<bool> {
-        if !self.ensure_page(id, address, parent, viewport)? {
-            return Ok(false);
+        let made = self.ensure_page(id, address, parent, viewport);
+        if !matches!(made, Ok(true)) {
+            if self.active != Some(id) {
+                self.hide_active();
+            }
+            return made;
         }
         self.background.remove(&id);
         let changed = self.active != Some(id);
