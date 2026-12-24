@@ -92,6 +92,7 @@ pub(super) fn run_options(
         clients: Arc::new(ProviderClients {
             provider: provider.for_run(),
             effort: settings.effort.clone(),
+            thinks: settings.thinking,
         }),
         // The profile's folder, and its Key Vault's store, are the run's kit's (`agent::job`).
         keeping: None,
@@ -115,6 +116,7 @@ pub(crate) fn keeping_clients(hub: &AgentHub) -> Result<(Arc<dyn Clients>, Model
     let clients = ProviderClients {
         provider: hub.provider()?.for_run(),
         effort: settings.effort.clone(),
+        thinks: settings.thinking,
     };
     Ok((Arc::new(clients), models(&settings)))
 }
@@ -152,6 +154,20 @@ pub(super) struct ProviderClients {
     provider: ProviderConfig,
     /// How much a plan's driving model thinks, as the person chose it in Settings.
     effort: String,
+    /// Whether a key's driving model thinks before each step, as the person chose it in Settings.
+    thinks: bool,
+}
+
+impl ProviderClients {
+    /// How much a key's driving model is asked to think: not at all, unless the person turned its thinking on; then as much
+    /// as the harness says (`THINKING`). A server of the person's own is asked for none, since what it takes is not known.
+    fn key_effort(&self) -> &'static str {
+        if self.thinks && !self.provider.own_server() {
+            THINKING
+        } else {
+            "none"
+        }
+    }
 }
 
 impl Clients for ProviderClients {
@@ -160,8 +176,7 @@ impl Clients for ProviderClients {
     }
 
     /// The model that drives the page. On a plan it thinks as much as the person chose in Settings (the efforts that
-    /// plan's program takes); a key's models think as much as the harness says (`THINKING`), whatever the setting holds,
-    /// since the efforts of a plan's program are not a key's. A server of the person's own is asked for no reasoning.
+    /// plan's program takes); on a key it goes by `key_effort`, since the efforts of a plan's program are not a key's.
     fn driver(&self, model: &str) -> Box<dyn Model + Send + Sync> {
         match self.provider.subscription() {
             Some(plan) => Box::new(self.provider.engine(
@@ -169,8 +184,10 @@ impl Clients for ProviderClients {
                 plan.effort_or_least(&self.effort),
                 None,
             )),
-            None if self.provider.own_server() => self.client(model),
-            None => self.thinking(model, THINKING),
+            None => match self.key_effort() {
+                "none" => self.client(model),
+                effort => self.thinking(model, effort),
+            },
         }
     }
 
@@ -375,6 +392,42 @@ mod tests {
             },
         );
         assert_eq!(key.driver("openai/gpt-6-luna").name(), "openai/gpt-6-luna");
+    }
+
+    #[test]
+    fn a_keys_driving_model_thinks_only_when_the_person_turned_it_on() {
+        let effort = |provider: ProviderConfig, settings: AgentSettings| {
+            let clients = ProviderClients {
+                provider,
+                effort: settings.effort,
+                thinks: settings.thinking,
+            };
+            clients.key_effort()
+        };
+        let on = || AgentSettings {
+            thinking: true,
+            ..AgentSettings::default()
+        };
+        let plans = AgentSettings {
+            effort: "xhigh".into(),
+            ..AgentSettings::default()
+        };
+        assert_eq!(
+            effort(key_beside().expect("a key"), AgentSettings::default()),
+            "none"
+        );
+        assert_eq!(
+            effort(key_beside().expect("a key"), plans),
+            "none",
+            "a plan's effort is not a key's"
+        );
+        assert_eq!(effort(key_beside().expect("a key"), on()), THINKING);
+        let server = ProviderConfig::local("http://localhost:11434/v1").unwrap();
+        assert_eq!(
+            effort(server, on()),
+            "none",
+            "what a server of their own takes is not known"
+        );
     }
 
     #[test]

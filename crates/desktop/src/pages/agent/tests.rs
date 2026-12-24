@@ -51,6 +51,20 @@ fn the_page_changes_only_the_models_it_names() {
 }
 
 #[test]
+fn the_driving_models_thinking_is_off_until_it_is_turned_on() {
+    let temp = tempfile::tempdir().unwrap();
+    let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+    let apply = |value: &str| change(&hub, "thinking", &fields(&[("value", value)]));
+    assert!(!hub.settings().thinking);
+    assert!(apply("on").is_some());
+    assert!(hub.settings().thinking);
+    assert!(apply("yes").is_none());
+    assert!(hub.settings().thinking, "an unknown word changes nothing");
+    assert!(apply("off").is_some());
+    assert!(!hub.settings().thinking);
+}
+
+#[test]
 fn the_page_chooses_a_plan_only_among_those_it_knows() {
     let temp = tempfile::tempdir().unwrap();
     let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
