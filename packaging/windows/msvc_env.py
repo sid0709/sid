@@ -33,6 +33,18 @@ def find_vcvarsall(architecture, environ):
     return script if found and script.is_file() else None
 
 
+def runtime_dlls(architecture, environ=os.environ):
+    """The Visual C++ runtime DLLs that Sid's own DLL needs, from the redistributable folder of the build tools. They go
+    beside Sid (Microsoft allows that), so that a PC without the Visual C++ Redistributable still starts it."""
+    folder = {"x86_64": "x64", "aarch64": "arm64"}[architecture]
+    root = environ.get("VCToolsRedistDir", "")
+    found = sorted(Path(root).glob(f"{folder}/Microsoft.VC*.CRT/vcruntime140.dll")) if root else []
+    if not found:
+        raise SystemExit("vcruntime140.dll was not found below VCToolsRedistDir: build from a shell with Visual "
+                         "Studio's C++ tools.")
+    return [found[-1]]
+
+
 def parse_environment(text):
     """The variables in the output of cmd's `set`. Its own drive entries begin with `=` and are left out."""
     pairs = (line.partition("=") for line in text.splitlines())

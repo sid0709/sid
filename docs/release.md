@@ -71,20 +71,13 @@ To build and sign by hand, set `SID_UPDATE_PUBLIC_KEY` in the environment of `py
 
 ## The Windows files
 
-A release can carry `SID-windows-x86_64.zip`, which the app on Windows updates from, and `SID-windows-x86_64.msi`, which installs it. They are built on a Windows PC, copied to the Mac, and listed in the same `SHA256SUMS`, which the Mac signs. The private key stays on the Mac. Without `--windows` a release is the Mac's alone, as before.
+A release can carry `SID-windows-x86_64.zip`, which the app on Windows updates from, and `SID-windows-x86_64-setup.exe`, which installs it: the setup program (`crates/windows-setup`) carries that zip and installs it for the signed-in user into `%LOCALAPPDATA%\Programs\Sid`, where the app updates itself. Both are built on a Windows PC, never in CI (a browser is too heavy to build there), copied to the Mac, and listed in the same `SHA256SUMS`, which the Mac signs. The private key stays on the Mac. Without `--windows` a release is the Mac's alone, as before.
 
 **Once people have Windows copies, give every release its Windows files.** A Windows Sid that sees a newer version without them says the release has no checksum for its zip, until a release has one again.
 
 ### Once, on the Windows PC
 
 - Git, Python 3, Rust, and Visual Studio or its Build Tools with "Desktop development with C++" (`packaging/build.py` loads its environment itself).
-- WiX 5 for the installer, which needs the .NET SDK:
-
-  ```powershell
-  dotnet tool install --global wix --version 5.0.2
-  wix extension add --global WixToolset.Util.wixext/5.0.2
-  ```
-
 - Sid's codec CEF for Windows, with its engine patches ([cef-codecs.md](cef-codecs.md)).
 - `sid-server` checked out beside `sid`, for the Google sign-in client in its `secrets/` (or set `SID_SIGNIN_GOOGLE_CLIENT_ID` and `_SECRET`).
 - The settings, in `%USERPROFILE%\actions-runner-sid\.env` (the file the Mac's `release.py` reads) or in the environment:
@@ -106,18 +99,18 @@ A release can carry `SID-windows-x86_64.zip`, which the app on Windows updates f
    python packaging\release_windows.py build
    ```
 
-   It first checks that the checkout has no changed or new files and is at `origin/main`, and that everything above is there (`release_windows.py check` does only this). It then builds the zip and the MSI (`build.py`, `windows\build_msi.py`) into `target\dist\X.Y.Z`, checks them (the version, the update key inside `SID.dll`, Sid's engine in `libcef.dll`), and writes `windows-release.json` beside them with the commit they came from.
+   It first checks that the checkout has no changed or new files and is at `origin/main`, and that everything above is there (`release_windows.py check` does only this). It then builds the zip and the setup program (`build.py`, `windows\build_setup.py`) into `target\dist\X.Y.Z`, checks them (the version, the update key inside `SID.dll`, Sid's engine in `libcef.dll`, `vcruntime140.dll` beside them, the setup program carrying that zip), and writes `windows-release.json` beside them with the commit they came from.
 3. Copy `target\dist\X.Y.Z` to the Mac (a network share, a USB stick, `scp`). Nothing in it is secret.
 4. On the Mac: `packaging/release-mac.sh --windows <that folder>`. With `--check` added it only looks at the folder. Merge nothing into `main` between steps 2 and 4: the Mac takes only files built from the commit it releases.
 
-The Mac refuses a folder of another version or commit, one built for another key, files that do not match their checksum lines, and a zip that is not the version it says. It keeps what it took in `target/dist/X.Y.Z.windows`, so a release that stopped and is run again carries the files without `--windows`; delete that folder to release for the Mac alone. `SHA256SUMS` then lists all the files, sorted by name, and is signed again, and `upload-release.sh` sends the Windows files it lists. `latest.json` still describes the Mac disk image, which the site's Download button gives: the site does not offer the Windows installer yet.
+The Mac refuses a folder of another version or commit, one built for another key, files that do not match their checksum lines, and a zip that is not the version it says. It keeps what it took in `target/dist/X.Y.Z.windows`, so a release that stopped and is run again carries the files without `--windows`; delete that folder to release for the Mac alone. `SHA256SUMS` then lists all the files, sorted by name, and is signed again, and `upload-release.sh` sends the Windows files it lists. `latest.json` still describes the Mac disk image; `upload-release.sh` also writes `latest-windows.json` for the setup program, which the site's Windows button gives. `windows\build_msi.py` still makes an MSI by hand (WiX 5); a release does not carry it.
 
 ## What is signed with what
 
 | Platform | File | Signed with | Set by | Without it |
 |---|---|---|---|---|
 | macOS | `SID.app`, its zip and the `.dmg` | Developer ID Application certificate, hardened runtime, Apple notarization, stapled ticket (`packaging/macos/signing.py`) | `SID_SIGN_IDENTITY` (+ `SID_SIGN_KEYCHAIN`), `SID_NOTARY_PROFILE` or `SID_NOTARY_KEY_PATH`/`_KEY_ID`/`_ISSUER` or `SID_NOTARY_APPLE_ID`/`_PASSWORD`/`_TEAM_ID`. In CI: the `APPLE_*` secrets below | Signed ad hoc (`codesign -s -`). Works on this Mac; other Macs need the unsigned install path |
-| Windows | `SID.exe`, `SID.dll`, the `.msi` | Authenticode through `signtool`, with a time stamp (`packaging/sign.py`, called by `packaging/windows/*`) | A certificate: `SID_WINDOWS_CERT_PFX_BASE64` + `SID_WINDOWS_CERT_PASSWORD`, or `SID_WINDOWS_CERT_SHA1` (a store); or Azure Trusted Signing: `SID_TRUSTED_SIGNING_ENDPOINT`/`_ACCOUNT`/`_PROFILE`/`_DLIB` and `AZURE_TENANT_ID`/`AZURE_CLIENT_ID`/`AZURE_CLIENT_SECRET` | Unsigned: SmartScreen warns on first run |
+| Windows | `SID.exe`, `SID.dll`, the setup program, the `.msi` | Authenticode through `signtool`, with a time stamp (`packaging/sign.py`, called by `packaging/windows/*`) | A certificate: `SID_WINDOWS_CERT_PFX_BASE64` + `SID_WINDOWS_CERT_PASSWORD`, or `SID_WINDOWS_CERT_SHA1` (a store); or Azure Trusted Signing: `SID_TRUSTED_SIGNING_ENDPOINT`/`_ACCOUNT`/`_PROFILE`/`_DLIB` and `AZURE_TENANT_ID`/`AZURE_CLIENT_ID`/`AZURE_CLIENT_SECRET` | Unsigned: SmartScreen warns on first run |
 | Linux | `.tar.gz`, `.deb`, `.rpm`, AppImage, `SHA256SUMS` | A detached armored GPG signature, `FILE.asc` (`packaging/sign.py`) | `SID_GPG_PRIVATE_KEY` (armored or base64), `SID_GPG_PASSPHRASE`, `SID_GPG_KEY_ID` | No `.asc` files |
 | All | `SHA256SUMS` | Ed25519, `SHA256SUMS.sig`: the one the app checks (`packaging/sign_release.py`) | `SID_UPDATE_SIGNING_KEY` | The app refuses the update (when it was built with the public key) |
 

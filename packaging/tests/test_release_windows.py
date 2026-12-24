@@ -58,10 +58,12 @@ class Folder(unittest.TestCase):
 
     def test_a_file_that_is_missing_or_changed_is_named(self):
         folder = windows_folder(self.parent)
-        (folder / "SID-windows-x86_64.msi").write_bytes(b"another installer")
-        self.one_problem(folder, "no line for SID-windows-x86_64.msi with its digest")
-        (folder / "SID-windows-x86_64.msi").unlink()
-        self.one_problem(folder, "SID-windows-x86_64.msi is missing")
+        (folder / "SID-windows-x86_64-setup.exe").write_bytes(b"another installer")
+        found = "\n".join(release_files.windows_problems(folder, VERSION, COMMIT, KEY))
+        self.assertIn("no line for SID-windows-x86_64-setup.exe with its digest", found)
+        self.assertIn("SID-windows-x86_64-setup.exe cannot be read", found)
+        (folder / "SID-windows-x86_64-setup.exe").unlink()
+        self.one_problem(folder, "SID-windows-x86_64-setup.exe is missing")
 
     def test_a_zip_the_app_would_refuse_is_named(self):
         self.one_problem(windows_folder(self.parent / "a", marker="1.0.0\r\n"), "marked as another version")
@@ -103,7 +105,7 @@ class Checks(unittest.TestCase):
     def setUp(self):
         self.cef = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.cef, ignore_errors=True)
-        self.tools = {"cargo": "cargo", "wix": "wix"}
+        self.tools = {"cargo": "cargo"}
         for target, value in (("platform.system", "Windows"), ("harness_pin.problems", []), ("version_problems", []),
                               ("notice_problems", []), ("checkout_problems", []), ("release.say", None),
                               ("say", None)):
@@ -120,8 +122,7 @@ class Checks(unittest.TestCase):
     def test_each_thing_that_is_missing_is_named(self):
         self.tools = {}
         found = "\n".join(release_windows.problems({}))
-        for words in ("SID_UPDATE_PUBLIC_KEY", "SID_CEF_DIST", "Google sign-in client", "cargo is not on PATH",
-                      "wix is not on PATH", "dotnet tool install"):
+        for words in ("SID_UPDATE_PUBLIC_KEY", "SID_CEF_DIST", "Google sign-in client", "cargo is not on PATH"):
             self.assertIn(words, found)
 
     def test_a_cef_folder_that_is_not_there_is_named(self):
@@ -158,7 +159,7 @@ class Checkout(unittest.TestCase):
 
 
 class Build(unittest.TestCase):
-    """build() with the compiler and WiX stubbed: they leave a small release folder behind."""
+    """build() with the compiler stubbed: it leaves a small release folder behind."""
 
     def setUp(self):
         self.target = Path(tempfile.mkdtemp())
@@ -181,7 +182,7 @@ class Build(unittest.TestCase):
     def run_command(self, command, env=None, **_):
         script = Path(str(command[1])).name
         self.commands.append((script, [str(part) for part in command[2:]], env))
-        if script == "build_msi.py":
+        if script == "build_setup.py":
             staged = windows_folder(self.target / "staged", **self.made)
             (staged / "windows-release.json").unlink()
             shutil.copytree(staged, self.dist)
@@ -190,9 +191,8 @@ class Build(unittest.TestCase):
         self.dist.mkdir(parents=True)
         (self.dist / "stale.zip").write_bytes(b"from an earlier build")
         release_windows.build(dict(READY, CEF_PATH="/cef"))
-        self.assertEqual(["build.py", "build_msi.py"], [script for script, _, _ in self.commands])
-        self.assertEqual(["--version", VERSION, "--source", str(self.target / "SID-windows"),
-                          "--output-dir", str(self.dist)], self.commands[1][1])
+        self.assertEqual(["build.py", "build_setup.py"], [script for script, _, _ in self.commands])
+        self.assertEqual(["--version", VERSION, "--output-dir", str(self.dist)], self.commands[1][1])
         env = self.commands[0][2]
         self.assertEqual((KEY, "/cef", "id.apps"),
                          (env["SID_UPDATE_PUBLIC_KEY"], env["SID_CEF_DIST"], env["SID_SIGNIN_GOOGLE_CLIENT_ID"]))

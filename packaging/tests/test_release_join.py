@@ -14,7 +14,7 @@ add_path("packaging")
 import release_join  # noqa: E402
 import sign_release  # noqa: E402
 
-WINDOWS = ["SID-windows-x86_64.msi", "SID-windows-x86_64.zip"]
+WINDOWS = ["SID-windows-x86_64-setup.exe", "SID-windows-x86_64.zip"]
 MAC = ["SID-macos-arm64.dmg", "SID-macos-arm64.zip"]
 
 
