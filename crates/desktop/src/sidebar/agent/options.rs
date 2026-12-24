@@ -330,7 +330,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let file = temp.path().join(".env");
         model_key::keep(Some("sk-or-v1-abcdefbeef"), KeyProvider::OpenRouter, &file).unwrap();
-        ProviderConfig::find(&file).ok()
+        ProviderConfig::find(&model_key::kept(&file)).ok()
     }
 
     #[test]
@@ -383,7 +383,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let env = folder.path().join(".env");
         std::fs::write(&env, "OPENROUTER_API_KEY=sk-or-test\n").unwrap();
-        let keyed = ProviderConfig::find(&env).unwrap();
+        let keyed = ProviderConfig::find(&crate::agent_settings::model_key::kept(&env)).unwrap();
         let plan = ProviderConfig::plan(Subscription::Claude).with_key(Some(keyed));
         let drawer = drawing_provider(&plan).unwrap();
         assert!(drawer.subscription().is_none());

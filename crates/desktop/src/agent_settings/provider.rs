@@ -1,6 +1,6 @@
 //! The provider a run calls: its key and the clients of its models.
 
-use std::{env, path::Path, time::Duration};
+use std::{env, time::Duration};
 
 use browser_core::{DEFAULT_AGENT_MODEL, OPENAI_AGENT_MODEL};
 use sid_harness::{
@@ -10,7 +10,7 @@ use sid_harness::{
 use zeroize::Zeroizing;
 
 use super::{
-    model_key::{self, Kept, KeyProvider},
+    model_key::{Kept, KeyProvider},
     subscription::{CALL_LIMIT, CliModel, Subscription},
 };
 
@@ -54,16 +54,12 @@ pub(crate) struct ProviderConfig {
 }
 
 impl ProviderConfig {
-    /// A key in the environment first, else in Sid's `.env`; OpenRouter's when there is one.
-    pub(crate) fn find(env_file: &Path) -> Result<Self, String> {
-        let kept = model_key::kept(env_file);
-        Self::choose(&kept, |name| env::var(name).ok()).ok_or_else(|| {
-            format!(
-                "No model key found. Put OPENROUTER_API_KEY=... (or, without it, \
-                 OPENAI_API_KEY=...) in {} (the app reads that file), or choose your Claude \
-                 or ChatGPT plan in Settings.",
-                env_file.display()
-            )
+    /// A key in the environment first, else one Sid keeps; OpenRouter's when there is one.
+    pub(crate) fn find(kept: &Kept) -> Result<Self, String> {
+        Self::choose(kept, |name| env::var(name).ok()).ok_or_else(|| {
+            "No model key found. Paste your OpenRouter or OpenAI key in Settings, under You and \
+             the Agent, or choose your Claude or ChatGPT plan there."
+                .into()
         })
     }
 
@@ -235,7 +231,7 @@ impl ProviderConfig {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{super::model_key, *};
 
     #[test]
     fn the_environment_comes_first_and_openrouter_before_openai() {

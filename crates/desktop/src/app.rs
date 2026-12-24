@@ -162,7 +162,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     if bench::requested().is_some()
         && let Ok(own) = own_data_dir()
     {
-        agent.lend_keys(own.join(".env"));
+        agent.lend_keys(&own);
     }
     let launch = command_line::Launch::parse(env::args().skip(1));
     // Windows cannot move a folder that is a process's working directory. Sid started from the
