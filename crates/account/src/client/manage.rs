@@ -1,6 +1,9 @@
 //! The account and its devices.
 
+use zeroize::Zeroizing;
+
 use super::*;
+use crate::{crypto::ak_check, protocol::KeyCopyRequest};
 
 impl Account {
     // ---- the account -------------------------------------------------------------------------------------
@@ -8,6 +11,27 @@ impl Account {
     /// What the server says about the account.
     pub fn info(&self) -> Result<AccountInfo> {
         self.authed(Method::Get, "/v1/account", None::<&()>)
+    }
+
+    /// Has the server keep a copy of the account key, so that the account's new devices need only the sign-in
+    /// (end-to-end encryption off). Only the person's own choice may lead here.
+    pub fn store_key_copy(&self) -> Result<()> {
+        let account_id = self.account_id()?;
+        let key = Zeroizing::new(b64_encode(self.shared.key.to_bytes().as_slice()));
+        self.authed_empty(
+            Method::Put,
+            "/v1/account/key-copy",
+            Some(&KeyCopyRequest {
+                key: &key,
+                ak_check: b64_encode(ak_check(&self.shared.key, &account_id)),
+            }),
+        )
+    }
+
+    /// Takes the copy away: end-to-end encryption on. New devices then need one that holds the key, or the
+    /// recovery key.
+    pub fn delete_key_copy(&self) -> Result<()> {
+        self.authed_empty(Method::Delete, "/v1/account/key-copy", None::<&()>)
     }
 
     /// What the server says about itself (no sign-in needed).

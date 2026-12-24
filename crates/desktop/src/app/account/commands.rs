@@ -44,6 +44,10 @@ pub(crate) enum Command {
     ConfirmDeletion,
     /// Keeps the account: the waiting deletion is cancelled.
     CancelDeletion,
+    /// End-to-end encryption off: the server keeps a copy of the account key. Only the person's own choice.
+    StoreKeyCopy,
+    /// End-to-end encryption on, after a fresh sign-in: a new recovery key, and the server's copy goes.
+    TurnOnEndToEnd(IdentityToken),
 }
 
 /// What a Google sign-in started from Settings is for.
@@ -53,6 +57,7 @@ pub(crate) enum GooglePurpose {
     StartOver,
     Delete,
     Link,
+    EndToEnd,
 }
 
 pub(crate) struct Authentication {
@@ -129,6 +134,7 @@ impl Command {
             "account-join-open" => Self::OpenJoin(identifier(field("value"))?),
             "account-join-deny" => Self::DenyJoin(identifier(field("value"))?),
             "account-deletion-cancel" if exact("confirm") => Self::CancelDeletion,
+            "account-end-to-end-off" if exact("confirm") => Self::StoreKeyCopy,
             _ => return None,
         })
     }

@@ -240,6 +240,8 @@ impl Worker {
                 self.account()?.cancel_deletion()?;
                 self.refresh_devices()
             }
+            Command::StoreKeyCopy => self.store_key_copy(),
+            Command::TurnOnEndToEnd(token) => self.turn_on_end_to_end(&token),
         }
     }
 
@@ -366,6 +368,7 @@ impl Worker {
         if let Ok(info) = account.info() {
             let mut state = lock(&self.state);
             state.view.password = info.password;
+            state.view.key_copy = info.key_copy;
             state.view.providers = info
                 .identities
                 .iter()

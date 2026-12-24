@@ -1,22 +1,24 @@
-//! The little setup shows: a progress window while it works, and plain message boxes.
+//! What setup shows: one window of its own that shows one page after another (installing with a
+//! bar, Sid is open, ready, removing), and plain message boxes for what went wrong.
+
+mod canvas;
+mod look;
+mod paint;
+mod procedure;
+mod window;
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
-use windows::Win32::Foundation::{HWND, LPARAM, S_FALSE, S_OK, WPARAM};
-use windows::Win32::UI::Controls::{
-    TASKDIALOG_NOTIFICATIONS, TASKDIALOGCONFIG, TDCBF_OK_BUTTON, TDF_CALLBACK_TIMER,
-    TDF_SHOW_MARQUEE_PROGRESS_BAR, TDM_CLICK_BUTTON, TDM_ENABLE_BUTTON,
-    TDM_SET_PROGRESS_BAR_MARQUEE, TDN_BUTTON_CLICKED, TDN_CREATED, TDN_TIMER, TaskDialogIndirect,
-};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    IDOK, IDRETRY, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK,
-    MB_RETRYCANCEL, MB_SETFOREGROUND, MB_YESNO, MESSAGEBOX_RESULT, MESSAGEBOX_STYLE, MessageBoxW,
-    SendMessageW,
+    MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW,
 };
-use windows::core::{HRESULT, PCWSTR};
+use windows::core::PCWSTR;
+
+use window::{Button, Check, Page};
 
 const TITLE: &str = "Sid Setup";
 
@@ -30,7 +32,7 @@ pub(crate) fn prepare() {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
 }
 
-fn ask(text: &str, style: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
+pub(crate) fn error(text: &str) {
     let (text, title) = (wide(text), wide(TITLE));
     // SAFETY: both strings are NUL-terminated and outlive the call.
     unsafe {
@@ -38,99 +40,160 @@ fn ask(text: &str, style: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
             None,
             PCWSTR(text.as_ptr()),
             PCWSTR(title.as_ptr()),
-            style | MB_SETFOREGROUND,
-        )
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+        );
     }
 }
 
-pub(crate) fn error(text: &str) {
-    ask(text, MB_OK | MB_ICONERROR);
+/// How far the work is, which its thread writes and the window reads.
+#[derive(Default)]
+pub(crate) struct Progress {
+    at: Mutex<(u32, &'static str)>,
+    done: AtomicBool,
 }
 
-pub(crate) fn info(text: &str) {
-    ask(text, MB_OK | MB_ICONINFORMATION);
-}
+impl Progress {
+    fn set(&self, percent: u32, step: &'static str) {
+        *self.at.lock().unwrap_or_else(PoisonError::into_inner) = (percent.min(100), step);
+    }
 
-pub(crate) fn retry(text: &str) -> bool {
-    ask(text, MB_RETRYCANCEL | MB_ICONWARNING) == IDRETRY
-}
+    pub(super) fn at(&self) -> (u32, &'static str) {
+        *self.at.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 
-pub(crate) fn confirm(text: &str) -> bool {
-    ask(text, MB_YESNO | MB_ICONQUESTION) == IDYES
+    pub(super) fn done(&self) -> bool {
+        self.done.load(Ordering::Acquire)
+    }
 }
 
 /// Marks the work finished however it ends, so that the window never waits for a thread that is gone.
-struct Finished<'a>(&'a AtomicBool);
+struct Finished(Arc<Progress>);
 
-impl Drop for Finished<'_> {
+impl Drop for Finished {
     fn drop(&mut self) {
-        self.0.store(true, Ordering::Release);
+        self.0.done.store(true, Ordering::Release);
     }
 }
 
-/// Runs `work` while a window with a moving bar says `text`.
-pub(crate) fn while_working<T: Send>(
-    text: &str,
-    work: impl FnOnce() -> T + Send,
-) -> Result<T, String> {
-    let done = AtomicBool::new(false);
-    std::thread::scope(|scope| {
-        let working = scope.spawn(|| {
-            let _finished = Finished(&done);
-            work()
+/// What the person chose once Sid was in place.
+pub(crate) struct Ready {
+    pub(crate) shortcut: bool,
+    pub(crate) default_browser: bool,
+    pub(crate) open: bool,
+}
+
+/// The setup window.
+pub(crate) struct Setup {
+    window: window::Window,
+}
+
+impl Setup {
+    pub(crate) fn open() -> Result<Self, String> {
+        Ok(Self {
+            window: window::Window::open(TITLE)?,
+        })
+    }
+
+    /// `title` with a bar, while `work` runs on its own thread and says how far it is.
+    pub(crate) fn while_working<T: Send>(
+        &mut self,
+        title: &str,
+        body: &str,
+        work: impl FnOnce(&dyn Fn(u32, &'static str)) -> T + Send,
+    ) -> Result<T, String> {
+        let progress = Arc::new(Progress::default());
+        std::thread::scope(|scope| {
+            let finished = Finished(progress.clone());
+            let working = scope.spawn(move || {
+                let progress = &finished.0;
+                work(&|percent, step| progress.set(percent, step))
+            });
+            self.window.show(Page {
+                icon: (52, 92),
+                title,
+                body,
+                progress: Some(progress.clone()),
+                version: true,
+                checks: Vec::new(),
+                buttons: Vec::new(),
+            });
+            working
+                .join()
+                .map_err(|_| "Setup stopped unexpectedly.".to_owned())
+        })
+    }
+
+    /// "Sid is open": whether to try again.
+    pub(crate) fn running(&mut self, body: &str) -> bool {
+        let answer = self.window.show(Page {
+            icon: (70, 72),
+            title: "Sid is open",
+            body,
+            progress: None,
+            version: false,
+            checks: Vec::new(),
+            buttons: vec![
+                Button::new("Cancel", false, 110),
+                Button::new("Try again", true, 150),
+            ],
         });
-        show_progress(text, &done);
-        working
-            .join()
-            .map_err(|_| "Setup stopped unexpectedly.".to_owned())
-    })
-}
-
-/// Returns once `done` is set, or at once when the window cannot be shown.
-fn show_progress(text: &str, done: &AtomicBool) {
-    let (title, text) = (wide(TITLE), wide(text));
-    let config = TASKDIALOGCONFIG {
-        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
-        dwFlags: TDF_SHOW_MARQUEE_PROGRESS_BAR | TDF_CALLBACK_TIMER,
-        dwCommonButtons: TDCBF_OK_BUTTON,
-        pszWindowTitle: PCWSTR(title.as_ptr()),
-        pszMainInstruction: PCWSTR(text.as_ptr()),
-        pfCallback: Some(on_progress),
-        lpCallbackData: std::ptr::from_ref(done) as isize,
-        ..Default::default()
-    };
-    // SAFETY: the config, its strings and the flag outlive the dialog, which this call runs to its end.
-    let _ = unsafe { TaskDialogIndirect(&config, None, None, None) };
-}
-
-unsafe extern "system" fn on_progress(
-    window: HWND,
-    notification: TASKDIALOG_NOTIFICATIONS,
-    _wparam: WPARAM,
-    _lparam: LPARAM,
-    data: isize,
-) -> HRESULT {
-    // SAFETY: `data` is the flag show_progress was given, which outlives the dialog.
-    let done = unsafe { &*(data as *const AtomicBool) };
-    let send = |message: i32, first: i32, second: isize| {
-        // SAFETY: the window is the dialog that is calling, and these messages take numbers.
-        unsafe {
-            SendMessageW(
-                window,
-                message as u32,
-                Some(WPARAM(first as usize)),
-                Some(LPARAM(second)),
-            );
-        }
-    };
-    if notification == TDN_CREATED {
-        send(TDM_SET_PROGRESS_BAR_MARQUEE.0, 1, 0);
-        send(TDM_ENABLE_BUTTON.0, IDOK.0, 0);
-    } else if notification == TDN_TIMER && done.load(Ordering::Acquire) {
-        send(TDM_CLICK_BUTTON.0, IDOK.0, 0);
-    } else if notification == TDN_BUTTON_CLICKED && !done.load(Ordering::Acquire) {
-        // The window stays until the work is done.
-        return S_FALSE;
+        answer.button == Some(1)
     }
-    S_OK
+
+    /// "Sid is ready": the choices, the desktop shortcut ticked as `shortcut`.
+    pub(crate) fn ready(&mut self, shortcut: bool) -> Ready {
+        let answer = self.window.show(Page {
+            icon: (44, 72),
+            title: "Sid is ready",
+            body: "Sid opens from the Start menu and updates itself.",
+            progress: None,
+            version: false,
+            checks: vec![
+                Check::new("Add a desktop shortcut", "", shortcut),
+                Check::new("Make Sid my default browser", "Opens Windows Settings", false),
+            ],
+            buttons: vec![
+                Button::new("Close", false, 96),
+                Button::new("Open Sid", true, 148),
+            ],
+        });
+        Ready {
+            shortcut: answer.checked.first().copied().unwrap_or(false),
+            default_browser: answer.checked.get(1).copied().unwrap_or(false),
+            open: answer.button == Some(1),
+        }
+    }
+
+    /// "Remove Sid?": none when the person keeps it, else whether their data goes too.
+    pub(crate) fn remove(&mut self) -> Option<bool> {
+        let answer = self.window.show(Page {
+            icon: (58, 72),
+            title: "Remove Sid?",
+            body: "Your profiles, bookmarks and passwords stay on this computer.",
+            progress: None,
+            version: false,
+            checks: vec![Check::new(
+                "Also delete my Sid data",
+                "Profiles, history and saved passwords. This cannot be undone.",
+                false,
+            )],
+            buttons: vec![
+                Button::new("Cancel", false, 110),
+                Button::new("Remove Sid", true, 150),
+            ],
+        });
+        (answer.button == Some(1)).then(|| answer.checked.first().copied().unwrap_or(false))
+    }
+
+    pub(crate) fn removed(&mut self) {
+        self.window.show(Page {
+            icon: (70, 72),
+            title: "Sid was removed",
+            body: "You can install it again from helpmesid.com.",
+            progress: None,
+            version: false,
+            checks: Vec::new(),
+            buttons: vec![Button::new("Close", true, 120)],
+        });
+    }
 }

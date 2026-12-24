@@ -87,6 +87,7 @@ impl Worker {
                 match signup.create_with_invite(None) {
                     Ok(made) => {
                         self.install(made.account, Some(Zeroizing::new(made.recovery_key)));
+                        self.made_here();
                         self.refresh_devices()
                     }
                     Err(error) => {
@@ -105,7 +106,16 @@ impl Worker {
                     // An account made on the website: this device makes its keys, and shows the recovery key once.
                     let made = pending.make_keys()?;
                     self.install(made.account, Some(Zeroizing::new(made.recovery_key)));
+                    self.made_here();
                     return self.refresh_devices();
+                }
+                // End-to-end encryption off: the sign-in was all it takes. A copy that cannot be taken leaves the
+                // other ways to the key.
+                if pending.account_has_key_copy() {
+                    match pending.unlock_with_key_copy() {
+                        Ok(account) => return self.joined(account, None),
+                        Err(error) => eprintln!("Sid: the kept key could not be taken: {error}"),
+                    }
                 }
                 {
                     let mut state = lock(&self.state);
@@ -140,6 +150,39 @@ impl Worker {
             state.view.signup = None;
         }
         self.install(made.account, Some(Zeroizing::new(made.recovery_key)));
+        self.made_here();
+        self.refresh_devices()
+    }
+
+    /// This computer made the account or its keys.
+    fn made_here(&self) {
+        lock(&self.state).view.created_here = true;
+    }
+
+    /// End-to-end encryption off: the server keeps a copy of the key, and new devices need only the sign-in. A new
+    /// account's recovery key, still waiting to be shown, is then not needed.
+    pub(super) fn store_key_copy(&self) -> Result<(), Error> {
+        self.account()?.store_key_copy()?;
+        {
+            let mut state = lock(&self.state);
+            state.recovery = None;
+            state.view.pending_recovery = false;
+        }
+        self.refresh_devices()
+    }
+
+    /// End-to-end encryption on: a fresh sign-in vouches for a new recovery key, which is shown at once, and then
+    /// the server's copy of the account key goes.
+    pub(super) fn turn_on_end_to_end(&self, token: &IdentityToken) -> Result<(), Error> {
+        let account = self.account()?;
+        let recovery = account.rotate_recovery_key_with(account::Reauth::Identity(token))?;
+        {
+            let mut state = lock(&self.state);
+            state.recovery = Some(Zeroizing::new(recovery));
+            state.view.pending_recovery = true;
+            state.prompt_recovery = true;
+        }
+        account.delete_key_copy()?;
         self.refresh_devices()
     }
 

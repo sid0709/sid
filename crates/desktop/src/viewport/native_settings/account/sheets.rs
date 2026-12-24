@@ -13,8 +13,8 @@ use super::{
         wire::{close_sheet, confirm_sheet, form_field, send, send_form, set},
     },
     flows::{
-        CHANGE_PASSWORD, DELETE_WITH_PASSWORD, PROVIDER_DELETE, START_OVER, UNLOCK_PASSWORD,
-        UNLOCK_RECOVERY, action, provider_named, words,
+        CHANGE_PASSWORD, DELETE_WITH_PASSWORD, END_TO_END_OFF, END_TO_END_ON, PROVIDER_DELETE,
+        START_OVER, UNLOCK_PASSWORD, UNLOCK_RECOVERY, action, provider_named, words,
     },
 };
 use crate::{
@@ -238,6 +238,25 @@ pub(super) fn sheet(
             ));
         }
         _ => {}
+    }
+    if open.as_ref() == END_TO_END_OFF {
+        return Some(confirm_sheet(
+            look,
+            cx,
+            ("account-end-to-end-off", "confirm"),
+            (
+                "Turn off end-to-end encryption",
+                "Sid will keep an encrypted copy of your key, so a new device only needs your sign-in. Sid, or someone who gets into your account, could then read what you sync.",
+            ),
+        ));
+    }
+    if let Some(provider) = open.strip_prefix(END_TO_END_ON).and_then(provider_named) {
+        return Some(confirm_sheet(
+            look,
+            cx,
+            (action(provider, "-e2ee"), "confirm"),
+            ("Turn on end-to-end encryption", words(provider).end_to_end),
+        ));
     }
     if let Some(provider) = open.strip_prefix(START_OVER).and_then(provider_named) {
         return Some(confirm_sheet(

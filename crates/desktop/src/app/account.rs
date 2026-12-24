@@ -70,6 +70,11 @@ pub(crate) struct View {
     pub(crate) approval: Option<ApprovalView>,
     /// A deletion of the account asked for on the website with Google alone, waiting.
     pub(crate) deletion: Option<DeletionView>,
+    /// Whether the server keeps a copy of the account key (end-to-end encryption off); none when it keeps none
+    /// for anyone, or has not said yet.
+    pub(crate) key_copy: Option<bool>,
+    /// This computer made the account, or its keys: the first question about sync says where the key goes.
+    pub(crate) created_here: bool,
 }
 
 /// A deletion that waits: for this device's confirmation (`confirm`) or until `due_at` (`scheduled`).
@@ -98,6 +103,8 @@ struct State {
     /// Synced extensions the engine was asked to install since Sid started. Not kept: one that
     /// did not come (no network, the Store busy) is asked for again after the next start.
     asked_extensions: std::collections::HashSet<String>,
+    /// A new recovery key waits to be shown at once (end-to-end encryption was turned on).
+    prompt_recovery: bool,
 }
 
 pub(crate) fn for_profile(folder: &Path, device_name: &str) -> Option<AccountService> {
@@ -182,6 +189,11 @@ impl AccountService {
 
     pub(crate) fn send(&self, command: Command) -> bool {
         self.0.commands.try_send(Message::Request(command)).is_ok()
+    }
+
+    /// Whether a new recovery key waits to be shown at once; true only the first time asked.
+    pub(crate) fn take_recovery_prompt(&self) -> bool {
+        std::mem::take(&mut lock(&self.0.state).prompt_recovery)
     }
 
     pub(crate) fn extension_asked(&self, id: &str) -> bool {

@@ -50,6 +50,9 @@ pub struct ProviderSignInResponse {
     pub recovery: bool,
     #[serde(default)]
     pub ak_check: Option<String>,
+    /// The server keeps a copy of the account key, which this device may take.
+    #[serde(default)]
+    pub key_copy: bool,
     #[serde(default)]
     pub session: Option<SessionTokens>,
 }
@@ -108,6 +111,20 @@ pub struct RecoveryEnrollResponse {
     pub ak_check: Option<String>,
     #[serde(default)]
     pub email: Option<String>,
+}
+
+/// The copy of the account key the server keeps for an account without end-to-end encryption
+/// (`sid-server/docs/federated-sign-in.md` 4.12). Not `Debug`: it holds the key.
+#[derive(Serialize)]
+pub struct KeyCopyRequest<'a> {
+    pub key: &'a str,
+    pub ak_check: String,
+}
+
+#[derive(Deserialize)]
+pub struct KeyCopyResponse {
+    pub key: String,
+    pub ak_check: String,
 }
 
 /// What re-proves the person before a sensitive change: the password's `auth_key` or a fresh provider sign-in.

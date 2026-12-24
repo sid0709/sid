@@ -2,14 +2,16 @@
 //! (`sid-server/docs/federated-sign-in.md` 4.3 to 4.5). Its session may manage the account and get the key, nothing
 //! more; once it has the key it becomes an [`Account`].
 
+use zeroize::Zeroizing;
+
 use super::*;
 use crate::{
     crypto::{
         CodeInput, JoinNonce, ak_check, ak_check_matches, join_commitment, match_code, open_grant,
     },
     protocol::{
-        FirstKeysRequest, JoinAskRequest, JoinAskResponse, JoinWire, RecoveryEnrollRequest,
-        RecoveryEnrollResponse, ResetKeysRequest, RevealRequest,
+        FirstKeysRequest, JoinAskRequest, JoinAskResponse, JoinWire, KeyCopyResponse,
+        RecoveryEnrollRequest, RecoveryEnrollResponse, ResetKeysRequest, RevealRequest,
     },
 };
 
@@ -22,6 +24,7 @@ pub(super) struct Welcome {
     pub password: bool,
     pub recovery: bool,
     pub ak_check: Option<Vec<u8>>,
+    pub key_copy: bool,
     pub session: SessionTokens,
 }
 
@@ -102,6 +105,10 @@ impl PendingDevice {
 
     pub fn account_has_password(&self) -> bool {
         self.welcome.password
+    }
+
+    pub fn account_has_key_copy(&self) -> bool {
+        self.welcome.key_copy
     }
 
     pub fn account_has_recovery_key(&self) -> bool {
@@ -312,6 +319,23 @@ impl PendingDevice {
             &format!("/v1/join/{request_id}/deny"),
             None::<&()>,
         )
+    }
+
+    /// Takes the copy of the account key the server keeps (end-to-end encryption off): the sign-in was all the
+    /// person had to do. [`Self::account_has_key_copy`] says whether there is one.
+    pub fn unlock_with_key_copy(&self) -> Result<Account> {
+        let answer: KeyCopyResponse = self.call(
+            Method::Post,
+            "/v1/account/key-copy/take",
+            None::<&()>,
+        )?;
+        let text = Zeroizing::new(answer.key);
+        let key = AccountKey::from_bytes(b64_decode_fixed(&text)?);
+        if !ak_check_matches(&key, self.account_id(), &b64_decode(&answer.ak_check)?) {
+            return Err(Error::Protocol("the kept key is not the account's".into()));
+        }
+        self.set_own_proof(&key)?;
+        self.account_with(key, true)
     }
 
     /// Unlocks the account key with the recovery key. No other device is signed out.

@@ -5,8 +5,12 @@ use std::fs::{self, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use crate::payload;
+
+/// How far an install is, as a percentage, and what it is doing.
+pub(crate) type Report<'a> = &'a dyn Fn(u32, &'static str);
 
 /// The folder the release zip holds, as packaging/build.py names it.
 const PACKED: &str = "SID-windows";
@@ -72,8 +76,9 @@ fn move_aside(app: &Path, aside: &Path) -> Result<(), Failure> {
     })
 }
 
-/// Unpacks a zip with the system's own tar (bsdtar, in Windows 10 and later), as the app's updater does.
-fn unpack(zip: &Path, into: &Path) -> Result<(), Failure> {
+/// Unpacks a zip with the system's own tar (bsdtar, in Windows 10 and later), as the app's updater does, telling
+/// `report` how much of `total` bytes is out.
+fn unpack(zip: &Path, into: &Path, total: Option<u64>, report: Report<'_>) -> Result<(), Failure> {
     #[cfg(windows)]
     let mut tar = {
         use std::os::windows::process::CommandExt;
@@ -85,13 +90,23 @@ fn unpack(zip: &Path, into: &Path) -> Result<(), Failure> {
     };
     #[cfg(not(windows))]
     let mut tar = Command::new("tar");
-    let status = tar
+    let mut unpacking = tar
         .arg("-xf")
         .arg(zip)
         .arg("-C")
         .arg(into)
-        .status()
+        .spawn()
         .map_err(other("unpack Sid"))?;
+    let status = loop {
+        if let Some(status) = unpacking.try_wait().map_err(other("unpack Sid"))? {
+            break status;
+        }
+        if let Some(total) = total {
+            let out = bytes(&into.join(PACKED)).min(total);
+            report(10 + u32::try_from(out * 85 / total).unwrap_or(0), "Copying the browser");
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    };
     if status.success() {
         Ok(())
     } else {
@@ -119,10 +134,18 @@ fn packed_version(folder: &Path) -> Result<String, Failure> {
     Ok(version.to_owned())
 }
 
-fn put_in_place(program: &Path, places: &Places, staging: &Path) -> Result<String, Failure> {
+fn put_in_place(
+    program: &Path,
+    places: &Places,
+    staging: &Path,
+    report: Report<'_>,
+) -> Result<String, Failure> {
+    report(0, "Reading Sid");
     let zip = staging.join("sid.zip");
     payload::copy_to(program, &zip).map_err(other("read the Sid it carries"))?;
-    unpack(&zip, staging)?;
+    report(10, "Copying the browser");
+    unpack(&zip, staging, payload::unpacked_size(program), report)?;
+    report(95, "Finishing");
     let packed = staging.join(PACKED);
     let version = packed_version(&packed)?;
 
@@ -144,11 +167,15 @@ fn put_in_place(program: &Path, places: &Places, staging: &Path) -> Result<Strin
 }
 
 /// Installs the Sid that `program` carries, over an earlier one if there is one, and returns its version.
-pub(crate) fn install(program: &Path, places: &Places) -> Result<String, Failure> {
+pub(crate) fn install(
+    program: &Path,
+    places: &Places,
+    report: Report<'_>,
+) -> Result<String, Failure> {
     let staging = places.scratch("setup");
     let _ = fs::remove_dir_all(&staging);
     fs::create_dir_all(&staging).map_err(other("make its working folder"))?;
-    let done = put_in_place(program, places, &staging);
+    let done = put_in_place(program, places, &staging, report);
     let _ = fs::remove_dir_all(&staging);
     done
 }
@@ -164,20 +191,32 @@ pub(crate) fn remove(places: &Places) -> Result<(), Failure> {
     fs::remove_dir_all(&aside).map_err(other("remove Sid's files"))
 }
 
+/// Removes the person's Sid data (profiles, history, passwords) in `folder`, once they asked for it.
+pub(crate) fn delete_data(folder: &Path) -> Result<(), Failure> {
+    match fs::remove_dir_all(folder) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => {
+            Err(other("delete your Sid data")(error))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The bytes of the files in `folder`.
+fn bytes(folder: &Path) -> u64 {
+    fs::read_dir(folder).map_or(0, |entries| {
+        entries
+            .flatten()
+            .map(|entry| match entry.metadata() {
+                Ok(held) if held.is_dir() => bytes(&entry.path()),
+                Ok(held) => held.len(),
+                Err(_) => 0,
+            })
+            .sum()
+    })
+}
+
 /// What the folder holds, in KB, for Settings > Apps.
 pub(crate) fn size_kb(folder: &Path) -> u32 {
-    fn bytes(folder: &Path) -> u64 {
-        fs::read_dir(folder).map_or(0, |entries| {
-            entries
-                .flatten()
-                .map(|entry| match entry.metadata() {
-                    Ok(held) if held.is_dir() => bytes(&entry.path()),
-                    Ok(held) => held.len(),
-                    Err(_) => 0,
-                })
-                .sum()
-        })
-    }
     u32::try_from(bytes(folder) / 1024).unwrap_or(u32::MAX)
 }
 
@@ -223,6 +262,24 @@ mod tests {
     }
 
     #[test]
+    fn the_bar_follows_the_unpacking_and_ends_near_the_end() {
+        let folder = scratch("bar");
+        let places = Places {
+            programs: folder.join("Programs"),
+        };
+        fs::create_dir_all(&places.programs).unwrap();
+        let program = setup_of(&folder, "1.0.0");
+        // Three files of three bytes and the package marker.
+        assert_eq!(payload::unpacked_size(&program), Some(9 + "1.0.0\r\n".len() as u64));
+        let seen = std::cell::RefCell::new(Vec::new());
+        install(&program, &places, &|percent, _| seen.borrow_mut().push(percent)).unwrap();
+        let seen = seen.into_inner();
+        assert_eq!((seen.first(), seen.last()), (Some(&0), Some(&95)));
+        assert!(seen.windows(2).all(|pair| pair[0] <= pair[1]));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn install_upgrade_and_remove() {
         let folder = scratch("cycle");
         let places = Places {
@@ -231,7 +288,7 @@ mod tests {
         fs::create_dir_all(&places.programs).unwrap();
 
         assert_eq!(
-            install(&setup_of(&folder, "1.0.0"), &places),
+            install(&setup_of(&folder, "1.0.0"), &places, &|_, _| {}),
             Ok("1.0.0".into())
         );
         assert!(places.app().join(".sid-package").is_file());
@@ -240,7 +297,7 @@ mod tests {
 
         fs::write(places.app().join("left-by-the-old-one"), "x").unwrap();
         assert_eq!(
-            install(&setup_of(&folder, "1.1.0"), &places),
+            install(&setup_of(&folder, "1.1.0"), &places, &|_, _| {}),
             Ok("1.1.0".into())
         );
         assert!(!places.app().join("left-by-the-old-one").exists());
@@ -261,7 +318,7 @@ mod tests {
             programs: folder.join("Programs"),
         };
         fs::create_dir_all(&places.programs).unwrap();
-        install(&setup_of(&folder, "1.0.0"), &places).unwrap();
+        install(&setup_of(&folder, "1.0.0"), &places, &|_, _| {}).unwrap();
 
         // Held as a running program's file is: no one else may write to it.
         let held = OpenOptions::new()
@@ -270,7 +327,7 @@ mod tests {
             .open(places.app().join("SID.exe"))
             .unwrap();
         assert_eq!(
-            install(&setup_of(&folder, "1.1.0"), &places),
+            install(&setup_of(&folder, "1.1.0"), &places, &|_, _| {}),
             Err(Failure::Running)
         );
         assert_eq!(remove(&places), Err(Failure::Running));

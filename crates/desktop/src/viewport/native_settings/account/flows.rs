@@ -28,6 +28,9 @@ pub(super) const UNLOCK_RECOVERY: &str = "account-pending-recovery";
 pub(super) const UNLOCK_PASSWORD: &str = "account-pending-password";
 pub(super) const START_OVER: &str = "account-start-over:";
 pub(super) const PROVIDER_DELETE: &str = "account-provider-delete:";
+/// The questions before end-to-end encryption goes on (with the provider to sign in with) and off.
+pub(super) const END_TO_END_ON: &str = "account-end-to-end-on:";
+pub(super) const END_TO_END_OFF: &str = "account-end-to-end-off";
 
 /// What the pages say of one provider.
 pub(super) struct Words {
@@ -40,6 +43,7 @@ pub(super) struct Words {
     pub(super) also: &'static str,
     pub(super) link: &'static str,
     pub(super) delete: &'static str,
+    pub(super) end_to_end: &'static str,
 }
 
 pub(super) fn words(provider: Provider) -> Words {
@@ -54,6 +58,7 @@ pub(super) fn words(provider: Provider) -> Words {
             also: "Also sign in to this account with your Google account.",
             link: "Link Google account",
             delete: "This permanently deletes your account and its synced data from the server. Sid asks you to sign in with Google again to confirm.",
+            end_to_end: "New devices will need approval from a signed-in device, or your recovery key, and Sid deletes its copy of your key. If you lose every device and the recovery key, your synced data cannot be recovered. Sid asks you to sign in with Google again, then shows a new recovery key to keep.",
         },
         Provider::Microsoft => Words {
             name: "Microsoft sign-in",
@@ -65,6 +70,7 @@ pub(super) fn words(provider: Provider) -> Words {
             also: "Also sign in to this account with your Microsoft account.",
             link: "Link Microsoft account",
             delete: "This permanently deletes your account and its synced data from the server. Sid asks you to sign in with Microsoft again to confirm.",
+            end_to_end: "New devices will need approval from a signed-in device, or your recovery key, and Sid deletes its copy of your key. If you lose every device and the recovery key, your synced data cannot be recovered. Sid asks you to sign in with Microsoft again, then shows a new recovery key to keep.",
         },
     }
 }
@@ -75,10 +81,12 @@ pub(super) fn action(provider: Provider, what: &str) -> &'static str {
         (Provider::Google, "") => "account-google",
         (Provider::Google, "-link") => "account-google-link",
         (Provider::Google, "-delete") => "account-google-delete",
+        (Provider::Google, "-e2ee") => "account-google-e2ee",
         (Provider::Google, _) => "account-google-start-over",
         (Provider::Microsoft, "") => "account-microsoft",
         (Provider::Microsoft, "-link") => "account-microsoft-link",
         (Provider::Microsoft, "-delete") => "account-microsoft-delete",
+        (Provider::Microsoft, "-e2ee") => "account-microsoft-e2ee",
         (Provider::Microsoft, _) => "account-microsoft-start-over",
     }
 }

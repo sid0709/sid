@@ -10,6 +10,9 @@ use std::process::Command;
 
 use platform_windows::{APP_USER_MODEL_ID, default_browser, shortcut};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
+use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::UI::Shell::{FOLDERID_Desktop, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellExecuteW};
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ,
     REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyValueW, RegDeleteTreeW,
@@ -42,6 +45,78 @@ pub(crate) fn places() -> Result<Places, String> {
 
 fn start_menu_link() -> Result<PathBuf, String> {
     Ok(folder("APPDATA")?.join(r"Microsoft\Windows\Start Menu\Programs\Sid.lnk"))
+}
+
+/// The person's desktop, which OneDrive may have moved.
+fn desktop_link() -> Result<PathBuf, String> {
+    // SAFETY: a known folder id; the path it gives back is freed once copied.
+    let desktop = unsafe {
+        let found = SHGetKnownFolderPath(&FOLDERID_Desktop, KF_FLAG_DEFAULT, None)
+            .map_err(said("find your desktop"))?;
+        let path = found.to_string();
+        CoTaskMemFree(Some(found.0.cast()));
+        path.map_err(said("find your desktop"))?
+    };
+    Ok(PathBuf::from(desktop).join("Sid.lnk"))
+}
+
+pub(crate) fn has_desktop_shortcut() -> bool {
+    desktop_link().is_ok_and(|link| link.is_file())
+}
+
+/// Puts Sid's shortcut on the desktop, or takes it away, as `on` says.
+pub(crate) fn set_desktop_shortcut(places: &Places, on: bool) -> Result<(), String> {
+    let link = desktop_link()?;
+    if !on {
+        return removed_file(&link, "remove the desktop shortcut");
+    }
+    shortcut::create(
+        &link,
+        &places.app().join("SID.exe"),
+        "",
+        "Sid browser",
+        None,
+        Some(APP_USER_MODEL_ID),
+    )
+    .map_err(said("add a desktop shortcut"))
+}
+
+fn removed_file(path: &std::path::Path, what: &str) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(said(what)(error)),
+        _ => Ok(()),
+    }
+}
+
+/// Windows lets only the person choose the default browser: open Settings at Sid's line.
+pub(crate) fn choose_default_browser() -> Result<(), String> {
+    let address = wide(&format!(
+        "ms-settings:defaultapps?registeredAppUser={}",
+        default_browser::REGISTERED_NAME
+    ));
+    let open = wide("open");
+    // SAFETY: NUL-terminated strings that outlive the call.
+    let shown = unsafe {
+        ShellExecuteW(
+            None,
+            PCWSTR(open.as_ptr()),
+            PCWSTR(address.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // A value of 32 or less is an error code.
+    if shown.0 as usize > 32 {
+        Ok(())
+    } else {
+        Err("Setup could not open Windows Settings.".into())
+    }
+}
+
+/// Where Sid keeps its profiles, history and passwords (`app::data_dir` of the app).
+pub(crate) fn data_folder() -> Result<PathBuf, String> {
+    Ok(folder("LOCALAPPDATA")?.join("SID"))
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -166,12 +241,8 @@ pub(crate) fn register(places: &Places, version: &str) -> Result<(), String> {
 }
 
 pub(crate) fn unregister(_places: &Places) -> Result<(), String> {
-    match std::fs::remove_file(start_menu_link()?) {
-        Err(error) if error.kind() != ErrorKind::NotFound => {
-            return Err(said("remove the Start menu entry")(error));
-        }
-        _ => {}
-    }
+    removed_file(&start_menu_link()?, "remove the Start menu entry")?;
+    removed_file(&desktop_link()?, "remove the desktop shortcut")?;
     let (trees, values) = removals();
     for tree in trees {
         let tree = wide(&tree);

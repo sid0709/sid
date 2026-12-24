@@ -286,21 +286,42 @@ impl BrowserWindow {
         if !self.ask_sync_after_sign_in || self.signed_in_account().is_none() {
             return;
         }
+        // What the account is like decides the words: wait until the server has said.
+        let Some(view) = self.account.as_ref().map(|account| account.view()) else {
+            return;
+        };
+        if view.loading {
+            return;
+        }
         self.ask_sync_after_sign_in = false;
         let t = crate::locale::t;
+        // A new account's first question says where its key goes, before anything does.
+        let new_account = view.created_here && view.key_copy == Some(false) && !view.password;
+        let detail = if new_account {
+            t("Sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync. So that a new device needs only your sign-in, Sid keeps an encrypted copy of your key. To keep the key on your devices only, use end-to-end encryption.")
+        } else {
+            t("Sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync.")
+        };
+        let mut buttons = vec![t("Yes, I’m in"), t("No thanks")];
+        if new_account {
+            buttons.push(t("Use end-to-end encryption"));
+        }
         let answer = window.prompt(
             PromptLevel::Info,
             t("Turn on sync?"),
-            Some(t(
-                "Sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync.",
-            )),
-            &[t("Yes, I’m in"), t("No thanks")],
+            Some(detail),
+            &buttons,
             cx,
         );
         cx.spawn_in(window, async move |view, cx| {
-            let yes = matches!(answer.await, Ok(0));
+            let answer = answer.await;
+            let (sync, keep_copy) = match answer {
+                Ok(0) => (true, new_account),
+                Ok(2) => (true, false),
+                _ => (false, false),
+            };
             let _ = view.update_in(cx, |browser, window, cx| {
-                if yes {
+                if sync {
                     // Chrome on this computer comes along after the first sync.
                     browser.profile.preferences.account.bring_chrome = true;
                     browser.set_account_sync_everything(true);
@@ -308,10 +329,30 @@ impl BrowserWindow {
                     // At once, not at the next look: bookmarks and extensions are waited for.
                     browser.sync_profile(false, window, cx);
                 }
-                browser.show_recovery_key(window, cx);
+                if keep_copy {
+                    browser.run_account_command(Command::StoreKeyCopy);
+                } else {
+                    browser.show_recovery_key(window, cx);
+                }
             });
         })
         .detach();
+    }
+
+    /// After end-to-end encryption was turned on: the new recovery key, shown by the window in front.
+    pub(in crate::window) fn show_new_recovery_key(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if window.is_window_active()
+            && self
+                .account
+                .as_ref()
+                .is_some_and(AccountService::take_recovery_prompt)
+        {
+            self.show_recovery_key(window, cx);
+        }
     }
 
     /// Settings > Sid Account, where the sign-in and what follows it show. When this copy of Sid
