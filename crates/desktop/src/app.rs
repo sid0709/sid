@@ -1,5 +1,6 @@
 pub(crate) mod account;
 pub(crate) mod ask_anywhere;
+pub(crate) mod bench;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) mod capture;
 mod clear_on_exit;
@@ -156,6 +157,13 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     let directory = ProfileDirectory::load(&root.join("profiles.json"), default_profile_name())?;
     let engine_settings = RuntimeSettings::load(root.join("engine.json"))?;
     let agent = AgentHub::open(&root, directory.last_used)?;
+    // A benchmark's Sid has an empty data folder: it uses the model keys saved in the person's own Sid, so they are
+    // entered once.
+    if bench::requested().is_some()
+        && let Ok(own) = own_data_dir()
+    {
+        agent.lend_keys(own.join(".env"));
+    }
     let launch = command_line::Launch::parse(env::args().skip(1));
     // Windows cannot move a folder that is a process's working directory. Sid started from the
     // Start menu works in its install folder, and so would every program it opens, which would
@@ -303,6 +311,8 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             request_quit(cx);
             return;
         }
+        // A Sid started for a benchmark does its one task now that its window is asked for.
+        bench::start(cx);
         cx.activate(true);
     });
     receive.try_recv().map_or(Ok(0), Err)
@@ -372,9 +382,14 @@ pub(crate) fn open_picker(
 }
 
 pub(crate) fn data_dir() -> io::Result<PathBuf> {
-    if let Some(path) = env::var_os("SID_DATA_DIR") {
-        return Ok(path.into());
+    match env::var_os("SID_DATA_DIR") {
+        Some(path) => Ok(path.into()),
+        None => own_data_dir(),
     }
+}
+
+/// The person's own data folder, which `SID_DATA_DIR` stands in for.
+fn own_data_dir() -> io::Result<PathBuf> {
     #[cfg(target_os = "macos")]
     let data =
         env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support/SID"));

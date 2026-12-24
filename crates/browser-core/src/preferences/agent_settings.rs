@@ -61,8 +61,8 @@ pub struct AgentSettings {
     /// key; a model server of their own still comes first. Blank, a key is used.
     pub subscription: String,
     /// How much the driving model thinks before it answers, when the agent runs on a plan: one of the efforts
-    /// the plan's program takes (`low`, `medium`, `high`, ...). Blank, the least. A key's models are asked for no
-    /// reasoning, whatever this says.
+    /// the plan's program takes (`low`, `medium`, `high`, ...). Blank, the least. A key's models think as much as the
+    /// harness asks of them, whatever this says.
     pub effort: String,
     /// The agent panel's header shows the money left on the OpenRouter key, in place of what was
     /// spent today.

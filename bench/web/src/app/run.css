@@ -1,0 +1,41 @@
+/* The Run bar, in the leaderboard's terms: the header's search pill for the form, and its cards, chips and tokens for
+   what follows. The agent's gradient marks what is running now, and nothing else. */
+.runner { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+.search.run-bar { flex: 0 0 auto; align-items: center; }
+.run-bar .field.short { flex: 0 0 130px; }
+.run-bar input { min-width: 0; }
+.app .button.go { margin: 6px 8px; flex: 0 0 auto; min-width: 150px; border-radius: var(--ax-radius-pill); }
+.app .button:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+.run-about { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ax-ink-tertiary); font-size: var(--ax-text-detail); }
+.runner > .warning, .runner > .quiet { align-self: flex-start; font-size: var(--ax-text-detail); }
+
+.needs, .history { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.needs li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--ax-radius-field); background: var(--ax-waiting-wash); color: var(--ax-waiting); font-size: var(--ax-text-detail); }
+.needs code { padding: 2px 8px; border-radius: var(--ax-radius-small); background: var(--ax-card); color: var(--ax-ink); overflow-wrap: anywhere; user-select: all; }
+.app .copy { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ax-link); font-weight: 700; font-size: var(--ax-text-detail); }
+.fetch { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: var(--ax-text-detail); overflow-wrap: anywhere; }
+
+.history li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 12px 10px 16px; border: 1px solid var(--ax-hairline-card); border-radius: var(--ax-radius-card); font-size: var(--ax-text-detail); font-variant-numeric: tabular-nums; }
+.history .value { min-width: 3.5ch; }
+.history .note { flex-basis: 100%; white-space: pre-line; overflow-wrap: anywhere; }
+.run-actions { display: flex; gap: 8px; margin-left: auto; }
+.run-actions .button { min-height: 36px; padding: 0 14px; }
+.run-state { padding: 3px 10px; border-radius: var(--ax-radius-small); background: var(--ax-fill-chip); font-weight: 700; }
+.run-state.done { background: var(--ax-success-wash); color: var(--ax-success); }
+.run-state.failed, .run-state.stopped { background: var(--ax-waiting-wash); color: var(--ax-waiting); }
+
+.progress { display: flex; align-items: center; gap: 12px; flex-basis: 100%; }
+.progress .track { flex: 1; height: 6px; overflow: hidden; border-radius: var(--ax-radius-pill); background: var(--ax-fill-track); }
+.progress .track > span { display: block; height: 100%; border-radius: var(--ax-radius-pill); background: linear-gradient(90deg, var(--ax-agent-1), var(--ax-agent-2), var(--ax-agent-3), var(--ax-agent-4), var(--ax-agent-1)); background-size: 200% 100%; animation: agent 2.4s linear infinite; transition: width var(--ax-time-slow) var(--ax-curve); }
+@keyframes agent { to { background-position: -200% 0; } }
+
+.t.tasks { min-width: 640px; }
+.log { max-height: 280px; overflow: auto; margin: 8px 0 0; padding: 12px; border-radius: var(--ax-radius-field); background: var(--ax-panel); font-size: var(--ax-text-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .run-bar .field, .run-bar .field.short { flex: 1 1 100%; }
+  .run-bar .field.sorter { border-left: 0; border-top: 1px solid var(--ax-hairline); }
+  .app .button.go { flex: 1 1 100%; }
+  .run-actions { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .progress .track > span { animation: none; } }

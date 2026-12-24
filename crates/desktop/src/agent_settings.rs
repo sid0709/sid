@@ -13,7 +13,7 @@ use std::{
     io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard,
+        Arc, Mutex, MutexGuard, OnceLock,
         atomic::{AtomicU64, Ordering},
         mpsc,
     },
@@ -41,6 +41,8 @@ struct Shared {
     spend: Mutex<spend::Spending>,
     revision: AtomicU64,
     writer: mpsc::Sender<Write>,
+    /// Another Sid's `.env`, read for its keys while this one has none of its own (`lend_keys`).
+    lent: OnceLock<PathBuf>,
 }
 
 impl gpui::Global for AgentHub {}
@@ -151,6 +153,7 @@ impl AgentHub {
             spend: Mutex::new(spend::Spending::default()),
             revision: AtomicU64::new(1),
             writer,
+            lent: OnceLock::new(),
         })))
     }
 
@@ -211,8 +214,23 @@ impl AgentHub {
         self.0.root.join("runs")
     }
 
+    /// Has the model keys read from `env_file` while none is saved here. Nothing is written there: a key saved in this
+    /// Sid goes to its own `.env`, and is the one used from then on.
+    pub(crate) fn lend_keys(&self, env_file: PathBuf) {
+        let _ = self.0.lent.set(env_file);
+    }
+
+    /// Where the model keys are read from.
+    fn key_file(&self) -> PathBuf {
+        let own = self.env_file();
+        match self.0.lent.get() {
+            Some(lent) if !own.exists() => lent.clone(),
+            _ => own,
+        }
+    }
+
     pub(crate) fn keys(&self) -> model_key::Kept {
-        model_key::kept(&self.env_file())
+        model_key::kept(&self.key_file())
     }
 
     /// What the agent runs on: a model server of the person's own when one is set, else the plan
@@ -225,10 +243,10 @@ impl AgentHub {
         if let Some(plan) = Subscription::from_key(&settings.subscription) {
             // A key the person keeps is not set aside for it: the plan runs the models, and the key checks the screen.
             return Ok(
-                ProviderConfig::plan(plan).with_key(ProviderConfig::find(&self.env_file()).ok())
+                ProviderConfig::plan(plan).with_key(ProviderConfig::find(&self.key_file()).ok())
             );
         }
-        ProviderConfig::find(&self.env_file())
+        ProviderConfig::find(&self.key_file())
     }
 
     /// The plan the agent's models run on: the one the person chose, unless a model server of their own takes every call.

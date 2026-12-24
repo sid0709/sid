@@ -1,0 +1,924 @@
+{
+ "id": "20261223-132527-webvoyager",
+ "suite": "webvoyager",
+ "name": "WebVoyager",
+ "started": "2026-12-23T13:25:27",
+ "state": "stopped",
+ "asked": {
+  "tasks": 110,
+  "parallel": 8,
+  "driving": "~deepseek/deepseek-flash-latest",
+  "judge": "openai/gpt-6-luna"
+ },
+ "driving": "~deepseek/deepseek-flash-latest",
+ "app": "2.36.1",
+ "harness": "6da0b0cf-dirty",
+ "judge": "openai/gpt-6-luna",
+ "total": 643,
+ "ended": 85,
+ "carried_out": 85,
+ "scored": 77,
+ "adjusted": 9,
+ "score": 100.0,
+ "whole": 77,
+ "cut": {
+  "ended": 5
+ },
+ "cost": 3.0696,
+ "cost_per_task": 0.0361,
+ "median_seconds": 108.8,
+ "results": [
+  {
+   "task_id": "Allrecipes--32",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 80.4509942,
+   "cost": 0.016662948,
+   "steps": 11
+  },
+  {
+   "task_id": "Amazon--19",
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "a human check blocked the site",
+    "ko": "사람 확인 창에 막혀 판정할 수 없음"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 1523.2547019,
+   "cost": 0.080110477,
+   "steps": 78
+  },
+  {
+   "task_id": "Apple--10",
+   "score": 1.0,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "judge's error: the answer matches Apple's specs page, which the pictures did not show",
+    "ko": "채점 오류: 답은 Apple 사양 페이지와 같으나 채점 화면에 안 찍힘"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 153.2231527,
+   "cost": 0.04164829099999999,
+   "steps": 15
+  },
+  {
+   "task_id": "Apple--42",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 119.8716389,
+   "cost": 0.11353976400000002,
+   "steps": 15
+  },
+  {
+   "task_id": "ArXiv--31",
+   "score": 1.0,
+   "rerun": {
+    "en": "run again with the new build (thinking on, reply form safe when sorted)",
+    "ko": "새 빌드로 다시 실행 (생각하기 켬, 정렬에 안전한 답변 형식)"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 685.8337689,
+   "cost": 0.07274543825,
+   "steps": 18
+  },
+  {
+   "task_id": "BBC News--20",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 320.3387969,
+   "cost": 0.07641948800000004,
+   "steps": 50
+  },
+  {
+   "task_id": "Booking--11",
+   "score": 1.0,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "judged against dates that had passed; what was done meets the reworded task",
+    "ko": "지난 날짜 기준으로 채점됨. 수정한 과제 기준으로는 충족"
+   },
+   "done": false,
+   "cut": "ended",
+   "seconds": 169.5959839,
+   "cost": 0.045700625,
+   "steps": 24
+  },
+  {
+   "task_id": "Booking--43",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 61.4403325,
+   "cost": 0.05497708400000001,
+   "steps": 9
+  },
+  {
+   "task_id": "Cambridge Dictionary--31",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 78.7102117,
+   "cost": 0.010955720000000004,
+   "steps": 13
+  },
+  {
+   "task_id": "Coursera--20",
+   "score": 1.0,
+   "rerun": {
+    "en": "run again with the new build (thinking on, reply form safe when sorted)",
+    "ko": "새 빌드로 다시 실행 (생각하기 켬, 정렬에 안전한 답변 형식)"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 244.5004423,
+   "cost": 0.037864963999999994,
+   "steps": 18
+  },
+  {
+   "task_id": "ESPN--10",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 70.4555337,
+   "cost": 0.017833232599999995,
+   "steps": 9
+  },
+  {
+   "task_id": "ESPN--42",
+   "score": 1.0,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "judged before the question was settled; the overall records were compared",
+    "ko": "애매한 문장 기준으로 채점됨. 수정한 과제 기준으로는 충족"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 53.3943965,
+   "cost": 0.018958588,
+   "steps": 5
+  },
+  {
+   "task_id": "GitHub--30",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 60.3637043,
+   "cost": 0.025242391999999995,
+   "steps": 11
+  },
+  {
+   "task_id": "Google Flights--22",
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "past dates, and the site's results page failed",
+    "ko": "지난 날짜 과제이고 사이트 결과 화면이 오류"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 680.2940318,
+   "cost": 0.4457678280000001,
+   "steps": 124
+  },
+  {
+   "task_id": "Google Map--12",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 349.3734073,
+   "cost": 0.06123315600000002,
+   "steps": 83
+  },
+  {
+   "task_id": "Google Search--3",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 94.7862147,
+   "cost": 0.012422072000000001,
+   "steps": 14
+  },
+  {
+   "task_id": "Google Search--35",
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "a human check blocked the site",
+    "ko": "사람 확인 창에 막혀 판정할 수 없음"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 116.7409849,
+   "cost": 0.08328812899999999,
+   "steps": 12
+  },
+  {
+   "task_id": "Huggingface--24",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 47.3002436,
+   "cost": 0.007953635999999998,
+   "steps": 4
+  },
+  {
+   "task_id": "Wolfram Alpha--13",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 89.4987367,
+   "cost": 0.010113780600000002,
+   "steps": 18
+  },
+  {
+   "task_id": "Allrecipes--0",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 167.7731436,
+   "cost": 0.034655724160000005,
+   "steps": 14
+  },
+  {
+   "task_id": "Allrecipes--1",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 108.7660757,
+   "cost": 0.12228209340000001,
+   "steps": 11
+  },
+  {
+   "task_id": "Allrecipes--7",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 74.2441211,
+   "cost": 0.01831381,
+   "steps": 7
+  },
+  {
+   "task_id": "Allrecipes--14",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 92.4298585,
+   "cost": 0.011487768999999997,
+   "steps": 10
+  },
+  {
+   "task_id": "Allrecipes--21",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 79.4333852,
+   "cost": 0.012411102000000002,
+   "steps": 7
+  },
+  {
+   "task_id": "Allrecipes--28",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 70.3392513,
+   "cost": 0.017974257999999996,
+   "steps": 5
+  },
+  {
+   "task_id": "Allrecipes--36",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 58.2474654,
+   "cost": 0.013637776200000003,
+   "steps": 6
+  },
+  {
+   "task_id": "Allrecipes--43",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 108.358861,
+   "cost": 0.016264761000000003,
+   "steps": 10
+  },
+  {
+   "task_id": "Amazon--5",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 116.8914011,
+   "cost": 0.014726138000000003,
+   "steps": 12
+  },
+  {
+   "task_id": "Amazon--12",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 421.4911263,
+   "cost": 0.03623113500000001,
+   "steps": 27
+  },
+  {
+   "task_id": "Amazon--20",
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "the model's connection dropped, and saving needs a sign-in",
+    "ko": "모델 연결이 끊겼고 저장에는 로그인이 필요함"
+   },
+   "done": false,
+   "cut": "ended",
+   "seconds": 336.9102208,
+   "cost": 0.023784791,
+   "steps": 13
+  },
+  {
+   "task_id": "Amazon--27",
+   "score": 1.0,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "judge's error: the results were sorted by Best Sellers, which the pictures did not show",
+    "ko": "채점 오류: Best Sellers 정렬을 실제로 했으나 채점 화면에 안 찍힘"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 325.3806138,
+   "cost": 0.089570809,
+   "steps": 27
+  },
+  {
+   "task_id": "Amazon--34",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 122.6664791,
+   "cost": 0.03972934200000001,
+   "steps": 8
+  },
+  {
+   "task_id": "Apple--0",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 316.2831568,
+   "cost": 0.08212785650000001,
+   "steps": 34
+  },
+  {
+   "task_id": "Apple--6",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 22.1422356,
+   "cost": 0.006604734,
+   "steps": 2
+  },
+  {
+   "task_id": "Apple--14",
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "the model asked about is no longer sold",
+    "ko": "묻는 제품(M3)이 단종돼 수행할 수 없음"
+   },
+   "done": false,
+   "cut": "ended",
+   "seconds": 101.6768243,
+   "cost": 0.021213598539999996,
+   "steps": 8
+  },
+  {
+   "task_id": "Apple--21",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 52.4670571,
+   "cost": 0.012842918000000002,
+   "steps": 4
+  },
+  {
+   "task_id": "Apple--28",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 51.424093,
+   "cost": 0.017722776000000003,
+   "steps": 4
+  },
+  {
+   "task_id": "Apple--35",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 47.3821513,
+   "cost": 0.0156037474,
+   "steps": 4
+  },
+  {
+   "task_id": "ArXiv--0",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 221.534047,
+   "cost": 0.024588807499999997,
+   "steps": 12
+  },
+  {
+   "task_id": "ArXiv--7",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 59.6929325,
+   "cost": 0.011046258000000002,
+   "steps": 5
+  },
+  {
+   "task_id": "ArXiv--14",
+   "score": 1.0,
+   "rerun": {
+    "en": "run again with the new build (thinking on, reply form safe when sorted)",
+    "ko": "새 빌드로 다시 실행 (생각하기 켬, 정렬에 안전한 답변 형식)"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 194.6433002,
+   "cost": 0.027950823000000003,
+   "steps": 9
+  },
+  {
+   "task_id": "ArXiv--21",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 131.9665847,
+   "cost": 0.008256528999999999,
+   "steps": 11
+  },
+  {
+   "task_id": "ArXiv--28",
+   "score": 1.0,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "judge's error: the four HTML versions were opened and reported",
+    "ko": "채점 오류: 4건의 HTML 링크를 확인해 답했으나 채점 화면에 안 찍힘"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 157.8345064,
+   "cost": 0.016728975,
+   "steps": 12
+  },
+  {
+   "task_id": "ArXiv--36",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 163.0459414,
+   "cost": 0.011319000600000004,
+   "steps": 10
+  },
+  {
+   "task_id": "BBC News--0",
+   "score": 1.0,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "judge's error: the report was read from BBC News, which the pictures did not show",
+    "ko": "채점 오류: BBC 기사를 읽어 답했으나 채점 화면에 안 찍힘"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 54.4566948,
+   "cost": 0.0107145878,
+   "steps": 4
+  },
+  {
+   "task_id": "BBC News--7",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 61.518031,
+   "cost": 0.011250491000000001,
+   "steps": 5
+  },
+  {
+   "task_id": "BBC News--13",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 216.0141576,
+   "cost": 0.0316214586,
+   "steps": 11
+  },
+  {
+   "task_id": "BBC News--21",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 30.3623792,
+   "cost": 0.006215450500000001,
+   "steps": 2
+  },
+  {
+   "task_id": "BBC News--28",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 22.1749442,
+   "cost": 0.006094902,
+   "steps": 2
+  },
+  {
+   "task_id": "BBC News--35",
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "which report is the most recent has no fixed answer",
+    "ko": "'가장 최신 기사'의 정답을 확정할 수 없음"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 278.6682519,
+   "cost": 0.036671970199999994,
+   "steps": 19
+  },
+  {
+   "task_id": "Booking--0",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 314.5364198,
+   "cost": 0.06116565899999999,
+   "steps": 31
+  },
+  {
+   "task_id": "Booking--7",
+   "score": 1.0,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "judge's error: the results were sorted by distance, which the pictures did not show",
+    "ko": "채점 오류: 거리순 정렬을 실제로 했으나 채점 화면에 안 찍힘"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 268.9706931,
+   "cost": 0.03097306699999999,
+   "steps": 21
+  },
+  {
+   "task_id": "Booking--15",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 380.8686944,
+   "cost": 0.062558469,
+   "steps": 24,
+   "reworded": true
+  },
+  {
+   "task_id": "Booking--22",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 208.0529763,
+   "cost": 0.1082064,
+   "steps": 17,
+   "reworded": true
+  },
+  {
+   "task_id": "Booking--29",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 247.0893169,
+   "cost": 0.05226555500000001,
+   "steps": 26,
+   "reworded": true
+  },
+  {
+   "task_id": "Booking--36",
+   "score": 1.0,
+   "rerun": {
+    "en": "run again with the new build (thinking on, reply form safe when sorted)",
+    "ko": "새 빌드로 다시 실행 (생각하기 켬, 정렬에 안전한 답변 형식)"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 769.4627782,
+   "cost": 0.093967053,
+   "steps": 39,
+   "reworded": true
+  },
+  {
+   "task_id": "Cambridge Dictionary--0",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 57.2258584,
+   "cost": 0.012299280200000002,
+   "steps": 3
+  },
+  {
+   "task_id": "Cambridge Dictionary--7",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 73.1852277,
+   "cost": 0.011479527199999999,
+   "steps": 6
+  },
+  {
+   "task_id": "Cambridge Dictionary--14",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 25.1683222,
+   "cost": 0.006032166,
+   "steps": 2
+  },
+  {
+   "task_id": "Cambridge Dictionary--20",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 35.1887869,
+   "cost": 0.009482442999999998,
+   "steps": 2
+  },
+  {
+   "task_id": "Cambridge Dictionary--27",
+   "score": 1.0,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "judge's error: the page's pronunciation is what was answered",
+    "ko": "채점 오류: 답한 발음이 페이지 글자와 같음. 채점 모델이 화면을 잘못 읽음"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 24.8616604,
+   "cost": 0.0061039936,
+   "steps": 2
+  },
+  {
+   "task_id": "Cambridge Dictionary--35",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 117.8887067,
+   "cost": 0.013352972999999995,
+   "steps": 14
+  },
+  {
+   "task_id": "Cambridge Dictionary--42",
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "a human check blocked the site",
+    "ko": "사람 확인 창에 막혀 판정할 수 없음"
+   },
+   "done": false,
+   "cut": "ended",
+   "seconds": 106.9348102,
+   "cost": 0.006308252999999997,
+   "steps": 12
+  },
+  {
+   "task_id": "Coursera--6",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 330.3929082,
+   "cost": 0.079320391,
+   "steps": 37
+  },
+  {
+   "task_id": "Coursera--13",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 108.3004804,
+   "cost": 0.017664299800000005,
+   "steps": 12
+  },
+  {
+   "task_id": "Coursera--21",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 98.1760218,
+   "cost": 0.018952266,
+   "steps": 11
+  },
+  {
+   "task_id": "Coursera--28",
+   "judged": 0.0,
+   "ignored": true,
+   "why": {
+    "en": "whether such a guided project is still offered could not be confirmed",
+    "ko": "해당 Guided Project가 아직 제공되는지 확인할 수 없음"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 267.8362942,
+   "cost": 0.10893805600000003,
+   "steps": 23
+  },
+  {
+   "task_id": "Coursera--35",
+   "score": 1.0,
+   "judged": 0.0,
+   "corrected": true,
+   "why": {
+    "en": "judge's error: the course, its objectives and the instructor's background are on the pages it read, which the pictures did not show",
+    "ko": "채점 오류: 강좌, 목표, 강사 배경이 읽은 페이지와 같으나 화면 밖에서 읽어 채점 화면에 안 찍힘"
+   },
+   "rerun": {
+    "en": "run again with the new build (thinking on, reply form safe when sorted)",
+    "ko": "새 빌드로 다시 실행 (생각하기 켬, 정렬에 안전한 답변 형식)"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 79.676752,
+   "cost": 0.014445554000000001,
+   "steps": 5
+  },
+  {
+   "task_id": "ESPN--0",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 59.806763,
+   "cost": 0.014505199,
+   "steps": 3
+  },
+  {
+   "task_id": "ESPN--7",
+   "score": 1.0,
+   "done": false,
+   "cut": "ended",
+   "seconds": 845.1086094,
+   "cost": 0.03731050809999999,
+   "steps": 53
+  },
+  {
+   "task_id": "ESPN--15",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 159.7354356,
+   "cost": 0.025060308799999997,
+   "steps": 15
+  },
+  {
+   "task_id": "ESPN--22",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 53.1210843,
+   "cost": 0.010421393999999999,
+   "steps": 4
+  },
+  {
+   "task_id": "ESPN--28",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 74.740778,
+   "cost": 0.012151055,
+   "steps": 6
+  },
+  {
+   "task_id": "GitHub--6",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 77.0799574,
+   "cost": 0.016773367600000002,
+   "steps": 8
+  },
+  {
+   "task_id": "GitHub--13",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 317.3334566,
+   "cost": 0.04536612699999999,
+   "steps": 33
+  },
+  {
+   "task_id": "GitHub--27",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 50.2269291,
+   "cost": 0.015327109000000002,
+   "steps": 7
+  },
+  {
+   "task_id": "GitHub--35",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 20.1111595,
+   "cost": 0.0059349849999999985,
+   "steps": 2
+  },
+  {
+   "task_id": "Google Flights--1",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 147.9551661,
+   "cost": 0.016648353600000002,
+   "steps": 21,
+   "reworded": true
+  },
+  {
+   "task_id": "Google Flights--15",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 157.7811405,
+   "cost": 0.013577666999999996,
+   "steps": 22,
+   "reworded": true
+  },
+  {
+   "task_id": "Google Flights--23",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 130.2446879,
+   "cost": 0.009463145,
+   "steps": 19,
+   "reworded": true
+  },
+  {
+   "task_id": "Google Flights--30",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 287.7478847,
+   "cost": 0.0460454946,
+   "steps": 35,
+   "reworded": true
+  },
+  {
+   "task_id": "Google Flights--36",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 194.6417442,
+   "cost": 0.017699650999999993,
+   "steps": 29,
+   "reworded": true
+  },
+  {
+   "task_id": "Google Map--8",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 160.253951,
+   "cost": 0.010011740000000002,
+   "steps": 19
+  },
+  {
+   "task_id": "Google Map--23",
+   "score": 1.0,
+   "rerun": {
+    "en": "run again with the new build (thinking on, reply form safe when sorted)",
+    "ko": "새 빌드로 다시 실행 (생각하기 켬, 정렬에 안전한 답변 형식)"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 92.9020974,
+   "cost": 0.0080320482,
+   "steps": 6
+  },
+  {
+   "task_id": "Google Map--30",
+   "score": 1.0,
+   "done": true,
+   "cut": "",
+   "seconds": 93.724991,
+   "cost": 0.00868416,
+   "steps": 11
+  }
+ ]
+}

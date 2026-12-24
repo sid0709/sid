@@ -1,0 +1,22 @@
+model|harness|setting|org|score|date|self
+Ensemble: Qwen, Claude 4.6, GPT-5, DeepSeek|OPS-Agentic-Search||Alibaba Cloud|92.36|2026-03-11|
+GPT-5, o3, Gemini 2.5 Pro, Claude|openJiuwen-deepagent||Suzhou AI Lab / Shuqian Tech|92.36|2026-03-11|
+GPT-5 + Gemini 3 Pro|openJiuwen-deepagent||openJiuwen|91.69|2026-02-09|
+GPT-5, Gemini 3 Pro, o3|Lemon Agent||Lenovo CTO Org|91.36|2026-02-06|
+GPT-5, Gemini 3 Pro, DeepSeek 3.1, Qwen 3|JoinAI V2.2||JoinAI-CMCC|90.7|2026-01-14|
+Nemotron Orchestrator 8B + frontier tools|Nemotron-ToolOrchestra||NVIDIA|90.37|2026-01-06|
+|JoinAI V2.1||JoinAI-CMCC|90.03|2026-01-13|
+|SU Zero (Shuqian Pro)||Shuqian Tech|90.03|2025-12-23|
+|HALO V1217-1||Microsoft AI Asia|89.37|2025-12-17|
+|ShawnAgent v3.1||Independent|89.37|2026-01-16|
+|HALO V1217||Microsoft AI Asia|89.04|2025-12-17|
+GPT, Gemini, Claude|Su Zero + SQ Pro||Suzhou AI Lab / Shuqian Tech|89.04|2025-12-11|
+GPT, Gemini, DeepSeek, Qwen|JoinAI V2||JoinAI-CMCC|89.04|2025-12-28|
+GPT-5.2, Claude Sonnet 4.5, Gemini 3 Pro|ShawnAgent v3.0||Independent|89.04|2026-01-14|
+GPT-5, o3, Gemini 3 Pro|Lemon Agent v1.0.8||Lenovo CTO Org|88.37|2025-12-04|
+Gemini 3, Claude Sonnet 4.5, GPT-5.1|Su Zero + Shuqian Lite||Suzhou AI Lab / Shuqian Tech|87.38|2025-12-07|
+ZTE Nebula, Claude Sonnet 4, Gemini 2.5 Pro|Co-Sight v2.1.0||ZTE-AICloud|87.04|2025-10-13|
+JoinLLM, GPT-4.1, DeepSeek V3.1, Gemini 2.5 Pro|JoinAI V1.1||JoinAI|86.71|2025-10-09|
+|Manus||Monica AI|86.5|2025-03-06|S
+o3 (64 samples)|Deep Research||OpenAI|72.57|2025-02-02|
+o3|Deep Research||OpenAI|67.36|2025-02-02|

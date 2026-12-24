@@ -73,6 +73,10 @@ pub(super) fn start(cx: &mut App) {
         looking: false,
         looked: false,
     });
+    // A benchmark tests this build, so no other one is fetched over it.
+    if super::bench::requested().is_some() {
+        return;
+    }
     cx.spawn(async move |cx| {
         let (previous, ready) = cx
             .background_spawn(async {

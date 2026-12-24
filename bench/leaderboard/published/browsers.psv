@@ -1,0 +1,10 @@
+model|harness|setting|score|self
+n/a|Browser Use|browser only|90.5|S
+n/a|Anchor|browser only|82|
+n/a|Kernel|browser only|80.5|
+n/a|Browserbase|browser only|78.5|
+n/a|Browserless|browser only|77.5|
+n/a|Steel|browser only|74.5|
+n/a|Hyperbrowser|browser only|73.5|
+n/a|Chrome + US proxy|browser only|14|
+n/a|Headless Chrome|browser only|3|

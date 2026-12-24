@@ -13,3 +13,4 @@ secrets/
 .DS_Store
 # Python caches, from the packaging scripts and their tests.
 __pycache__/
+keys.env

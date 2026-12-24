@@ -1,0 +1,21 @@
+model|harness|setting|org|easy|medium|hard|score|date|unranked|note|self
+Hark Handoff|Hark||Hark|98.8|94.3|93.7|95.3|2026-08-04|||
+GPT-5.4|ACT-2||Enhans|95|91.5|91.1|92.3|2026-08-04|||
+n1.5-latest|Navigator||Yutori|97.5|84.4|84.4|87.9|2026-06-28|||
+GPT-5.4|Webwright||Microsoft|93.8|88.1|76.6|86.7|2026-05-04|||
+n1-preview-11-2025|Navigator||Yutori|84|62.2|48.7|64.7|2025-11-18|||
+OpenAI Computer-Using Agent|Operator||OpenAI|73.5|59.4|39.2|58.3|2025-05-11|||
+Gemini 2.5 Computer Use|Google Computer Use (09-2025)||Google DeepMind|77.1|55.2|45.9|57.3|2025-09-29|||
+o3 + Claude Sonnet 4|ACT-1-20250814||Enhans|71.1|52.4|32.4|52.7|2025-08-23|||
+Claude 3.7 Sonnet|Claude Computer Use 3.7 (w/o thinking)||Anthropic|75.9|41.3|27|47.3|2025-05-11|||
+o3 + Claude Sonnet 4|ACT-1-20250703||Enhans|53.7|39.2|24.3|39.5|2025-07-16|||
+MolmoWeb-8B|MolmoWeb||Allen AI|59|36.4|10.8|36.3|2026-03-24|||
+GPT-4o|SeeAct||OSU|51.8|28|9.5|30|2025-05-11|||
+GPT-4o|Agent-E||Emergence AI|51.8|23.1|6.8|27|2025-05-11|||
+GPT-4o|Browser Use||Browser Use|44.6|23.1|10.8|26|2025-05-11|||
+Claude 3.5 Sonnet|Claude Computer Use 3.5||Anthropic|51.8|16.1|8.1|24|2025-05-11|||
+GPT-5.4|GPT-5.4||OpenAI||||92.8|2026-03-05|yes|Not verified by the benchmark team.|S
+|Eko-V2||Fellou|95|76|70|78|2025-05-24|yes|Not verified: unknown evaluation method.|S
+Seed1.5-VL|Seed1.5-VL||ByteDance||||76.4|2025-05-11|yes|Not verified: judged by WebJudge on GPT-4o.|S
+ChatGPT Atlas|ChatGPT Atlas||OpenAI||||70.9|2026-03-05|yes|Not verified by the benchmark team.|S
+|Eko-V1||Fellou||||31|2025-05-24|yes|Not verified: unknown evaluation method.|S

@@ -1,0 +1,91 @@
+{
+ "id": "20261223-222137-odysseys2",
+ "suite": "odysseys2",
+ "name": "Odysseys2",
+ "started": "2026-12-23T22:21:37",
+ "state": "stopped",
+ "asked": {
+  "tasks": 30,
+  "parallel": 4,
+  "driving": "~deepseek/deepseek-flash-latest",
+  "judge": "openai/gpt-5.6-luna"
+ },
+ "driving": "~deepseek/deepseek-flash-latest",
+ "app": "2.36.1",
+ "harness": "6da0b0cf-dirty",
+ "judge": "openai/gpt-5.6-luna",
+ "total": 100,
+ "ended": 4,
+ "carried_out": 4,
+ "scored": 3,
+ "adjusted": 0,
+ "score": 34.2,
+ "whole": 0,
+ "cut": {
+  "time": 1,
+  "hands": 1,
+  "ended": 1
+ },
+ "cost": 1.1108,
+ "cost_per_task": 0.2777,
+ "median_seconds": 2214.9,
+ "results": [
+  {
+   "task_id": "cmub-001",
+   "score": 0.18181818181818182,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": false,
+   "cut": "time",
+   "seconds": 3602.0329697,
+   "cost": 0.16640385924999995,
+   "steps": 23
+  },
+  {
+   "task_id": "cmub-002",
+   "score": 0.4444444444444444,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": true,
+   "cut": "",
+   "seconds": 556.1551718,
+   "cost": 0.05736274900000001,
+   "steps": 28
+  },
+  {
+   "task_id": "cmub-003",
+   "judged": 0.5,
+   "ignored": true,
+   "why": {
+    "en": "handed to a person, and nobody answered",
+    "ko": "사람에게 넘겼지만 응답이 없어 점수에서 제외"
+   },
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": false,
+   "cut": "hands",
+   "seconds": 2222.5908763,
+   "cost": 0.4655762652,
+   "steps": 142
+  },
+  {
+   "task_id": "cmub-004",
+   "score": 0.4,
+   "rerun": {
+    "en": "run in one window, ten agents at once",
+    "ko": "창 하나에서 에이전트 10개 동시 실행"
+   },
+   "done": false,
+   "cut": "ended",
+   "seconds": 2207.1163332,
+   "cost": 0.4214073489999998,
+   "steps": 155
+  }
+ ]
+}
