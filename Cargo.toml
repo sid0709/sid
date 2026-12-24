@@ -44,5 +44,3 @@ block = { path = "third_party/block" }
 gpui = { path = "third_party/gpui" }
 # xattr 0.2.3 (GPUI's http client needs it) does not compile on Linux with libc 0.2.191: see its README.
 xattr = { path = "third_party/xattr" }
-# The handoff of a task taken up again is not published yet: the harness of the sibling checkout (AGENTS.md).
-sid-harness = { path = "../sid-harness" }

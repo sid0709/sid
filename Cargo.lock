@@ -6414,6 +6414,8 @@ dependencies = [
 [[package]]
 name = "sid-harness"
 version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ea3ce6e60218b759a0bfa4d5947d58d3c4d4823caaa07553f9e80d6d1a0590d"
 dependencies = [
  "base64 0.23.1",
  "boa_engine",
