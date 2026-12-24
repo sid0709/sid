@@ -28,7 +28,11 @@ impl BrowserWindow {
                 self.sidebar
                     .input
                     .update(cx, |input, cx| input.set_text("", cx));
-                self.ask_about_history(question.chars().take(sid_harness::TEXT_CHARS).collect(), window, cx);
+                self.ask_about_history(
+                    question.chars().take(sid_harness::TEXT_CHARS).collect(),
+                    window,
+                    cx,
+                );
             }
             cx.notify();
             return;
@@ -89,7 +93,8 @@ impl BrowserWindow {
             window,
             cx,
             move |browser, words, _, cx| {
-                browser.with_chat(chat, |browser| browser.say_to_agent(words, answers, cx)) == Some(true)
+                browser.with_chat(chat, |browser| browser.say_to_agent(words, answers, cx))
+                    == Some(true)
             },
             move |browser, went, _, cx| {
                 let Err(back) = went else {
@@ -105,6 +110,32 @@ impl BrowserWindow {
                 });
             },
         );
+    }
+
+    /// Takes the chat's last task up again, told where it stood (`Chat::continue_next`): a run is begun with words that
+    /// say so, and what is written in the field stays.
+    pub(super) fn continue_task(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow_active_chat(cx);
+        let sidebar = &self.sidebar;
+        if sidebar.has_run()
+            || sidebar.selection.is_some()
+            || !sidebar.chat.unfinished()
+            || !self.uses_ai()
+        {
+            return;
+        }
+        let Some(tab) = self.tabs.active().map(|tab| tab.id) else {
+            return;
+        };
+        self.sidebar.composer.cancel_voice();
+        self.sidebar.chat.continue_next(true);
+        let words = crate::locale::t("Continue the task where you left off.").to_owned();
+        if self.begin_agent_run(tab, words, cx) {
+            window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
+        } else {
+            self.sidebar.chat.continue_next(false);
+        }
+        cx.notify();
     }
 
     /// Sends a task that waited for a model key.

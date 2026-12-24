@@ -1,5 +1,5 @@
-//! The field a task is written in, with Send in it (`buttons.rs`) and the files that go with the words over them, and
-//! under it one quiet line about how the agent works (`row.rs`).
+//! The field a task is written in, with the microphone and Send in it (`buttons.rs`) and the files that go with the words
+//! over them, and under it one quiet line about how the agent works (`row.rs`).
 
 mod buttons;
 mod hints;
@@ -12,7 +12,7 @@ pub(crate) use hints::tip;
 pub(crate) use menus::overlay;
 pub(crate) use picker::Picker;
 
-use buttons::{send_button, shown, stop_button};
+use buttons::{send_button, shown, stop_button, voice_button};
 use hints::{model_help, model_warning};
 use row::Line;
 
@@ -138,6 +138,8 @@ struct Field {
     on: bool,
     /// The chat shows a card for that, which has a Stop.
     card: bool,
+    /// Whether the microphone listens; none where there is no dictation.
+    listens: Option<bool>,
 }
 
 impl Sidebar {
@@ -174,6 +176,7 @@ impl Sidebar {
             ready: self.selection.is_none() && ready,
             on: self.has_run(),
             card,
+            listens: voice::can_dictate(browser).then(|| self.composer.voice.listens()),
         };
         let name = picker::driving_label(plan, &model, &settings.effort);
         let line = Line {
@@ -183,7 +186,6 @@ impl Sidebar {
             anchors: &self.composer.anchors,
             warning: model_warning(described.as_ref(), settings.view),
             model: format!("{name}\n{}", model_help(described.as_ref(), plan)),
-            listens: voice::can_dictate(browser).then(|| self.composer.voice.listens()),
         };
         let status = self.composer.voice.status(palette);
         composed(
@@ -197,7 +199,7 @@ impl Sidebar {
     }
 }
 
-/// The field, what the microphone does under it, and the line. `act` does what a press is for.
+/// What the microphone does, the field and the line. `act` does what a press is for.
 fn composed<V: 'static>(
     field: Field,
     status: Option<Div>,
@@ -216,9 +218,9 @@ fn composed<V: 'static>(
         .flex_col()
         .gap(agent::COMPOSER_GAP - row::OVER)
         .debug_selector(|| "composer".into())
-        .child(field.draw(palette, cx, act.clone()))
-        // Over the line, so that the microphone stays under the pointer that pressed it.
+        // Over the field, so that the microphone in it stays under the pointer that pressed it.
         .children(status)
+        .child(field.draw(palette, cx, act.clone()))
         .child(line.draw(palette, cx, act))
 }
 
@@ -249,6 +251,9 @@ impl Field {
         };
         let over = edge(tokens.link);
         let (stop, send) = shown(self.ready, self.on, self.card);
+        let voice = self
+            .listens
+            .map(|listens| voice_button(palette, listens, cx, act.clone()));
         let press = act.clone();
         let files = tray(&self.files, palette.dark, says, cx);
         let pasted = self.files.clone();
@@ -288,7 +293,14 @@ impl Field {
                     .pl(px(8.))
                     .pr(agent::INPUT_PAD_OTHER)
                     .pb(px(7.))
-                    .when(stop, |row| row.child(stop_button(palette, cx, act.clone())))
+                    // The microphone stands left of the last button, which is Send whenever Send is there.
+                    .when(stop && send, |row| {
+                        row.child(stop_button(palette, cx, act.clone()))
+                    })
+                    .children(voice)
+                    .when(stop && !send, |row| {
+                        row.child(stop_button(palette, cx, act.clone()))
+                    })
                     .when(send, |row| {
                         row.child(send_button(palette, self.ready, self.on, cx, act))
                     }),

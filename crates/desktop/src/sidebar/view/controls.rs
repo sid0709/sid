@@ -57,4 +57,25 @@ impl Sidebar {
         }
         flow
     }
+
+    /// Under a chat whose last task did not come to its end, the button that takes it up again, told where it stood.
+    pub(super) fn offer_continue(
+        &self,
+        flow: Div,
+        palette: Palette,
+        cx: &Context<BrowserWindow>,
+    ) -> Div {
+        if self.has_run() || self.selection.is_some() || !self.chat.unfinished() {
+            return flow;
+        }
+        flow.child(
+            text_button(
+                "sid-continue-task".into(),
+                crate::locale::t("Continue this task").into(),
+                palette,
+            )
+            .debug_selector(|| "continue task".into())
+            .on_click(cx.listener(|browser, _, window, cx| browser.continue_task(window, cx))),
+        )
+    }
 }

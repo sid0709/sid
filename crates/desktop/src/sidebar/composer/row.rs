@@ -1,6 +1,6 @@
 //! The line under the field. The canvas has one sentence there; ours says what the way of taking part that the person
-//! chose does, and a press on it opens the choice. At its right are four small buttons, for files to go with the words, how
-//! Sid sees the page, the model and the microphone.
+//! chose does, and a press on it opens the choice. At its right are three small buttons, for files to go with the words,
+//! how Sid sees the page, and the model.
 
 use agent_home::{Participation, files::Says};
 use design_tokens::{Tokens, radius};
@@ -31,8 +31,6 @@ pub(super) struct Line<'a> {
     pub(super) warning: Option<&'static str>,
     /// The model that drives, and what is to know of it.
     pub(super) model: String,
-    /// Whether the microphone listens; none where there is no dictation.
-    pub(super) listens: Option<bool>,
 }
 
 /// What a way of taking part does, in the words the line has room for and in full.
@@ -121,21 +119,6 @@ impl Line<'_> {
                     .hover(move |style| style.bg(tokens.hover_ghost))
                     .on_click(pressed(Press::Menu(Popup::SidModel)))
             });
-        let voice = self.listens.map(|listens| {
-            small("sid-composer-voice", "mic", palette, listens)
-                .debug_selector(|| "line voice".into())
-                .when(listens, |button| button.bg(tokens.fill_hover))
-                .hover(move |style| style.bg(tokens.hover_ghost))
-                .tooltip(tip(
-                    if listens {
-                        t("Stop voice input")
-                    } else {
-                        t("Start voice input")
-                    },
-                    palette,
-                ))
-                .on_click(pressed(Press::Voice))
-        });
         div()
             .h(HEIGHT)
             .px(px(4.))
@@ -149,7 +132,6 @@ impl Line<'_> {
             .child(attach)
             .child(sees)
             .child(model)
-            .children(voice)
     }
 }
 

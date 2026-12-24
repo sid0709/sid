@@ -1,5 +1,5 @@
-//! WinRT dictation for a process with package identity. The first-party Speech API handles
-//! microphone access and audio. Only transcribed text crosses this adapter.
+//! WinRT dictation, for an installed program as for a packaged one. The first-party Speech API handles microphone access
+//! and audio; it needs Online speech recognition turned on in Windows. Only transcribed text crosses this adapter.
 
 use crate::{Error, Result};
 
@@ -8,7 +8,11 @@ pub enum Event {
     Listening,
     Partial(String),
     Finished(String),
+    /// The microphone is kept from the program, or there is none.
     PermissionDenied,
+    /// Online speech recognition is off in Windows Settings.
+    PrivacyOff,
+    /// Windows has no dictation for the language.
     Unavailable,
     Failed,
 }
@@ -52,18 +56,18 @@ mod imp {
             SpeechRecognitionHypothesisGeneratedEventArgs, SpeechRecognitionResultStatus,
             SpeechRecognizer,
         },
-        Win32::{
-            Foundation::{E_ACCESSDENIED, ERROR_INSUFFICIENT_BUFFER},
-            Storage::Packaging::Appx::GetCurrentPackageFullName,
-            System::Com::COINIT_MULTITHREADED,
-        },
-        core::{HSTRING, Ref},
+        Win32::{Foundation::E_ACCESSDENIED, System::Com::COINIT_MULTITHREADED},
+        core::{HRESULT, HSTRING, Ref},
     };
 
     use super::Event;
     use crate::{Error, Result, native};
 
     static ACTIVE: AtomicBool = AtomicBool::new(false);
+    /// Windows refuses dictation until Online speech recognition is on in Settings > Privacy & security > Speech.
+    const PRIVACY_NOT_ACCEPTED: HRESULT = HRESULT(0x8004_5509_u32 as i32);
+    /// No recognizer of the language is installed.
+    const LANGUAGE_NOT_INSTALLED: HRESULT = HRESULT(0x8004_55BC_u32 as i32);
 
     enum Command {
         Stop,
@@ -85,18 +89,13 @@ mod imp {
     }
 
     pub(super) fn available() -> bool {
-        let mut length = 0;
-        // SAFETY: a zero capacity with a null buffer is the supported length query.
-        unsafe { GetCurrentPackageFullName(&mut length, None) == ERROR_INSUFFICIENT_BUFFER }
+        true
     }
 
     pub(super) fn start(
         language: &str,
         report: impl Fn(Event) + Send + Sync + 'static,
     ) -> Result<Capture> {
-        if !available() {
-            return Err(Error::Unsupported);
-        }
         if ACTIVE.swap(true, Ordering::AcqRel) {
             return Err(Error::invalid("Windows dictation is already active."));
         }
@@ -111,12 +110,21 @@ mod imp {
                 let report = Arc::new(report);
                 match recognize(&language, &receiver, report.clone()) {
                     Ok(event) => report(event),
-                    Err(error) if error.code() == E_ACCESSDENIED => report(Event::PermissionDenied),
-                    Err(_) => report(Event::Failed),
+                    Err(error) => report(refusal(error.code())),
                 }
             })
             .map_err(|_| Error::invalid("Could not start the Windows dictation worker."))?;
         Ok(Capture(commands))
+    }
+
+    /// What an error of the Speech API means for the person.
+    fn refusal(code: HRESULT) -> Event {
+        match code {
+            E_ACCESSDENIED => Event::PermissionDenied,
+            PRIVACY_NOT_ACCEPTED => Event::PrivacyOff,
+            LANGUAGE_NOT_INSTALLED => Event::Unavailable,
+            _ => Event::Failed,
+        }
     }
 
     struct Activity;
@@ -220,8 +228,8 @@ mod imp {
             SpeechRecognitionResultStatus::Success => {
                 Event::Finished(result.Text()?.to_string().chars().take(4_096).collect())
             }
-            SpeechRecognitionResultStatus::MicrophoneUnavailable
-            | SpeechRecognitionResultStatus::TopicLanguageNotSupported => Event::Unavailable,
+            SpeechRecognitionResultStatus::MicrophoneUnavailable => Event::PermissionDenied,
+            SpeechRecognitionResultStatus::TopicLanguageNotSupported => Event::Unavailable,
             SpeechRecognitionResultStatus::UserCanceled
             | SpeechRecognitionResultStatus::TimeoutExceeded => Event::Finished(String::new()),
             _ => Event::Failed,
