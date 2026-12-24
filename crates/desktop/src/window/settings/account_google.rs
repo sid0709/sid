@@ -174,6 +174,7 @@ impl BrowserWindow {
                             GooglePurpose::StartOver => Command::StartOver(token),
                             GooglePurpose::Delete => Command::DeleteWithIdentity(token),
                             GooglePurpose::Link => Command::LinkIdentity(token),
+                            GooglePurpose::EndToEnd => Command::TurnOnEndToEnd(token),
                         };
                         browser.internal_pages.status(finishing, false);
                         browser.run_account_command(command);

@@ -4,6 +4,7 @@
 //! the account (`account/flows.rs`); or signed out, with the offer to sign in.
 
 mod flows;
+mod security;
 mod sheets;
 
 use account::{Collection, ErrorKind};
@@ -195,10 +196,10 @@ fn signed_in(view: &View, look: &Look, cx: &Context<BrowserWindow>) -> Vec<AnyEl
             vec![control],
         ));
     }
-    vec![
-        group(tk, t("Signed in to Sid"), "", card(tk, rows)).into_any_element(),
-        group(tk, t("Devices"), "", card(tk, devices)).into_any_element(),
-    ]
+    let mut groups = vec![group(tk, t("Signed in to Sid"), "", card(tk, rows)).into_any_element()];
+    groups.extend(security::security(view, look, cx));
+    groups.push(group(tk, t("Devices"), "", card(tk, devices)).into_any_element());
+    groups
 }
 
 /// The tabs other devices sent to this one, to open or dismiss.

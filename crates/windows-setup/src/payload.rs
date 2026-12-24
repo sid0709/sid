@@ -80,6 +80,38 @@ pub(crate) fn find(program: &Path) -> io::Result<Span> {
     Ok(Span { start, length })
 }
 
+/// How many bytes the zip's files take once unpacked, from its central directory; none when that cannot be read
+/// (a zip beyond 4 GiB keeps its numbers elsewhere), and then a bar cannot follow the unpacking.
+pub(crate) fn unpacked_size(program: &Path) -> Option<u64> {
+    let span = find(program).ok()?;
+    let mut file = File::open(program).ok()?;
+    // The end record is at the very end, after at most a 64 KiB comment.
+    let tail = span.length.min(64 * 1024 + 22);
+    file.seek(SeekFrom::Start(span.start + span.length - tail)).ok()?;
+    let mut end = vec![0; usize::try_from(tail).ok()?];
+    file.read_exact(&mut end).ok()?;
+    let at = end.windows(4).rposition(|four| four == b"PK\x05\x06")?;
+    let size = number(&end, at + 12, 4)?;
+    let offset = number(&end, at + 16, 4)?;
+    if size == u64::from(u32::MAX) || offset == u64::from(u32::MAX) {
+        return None;
+    }
+    file.seek(SeekFrom::Start(span.start + offset)).ok()?;
+    let mut directory = vec![0; usize::try_from(size).ok()?];
+    file.read_exact(&mut directory).ok()?;
+    let (mut at, mut total) = (0, 0_u64);
+    while directory.get(at..at + 4) == Some(b"PK\x01\x02".as_slice()) {
+        let held = number(&directory, at + 24, 4)?;
+        if held != u64::from(u32::MAX) {
+            total += held;
+        }
+        let lengths = [28, 30, 32].map(|field| number(&directory, at + field, 2));
+        let [name, extra, comment] = lengths;
+        at += 46 + usize::try_from(name? + extra? + comment?).ok()?;
+    }
+    (total > 0).then_some(total)
+}
+
 /// Writes the zip to `destination`.
 pub(crate) fn copy_to(program: &Path, destination: &Path) -> io::Result<()> {
     let span = find(program)?;

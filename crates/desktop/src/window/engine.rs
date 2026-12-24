@@ -43,6 +43,7 @@ impl BrowserWindow {
         self.watch_account_google_tab();
         self.watch_account_picture(cx);
         self.ask_sync_if_due(window, cx);
+        self.show_new_recovery_key(window, cx);
         self.poll_join_prompts(window, cx);
         self.poll_received_tab(window, cx);
         self.sync_agent_settings(window, cx);

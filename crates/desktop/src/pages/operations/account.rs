@@ -112,6 +112,7 @@ fn provider_sign_in(action: &str, value: &str) -> Option<(GooglePurpose, Provide
         ("-start-over", "confirm") => GooglePurpose::StartOver,
         ("-delete", "confirm") => GooglePurpose::Delete,
         ("-link", "link") => GooglePurpose::Link,
+        ("-e2ee", "confirm") => GooglePurpose::EndToEnd,
         _ => return None,
     };
     Some((purpose, provider))
@@ -151,6 +152,10 @@ mod tests {
         assert_eq!(
             provider_sign_in("account-google-start-over", "confirm"),
             Some((GooglePurpose::StartOver, Provider::Google))
+        );
+        assert_eq!(
+            provider_sign_in("account-google-e2ee", "confirm"),
+            Some((GooglePurpose::EndToEnd, Provider::Google))
         );
         // Unconfirmed, other actions of the same name, and providers this computer has no sign-in for.
         assert_eq!(provider_sign_in("account-microsoft-delete", ""), None);

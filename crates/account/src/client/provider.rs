@@ -165,6 +165,7 @@ impl Account {
                         keys: answer.keys,
                         password: answer.password,
                         recovery: answer.recovery,
+                        key_copy: answer.key_copy,
                         ak_check: answer
                             .ak_check
                             .map(|check| b64_decode(&check))

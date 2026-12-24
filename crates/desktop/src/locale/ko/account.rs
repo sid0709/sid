@@ -166,6 +166,30 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "사용 설정하면 저장된 비밀번호와 인증 코드가 로그인한 기기에 동기화됩니다."
         }
         "Older synced password" => "이전에 동기화된 비밀번호",
+        "Security" => "보안",
+        "End-to-end encryption" => "종단간 암호화",
+        "Always on for accounts with a password." => "비밀번호 계정은 항상 켜져 있습니다.",
+        "Off: signing in is enough on a new device, because Sid keeps a copy of your key." => {
+            "꺼짐: Sid가 키 사본을 보관하므로 새 기기는 로그인만 하면 됩니다."
+        }
+        "Only your devices can read your synced data. A new device needs approval from a device that is already signed in, or your recovery key." => {
+            "동기화한 데이터는 내 기기만 읽을 수 있습니다. 새 기기는 이미 로그인한 기기의 승인이나 복구 키가 필요합니다."
+        }
+        "Turn off end-to-end encryption" => "종단간 암호화 끄기",
+        "Sid will keep an encrypted copy of your key, so a new device only needs your sign-in. Sid, or someone who gets into your account, could then read what you sync." => {
+            "Sid가 암호화한 키 사본을 보관해 새 기기는 로그인만 하면 됩니다. 그러면 Sid나 내 계정에 들어온 사람이 동기화한 데이터를 읽을 수 있습니다."
+        }
+        "Turn on end-to-end encryption" => "종단간 암호화 켜기",
+        "New devices will need approval from a signed-in device, or your recovery key, and Sid deletes its copy of your key. If you lose every device and the recovery key, your synced data cannot be recovered. Sid asks you to sign in with Google again, then shows a new recovery key to keep." => {
+            "새 기기는 로그인한 기기의 승인이나 복구 키가 필요하고, Sid는 보관하던 키 사본을 삭제합니다. 모든 기기와 복구 키를 잃으면 동기화한 데이터는 복구할 수 없습니다. Google로 다시 로그인한 뒤, 보관할 새 복구 키를 보여 줍니다."
+        }
+        "New devices will need approval from a signed-in device, or your recovery key, and Sid deletes its copy of your key. If you lose every device and the recovery key, your synced data cannot be recovered. Sid asks you to sign in with Microsoft again, then shows a new recovery key to keep." => {
+            "새 기기는 로그인한 기기의 승인이나 복구 키가 필요하고, Sid는 보관하던 키 사본을 삭제합니다. 모든 기기와 복구 키를 잃으면 동기화한 데이터는 복구할 수 없습니다. Microsoft로 다시 로그인한 뒤, 보관할 새 복구 키를 보여 줍니다."
+        }
+        "Sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync. So that a new device needs only your sign-in, Sid keeps an encrypted copy of your key. To keep the key on your devices only, use end-to-end encryption." => {
+            "모든 기기에서 북마크, 비밀번호, 방문 기록 등을 동기화합니다. Sid는 동기화하기 전에 이 기기에서 데이터를 암호화합니다. 새 기기에서 로그인만 하면 되도록 Sid가 암호화한 키 사본을 보관합니다. 키를 내 기기에만 두려면 종단간 암호화를 사용하세요."
+        }
+        "Use end-to-end encryption" => "종단간 암호화 사용",
         _ => return None,
     })
 }

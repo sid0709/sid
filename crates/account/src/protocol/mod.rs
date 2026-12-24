@@ -233,6 +233,10 @@ pub struct AccountInfo {
     /// Whether this device holds the account key.
     #[serde(default = "yes")]
     pub enrolled: bool,
+    /// Whether the server keeps a copy of the account key (end-to-end encryption off); none from a server that
+    /// keeps none for anyone.
+    #[serde(default)]
+    pub key_copy: Option<bool>,
     /// The identity providers the account signs in with.
     #[serde(default)]
     pub identities: Vec<IdentityEntry>,
