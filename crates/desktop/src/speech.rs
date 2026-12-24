@@ -44,6 +44,9 @@ pub(crate) enum Event {
         finished: bool,
     },
     PermissionDenied,
+    /// Online speech recognition is off in Windows Settings.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    PrivacyOff,
     Unavailable,
     Failed,
     /// Siri and Dictation are off in the system's settings, which the system's recognition needs.

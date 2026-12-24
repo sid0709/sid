@@ -24,7 +24,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use sid_harness::thread::{Item, Line};
+use sid_harness::thread::{Item, Line, Thread};
 
 /// How many chats are kept; the least recently changed go first.
 const KEPT: usize = 50;
@@ -94,6 +94,16 @@ impl SavedChat {
         }
     }
 
+    /// Whether its last task did not come to its end, so that there is something to go on with.
+    pub(super) fn unfinished(&self) -> bool {
+        let lines = self.lines.iter().cloned().map(Into::into).collect();
+        Thread {
+            lines,
+            ..Thread::default()
+        }
+        .unfinished()
+    }
+
     /// What the chat is called in the list: what the person first asked, in its first line.
     pub(super) fn title(&self) -> Option<String> {
         self.first_input().map(super::first_line)
@@ -115,6 +125,8 @@ pub(super) struct Summary {
     pub(super) title: String,
     /// What the person first asked in the chat, whole, which a copy button of the list takes.
     pub(super) first: String,
+    /// Its last task did not come to its end.
+    pub(super) unfinished: bool,
     updated: u64,
 }
 
@@ -184,6 +196,7 @@ pub(super) fn list(folder: &Path) -> Vec<Summary> {
             Some(Summary {
                 title: chat.title()?,
                 first: chat.first_input()?.to_owned(),
+                unfinished: chat.unfinished(),
                 id,
                 updated: chat.updated,
             })

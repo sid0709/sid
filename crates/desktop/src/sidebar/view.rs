@@ -144,6 +144,7 @@ impl Sidebar {
             } else {
                 flow
             };
+            let flow = self.offer_continue(flow, palette, cx);
             (flow, shown == Shown::Card)
         };
         let drawn = chat();

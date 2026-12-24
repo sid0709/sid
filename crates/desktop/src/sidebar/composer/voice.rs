@@ -7,6 +7,7 @@ use browser_core::TabId;
 use gpui::{Context, Div, Focusable as _, PromptLevel, Timer, Window, div, prelude::*, px, rgb};
 
 use crate::{
+    agent_settings::AgentHub,
     app::{permission_guide, system_pane::SystemPane},
     lively::Palette,
     locale::{is_korean, t},
@@ -20,6 +21,10 @@ const POLL: Duration = Duration::from_millis(40);
 const MAX_STARTING: Duration = Duration::from_secs(60);
 const MAX_LISTENING: Duration = Duration::from_secs(60);
 const MAX_FINISHING: Duration = Duration::from_secs(3);
+/// Where Windows turns Online speech recognition on, which its dictation needs.
+const SPEECH_SETTINGS: &str = "ms-settings:privacy-speech";
+/// Kept once the person has allowed online voice input, so that they are asked once.
+const CONSENT: &str = "voice-online-allowed";
 
 #[derive(Default)]
 pub(super) struct Voice {
@@ -157,18 +162,19 @@ impl BrowserWindow {
         };
         voice.serial = voice.serial.wrapping_add(1);
         let id = voice.serial;
-        if mode == Mode::OnDevice {
+        let consent = cx.global::<AgentHub>().root().join(CONSENT);
+        if mode == Mode::OnDevice || consent.exists() {
             self.start_voice(language, mode, id, window, cx);
             return;
         }
-        voice.confirming = true;
+        self.sidebar.composer.voice.confirming = true;
         let message = if cfg!(target_os = "windows") {
             t(
-                "Microsoft processes the audio from your microphone to turn it into text for this draft.",
+                "Microsoft processes the audio from your microphone to turn it into text. You are asked this once.",
             )
         } else {
             t(
-                "On-device recognition is unavailable. Apple processes the audio from your microphone for this draft.",
+                "On-device recognition is unavailable. Apple processes the audio from your microphone to turn it into text. You are asked this once.",
             )
         };
         let answer = window.prompt(
@@ -187,6 +193,8 @@ impl BrowserWindow {
                 }
                 voice.confirming = false;
                 if accepted {
+                    // Not kept: the person is asked again the next time.
+                    let _ = std::fs::write(&consent, "");
                     browser.start_voice(language, mode, id, window, cx);
                 }
             });
@@ -303,14 +311,31 @@ impl BrowserWindow {
                         &[SystemPane::SpeechRecognition, SystemPane::Microphone],
                         cx,
                     );
+                    if cfg!(target_os = "windows")
+                        && let Some(address) = SystemPane::Microphone.address()
+                    {
+                        cx.open_url(address);
+                    }
                     break Some(if guided {
                         t("Let Sid in as the card under System Settings shows, then try again.")
                     } else {
                         t("Allow microphone and speech access in system settings.")
                     });
                 }
+                Ok(Event::PrivacyOff) => {
+                    cx.open_url(SPEECH_SETTINGS);
+                    break Some(t(
+                        "Turn on Online speech recognition in Windows Settings, then try again.",
+                    ));
+                }
                 Ok(Event::Unavailable) => {
-                    break Some(t("Voice input is unavailable for this language or device."));
+                    break Some(if cfg!(target_os = "windows") {
+                        t(
+                            "Windows has no speech recognition for this language. Add its speech pack in Settings > Time & language > Language & region.",
+                        )
+                    } else {
+                        t("Voice input is unavailable for this language or device.")
+                    });
                 }
                 Ok(Event::DictationOff) => {
                     break Some(t(

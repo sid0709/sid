@@ -38,6 +38,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Started from the command line in debug mode" => "디버그 모드에서 명령줄로 시작했습니다",
         "The logs could not be saved: {}" => "로그를 저장할 수 없습니다: {}",
         "Continue" => "계속",
+        "Continue this task" => "이 작업 이어 하기",
+        "Continue the task where you left off." => "이전에 하던 작업을 이어서 해 줘.",
         // The person's hand on the run's tab.
         "Take over" => "직접 하기",
         "Give back to Sid" => "Sid에게 돌려주기",

@@ -1,9 +1,9 @@
-//! What stands at the foot of the field: Send, and Stop while a run is on.
+//! What stands at the foot of the field: the microphone, Send, and Stop while a run is on.
 
 use design_tokens::{Tokens, agent, radius};
 use gpui::{ClickEvent, Context, Div, Stateful, Window, div, prelude::*, px};
 
-use crate::{icons::icon, lively::Palette, locale::t};
+use crate::{chrome::KeepsPress, icons::icon, lively::Palette, locale::t};
 
 use super::{Press, tip};
 
@@ -66,6 +66,35 @@ pub(super) fn send_button<V: 'static>(
             }
         })
         .tooltip(tip(help, palette))
+}
+
+/// The microphone: a quiet button, filled and marked in amber while it listens.
+pub(super) fn voice_button<V: 'static>(
+    palette: Palette,
+    listens: bool,
+    cx: &Context<V>,
+    act: impl Fn(&mut V, Press, &mut Window, &mut Context<V>) + 'static,
+) -> Stateful<Div> {
+    let tokens = Tokens::of(palette.dark);
+    let color = if listens { palette.amber } else { palette.icon };
+    button("sid-composer-voice")
+        .debug_selector(|| "voice".into())
+        .cursor_pointer()
+        .keeps_press()
+        .when(listens, |button| button.bg(tokens.fill_hover))
+        .hover(move |style| style.bg(tokens.hover_ghost))
+        .child(icon("mic", 17., color))
+        .tooltip(tip(
+            if listens {
+                t("Stop voice input")
+            } else {
+                t("Start voice input")
+            },
+            palette,
+        ))
+        .on_click(cx.listener(move |view, _, window, cx| {
+            act(view, Press::Voice, window, cx);
+        }))
 }
 
 fn button(id: &'static str) -> Stateful<Div> {

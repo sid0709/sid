@@ -5,12 +5,13 @@
 use design_tokens::{Tokens, agent, menu, popup as measure, shadow};
 use gpui::{Context, Focusable as _, MouseDownEvent, Stateful, Window, div, prelude::*, px};
 
-use super::super::{Sidebar, copy::copy_chat_button, tools::SideTool};
+use super::super::{Sidebar, composer::tip, copy::copy_chat_button, tools::SideTool};
 use crate::{
     chrome::{
         KeepsPress,
         popup::{Popup, look},
     },
+    icons::icon,
     lively::Palette,
     locale::t,
     window::BrowserWindow,
@@ -18,6 +19,35 @@ use crate::{
 
 /// How wide the list of earlier chats is.
 const CHATS_WIDTH: f32 = 260.;
+
+/// The mark on a row of the list whose last task did not come to its end: it opens the chat and takes the task up again.
+fn continue_chat_button(
+    index: usize,
+    id: String,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<gpui::Div> {
+    div()
+        .id(("sid-old-continue", index))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(24.))
+        .rounded(px(8.))
+        .cursor_pointer()
+        .hover(move |style| style.bg(Tokens::of(palette.dark).hover_ghost))
+        .child(icon("play", 13., palette.ink))
+        .keeps_press()
+        .tooltip(tip(t("Continue this task"), palette))
+        .debug_selector(|| "continue chat".into())
+        .on_click(cx.listener(move |browser, _, window, cx| {
+            // The row under the mark opens the chat without going on with it.
+            cx.stop_propagation();
+            browser.sidebar.take_up(&id);
+            browser.continue_task(window, cx);
+        }))
+}
 
 /// A row of the menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,6 +178,9 @@ impl Sidebar {
                             .truncate()
                             .child(chat.title.clone()),
                     )
+                    .when(chat.unfinished, |row| {
+                        row.child(continue_chat_button(index, chat.id.clone(), palette, cx))
+                    })
                     .child(copy_chat_button(
                         index,
                         self.copied_chat(index),

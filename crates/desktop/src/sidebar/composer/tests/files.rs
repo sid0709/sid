@@ -78,7 +78,7 @@ fn files_stand_over_the_words_and_the_buttons_stay_at_the_foot() {
         assert_eq!(measured(cx, "send"), send, "{width}");
         // The line stays in the panel, however little room its words have.
         assert_eq!(measured(cx, "composer")[3], 42. + field, "{width}");
-        let [left, _, wide, _] = measured(cx, "line voice");
+        let [left, _, wide, _] = measured(cx, "line model");
         assert_eq!(left + wide, width - 16., "{width}");
         assert!(measured(cx, "line words")[2] > 60., "{width}");
     }

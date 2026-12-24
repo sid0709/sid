@@ -8,11 +8,17 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Voice input is unavailable for this language or device." => {
             "이 언어 또는 기기에서는 음성 입력을 사용할 수 없습니다."
         }
-        "Microsoft processes the audio from your microphone to turn it into text for this draft." => {
-            "Microsoft가 마이크로 입력된 소리를 처리하여 이 초안에 넣을 텍스트로 변환합니다."
+        "Microsoft processes the audio from your microphone to turn it into text. You are asked this once." => {
+            "Microsoft가 마이크로 입력된 소리를 처리하여 텍스트로 변환합니다. 이 질문은 한 번만 합니다."
         }
-        "On-device recognition is unavailable. Apple processes the audio from your microphone for this draft." => {
-            "기기에서 음성을 인식할 수 없습니다. Apple이 마이크로 입력된 소리를 처리하여 이 초안에 넣을 텍스트로 변환합니다."
+        "On-device recognition is unavailable. Apple processes the audio from your microphone to turn it into text. You are asked this once." => {
+            "기기에서 음성을 인식할 수 없습니다. Apple이 마이크로 입력된 소리를 처리하여 텍스트로 변환합니다. 이 질문은 한 번만 합니다."
+        }
+        "Turn on Online speech recognition in Windows Settings, then try again." => {
+            "Windows 설정에서 온라인 음성 인식을 켠 뒤 다시 시도하세요."
+        }
+        "Windows has no speech recognition for this language. Add its speech pack in Settings > Time & language > Language & region." => {
+            "Windows에 이 언어의 음성 인식이 없습니다. 설정 > 시간 및 언어 > 언어 및 지역에서 음성 팩을 추가하세요."
         }
         "Use online voice input?" => "온라인 음성 입력을 사용할까요?",
         "Start recording" => "녹음 시작",

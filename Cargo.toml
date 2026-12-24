@@ -5,7 +5,7 @@ exclude = ["third_party/block", "third_party/gpui", "third_party/xattr"]
 resolver = "3"
 
 [workspace.package]
-version = "2.43.0"
+version = "2.44.0"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT OR Apache-2.0"
@@ -31,7 +31,7 @@ image = "=0.25.10"
 raw-window-handle = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sid-harness = "0.7.0"
+sid-harness = "0.7.1"
 url = "2.5"
 
 [workspace.lints.rust]
@@ -44,3 +44,5 @@ block = { path = "third_party/block" }
 gpui = { path = "third_party/gpui" }
 # xattr 0.2.3 (GPUI's http client needs it) does not compile on Linux with libc 0.2.191: see its README.
 xattr = { path = "third_party/xattr" }
+# The handoff of a task taken up again is not published yet: the harness of the sibling checkout (AGENTS.md).
+sid-harness = { path = "../sid-harness" }

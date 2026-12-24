@@ -29,6 +29,7 @@ pub(super) fn start(language: &str, mode: Mode) -> Option<Session> {
                 finished: true,
             },
             WindowsEvent::PermissionDenied => Event::PermissionDenied,
+            WindowsEvent::PrivacyOff => Event::PrivacyOff,
             WindowsEvent::Unavailable => Event::Unavailable,
             WindowsEvent::Failed => Event::Failed,
         };

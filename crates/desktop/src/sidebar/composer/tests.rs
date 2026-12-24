@@ -132,6 +132,7 @@ fn drawn_with(
             ready: is_ready(files.read(cx), held.text()),
             on: case.on,
             card: case.card,
+            listens: case.listens,
         };
         let line = Line {
             part: case.part,
@@ -140,7 +141,6 @@ fn drawn_with(
             anchors: &marks,
             warning: None,
             model: "gpt-6-luna".into(),
-            listens: case.listens,
         };
         let status = case.status.then(|| div().h(px(20.)));
         let keep =
@@ -160,16 +160,16 @@ fn the_composer_has_the_measures_of_the_canvas() {
     // 8 over the field, 12 beside and under it; the line's words 6 under the field and 10 from its side.
     assert_eq!(measured(cx, "composer"), [0., 0., 400., 94.]);
     assert_eq!(measured(cx, "field"), [12., 8., 376., 52.]);
-    assert_eq!(measured(cx, "words"), [12., 8., 324., 52.]);
+    assert_eq!(measured(cx, "words"), [12., 8., 278., 52.]);
+    assert_eq!(measured(cx, "voice"), [298., 15., 38., 38.]);
     assert_eq!(measured(cx, "send"), [344., 15., 38., 38.]);
     let [left, top, width, height] = measured(cx, "line words");
     assert_eq!([left, top, height], [22., 66., 16.]);
     // The longest of the lines is 239 wide in the font.
     assert!(width >= 241., "{width}");
-    assert_eq!(measured(cx, "line attach"), [282., 62., 24., 24.]);
-    assert_eq!(measured(cx, "line sees"), [308., 62., 24., 24.]);
-    assert_eq!(measured(cx, "line model"), [334., 62., 24., 24.]);
-    assert_eq!(measured(cx, "line voice"), [360., 62., 24., 24.]);
+    assert_eq!(measured(cx, "line attach"), [308., 62., 24., 24.]);
+    assert_eq!(measured(cx, "line sees"), [334., 62., 24., 24.]);
+    assert_eq!(measured(cx, "line model"), [360., 62., 24., 24.]);
 }
 
 #[test]
@@ -191,16 +191,17 @@ fn the_field_grows_to_eight_lines_with_its_button_at_the_foot() {
 }
 
 #[test]
-fn what_the_microphone_does_stands_over_the_line_which_stays_at_the_foot() {
+fn what_the_microphone_does_stands_over_the_field_which_stays_at_the_foot() {
     let mut app = TestAppContext::single();
     let status = Case {
         status: true,
         ..IDLE_CASE
     };
     let (.., cx) = drawn(&mut app, status);
-    // A line of 20 and the gap: the field goes up in the panel, and the button that was pressed does not.
+    // A line of 20 and the gap over the field: the composer, at the foot of its panel, grows upwards, and the button that
+    // was pressed stays as far from the foot as it was.
     assert_eq!(measured(cx, "composer")[3], 116.);
-    assert_eq!(measured(cx, "line voice"), [360., 84., 24., 24.]);
+    assert_eq!(measured(cx, "voice"), [298., 37., 38., 38.]);
 }
 
 #[test]
@@ -228,8 +229,10 @@ fn stop_stands_in_the_place_of_send_while_there_is_nothing_to_send() {
         // The last of them is at the field's end, whichever it is.
         let last = if send { "send" } else { "stop" };
         assert_eq!(measured(cx, last), [344., 15., 38., 38.], "{state}");
+        // The microphone is left of it.
+        assert_eq!(measured(cx, "voice"), [298., 15., 38., 38.], "{state}");
         if stop && send {
-            assert_eq!(measured(cx, "stop"), [298., 15., 38., 38.], "{state}");
+            assert_eq!(measured(cx, "stop"), [252., 15., 38., 38.], "{state}");
         }
     }
 }
@@ -248,7 +251,7 @@ fn each_part_of_the_composer_is_pressed_for_itself() {
         "line attach",
         "line sees",
         "line model",
-        "line voice",
+        "voice",
     ] {
         press(cx, name);
     }
@@ -296,7 +299,7 @@ fn a_run_holds_the_model_and_the_way_of_taking_part() {
         "line model",
         "line sees",
         "line attach",
-        "line voice",
+        "voice",
         "stop",
     ] {
         press(cx, name);
