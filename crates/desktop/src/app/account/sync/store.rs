@@ -24,7 +24,7 @@ pub(super) struct Store {
     collections: BTreeMap<Collection, Records>,
 }
 
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 struct Records {
     seq: u64,
     epoch: u64,
@@ -33,7 +33,7 @@ struct Records {
     observed: BTreeMap<String, [u8; 32]>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 struct Entry {
     record: PlainRecord,
     change: u64,
@@ -147,6 +147,25 @@ impl File {
 }
 
 impl Store {
+    /// The rows of `collections` in a store of their own, for a thread to sync;
+    /// [`Self::merge`] puts them back.
+    pub(super) fn part(&self, collections: &[Collection]) -> Self {
+        Self {
+            device: self.device.clone(),
+            counter: self.counter,
+            collections: collections
+                .iter()
+                .filter_map(|it| Some((*it, self.collections.get(it)?.clone())))
+                .collect(),
+        }
+    }
+
+    pub(super) fn merge(&mut self, part: Self) {
+        // Changes are numbered within a collection, and each collection had one writer.
+        self.counter = self.counter.max(part.counter);
+        self.collections.extend(part.collections);
+    }
+
     pub(super) fn live(&self, collection: Collection) -> impl Iterator<Item = &PlainRecord> {
         self.collections
             .get(&collection)

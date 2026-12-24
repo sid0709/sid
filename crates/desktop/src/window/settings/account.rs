@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
+use futures::StreamExt as _;
 use gpui::{ClipboardItem, Context, PromptLevel, Window};
 
 use crate::{
-    app::account::{AccountService, Command, GooglePurpose, server_address, sync},
+    app::account::{AccountService, Command, GooglePurpose, SyncUpdate, server_address, sync},
     services::sign_in::Provider,
     window::BrowserWindow,
 };
@@ -121,7 +122,7 @@ impl BrowserWindow {
                         .map(|extension| sync::SyncedExtension {
                             id: extension.id.clone(),
                             name: extension.name.clone(),
-                            version: extension.version.clone(),
+                            version: extension.install_version.clone(),
                         })
                         .collect()
                 } else {
@@ -144,40 +145,62 @@ impl BrowserWindow {
             return;
         };
         cx.spawn_in(window, async move |view, cx| {
-            let Ok(Ok(mut output)) = (&mut pending.receiver).await else {
-                return;
-            };
-            let extension_settings = std::mem::take(&mut output.extension_settings);
-            let applied = view.update_in(cx, |browser, _, cx| {
-                let device = browser.signed_in_account()?.device_id().ok()?;
-                if device != output.device {
-                    return None;
+            // Each collection is taken as it lands, so that bookmarks and extensions are there
+            // long before a large history is.
+            while let Some(update) = pending.receiver.next().await {
+                let (mut output, done) = match update {
+                    SyncUpdate::Part(output) => (output, false),
+                    SyncUpdate::Done(Ok(output)) => (output, true),
+                    SyncUpdate::Done(Err(_)) => return,
+                };
+                let extension_settings = std::mem::take(&mut output.extension_settings);
+                let applied = view.update_in(cx, |browser, _, cx| browser.take_synced(&output, cx));
+                let ours = matches!(applied, Ok(Some(_)));
+                if let Ok(Some(applied)) = applied {
+                    pending.applied(applied);
                 }
-                browser.refresh_shared_profile(cx);
-                let previous = browser.profile.clone();
-                let applied = output.apply(&mut browser.profile);
-                browser.apply_synced_look(&output, cx);
-                if previous != browser.profile {
-                    browser.commit_profile_changes();
-                    browser.engine.set_internal_appearance(browser.is_light());
-                    browser.publish_internal_pages(cx);
-                    cx.notify();
+                let shown = view.update_in(cx, |browser, window, cx| {
+                    browser.install_synced_extensions(cx);
+                    if done {
+                        browser.bring_chrome_if_due(window, cx);
+                        if ours {
+                            browser.write_synced_extension_settings(extension_settings);
+                        }
+                    }
+                });
+                if shown.is_err() {
+                    return;
                 }
-                Some(applied)
-            });
-            let ours = matches!(applied, Ok(Some(_)));
-            if let Ok(Some(applied)) = applied {
-                pending.applied(applied);
             }
-            let _ = view.update_in(cx, |browser, window, cx| {
-                browser.bring_chrome_if_due(window, cx);
-                browser.install_synced_extensions(cx);
-                if ours {
-                    browser.write_synced_extension_settings(extension_settings);
-                }
-            });
         })
         .detach();
+    }
+
+    /// Puts what a sync brought into this window's profile. None when it was another device's.
+    fn take_synced(
+        &mut self,
+        output: &sync::Output,
+        cx: &mut Context<Self>,
+    ) -> Option<sync::Applied> {
+        let device = self.signed_in_account()?.device_id().ok()?;
+        if device != output.device {
+            return None;
+        }
+        self.refresh_shared_profile(cx);
+        let previous = self.profile.clone();
+        let applied = output.apply(&mut self.profile);
+        self.apply_synced_look(output, cx);
+        if previous != self.profile {
+            self.commit_profile_changes();
+            self.engine.set_internal_appearance(self.is_light());
+            self.publish_internal_pages(cx);
+            cx.notify();
+        }
+        // Icons are kept beside the profile: nothing above says that the bookmarks have new ones.
+        if output.icons_changed {
+            cx.refresh_windows();
+        }
+        Some(applied)
     }
 
     /// The profile's name, color and picture as the account's other devices have them. A name another profile here
@@ -282,6 +305,8 @@ impl BrowserWindow {
                     browser.profile.preferences.account.bring_chrome = true;
                     browser.set_account_sync_everything(true);
                     browser.save_profile();
+                    // At once, not at the next look: bookmarks and extensions are waited for.
+                    browser.sync_profile(false, window, cx);
                 }
                 browser.show_recovery_key(window, cx);
             });

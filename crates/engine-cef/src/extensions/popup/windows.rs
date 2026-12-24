@@ -78,6 +78,8 @@ impl ExtensionPopup {
         };
         popup.place();
         popup.page.focus();
+        // Before the page's script runs, which may ask for the tab under it at once.
+        popup.attach_to_owner();
         Ok(popup)
     }
 

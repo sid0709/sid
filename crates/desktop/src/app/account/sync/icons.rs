@@ -31,7 +31,7 @@ pub(super) fn sync(
     folder: &Path,
     bookmarks: &[Bookmark],
     now: u64,
-) -> account::Result<()> {
+) -> account::Result<bool> {
     let file = File::for_data(folder, account, "icons")?;
     let mut store = file.load(&account.device_id()?)?;
     let ids = account.record_ids();
@@ -41,9 +41,9 @@ pub(super) fn sync(
     let mut engine = SyncEngine::new(account.clone(), store);
     let result = engine.sync_collection(ICONS);
     // What the pull brought stays, also when the push after it failed.
-    before.apply(folder, engine.store_mut());
+    let came = before.apply(folder, engine.store_mut());
     file.save(engine.store())?;
-    result.map(drop)
+    result.map(|_| came)
 }
 
 /// The kept icons of the bookmarks as a sync found them, by key.
@@ -89,8 +89,9 @@ impl Before {
     }
 
     /// Writes the account's icons into the profile in `folder`, but not over one a page sent while
-    /// the sync ran, and notes which of the bookmarks' records this device now has.
-    fn apply(&self, folder: &Path, store: &mut Store) {
+    /// the sync ran, and notes which of the bookmarks' records this device now has. Whether any
+    /// was written.
+    fn apply(&self, folder: &Path, store: &mut Store) -> bool {
         let mut icons = Vec::new();
         let mut here = Vec::new();
         for record in store.live(ICONS) {
@@ -111,6 +112,7 @@ impl Before {
         }
         keep_sent_icons(folder, &icons);
         store.remember_applied(ICONS, &here);
+        !icons.is_empty()
     }
 }
 

@@ -212,3 +212,26 @@ fn the_side_panel_page_is_read_from_the_manifest() {
     );
     assert!(!escape.panel_on_click);
 }
+
+#[test]
+fn an_extension_with_reasons_listed_is_off() {
+    let entry = |reasons| {
+        json!({
+            "location": 1,
+            "disable_reasons": reasons,
+            "manifest": { "name": "Vault", "version": "2.1", "version_name": "2.1 beta" }
+        })
+    };
+    let read = |reasons| {
+        let settings = json!({ ID: entry(reasons) });
+        from_settings(&settings, &[], &roots(), &Fake::default()).remove(0)
+    };
+    // As Chromium writes them now, and as a bit mask, as it did before.
+    assert!(!read(json!([1])).enabled);
+    assert!(!read(json!(1)).enabled);
+    let on = read(json!([]));
+    assert!(on.enabled);
+    // What is shown, and what the Web Store is asked for.
+    assert_eq!(on.version, "2.1 beta");
+    assert_eq!(on.install_version, "2.1");
+}

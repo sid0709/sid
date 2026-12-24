@@ -95,6 +95,9 @@ struct State {
     deletion_due: bool,
     /// The deletion a window asked about already (its request time), so that one prompt shows per request.
     deletion_prompted: Option<u64>,
+    /// Synced extensions the engine was asked to install since Sid started. Not kept: one that
+    /// did not come (no network, the Store busy) is asked for again after the next start.
+    asked_extensions: std::collections::HashSet<String>,
 }
 
 pub(crate) fn for_profile(folder: &Path, device_name: &str) -> Option<AccountService> {
@@ -181,6 +184,14 @@ impl AccountService {
         self.0.commands.try_send(Message::Request(command)).is_ok()
     }
 
+    pub(crate) fn extension_asked(&self, id: &str) -> bool {
+        lock(&self.0.state).asked_extensions.contains(id)
+    }
+
+    pub(crate) fn mark_extension_asked(&self, id: String) {
+        lock(&self.0.state).asked_extensions.insert(id);
+    }
+
     pub(crate) fn begin_sync(
         &self,
         input: impl FnOnce() -> sync::Input,
@@ -196,7 +207,7 @@ impl AccountService {
         state.view.syncing = true;
         state.view.revision = state.view.revision.wrapping_add(1);
         drop(state);
-        let (reply, receiver) = futures::channel::oneshot::channel();
+        let (reply, receiver) = futures::channel::mpsc::unbounded();
         let ticket = SyncTicket {
             service: self.clone(),
             receiver,
@@ -271,7 +282,7 @@ enum Message {
     Sync(
         Box<sync::Input>,
         u64,
-        futures::channel::oneshot::Sender<account::Result<sync::Output>>,
+        futures::channel::mpsc::UnboundedSender<SyncUpdate>,
     ),
     Applied(sync::Applied),
     /// The waiting thread took the key a device granted.
@@ -281,9 +292,16 @@ enum Message {
     ApprovalClosed(String),
 }
 
+/// What a running sync tells the window that asked for it.
+pub(crate) enum SyncUpdate {
+    /// Something came in; the sync goes on.
+    Part(sync::Output),
+    Done(account::Result<sync::Output>),
+}
+
 pub(crate) struct SyncTicket {
     service: AccountService,
-    pub(crate) receiver: futures::channel::oneshot::Receiver<account::Result<sync::Output>>,
+    pub(crate) receiver: futures::channel::mpsc::UnboundedReceiver<SyncUpdate>,
 }
 
 impl SyncTicket {

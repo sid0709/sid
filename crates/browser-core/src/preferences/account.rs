@@ -27,10 +27,6 @@ pub struct AccountPreferences {
     /// installed.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub pending_extensions: BTreeMap<String, PendingExtension>,
-    /// Synced extensions this device already asked its engine to install. Each is asked for once,
-    /// so that one the person removes here does not come back by itself.
-    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
-    pub offered_extensions: BTreeSet<String>,
     /// Extensions whose `chrome.storage` was brought from Chrome on this computer into their copy
     /// here. The first bringing puts in all of Chrome's items; later ones (each "Sync now") add
     /// only the keys the extension here does not have, so that what it changed here stays.

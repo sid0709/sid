@@ -5,6 +5,7 @@ mod bookmarks;
 pub(crate) mod extension_settings;
 mod extensions;
 mod icons;
+mod lanes;
 mod links;
 mod look;
 mod settings;
@@ -19,10 +20,9 @@ use std::{
 };
 
 use account::{
-    Account, Collection, Error, PlainRecord, SyncEngine,
+    Account, Collection, Error, PlainRecord,
     schema::{
-        HistoryRecord, ReadingListRecord, RecordIds, RemoteTab, RemoteTabWindow, Schema,
-        TabsRecord,
+        HistoryRecord, ReadingListRecord, RecordIds, RemoteTab, RemoteTabWindow, Schema, TabsRecord,
     },
 };
 use browser_core::{AccountPreferences, HISTORY_LIMIT, Link, Profile};
@@ -83,6 +83,8 @@ pub(crate) struct Output {
     local_extension_ids: Vec<String>,
     /// What to write into the extensions here: the account's items of their sync areas.
     pub(crate) extension_settings: BTreeMap<String, extension_settings::Change>,
+    /// Bookmarks' icons were written into the profile, which nothing in `incoming` says.
+    pub(crate) icons_changed: bool,
 }
 
 #[derive(Clone)]
@@ -105,6 +107,30 @@ pub(crate) struct Applied {
 }
 
 impl Output {
+    /// What a sync has brought while the rest of it goes on, for the window to take at once.
+    fn part(
+        device: &str,
+        input: &Input,
+        incoming: BTreeMap<Collection, Vec<PlainRecord>>,
+        icons_changed: bool,
+    ) -> Self {
+        Self {
+            device: device.to_owned(),
+            last_sync: None,
+            error: None,
+            base: input.profile.clone(),
+            base_look: input.look.clone(),
+            incoming,
+            local_extension_ids: input.extensions.iter().map(|it| it.id.clone()).collect(),
+            extension_settings: BTreeMap::new(),
+            icons_changed,
+        }
+    }
+
+    pub(crate) fn has(&self, collection: Collection) -> bool {
+        self.incoming.contains_key(&collection)
+    }
+
     pub(crate) fn other_tabs(&self) -> Vec<RemoteDevice> {
         let mut devices: Vec<_> = self
             .incoming
@@ -199,11 +225,13 @@ pub(super) fn last_success(folder: &Path, account: &Account) -> account::Result<
         .map(|saved| saved.seconds))
 }
 
+/// Syncs the profile, handing each collection that brought something to `progress` as it lands.
 pub(super) fn run(
     account: &Account,
     folder: &Path,
     input: Input,
-    has_consent: impl Fn() -> bool,
+    has_consent: impl Fn() -> bool + Sync,
+    progress: &mut dyn FnMut(Output),
 ) -> account::Result<Output> {
     let state = account.session_state().ok_or(Error::SignedOut)?;
     let file = File::for_account(folder, account)?;
@@ -284,56 +312,24 @@ pub(super) fn run(
     }
     // Persist the offline edits before the first request so the next run can retry them.
     file.save(&store)?;
-    let mut engine = SyncEngine::new(account.clone(), store);
-    let mut incoming = BTreeMap::new();
-    let mut error = None;
-    let mut stopped = false;
-    let syncs_extensions = enabled.contains(&Collection::Extensions);
-    for collection in enabled {
-        if !has_consent() {
-            break;
-        }
-        let result = engine.sync_collection(collection).and_then(|report| {
-            if !report.rejected.is_empty() || report.undecryptable > 0 || report.unsupported > 0 {
-                return Err(Error::Protocol("some records could not be synced".into()));
-            }
-            Ok(report)
-        });
-        // The pull may have applied records before a push failed. Preserve them and the
-        // acknowledged changes without forcing the same edit to be uploaded again.
-        if !has_consent() {
-            file.save(engine.store())?;
-            break;
-        }
-        let records: Vec<_> = engine.store().live(collection).cloned().collect();
-        if let Some(observed) = vault_records.remove(&collection) {
-            observed.apply(&vault, collection, &records, &ids)?;
-            engine.store_mut().remember_applied(collection, &records);
-        } else {
-            incoming.insert(collection, records);
-        }
-        file.save(engine.store())?;
-        if let Err(reason) = result {
-            let stop = reason.is_transient() || matches!(reason, Error::SignedOut);
-            error.get_or_insert(reason);
-            if stop {
-                stopped = true;
-                break;
-            }
-        }
-    }
-    // The icons of the account's bookmarks go after everything else. They are an extra: a server
-    // from before them refuses them, and that is no failed sync.
-    if let Some(records) = incoming.get(&Collection::Bookmarks)
-        && !stopped
-        && has_consent()
-        && let bookmarks = bookmarks::materialize(records, &input.profile.bookmarks)
-        && let Err(reason) = icons::sync(account, folder, &bookmarks, now)
-    {
-        eprintln!("Sid: the bookmarks' icons did not sync: {reason}");
-    }
-    let extension_settings = if syncs_extensions && has_consent() {
-        extension_settings::changes(&input.extension_settings, &ids, engine.store())
+    let job = lanes::Job {
+        account,
+        folder,
+        file: &file,
+        input: &input,
+        ids: &ids,
+        device: &state.device_id,
+        vault: &vault,
+        now,
+        has_consent: &has_consent,
+    };
+    let lanes::Synced {
+        store,
+        incoming,
+        error,
+    } = lanes::sync(&job, store, &enabled, vault_records, progress)?;
+    let extension_settings = if enabled.contains(&Collection::Extensions) && has_consent() {
+        extension_settings::changes(&input.extension_settings, &ids, &store)
     } else {
         BTreeMap::new()
     };
@@ -361,6 +357,8 @@ pub(super) fn run(
             .map(|extension| extension.id)
             .collect(),
         extension_settings,
+        // Each icon that came was handed on as it did.
+        icons_changed: false,
     })
 }
 

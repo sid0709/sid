@@ -16,6 +16,8 @@ pub(crate) enum NamePlace {
     Foot,
     /// The row of the workspace in front, over the tabs of the sidebar.
     Header,
+    /// The chip of the workspace in front, among the tabs over the page.
+    Strip,
     /// A row of the list of workspaces.
     Manager,
 }
