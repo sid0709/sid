@@ -7,6 +7,7 @@ Written 2026-12-06 on a Mac, so nothing here has met Windows or WiX yet. The own
 | File | What it does |
 |---|---|
 | `Sid.wxs` | The per-user MSI (WiX 5): `%LOCALAPPDATA%\Programs\Sid`, no UAC, Start Menu shortcut with the AppUserModelID `Sid.Browser`, the default-browser registry layout, clean uninstall. |
+| `build_setup.py` | Builds `crates/windows-setup` with the C runtime inside, brands it, appends the release zip (`packaging/setup_payload.py`), signs it and writes `SID-windows-<arch>-setup.exe`. It is what people download. |
 | `build_msi.py` | Checks `target/SID-windows`, writes `Sid.ico` and `Files.wxs` (one component per folder) to a temporary folder, runs `wix build`, then `wix msi validate`, signs through `packaging/sign.py`, copies `SID-windows-<arch>.msi` to `target/dist/<version>/` and rewrites `SHA256SUMS`. |
 | `brand_exe.py` | `SID.exe` is CEF's `bootstrap.exe`: this gives it Sid's icon (group id 1, which GPUI loads: `gpui/src/platform/windows/platform.rs`) and version information, and `SID.dll` its version information; signs both; makes the zip and `SHA256SUMS` again. `build.py` calls its `brand` itself, so that an unsigned local build has the icon too. |
 | `render_icon.ps1` | Draws `assets/icon/AppIcon-Windows.svg` (the sloth without the tile) into the PNG sizes of the icon, with Windows' own renderer. |

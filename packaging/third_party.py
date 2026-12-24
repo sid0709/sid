@@ -95,7 +95,7 @@ class Crate:
 
 def run_metadata(root: Path = ROOT) -> dict:
     result = subprocess.run(["cargo", "metadata", "--offline", "--format-version", "1"], cwd=str(root),
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
     if result.returncode != 0:
         raise SystemExit("cargo metadata --offline failed (is every crate in the Cargo registry? run cargo fetch):\n"
                          + result.stderr[-800:])
@@ -154,7 +154,7 @@ def fence(text: str) -> str:
 
 
 def read_manifest_version() -> str:
-    for line in MANIFEST.read_text().splitlines():
+    for line in MANIFEST.read_text(encoding="utf-8").splitlines():
         found = re.match(r'\s*version\s*=\s*"([^"]*)"', line)
         if found:
             return found.group(1)
@@ -191,7 +191,7 @@ CEF {cef_version} (`third_party/cef/manifest.toml`).
 
 
 def fonts_notice(license_path: Path = FIGTREE_LICENSE) -> str:
-    license_text = license_path.read_text(errors="replace").strip() if license_path.is_file() else "SIL Open Font License, Version 1.1"
+    license_text = license_path.read_text(encoding="utf-8", errors="replace").strip() if license_path.is_file() else "SIL Open Font License, Version 1.1"
     return f"""## Fonts
 
 Sid's screens are drawn in Figtree, by The Figtree Project Authors (<https://github.com/erikdkennedy/figtree>), whose
@@ -288,7 +288,7 @@ def current_stamp(text: str) -> Optional[str]:
 
 def is_current(root: Path = ROOT, output: Path = OUTPUT) -> bool:
     """Whether the file exists and was made from the Cargo.lock that is there now (cheap: no cargo)."""
-    return output.is_file() and current_stamp(output.read_text(errors="replace")) == lock_digest(root)
+    return output.is_file() and current_stamp(output.read_text(encoding="utf-8", errors="replace")) == lock_digest(root)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -308,7 +308,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.stdout:
         sys.stdout.write(text)
         return 0
-    args.output.write_text(text)
+    args.output.write_text(text, encoding="utf-8")
     print(f"Wrote {args.output} ({len(text) // 1024} KB)")
     return 0
 
