@@ -30,5 +30,17 @@ and `[[bench]]` entries of its manifest are left out. Each change is marked `Sid
   `src/platform.rs` passes it on under `cfg(target_os = "windows")`). Closing the last window ended the message loop
   at once, so what Sid does after its windows are gone never ran: shutting Chromium down, clearing what is to be
   cleared on exit, and starting a waiting update.
+- **A bare Alt or F10 opens no menu mode** (`events.rs`). `DefWindowProcW` answered `SC_KEYMENU` with a menu loop
+  that a window without a menu shows nothing of, and stayed in it until another key or press. A web page passes the
+  Alt it does not use to the window from inside Chromium's work, which then did not return: Sid hung, at start with
+  `activate`'s own Alt. Alt+Space still opens the system menu, and `activate` presses no Alt for a window already in
+  front (`window.rs`).
+- **A key is translated once** (`platform.rs`, `events.rs`). Chromium's loop, which runs inside its work on the same
+  thread, translates every message it takes, and GPUI's loop translated none: the key handler called
+  `TranslateMessage` for keys no shortcut used. So a key Chromium's loop took typed twice in the app's own fields,
+  and one GPUI's loop took typed nothing in a web page. Now GPUI's loop translates too, the handler never does, and it
+  takes the characters of a shortcut's key off the queue. As in any app that translates in its loop, a key an input
+  method takes reaches the shortcuts as `VK_PROCESSKEY` (`ImmGetVirtualKey` tells which key only before
+  translation), so none of them.
 
 Remove this folder and the patch line when GPUI offers these itself.

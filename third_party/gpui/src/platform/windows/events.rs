@@ -105,7 +105,7 @@ impl WindowsWindowInner {
             WM_MOUSEHWHEEL => self.handle_mouse_horizontal_wheel_msg(handle, wparam, lparam),
             WM_SYSKEYDOWN => self.handle_syskeydown_msg(handle, wparam, lparam),
             WM_SYSKEYUP => self.handle_syskeyup_msg(handle, wparam, lparam),
-            WM_SYSCOMMAND => self.handle_system_command(wparam),
+            WM_SYSCOMMAND => self.handle_system_command(wparam, lparam),
             WM_KEYDOWN => self.handle_keydown_msg(handle, wparam, lparam),
             WM_KEYUP => self.handle_keyup_msg(handle, wparam, lparam),
             WM_CHAR => self.handle_char_msg(wparam),
@@ -397,7 +397,6 @@ impl WindowsWindowInner {
             .flatten()
             .is_some();
         if is_composing {
-            translate_message(handle, wparam, lparam);
             return Some(0);
         }
 
@@ -410,9 +409,10 @@ impl WindowsWindowInner {
         self.state.borrow_mut().callbacks.input = Some(func);
 
         if handled {
+            // Sid: the key was a shortcut, so what the message loop made of it is not typed (`platform.rs`).
+            drop_typed_characters(handle);
             Some(0)
         } else {
-            translate_message(handle, wparam, lparam);
             Some(1)
         }
     }
@@ -1183,15 +1183,17 @@ impl WindowsWindowInner {
         Some(0)
     }
 
-    fn handle_system_command(&self, wparam: WPARAM) -> Option<isize> {
-        if wparam.0 == SC_KEYMENU as usize {
-            let mut lock = self.state.borrow_mut();
-            if lock.system_key_handled {
-                lock.system_key_handled = false;
-                return Some(0);
-            }
+    // Sid: a window here has no menu bar, so the menu mode a bare Alt or F10 starts in `DefWindowProcW` shows
+    // nothing, and the thread stays in it until another key or press. A web page (a child window) hands the Alt it
+    // does not use to this window; when Chromium's work did that, the work never returned and the app hung.
+    // Alt+Space (the system menu, `lparam` a space) still goes to the system.
+    fn handle_system_command(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+        // The low four bits of a system command are the system's own.
+        if wparam.0 & 0xFFF0 != SC_KEYMENU as usize {
+            return None;
         }
-        None
+        let handled = std::mem::take(&mut self.state.borrow_mut().system_key_handled);
+        (handled || lparam.0 != VK_SPACE.0 as isize).then_some(0)
     }
 
     fn handle_system_theme_changed(&self, handle: HWND, lparam: LPARAM) -> Option<isize> {
@@ -1337,19 +1339,11 @@ impl WindowsWindowInner {
     }
 }
 
-#[inline]
-fn translate_message(handle: HWND, wparam: WPARAM, lparam: LPARAM) {
-    let msg = MSG {
-        hwnd: handle,
-        message: WM_KEYDOWN,
-        wParam: wparam,
-        lParam: lparam,
-        // It seems like leaving the following two parameters empty doesn't break key events, they still work as expected.
-        // But if any bugs pop up after this PR, this is probably the place to look first.
-        time: 0,
-        pt: POINT::default(),
-    };
-    unsafe { TranslateMessage(&msg).ok().log_err() };
+// Sid: takes off the queue the characters (dead keys among them) that `TranslateMessage` made of the key press being
+// handled. They are the only ones there: the queue's posted messages were all taken before the press was.
+fn drop_typed_characters(handle: HWND) {
+    let mut typed = MSG::default();
+    while unsafe { PeekMessageW(&mut typed, Some(handle), WM_CHAR, WM_DEADCHAR, PM_REMOVE) }.as_bool() {}
 }
 
 fn handle_key_event<F>(
@@ -1379,10 +1373,8 @@ where
                 capslock: current_capslock(),
             }))
         }
-        VK_PACKET => {
-            translate_message(handle, wparam, lparam);
-            None
-        }
+        // Sid: the character it carries is typed by the message loop's `TranslateMessage`.
+        VK_PACKET => None,
         VK_CAPITAL => {
             let capslock = current_capslock();
             if state
