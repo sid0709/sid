@@ -353,6 +353,7 @@ pub(super) fn render(
         .absolute()
         .inset_0()
         .flex()
+        .rounded(design_tokens::pane::RADIUS)
         .bg(tk.panel)
         .text_color(tk.ink)
         .font_family(family)

@@ -169,7 +169,7 @@ pub(super) fn render(
         .id("sid-start")
         .absolute()
         .inset_0()
-        .rounded(px(13.))
+        .rounded(design_tokens::pane::RADIUS)
         .overflow_hidden()
         .text_color(look.tk.ink);
     let page = if tor {
@@ -177,7 +177,12 @@ pub(super) fn render(
     } else {
         page.bg(look.ground)
             .child(scene::ground(look.dark, light))
-            .child(opening::arc(scene::arc(look.dark, light), motion, take))
+            .child(opening::arc(
+                scene::arc(width, look.dark, light),
+                width,
+                motion,
+                take,
+            ))
     };
     let content = div()
         .flex_1()

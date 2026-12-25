@@ -10,6 +10,8 @@ use browser_core::StartMotion;
 use design_tokens::motion::bezier;
 use gpui::{Animation, AnimationExt as _, AnyElement, Div, Img, prelude::*, px};
 
+use super::scene;
+
 /// The canvas's curve for the opening, `cubic-bezier(.2, .8, .2, 1)`.
 const CURVE: [f32; 4] = [0.2, 0.8, 0.2, 1.];
 
@@ -77,8 +79,13 @@ pub(super) fn rise(part: Div, motion: Option<Motion>, take: usize, step: usize) 
         .into_any_element()
 }
 
-/// The arc coming down into place, `strength` opaque at the end.
-pub(super) fn arc((arc, strength): (Img, f32), motion: Option<Motion>, take: usize) -> AnyElement {
+/// The arc of a page `width` wide coming down into place, `strength` opaque at the end.
+pub(super) fn arc(
+    (arc, strength): (Img, f32),
+    width: f32,
+    motion: Option<Motion>,
+    take: usize,
+) -> AnyElement {
     let Some(motion) = motion else {
         return arc.opacity(strength).into_any_element();
     };
@@ -87,8 +94,11 @@ pub(super) fn arc((arc, strength): (Img, f32), motion: Option<Motion>, take: usi
         Animation::new(Duration::from_secs_f32(motion.fall / 1000.)),
         move |arc, t| {
             let done = along(t, 1., 0., 1.);
-            arc.opacity(strength * done)
-                .top(px(-motion.drop * (1. - done)))
+            scene::raised(
+                arc.opacity(strength * done),
+                width,
+                motion.drop * (1. - done),
+            )
         },
     )
     .into_any_element()

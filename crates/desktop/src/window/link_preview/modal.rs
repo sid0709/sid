@@ -89,12 +89,19 @@ impl BrowserWindow {
                     .absolute()
                     .inset_0()
                     .size_full()
+                    .rounded(design_tokens::pane::RADIUS)
                     .object_fit(ObjectFit::Fill),
             );
         }
         Some(
             modal
-                .child(div().absolute().inset_0().bg(rgba(SCRIM)))
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(design_tokens::pane::RADIUS)
+                        .bg(rgba(SCRIM)),
+                )
                 .child(card),
         )
     }

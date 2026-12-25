@@ -112,6 +112,7 @@ impl RenderOnce for Sheet {
             .flex()
             .items_center()
             .justify_center()
+            .rounded(design_tokens::pane::RADIUS)
             .bg(tk.scrim);
         if reduced_motion() {
             return scrim.child(card).into_any_element();

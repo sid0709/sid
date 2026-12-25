@@ -216,7 +216,9 @@ fn renderer_exit_page(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
-    renderer_exit_content(id, reason, palette, cx).bg(rgb(palette.plate))
+    renderer_exit_content(id, reason, palette, cx)
+        .rounded(design_tokens::pane::RADIUS)
+        .bg(rgb(palette.plate))
 }
 
 /// What `renderer_exit_page` says, on no fill of its own: for a pane that draws the fill itself
