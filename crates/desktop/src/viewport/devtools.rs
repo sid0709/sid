@@ -19,7 +19,7 @@ use gpui::{
 
 use crate::{lively::Palette, window::BrowserWindow};
 
-use super::ViewportState;
+use super::{ViewportState, points};
 
 /// The gap between the page and the tools, where the divider is.
 pub(crate) const DIVIDER: f32 = 6.;
@@ -169,13 +169,7 @@ impl ViewportState {
         let bounds = self.devtools.bounds.clone();
         let tools = canvas(
             move |area, window, _| {
-                bounds.set(Some(Viewport {
-                    x: area.origin.x.to_f64().round() as i32,
-                    y: area.origin.y.to_f64().round() as i32,
-                    width: area.size.width.to_f64().round().max(1.) as i32,
-                    height: area.size.height.to_f64().round().max(1.) as i32,
-                    scale: window.scale_factor(),
-                }));
+                bounds.set(Some(Viewport::at(points(area), window.scale_factor())));
             },
             |_, _, _, _| {},
         )

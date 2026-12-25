@@ -116,7 +116,7 @@ impl BrowserWindow {
                 .w(px(half))
                 .h(px(page.height as f32))
                 .p(px(6.))
-                .child(self.viewport.capture_overlay(14))
+                .child(self.viewport.capture_overlay(14, &[]))
                 .child(
                     div()
                         .size_full()

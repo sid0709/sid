@@ -174,3 +174,61 @@ unsafe extern "system" fn first_window(window: HWND, parameter: LPARAM) -> BOOL 
     }
     BOOL(1)
 }
+
+/// Windows for tests: they are never shown.
+#[cfg(test)]
+pub(crate) mod testing {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, WINDOW_STYLE, WS_CHILD, WS_POPUP, WS_VISIBLE,
+    };
+    use windows::core::w;
+
+    use super::{HWND, hwnd};
+
+    /// A window that is not shown, gone with the value, and its children with it.
+    pub(crate) struct Hidden(HWND);
+
+    impl Hidden {
+        pub(crate) fn window() -> Self {
+            Self(create(WS_POPUP, [0, 0, 400, 300], None))
+        }
+
+        pub(crate) fn handle(&self) -> isize {
+            self.0.0 as isize
+        }
+
+        /// A window inside this one, which would be seen if this one were.
+        pub(crate) fn child(&self, edges: [i32; 4]) -> isize {
+            create(WS_CHILD | WS_VISIBLE, edges, Some(self.0)).0 as isize
+        }
+    }
+
+    impl Drop for Hidden {
+        fn drop(&mut self) {
+            // SAFETY: the window was made on this thread, which is the one that ends it.
+            let _ = unsafe { DestroyWindow(hwnd(self.handle())) };
+        }
+    }
+
+    fn create(style: WINDOW_STYLE, edges: [i32; 4], parent: Option<HWND>) -> HWND {
+        let [left, top, right, bottom] = edges;
+        // SAFETY: "Static" is a class of the system's, and the names are constants.
+        unsafe {
+            CreateWindowExW(
+                Default::default(),
+                w!("Static"),
+                w!(""),
+                style,
+                left,
+                top,
+                right - left,
+                bottom - top,
+                parent,
+                None,
+                None,
+                None,
+            )
+        }
+        .expect("a window")
+    }
+}

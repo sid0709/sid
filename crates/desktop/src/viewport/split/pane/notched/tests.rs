@@ -66,13 +66,7 @@ fn the_engine_is_told_to_cut_the_page_where_the_chip_stands() {
     let cx = app.add_empty_window();
     draw(cx, 90.);
     let (card, chip) = (bounds(cx, "card"), bounds(cx, "chip"));
-    let page = Viewport {
-        x: f32::from(card.origin.x).round() as i32,
-        y: f32::from(card.origin.y).round() as i32,
-        width: f32::from(card.size.width).round() as i32,
-        height: f32::from(card.size.height).round() as i32,
-        scale: 2.,
-    };
+    let page = Viewport::at(crate::viewport::points(card), 2.);
     let cut = notch::page_notch(page, 90., MARGIN);
     assert!(near(chip.left(), (cut.x as f32) + MARGIN));
     assert!(near(chip.top(), (cut.y as f32) + MARGIN));

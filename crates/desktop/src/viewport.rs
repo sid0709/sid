@@ -1,40 +1,33 @@
+mod cut;
 mod devtools;
 mod extension_panel;
 pub(crate) mod native_settings;
 mod split;
 mod start_page;
 
+#[cfg(target_os = "windows")]
+pub(crate) use cut::{Cut, in_pixels};
+pub(crate) use cut::{Opening, capture};
 pub(crate) use start_page::asset as start_asset;
 
 use std::{cell::Cell, rc::Rc};
 
 use browser_core::{RendererExit, TabId};
-use engine_cef::{Notch, OverlayRect, Viewport};
-use gpui::{Context, Div, FontWeight, IntoElement, Window, canvas, div, prelude::*, px, rgb};
+use engine_cef::{Notch, Viewport};
+use gpui::{
+    Bounds, BoxShadow, Context, Div, FontWeight, IntoElement, Pixels, Window, canvas, div,
+    prelude::*, px, rgb,
+};
 
 use crate::{icons::icon, lively::Palette, locale::t, window::BrowserWindow};
 
 #[cfg(target_os = "linux")]
 mod offscreen;
 
-/// Cuts the page's view open where the element holding this is drawn, so that it shows
-/// over the page.
-pub(crate) fn capture(overlay: Rc<Cell<Option<OverlayRect>>>, radius: i32) -> impl IntoElement {
-    canvas(
-        move |bounds, _, _| {
-            overlay.set(Some(OverlayRect {
-                x: bounds.left().to_f64().floor() as i32,
-                y: bounds.top().to_f64().floor() as i32,
-                width: bounds.size.width.to_f64().ceil() as i32,
-                height: bounds.size.height.to_f64().ceil() as i32,
-                radius,
-            }));
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .inset_0()
-    .size_full()
+/// Where something was laid out, as the engine takes it: its left, top, width and height in points.
+pub(crate) fn points(bounds: Bounds<Pixels>) -> [f64; 4] {
+    let (origin, size) = (bounds.origin, bounds.size);
+    [origin.x, origin.y, size.width, size.height].map(|length| length.to_f64())
 }
 
 /// Each side of a split view: its tab and where its page is drawn.
@@ -51,10 +44,10 @@ pub(crate) struct ViewportState {
     /// How much of a split view's width the left page has, as its divider was dragged to (none
     /// yet: half).
     split_ratio: Cell<f32>,
-    overlay: Rc<Cell<Option<OverlayRect>>>,
+    overlay: Opening,
     /// A card that stays over the page (the default-browser card), which the engine cuts apart from
     /// `overlay`: a form of Sid's and the card stand over the page at once.
-    card: Rc<Cell<Option<OverlayRect>>>,
+    card: Opening,
     /// Developer Tools docked beside the page: each tab's width for them, and where they are.
     devtools: devtools::DevToolsLayout,
     /// An extension's side panel at the right of the page: its width, and where it is.
@@ -70,23 +63,32 @@ impl ViewportState {
         self.bounds.get()
     }
 
-    pub(crate) fn capture_overlay(&self, radius: i32) -> impl IntoElement {
-        capture(self.overlay.clone(), radius)
+    /// Cuts the page open where the element holding this is drawn, which has `radius` round corners
+    /// and `shadows` (`cut::capture`).
+    pub(crate) fn capture_overlay(
+        &self,
+        radius: i32,
+        shadows: &[BoxShadow],
+    ) -> impl IntoElement + use<> {
+        capture(self.overlay.clone(), radius, shadows)
     }
 
-    /// Cuts the page open where the element holding this is drawn, to stay: the page takes the
-    /// mouse only while the pointer is not over it.
-    pub(crate) fn capture_card(&self, radius: i32) -> impl IntoElement {
-        capture(self.card.clone(), radius)
+    /// The same, to stay: the page takes the mouse only while the pointer is not over it.
+    pub(crate) fn capture_card(
+        &self,
+        radius: i32,
+        shadows: &[BoxShadow],
+    ) -> impl IntoElement + use<> {
+        capture(self.card.clone(), radius, shadows)
     }
 
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    pub(crate) fn card(&self) -> Option<OverlayRect> {
-        self.card.get()
+    pub(crate) fn card(&self) -> Option<engine_cef::OverlayRect> {
+        self.card.get().map(|cut| cut.place)
     }
 
     /// The page's cutout, for what draws over the page from outside the window's own tree.
-    pub(crate) fn overlay_cell(&self) -> Rc<Cell<Option<OverlayRect>>> {
+    pub(crate) fn overlay_cell(&self) -> Opening {
         self.overlay.clone()
     }
 
@@ -108,8 +110,14 @@ impl ViewportState {
     }
 
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    pub(crate) fn overlay(&self) -> Option<OverlayRect> {
-        self.overlay.get()
+    pub(crate) fn overlay(&self) -> Option<engine_cef::OverlayRect> {
+        self.overlay.get().map(|cut| cut.place)
+    }
+
+    /// What stands over the page, from the lowest to the highest, for the shadows that fall on it.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn cuts(&self) -> [Option<Cut>; 2] {
+        [self.card.get(), self.overlay.get()]
     }
 
     /// The page itself, without the tools that may be docked beside it (`render`).
@@ -135,13 +143,7 @@ impl ViewportState {
         let frames = self.frames.clone();
         let area = canvas(
             move |bounds, window, _| {
-                layout.set(Some(Viewport {
-                    x: bounds.origin.x.to_f64().round() as i32,
-                    y: bounds.origin.y.to_f64().round() as i32,
-                    width: bounds.size.width.to_f64().round().max(1.) as i32,
-                    height: bounds.size.height.to_f64().round().max(1.) as i32,
-                    scale: window.scale_factor(),
-                }));
+                layout.set(Some(Viewport::at(points(bounds), window.scale_factor())));
             },
             move |_bounds, _, _window, _cx| {
                 #[cfg(target_os = "linux")]

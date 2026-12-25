@@ -22,7 +22,7 @@ use crate::{
     window::{BrowserWindow, context_tabs::site},
 };
 
-use super::super::{ViewportState, renderer_exit_content, renderer_exit_page};
+use super::super::{ViewportState, points, renderer_exit_content, renderer_exit_page};
 use super::DIVIDER_WIDTH;
 
 mod notch;
@@ -162,13 +162,7 @@ impl ViewportState {
         };
         canvas(
             move |bounds, window, _| {
-                let page = Viewport {
-                    x: bounds.origin.x.to_f64().round() as i32,
-                    y: bounds.origin.y.to_f64().round() as i32,
-                    width: bounds.size.width.to_f64().round().max(1.) as i32,
-                    height: bounds.size.height.to_f64().round().max(1.) as i32,
-                    scale: window.scale_factor(),
-                };
+                let page = Viewport::at(points(bounds), window.scale_factor());
                 let mut panes = layout.get();
                 panes[index] = (Some(id), Some(page));
                 layout.set(panes);

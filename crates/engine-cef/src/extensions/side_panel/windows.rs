@@ -10,8 +10,11 @@ use raw_window_handle::WindowHandle;
 use super::page::{PanelClient, SETTLE};
 use crate::{
     Viewport,
-    host::windows::child::{ChildPage, Place},
+    host::windows::child::{ChildPage, Corners},
 };
+
+/// The panel is the foot of its column's card, which is 14 round with a line of 1 inside it.
+const CORNERS: Corners = Corners::Lower(13.0);
 
 /// An extension's side panel, open beside the page.
 pub(crate) struct ExtensionPanel {
@@ -85,9 +88,9 @@ impl ExtensionPanel {
         };
         self.placed.set(Some(bounds));
         if self.revealed.get() {
-            self.page.show_at(place(bounds), 0.0);
+            self.page.show_at(bounds.pixels, CORNERS);
         } else {
-            self.page.stand_at(place(bounds));
+            self.page.stand_at(bounds.pixels);
         }
     }
 
@@ -119,8 +122,8 @@ impl ExtensionPanel {
             }
             self.revealed.set(true);
         }
-        // Asked each turn: it stays on top, and follows a change of the window's scale.
-        self.page.show_at(place(bounds), 0.0);
+        // Asked each turn: it stays on top.
+        self.page.show_at(bounds.pixels, CORNERS);
     }
 
     /// The page in front changed: the panel's "current window" is its window from now on.
@@ -156,14 +159,5 @@ impl ExtensionPanel {
             crate::sid_engine::actions::detach_popup(panel);
         }
         self.page.close();
-    }
-}
-
-fn place(bounds: Viewport) -> Place {
-    Place {
-        x: f64::from(bounds.x),
-        y: f64::from(bounds.y),
-        width: f64::from(bounds.width),
-        height: f64::from(bounds.height),
     }
 }

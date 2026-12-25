@@ -43,17 +43,7 @@ impl ViewportState {
         let (Some(first), Some(second)) = (panes[0].1, panes[1].1) else {
             return self.bounds();
         };
-        let left = first.x.min(second.x);
-        let top = first.y.min(second.y);
-        let right = (first.x + first.width).max(second.x + second.width);
-        let bottom = (first.y + first.height).max(second.y + second.height);
-        Some(Viewport {
-            x: left,
-            y: top,
-            width: right - left,
-            height: bottom - top,
-            scale: first.scale,
-        })
+        Some(first.joined(second))
     }
 
     /// The left page's share of a split view's width.

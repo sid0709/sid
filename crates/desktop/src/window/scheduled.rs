@@ -22,7 +22,6 @@ use std::{
 use browser_core::{
     Approval, Moment, NEW_TAB, RunRecord, RunStatus, Schedule, TabId, address_allowed, web_address,
 };
-use engine_cef::Viewport;
 use gpui::{App, Context, Window};
 use raw_window_handle::HasWindowHandle;
 

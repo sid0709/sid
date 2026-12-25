@@ -75,7 +75,8 @@ pub(crate) fn flyout(
         )
         .child(browser.tab_drag.rects.strip().absolute().size_full())
         .child(workspace_swipe::watch(cx))
-        // The cut takes in the border, which would otherwise be under the page.
+        // The cut takes in the border, which would otherwise be under the page: it is where the
+        // card's own edge is, and as round.
         .child(
             div()
                 .absolute()
@@ -83,7 +84,11 @@ pub(crate) fn flyout(
                 .left(px(-1.))
                 .right(px(-1.))
                 .bottom(px(-1.))
-                .child(browser.viewport.capture_overlay(RADIUS as i32 + 1)),
+                .child(
+                    browser
+                        .viewport
+                        .capture_overlay(RADIUS as i32, &palette.panel_lift()),
+                ),
         )
         // It is the sidebar opened, and what it leaves empty moves the window as the sidebar's does.
         .child(drag_under())

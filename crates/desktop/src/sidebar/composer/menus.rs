@@ -87,8 +87,8 @@ pub(crate) fn overlay(
                 .border_color(tokens.overlay_edge)
                 .bg(tokens.card)
                 .shadow(shadow(tokens.shadow_pop))
-                // The cut takes in the border, which would otherwise be under the page, and the
-                // border is the card's whole edge there: the page covers its shadow.
+                // The cut takes in the border, which would otherwise be under the page: it is the
+                // line at the card's edge there (`look::page_edge`).
                 .child(
                     div()
                         .absolute()
@@ -96,7 +96,11 @@ pub(crate) fn overlay(
                         .left(px(-1.))
                         .right(px(-1.))
                         .bottom(px(-1.))
-                        .child(browser.viewport.capture_overlay(RADIUS)),
+                        .child(
+                            browser
+                                .viewport
+                                .capture_overlay(RADIUS, &shadow(tokens.shadow_pop)),
+                        ),
                 )
                 .child(content),
         )

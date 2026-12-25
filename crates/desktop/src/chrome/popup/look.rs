@@ -5,9 +5,10 @@
 //! Every popup takes its frame, its corners and its rows from here, so that a measure the canvas
 //! gives one it gives all.
 //!
-//! A card that stands over the page (`lifted_over_page`) cannot show its ring, nor the shadows that
-//! fall on the page: the page's view is above all that the window draws outside the cut where the
-//! card is. It draws a line just inside its own edge instead (`page_edge`).
+//! A card that stands over the page (`lifted_over_page`) cannot show its ring: the page's view is
+//! above all that the window draws outside the cut where the card is (`cut`). It draws a line just
+//! inside its own edge instead (`page_edge`). The shadows that fall on the page are under it too: on
+//! Windows they are drawn over it again (`window/shade.rs`).
 
 use std::time::Duration;
 
@@ -18,7 +19,7 @@ use gpui::{
 };
 
 use super::Popup;
-use crate::{icons::icon, lively::Palette};
+use crate::{icons::icon, lively::Palette, viewport::ViewportState};
 
 /// How round the card of `popup` is, which the cut in the page behind it follows: the canvas
 /// gives a list 14, the browser menu and a dialog 16, a panel of the toolbar 18, and the cards
@@ -67,10 +68,19 @@ pub(crate) fn shadows_over_page(popup: Popup, tokens: Tokens) -> Vec<BoxShadow> 
     shadow(&layers(popup, tokens)[1..])
 }
 
+/// What cuts the page open for the card of `popup`: the first thing in a card that stands over it
+/// (`lifted_over_page`).
+pub(crate) fn cut(viewport: &ViewportState, popup: Popup, palette: Palette) -> AnyElement {
+    let shadows = shadows_over_page(popup, Tokens::of(palette.dark));
+    viewport
+        .capture_overlay(corner(popup) as i32, &shadows)
+        .into_any_element()
+}
+
 /// The line a card that stands over the page draws just inside its own edge, `corner` round. The
 /// page's view is cut open where the card is, and covers all that the window draws beyond the cut,
-/// the card's ring and its shadows among it: a white card on a white page would have no boundary
-/// at all. The line takes no room and no press; it paints over the card's content.
+/// the card's ring among it: a white card on a white page would have no line round it. This one
+/// takes no room and no press; it paints over the card's content.
 pub(crate) fn page_edge(corner: f32, palette: Palette) -> Div {
     div()
         .absolute()
@@ -276,10 +286,10 @@ pub(crate) fn lifted(
 }
 
 /// A card on its shadow that stands over the page, whose view is cut open where `card` has the
-/// cut (`ViewportState::capture_overlay`). What the window draws outside the cut is under the
-/// page, so the card's ring and the shadows that fall on the page are not seen: the card draws
-/// its edge inside the cut instead (`page_edge`), on top, where the content that scrolls does not
-/// carry it off. Where the page does not cover them, the shadows are seen as they are.
+/// cut ([`cut`]). What the window draws outside the cut is under the page, so the card's ring is
+/// not seen: the card draws its edge inside the cut instead (`page_edge`), on top, where the content
+/// that scrolls does not carry it off. The shadows are seen where the page does not cover them, and
+/// on Windows on the page too (`window/shade.rs`).
 pub(crate) fn lifted_over_page(
     popup: Popup,
     palette: Palette,

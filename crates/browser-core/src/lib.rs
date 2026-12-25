@@ -11,6 +11,7 @@ mod internal;
 mod key_chord;
 mod omnibox;
 mod pet;
+mod plain_path;
 mod preferences;
 mod profile;
 mod profiles;
@@ -56,6 +57,7 @@ pub use omnibox::{
     search_address, web_address,
 };
 pub use pet::{HutchPetPreferences, PetCharacter, PetSize};
+pub use plain_path::plain_path;
 pub use preferences::{AccountPreferences, PendingExtension};
 pub use preferences::AskAnywhere;
 pub use preferences::{

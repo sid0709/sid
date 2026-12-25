@@ -5,10 +5,10 @@
 use std::{cell::Cell, io};
 
 use cef::*;
+use platform_windows::region::{self, Curve, Edges, Rounded};
 use raw_window_handle::{RawWindowHandle, WindowHandle};
 use windows_sys::Win32::{
     Foundation::{HWND, POINT, RECT},
-    Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn},
     UI::{
         HiDpi::GetDpiForWindow,
         Input::KeyboardAndMouse::{GetFocus, GetKeyState, SetFocus, VK_LBUTTON},
@@ -30,11 +30,21 @@ pub(crate) struct Place {
     pub(crate) height: f64,
 }
 
+/// The corners of a page, and how round they are in logical pixels.
+#[derive(Clone, Copy)]
+pub(crate) enum Corners {
+    /// Of a page that is a card of its own.
+    All(f64),
+    /// The lower two, of a page at the foot of a card that Sid draws.
+    Lower(f64),
+}
+
 pub(crate) struct ChildPage {
     browser: Browser,
     parent: HWND,
-    /// Where the window was shown last, in physical pixels; none while it is out of sight.
-    shown: Cell<Option<[i32; 4]>>,
+    /// The form the window was shown in last, in the pixels of Sid's window; none while it is out
+    /// of sight.
+    shown: Cell<Option<Rounded>>,
 }
 
 impl ChildPage {
@@ -113,32 +123,47 @@ impl ChildPage {
         // SAFETY: the call writes the RECT it is given.
         unsafe { GetClientRect(self.parent, &mut rect) };
         let scale = self.scale();
-        (f64::from(rect.right) / scale, f64::from(rect.bottom) / scale)
+        (
+            f64::from(rect.right) / scale,
+            f64::from(rect.bottom) / scale,
+        )
     }
 
-    fn physical(&self, place: Place) -> [i32; 4] {
+    /// The edges of a page at `place`, in the pixels of Sid's window.
+    pub(crate) fn edges(&self, place: Place) -> Edges {
         let scale = self.scale();
         let pixels = |value: f64| (value * scale).round() as i32;
-        [
-            pixels(place.x),
-            pixels(place.y),
-            pixels(place.width).max(1),
-            pixels(place.height).max(1),
-        ]
+        let (left, top) = (pixels(place.x), pixels(place.y));
+        let (width, height) = (pixels(place.width).max(1), pixels(place.height).max(1));
+        [left, top, left + width, top + height]
     }
 
-    /// Shows the page at `place`, over the window's other pages, its corners `radius` round. Asked
-    /// each turn, it does nothing more while the page stands there and is on top.
-    pub(crate) fn show_at(&self, place: Place, radius: f64) {
+    /// The form the page is seen in, in the pixels of Sid's window; none while it is out of sight.
+    pub(crate) fn form(&self) -> Option<Rounded> {
+        self.shown.get()
+    }
+
+    /// Shows the page with its edges at `edges`, over the window's other pages. Asked each turn, it
+    /// does nothing more while the page stands there and is on top.
+    pub(crate) fn show_at(&self, edges: Edges, corners: Corners) {
         let Some(window) = self.window() else {
             return;
         };
-        let at = self.physical(place);
-        let [x, y, width, height] = at;
-        // SAFETY: the window is live, seen above; SetWindowRgn takes the region it is given,
-        // after the window has its size (Chromium resets the region of a window it resizes).
+        let [left, top, right, bottom] = edges;
+        // At the foot of a card, the card's other corners are above the window, and its blended
+        // pixels are Sid's.
+        let (radius, above, curve) = match corners {
+            Corners::All(radius) => (radius, 0.0, Curve::Middle),
+            Corners::Lower(radius) => (radius, radius * 2.0, Curve::Within),
+        };
+        let above = (above * self.scale()).ceil() as i32;
+        let form = Rounded {
+            edges: [left, top - above, right, bottom],
+            radius: (radius * self.scale()) as f32,
+        };
+        // SAFETY: the window is live, seen above.
         unsafe {
-            if self.shown.get() == Some(at) {
+            if self.shown.get() == Some(form) {
                 if GetWindow(self.parent, GW_CHILD) != window {
                     let as_it_is = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
                     SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, as_it_is);
@@ -146,27 +171,33 @@ impl ChildPage {
                 return;
             }
             let flags = SWP_NOACTIVATE | SWP_SHOWWINDOW;
-            SetWindowPos(window, HWND_TOP, x, y, width, height, flags);
-            if radius > 0.0 {
-                let corner = (radius * 2.0 * self.scale()).round() as i32;
-                let region = CreateRoundRectRgn(0, 0, width + 1, height + 1, corner, corner);
-                if !region.is_null() && SetWindowRgn(window, region, 1) == 0 {
-                    DeleteObject(region);
-                }
-            }
+            let (width, height) = (right - left, bottom - top);
+            SetWindowPos(window, HWND_TOP, left, top, width, height, flags);
         }
-        self.shown.set(Some(at));
+        // Without its shape the window has square corners, and all else is as it should be.
+        let _ = region::shape(window as isize, (left, top), form, curve, &[]);
+        self.shown.set(Some(form));
     }
 
-    /// Gives the page the size of `place` while it is out of sight, so that it lays out there.
-    pub(crate) fn stand_at(&self, place: Place) {
+    /// Gives the page its size at `edges` while it is out of sight, so that it lays out there.
+    pub(crate) fn stand_at(&self, [left, top, right, bottom]: Edges) {
         let Some(window) = self.window() else {
             return;
         };
-        let [x, y, width, height] = self.physical(place);
+        let (width, height) = (right - left, bottom - top);
         let flags = SWP_NOACTIVATE | SWP_NOZORDER;
         // SAFETY: a live window.
-        unsafe { SetWindowPos(window, std::ptr::null_mut(), x, y, width, height, flags) };
+        unsafe {
+            SetWindowPos(
+                window,
+                std::ptr::null_mut(),
+                left,
+                top,
+                width,
+                height,
+                flags,
+            )
+        };
     }
 
     pub(crate) fn hide(&self) {

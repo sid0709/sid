@@ -84,6 +84,8 @@ pub(crate) mod runs;
 mod scheduled;
 mod screen;
 mod settings;
+#[cfg(target_os = "windows")]
+mod shade;
 mod shortcuts;
 mod sign_in_bar;
 mod site_search;
@@ -202,6 +204,9 @@ pub(crate) struct BrowserWindow {
     /// What the window's top row keeps clear of the system's buttons at its right end.
     #[cfg(target_os = "windows")]
     pub(crate) caption_clear: f32,
+    /// The shadows that fall on the page (`shade.rs`).
+    #[cfg(target_os = "windows")]
+    shade: platform_windows::shade::Shade,
     /// Where the buttons that open the panels that close on a press outside them were drawn.
     pub(crate) popup_openers: crate::chrome::popup::Openers,
     /// Which parts of the search of tabs are folded away: the open tabs (bit 0), the closed ones

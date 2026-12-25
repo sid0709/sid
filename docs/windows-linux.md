@@ -35,7 +35,7 @@ Korean: every new text has Korean in `crates/desktop/src/locale/ko/platform.rs`.
 
 All operating-system code that can be isolated lives in two **leaf crates**, written in pure Rust (the `windows` crate; `zbus`), so that a Mac can type-check both:
 
-- `crates/platform-windows`: `app_id`, `taskbar`, `jump_list`, `hello`, `credentials`, `tray`, `share`, `shortcut`, `default_browser`, `toast` (`speech` and `download_drag` were added by other streams).
+- `crates/platform-windows`: `app_id`, `taskbar`, `jump_list`, `hello`, `credentials`, `tray`, `share`, `shortcut`, `default_browser`, `toast` (`speech` and `download_drag` were added by other streams), and for the pages inside a window `region` (their shape) and `shade` (the shadows that fall on them).
 - `crates/platform-linux`: `secret_service`, `tray` (StatusNotifierItem and dbusmenu), `default_browser`, `notifications`, `share`, `sandbox`.
 
 Every function exists on every system and returns `Unsupported` where it does not apply, so `crates/desktop` calls them with a tiny `cfg` at the last step. The glue in `desktop` is written to compile everywhere and run its tests everywhere (`#[cfg(any(target_os = "windows", test))] mod ...`), so the Mac type-checks and tests it too:

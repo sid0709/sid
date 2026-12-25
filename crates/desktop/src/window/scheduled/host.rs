@@ -150,16 +150,7 @@ impl BrowserWindow {
         let Ok(parent) = HasWindowHandle::window_handle(window) else {
             return;
         };
-        let viewport = self.viewport.bounds().unwrap_or_else(|| {
-            let size = window.viewport_size();
-            Viewport {
-                x: 0,
-                y: 0,
-                width: (size.width.to_f64() as i32).max(1),
-                height: (size.height.to_f64() as i32).max(1),
-                scale: window.scale_factor(),
-            }
-        });
+        let viewport = self.parking_viewport(window);
         for hosted in &mut self.runs.scheduled {
             let tab = hosted.tab;
             if !shown.contains(&Some(tab))

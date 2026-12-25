@@ -275,10 +275,7 @@ pub(crate) fn overlay(
                     palette,
                     Some(menu_height),
                     [
-                        browser
-                            .viewport
-                            .capture_overlay(super::corner(popup) as i32)
-                            .into_any_element(),
+                        super::look::cut(&browser.viewport, popup, palette),
                         super::panel(browser, popup, palette, None, cx).into_any_element(),
                     ],
                 )),

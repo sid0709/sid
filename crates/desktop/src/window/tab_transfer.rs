@@ -128,13 +128,7 @@ impl BrowserWindow {
         browser: &mut BrowserWindow,
         window: &mut Window,
     ) -> (Vec<TabId>, Option<io::Error>) {
-        let viewport = Viewport {
-            x: 0,
-            y: 0,
-            width: 1,
-            height: 1,
-            scale: window.scale_factor(),
-        };
+        let viewport = Viewport::at([0., 0., 1., 1.], window.scale_factor());
         let mut moved = Vec::new();
         let mut failure = None;
         for (id, target_id) in ids.iter().zip(target_ids) {

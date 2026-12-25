@@ -43,6 +43,9 @@ and `[[bench]]` entries of its manifest are left out. Each change is marked `Sid
   method takes reaches the shortcuts as `VK_PROCESSKEY` (`ImmGetVirtualKey` tells which key only before
   translation), so none of them.
 
+- **A shadow without a blur is drawn** (`shaders.hlsl`). The hairline ring round a card is one: grown by a point, not
+  blurred. The shader divided by the blur, so on Windows no card had its ring, and a white one ran into a white page.
+  It is drawn as the Mac's shader (`shaders.metal`) does.
 - **The main thread is shared with what else runs on it** (`main_thread.rs`, new; `platform.rs`, `events.rs`).
   Chromium's work runs in a task, as a message loop of its own that takes GPUI's messages too and returns only once it
   finds neither a message nor work. The tasks that waited were all taken off the queue before the first of them ran, so

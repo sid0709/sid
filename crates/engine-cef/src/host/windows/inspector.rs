@@ -12,12 +12,17 @@ use windows_sys::Win32::{
     },
 };
 
-use super::{PageHost, physical_rect};
+use super::{PageHost, physical_rect, shape};
 use crate::{OverlayRect, Viewport};
+
+/// How round the tools' corners are: their card is 14 round, with a line of 1 inside it.
+const CORNER: f32 = 13.;
 
 pub(crate) struct InspectorHost {
     parent: cef::sys::HWND,
     viewport: Viewport,
+    /// Whether the front-end's window has been put at `viewport`, and given its shape there.
+    placed: bool,
     /// What the window draws over the page region, which the tools' window leaves open too.
     overlay: Option<OverlayRect>,
 }
@@ -28,6 +33,7 @@ impl PageHost {
         Ok(InspectorHost {
             parent: self.parent,
             viewport,
+            placed: false,
             overlay: self.overlay,
         })
     }
@@ -45,10 +51,11 @@ impl InspectorHost {
 
     /// Moves the front-end's window to `viewport`.
     pub(crate) fn place(&mut self, host: Option<&BrowserHost>, viewport: Viewport) {
-        if self.viewport == viewport {
+        if self.placed && self.viewport == viewport {
             return;
         }
         self.viewport = viewport;
+        self.placed = host.is_some();
         let Some(host) = host else {
             return;
         };
@@ -65,9 +72,7 @@ impl InspectorHost {
                 SWP_NOACTIVATE | SWP_NOZORDER,
             );
         }
-        if self.overlay.is_some() {
-            self.apply_overlay(host);
-        }
+        self.shape(host);
     }
 
     /// Leaves open the rectangle the window draws over the page region, if it reaches here.
@@ -75,49 +80,14 @@ impl InspectorHost {
         if self.overlay != overlay {
             self.overlay = overlay;
             if let Some(host) = host {
-                self.apply_overlay(host);
+                self.shape(host);
             }
         }
     }
 
-    /// The window's region without the rectangle that is drawn over it, as the page's has.
-    fn apply_overlay(&self, host: &BrowserHost) {
-        use windows_sys::Win32::Graphics::Gdi::{
-            CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, RGN_DIFF, SetWindowRgn,
-        };
-        let window = host.window_handle().0.cast();
-        // SAFETY: CEF provides a live HWND on the UI thread. SetWindowRgn takes ownership of the
-        // destination region on success and leaves ownership with us on failure.
-        unsafe {
-            let Some(rect) = self.overlay else {
-                SetWindowRgn(window, ptr::null_mut(), 1);
-                return;
-            };
-            let bounds = physical_rect(self.viewport);
-            let scale = |value| (value as f32 * self.viewport.scale).round() as i32;
-            let left = scale(rect.x - self.viewport.x);
-            let top = scale(rect.y - self.viewport.y);
-            let diameter = scale(rect.radius * 2);
-            let cutout = CreateRoundRectRgn(
-                left,
-                top,
-                left + scale(rect.width),
-                top + scale(rect.height),
-                diameter,
-                diameter,
-            );
-            let region = CreateRectRgn(0, 0, bounds.width, bounds.height);
-            if !region.is_null()
-                && (cutout.is_null()
-                    || CombineRgn(region, region, cutout, RGN_DIFF) == 0
-                    || SetWindowRgn(window, region, 1) == 0)
-            {
-                DeleteObject(region);
-            }
-            if !cutout.is_null() {
-                DeleteObject(cutout);
-            }
-        }
+    fn shape(&self, host: &BrowserHost) {
+        let over = [self.overlay];
+        shape::give(host, self.parent, self.viewport, CORNER, &over);
     }
 
     pub(crate) fn set_visible(&self, host: Option<&BrowserHost>, visible: bool) {

@@ -8,11 +8,12 @@
 //! the view is cut open there, and so the canvas's dimming of everything behind the dialog is not
 //! drawn: the dialog stands on its own shadows and on a line drawn just inside its edge
 //! (`look::page_edge`), over the toolbar and the page alike. Outside the cut the page's view covers
-//! what the window draws, so a ring and shadows round the dialog would not be seen over the page.
+//! what the window draws, so a ring round the dialog would not be seen over the page, nor would the
+//! shadows but for Windows, where they are drawn over it again (`window/shade.rs`).
 
 use design_tokens::{Tokens, command, motion, shadow};
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, Context, Div, FontWeight, MouseButton,
+    Animation, AnimationExt as _, AnyElement, BoxShadow, Context, Div, FontWeight, MouseButton,
     MouseDownEvent, MouseMoveEvent, SharedString, Stateful, div, prelude::*, px, rgb,
 };
 
@@ -60,7 +61,11 @@ pub(crate) fn overlay(
         .left(px(left))
         .top(px(command::TOP))
         .w(px(width))
-        .child(browser.viewport.capture_overlay(command::RADIUS as i32))
+        .child(
+            browser
+                .viewport
+                .capture_overlay(command::RADIUS as i32, &lift(palette)),
+        )
         .child(card(browser, window_size.1, palette, cx))
         // As the canvas's `drop`: it settles from a little above, out of nothing.
         .with_animation(
@@ -68,6 +73,12 @@ pub(crate) fn overlay(
             Animation::new(std::time::Duration::from_millis(enter)).with_easing(motion::ease),
             |bar, t| bar.top(px(command::TOP - 10. * (1. - t))).opacity(t),
         )
+}
+
+/// The shadows the dialog stands on. Its ring would be under the page's view, outside the cut: the
+/// line is drawn inside it (`look::page_edge`).
+fn lift(palette: Palette) -> Vec<BoxShadow> {
+    shadow(&command::edge(&Tokens::of(palette.dark))[1..])
 }
 
 fn card(
@@ -87,9 +98,7 @@ fn card(
         .text_color(tokens.ink)
         .text_size(px(14.))
         .line_height(px(20.))
-        // Over the page the ring is under the page's view, with the shadows that fall on it: what
-        // the canvas's edge keeps here is the shadows, and the line is drawn inside the cut.
-        .shadow(shadow(&command::edge(&tokens)[1..]))
+        .shadow(lift(palette))
         // A press anywhere else closes it, except on the address that opened it, whose click only
         // takes the keys back into the field.
         .on_mouse_down_out(cx.listener(|view, event: &MouseDownEvent, window, cx| {

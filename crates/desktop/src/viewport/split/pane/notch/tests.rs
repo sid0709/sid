@@ -78,13 +78,7 @@ fn the_page_is_the_same_distance_inside_the_ring_all_the_way_round() {
 #[test]
 fn the_engine_cuts_the_page_where_its_outline_does() {
     // The page is the frame less the margin all round: 392 by 292, at (104, 204) in the window.
-    let page = Viewport {
-        x: 104,
-        y: 204,
-        width: 392,
-        height: 292,
-        scale: 2.,
-    };
+    let page = Viewport::at([104., 204., 392., 292.], 2.);
     let notch = page_notch(page, 34., 4.);
     assert_eq!(
         notch,

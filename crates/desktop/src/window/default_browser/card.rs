@@ -119,7 +119,8 @@ pub(super) fn card(palette: Palette, cut: AnyElement, presses: Presses) -> State
         .w(prompt::WIDTH)
         .occlude()
         // These shadows are seen where Sid draws what is under the card (a start page, Settings).
-        // Over a page the engine shades it (`engine-cef`, `host/macos/card.rs`).
+        // Over a page they are drawn again: by the engine on a Mac (`engine-cef`,
+        // `host/macos/card.rs`), and on Windows by the window (`window/shade.rs`).
         .child(
             div()
                 .absolute()

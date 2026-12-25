@@ -120,6 +120,8 @@ impl BrowserWindow {
             top_edge: 0.,
             #[cfg(target_os = "windows")]
             caption_clear: 0.,
+            #[cfg(target_os = "windows")]
+            shade: Default::default(),
             popup_openers: Default::default(),
             tab_search_folded: Default::default(),
             command_scroll: Default::default(),
