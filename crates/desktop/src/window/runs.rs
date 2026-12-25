@@ -23,7 +23,7 @@ use std::{
 };
 
 use browser_core::{NEW_TAB, NavigationCommand, TabId, address_allowed};
-use engine_cef::{Engine, Viewport};
+use engine_cef::Engine;
 use gpui::{AppContext as _, Context, Entity, Window};
 use raw_window_handle::HasWindowHandle;
 

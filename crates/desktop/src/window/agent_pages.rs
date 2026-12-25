@@ -11,16 +11,11 @@ use super::BrowserWindow;
 
 impl BrowserWindow {
     /// Where a parked page is laid out: as large as the page area.
-    fn parking_viewport(&self, window: &Window) -> Viewport {
+    pub(super) fn parking_viewport(&self, window: &Window) -> Viewport {
         self.viewport.bounds().unwrap_or_else(|| {
             let size = window.viewport_size();
-            Viewport {
-                x: 0,
-                y: 0,
-                width: (size.width.to_f64() as i32).max(1),
-                height: (size.height.to_f64() as i32).max(1),
-                scale: window.scale_factor(),
-            }
+            let place = [0., 0., size.width.to_f64(), size.height.to_f64()];
+            Viewport::at(place, window.scale_factor())
         })
     }
 

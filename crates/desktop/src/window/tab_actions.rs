@@ -1,7 +1,6 @@
 use std::time::{Duration, Instant};
 
 use browser_core::{GroupColor, LinkTarget, NavigationCommand, TabId};
-use engine_cef::Viewport;
 use gpui::{Context, Modifiers, Pixels, Point, Window};
 use raw_window_handle::HasWindowHandle;
 
@@ -112,16 +111,7 @@ impl BrowserWindow {
         let Ok(parent) = HasWindowHandle::window_handle(window) else {
             return false;
         };
-        let viewport = self.viewport.bounds().unwrap_or_else(|| {
-            let size = window.viewport_size();
-            Viewport {
-                x: 0,
-                y: 0,
-                width: (size.width.to_f64() as i32).max(1),
-                height: (size.height.to_f64() as i32).max(1),
-                scale: window.scale_factor(),
-            }
-        });
+        let viewport = self.parking_viewport(window);
         if let Err(error) = self.engine.preload(id, address, parent, viewport) {
             eprintln!("Sid: could not load a background tab: {error}");
             return false;

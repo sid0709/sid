@@ -70,7 +70,11 @@ pub(crate) fn overlay(
         .left(px(left))
         .top(px(top))
         .w(px(width))
-        .child(browser.viewport.capture_overlay(RADIUS as i32))
+        .child(
+            browser
+                .viewport
+                .capture_overlay(RADIUS as i32, &palette.panel_lift()),
+        )
         .child(card(browser, parent, palette, window, cx))
 }
 

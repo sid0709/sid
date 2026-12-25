@@ -1,7 +1,8 @@
 //! Windows system integration for Sid: the taskbar jump list and download progress, Windows
 //! Hello, Credential Manager, the notification-area icon, toasts, the share UI, shortcuts,
-//! default-browser registration, the system's caption buttons over the app's chrome, and the
-//! windows that stand over it (menus past its edges, the sloth).
+//! default-browser registration, the system's caption buttons over the app's chrome, the windows
+//! that stand over it (menus past its edges, the sloth), and those inside it (the pages): their
+//! shape, and the shadows that fall on them.
 //!
 //! Every function exists on every system, so the desktop crate can call them under a small
 //! `cfg`. The pure parts (data tables, quoting, models, validation) compile and are tested on any
@@ -34,6 +35,8 @@ pub mod outside_press;
 pub mod panel;
 pub mod popup_menu;
 pub mod preferences;
+pub mod region;
+pub mod shade;
 pub mod share;
 pub mod shortcut;
 pub mod shutdown;

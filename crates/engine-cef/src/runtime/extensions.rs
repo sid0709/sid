@@ -124,6 +124,13 @@ impl Engine {
         }
     }
 
+    /// The form the extension popup is seen in, in the window's pixels. It is a window inside the
+    /// app's, whose shadow the app casts for it.
+    #[cfg(target_os = "windows")]
+    pub fn extension_popup_form(&self) -> Option<platform_windows::region::Rounded> {
+        self.extension_popup.borrow().as_ref()?.form()
+    }
+
     /// Closes the extension popup that should close: called every turn.
     pub(super) fn watch_extension_popup(&self) {
         #[cfg(any(target_os = "macos", target_os = "windows"))]

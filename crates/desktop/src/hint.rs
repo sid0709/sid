@@ -1,19 +1,19 @@
 //! A hint under the pointer, as the Mac shows one over a button. The page's native view
 //! covers what the window draws, so a hint over the page cuts its own opening in it.
 
-use std::{cell::Cell, rc::Rc};
-
-use engine_cef::OverlayRect;
 use gpui::{
     AnyView, App, AppContext as _, Context, IntoElement, Render, SharedString, Window, div,
     prelude::*, px,
 };
 
-use crate::viewport;
+use crate::viewport::{self, Opening};
+
+/// How round a pill is asked to be: all it can be at its height, as `rounded_full` has it.
+const PILL: i32 = 9999;
 
 struct Hint {
     text: SharedString,
-    opening: Rc<Cell<Option<OverlayRect>>>,
+    opening: Opening,
     dark: bool,
 }
 
@@ -35,7 +35,7 @@ impl Render for Hint {
                 .line_height(px(20.))
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .text_color(tokens.on_primary)
-                .child(viewport::capture(self.opening.clone(), 10))
+                .child(viewport::capture(self.opening.clone(), PILL, &[]))
                 .child(self.text.clone()),
         )
     }
@@ -44,7 +44,7 @@ impl Render for Hint {
 /// What `.tooltip` asks for: a hint saying `text`, over the page whose opening is `opening`.
 pub(crate) fn hint(
     text: impl Into<SharedString>,
-    opening: Rc<Cell<Option<OverlayRect>>>,
+    opening: Opening,
     dark: bool,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let text = text.into();

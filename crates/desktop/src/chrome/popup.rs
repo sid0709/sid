@@ -11,7 +11,6 @@ mod site;
 mod task_manager;
 pub(crate) mod toolbar;
 
-pub(crate) use look::corner;
 pub(super) use look::{body, detail, icon_row, menu_body, row, scroll, separator};
 pub(crate) use openers::Openers;
 pub(crate) use site::SitePage;

@@ -119,10 +119,7 @@ pub(super) fn dialog(
             palette,
             Some(room),
             [
-                browser
-                    .viewport
-                    .capture_overlay(look::corner(Popup::TaskManager) as i32)
-                    .into_any_element(),
+                look::cut(&browser.viewport, Popup::TaskManager, palette),
                 card(browser, room, palette, cx).into_any_element(),
             ],
         ))

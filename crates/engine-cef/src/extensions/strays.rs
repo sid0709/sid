@@ -12,13 +12,14 @@
 //! - a page of Chromium's own, or one Sid cannot open in a tab: the window stays as Chromium made
 //!   it (Sid only keeps track, so that quitting closes it).
 //!
-//! On a Mac the window is kept invisible until it is decided, and one that stays blank (a window
-//! made only to show a card) is closed after a moment instead of staying invisible. CEF names the
-//! browser before it is joined to its window, and Chromium shows the window, in front and with the
-//! keyboard, in the same breath: so the window is hidden from the first moment it can be found (a
-//! task right after, then every tick), with the card that hangs from it, and the keyboard goes back
-//! to the window that had it. Hiding it only when it was named did nothing, and the Chromium
-//! window with its new-tab page and its "added" card stayed on screen (2026-12-11).
+//! On a Mac and on Windows the window is kept invisible until it is decided, and one that stays blank
+//! (a window made only to show a card) is closed after a moment instead of staying invisible. CEF
+//! names the browser before it is joined to its window, and Chromium shows the window, in front and
+//! with the keyboard, in the same breath: so the window is hidden from the first moment it can be
+//! found (a task right after, then every tick), with the card that hangs from it, and the keyboard
+//! goes back to the window that had it. Hiding it only when it was named did nothing, and the Chromium
+//! window with its new-tab page and its "added" card stayed on screen (2026-12-11). On Windows it is
+//! looked for as the browser is named, too (`host/windows/stray.rs`).
 //!
 //! Only the engine's own thread (CEF's UI thread) makes and ends these browsers.
 
@@ -31,6 +32,11 @@ use std::{
 
 use browser_core::{EngineEvent, TabId};
 use cef::*;
+
+#[cfg(target_os = "macos")]
+use crate::host::macos::stray;
+#[cfg(target_os = "windows")]
+use crate::host::windows::stray;
 
 /// How long a window that shows nothing is kept before it is closed.
 const BLANK_FOR: Duration = Duration::from_millis(3500);
@@ -118,8 +124,8 @@ struct State {
     /// The strays kept invisible until they are decided, by browser id.
     hidden: BTreeSet<i32>,
     /// The window that had the keyboard as each stray was made, to give it back.
-    #[cfg(target_os = "macos")]
-    key_before: BTreeMap<i32, std::rc::Rc<crate::host::macos::stray::KeyWindow>>,
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    key_before: BTreeMap<i32, std::rc::Rc<stray::KeyWindow>>,
     /// When each stray was made, for the blank ones that are closed after a moment.
     made: BTreeMap<i32, Instant>,
     /// Where an adopted page goes: the window the person was last in, and its shown tab.
@@ -153,16 +159,16 @@ pub(crate) fn open_in_sid_tab(address: &str) -> bool {
 }
 
 /// Makes a stray window and the windows that hang from it invisible and deaf to the mouse, or
-/// visible again. Only on a Mac so far: elsewhere a stray is seen for the moment it takes to be
-/// decided. False while the browser has no window yet.
+/// visible again. Not on Linux, where a stray is seen for the moment it takes to be decided. False
+/// while the browser has no window yet.
 fn set_visible(browser: &Browser, visible: bool) -> bool {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
         browser
             .host()
-            .is_some_and(|host| crate::host::macos::stray::set_visible(&host, visible))
+            .is_some_and(|host| stray::set_visible(&host, visible))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = (browser, visible);
         true
@@ -182,9 +188,16 @@ fn hide_undecided() {
             .cloned()
             .collect()
     });
+    #[cfg(target_os = "windows")]
+    stray::settle(
+        &strays
+            .iter()
+            .filter_map(ImplBrowser::host)
+            .collect::<Vec<_>>(),
+    );
     for browser in strays {
         let hidden = set_visible(&browser, false);
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if hidden && let Some(host) = browser.host() {
             let key =
                 STATE.with_borrow(|state| state.key_before.get(&browser.identifier()).cloned());
@@ -192,7 +205,7 @@ fn hide_undecided() {
                 key.give_back_from(&host);
             }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         let _ = hidden;
     }
 }
@@ -210,7 +223,7 @@ wrap_task! {
 /// The stray `id` is decided: it is seen as Chromium made it, or it goes.
 fn stop_hiding(id: i32) {
     STATE.with_borrow_mut(|state| state.hidden.remove(&id));
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
         // Let go of outside the state: letting go of a window can end it.
         let key = STATE.with_borrow_mut(|state| state.key_before.remove(&id));
@@ -227,6 +240,8 @@ fn close(id: i32) {
             .cloned()
     });
     if let Some(host) = browser.and_then(|browser| browser.host()) {
+        #[cfg(target_os = "windows")]
+        stray::forget(&host);
         host.close_browser(1);
     }
 }
@@ -237,14 +252,14 @@ wrap_life_span_handler! {
         fn on_after_created(&self, browser: Option<&mut Browser>) {
             if let Some(browser) = browser {
                 let id = browser.identifier();
-                #[cfg(target_os = "macos")]
-                let key = crate::host::macos::stray::KeyWindow::current();
+                #[cfg(any(target_os = "macos", target_os = "windows"))]
+                let key = stray::KeyWindow::current();
                 STATE.with_borrow_mut(|state| {
                     state.browsers.push(browser.clone());
                     state.registry.created(id);
                     state.made.insert(id, Instant::now());
                     state.hidden.insert(id);
-                    #[cfg(target_os = "macos")]
+                    #[cfg(any(target_os = "macos", target_os = "windows"))]
                     if let Some(key) = key {
                         state.key_before.insert(id, std::rc::Rc::new(key));
                     }
@@ -252,6 +267,10 @@ wrap_life_span_handler! {
                 // Invisible until it is known what the window is for: now if it has its window
                 // already, else right after Chromium shows it.
                 let now = set_visible(browser, false);
+                #[cfg(target_os = "windows")]
+                if !now {
+                    stray::hide_new();
+                }
                 crate::diagnostics::line(
                     "stray",
                     if now {

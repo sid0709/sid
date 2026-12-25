@@ -23,7 +23,7 @@ use gpui::{
 
 use crate::{chrome::rings::turning, icons::icon, lively::Palette, window::BrowserWindow};
 
-use super::{ViewportState, devtools::DIVIDER};
+use super::{ViewportState, devtools::DIVIDER, points};
 
 /// The width the column opens at, and its least and most.
 const OPEN_WIDTH: f32 = 360.;
@@ -141,13 +141,7 @@ impl ViewportState {
         let bounds = self.extension_panel.bounds.clone();
         let place = canvas(
             move |area, window, _| {
-                bounds.set(settled.then(|| Viewport {
-                    x: area.origin.x.to_f64().round() as i32,
-                    y: area.origin.y.to_f64().round() as i32,
-                    width: area.size.width.to_f64().round().max(1.) as i32,
-                    height: area.size.height.to_f64().round().max(1.) as i32,
-                    scale: window.scale_factor(),
-                }));
+                bounds.set(settled.then(|| Viewport::at(points(area), window.scale_factor())));
             },
             |_, _, _, _| {},
         )

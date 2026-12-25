@@ -1,6 +1,6 @@
 mod card;
 
-use design_tokens::prompt;
+use design_tokens::{Tokens, prompt, shadow};
 use gpui::{AppContext as _, Context, Div, Global, Stateful, Window, prelude::*};
 
 use super::BrowserWindow;
@@ -92,7 +92,8 @@ impl BrowserWindow {
         if !offered || self.web_app.is_some() || self.full_agent {
             return None;
         }
-        let cut = self.viewport.capture_card(prompt::RADIUS as i32);
+        let shadows = shadow(Tokens::of(palette.dark).shadow_pop);
+        let cut = self.viewport.capture_card(prompt::RADIUS as i32, &shadows);
         Some(card::card(
             palette,
             cut.into_any_element(),

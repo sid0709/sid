@@ -3,9 +3,13 @@
 //! the system keeps its own title bar there is no room to leave. The buttons themselves are the
 //! system's to draw and to follow (`third_party/gpui/SID-PATCH.md`).
 
+use design_tokens::agent;
 use gpui::{AnyElement, Div, IntoElement, Window, div, prelude::*, px, rgb};
 
-use crate::chrome::drag_handle;
+use crate::{
+    chrome::{BarLayout, drag_handle, tabs::horizontal_height},
+    toolbar,
+};
 
 /// What the buttons take of the window's top right corner, and what of its top is not seen, in
 /// logical pixels.
@@ -86,9 +90,25 @@ pub(super) fn lowered(by: f32, content: impl IntoElement) -> Div {
         .child(content)
 }
 
-/// `panel`, `width` wide and the height of the window at its right edge, moved down under the
-/// buttons. The room above it moves the window.
-pub(super) fn under_buttons(height: f32, width: f32, panel: Div) -> Div {
+/// How far down the agent's panel begins at the window's right edge, under buttons that reach
+/// `buttons` down: far enough for its card, which has a room round it, to stand level with what is
+/// under the window's top row beside it. That is the toolbar under the strip of tabs, or the page
+/// under the toolbar.
+fn panel_top(buttons: f32, layout: BarLayout) -> f32 {
+    if buttons <= 0. {
+        return 0.;
+    }
+    let row = match layout {
+        BarLayout::Strip => horizontal_height(),
+        BarLayout::Side | BarLayout::Row => toolbar::HEIGHT,
+    };
+    buttons.max(row - f32::from(agent::ROOM))
+}
+
+/// The agent's panel, `width` wide and the height of the window at its right edge, moved down under
+/// the buttons, which reach `buttons` down. The room above it moves the window.
+pub(super) fn under_buttons(buttons: f32, layout: BarLayout, width: f32, panel: Div) -> Div {
+    let height = panel_top(buttons, layout);
     if height <= 0. {
         return panel;
     }
@@ -122,6 +142,21 @@ pub(super) fn below(window: &Window, color: u32, dark: bool, content: AnyElement
 
 #[cfg(test)]
 mod tests {
+    use super::{BarLayout, agent, panel_top};
+
+    /// The panel's card begins where the toolbar does under the strip of tabs, and where the page
+    /// does under the toolbar. Buttons taller than that keep their room, and where the system has
+    /// its own title bar the panel is the window's height.
+    #[test]
+    fn the_agents_card_is_level_with_what_is_beside_it() {
+        let card = |buttons, layout| panel_top(buttons, layout) + f32::from(agent::ROOM);
+        assert_eq!(card(28.8, BarLayout::Strip), 50.);
+        assert_eq!(card(28.8, BarLayout::Side), 48.);
+        assert_eq!(card(28.8, BarLayout::Row), 48.);
+        assert_eq!(panel_top(60., BarLayout::Strip), 60.);
+        assert_eq!(panel_top(0., BarLayout::Strip), 0.);
+    }
+
     /// A web page hands the Alt or F10 it does not use to the window GPUI runs. Left to the system
     /// it hangs Sid in a menu mode (`third_party/gpui/SID-PATCH.md`). GPUI's own tests cannot run
     /// here, so its patch is checked from this side.

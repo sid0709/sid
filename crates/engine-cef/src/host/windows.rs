@@ -1,5 +1,7 @@
 pub(crate) mod child;
 mod inspector;
+mod shape;
+pub(crate) mod stray;
 
 use std::{io, ptr};
 
@@ -19,6 +21,9 @@ use windows_sys::Win32::{
 use super::{OverlayRect, Viewport};
 
 pub(crate) use inspector::InspectorHost;
+
+/// How round the card under a page is (`design_tokens::pane::RADIUS`).
+const CORNER: f32 = 16.;
 
 pub(crate) struct PageHost {
     parent: cef::sys::HWND,
@@ -165,14 +170,13 @@ impl PageHost {
                 SWP_NOACTIVATE | SWP_NOZORDER,
             );
         }
-        if self.overlay.is_some() || self.card.is_some() {
-            self.apply_overlay(host);
-        }
+        self.shape(host);
     }
+
     pub(crate) fn set_overlay(&mut self, host: &BrowserHost, overlay: Option<OverlayRect>) {
         if self.overlay != overlay {
             self.overlay = overlay;
-            self.apply_overlay(host);
+            self.shape(host);
         }
     }
 
@@ -181,55 +185,13 @@ impl PageHost {
     pub(crate) fn set_card(&mut self, host: &BrowserHost, card: Option<OverlayRect>) {
         if self.card != card {
             self.card = card;
-            self.apply_overlay(host);
+            self.shape(host);
         }
     }
 
-    fn apply_overlay(&self, host: &BrowserHost) {
-        use windows_sys::Win32::Graphics::Gdi::{
-            CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, RGN_DIFF, SetWindowRgn,
-        };
-        let window = host.window_handle().0.cast();
-        // SAFETY: CEF provides a live HWND on the UI thread. SetWindowRgn takes ownership
-        // of the destination region on success and leaves ownership with us on failure.
-        unsafe {
-            if self.overlay.is_none() && self.card.is_none() {
-                SetWindowRgn(window, std::ptr::null_mut(), 1);
-                return;
-            }
-            let bounds = physical_rect(self.viewport);
-            let scale = |value| (value as f32 * self.viewport.scale).round() as i32;
-            let region = CreateRectRgn(0, 0, bounds.width, bounds.height);
-            if region.is_null() {
-                return;
-            }
-            for rect in [self.overlay, self.card].into_iter().flatten() {
-                let left = scale(rect.x - self.viewport.x);
-                let top = scale(rect.y - self.viewport.y);
-                let diameter = scale(rect.radius * 2);
-                let cutout = CreateRoundRectRgn(
-                    left,
-                    top,
-                    left + scale(rect.width),
-                    top + scale(rect.height),
-                    diameter,
-                    diameter,
-                );
-                if cutout.is_null() {
-                    DeleteObject(region);
-                    return;
-                }
-                let combined = CombineRgn(region, region, cutout, RGN_DIFF);
-                DeleteObject(cutout);
-                if combined == 0 {
-                    DeleteObject(region);
-                    return;
-                }
-            }
-            if SetWindowRgn(window, region, 1) == 0 {
-                DeleteObject(region);
-            }
-        }
+    fn shape(&self, host: &BrowserHost) {
+        let over = [self.overlay, self.card];
+        shape::give(host, self.parent, self.viewport, CORNER, &over);
     }
 }
 
@@ -261,11 +223,11 @@ pub(crate) fn parked_window_info(
 }
 
 fn physical_rect(viewport: Viewport) -> cef::Rect {
-    let scale = |value| (value as f32 * viewport.scale).round() as i32;
+    let [left, top, right, bottom] = viewport.pixels;
     cef::Rect {
-        x: scale(viewport.x),
-        y: scale(viewport.y),
-        width: scale(viewport.width).max(1),
-        height: scale(viewport.height).max(1),
+        x: left,
+        y: top,
+        width: (right - left).max(1),
+        height: (bottom - top).max(1),
     }
 }

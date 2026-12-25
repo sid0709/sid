@@ -867,6 +867,13 @@ float4 shadow_fragment(ShadowFragmentInput input): SV_TARGET {
     float2 point0 = input.position.xy - center;
     float corner_radius = pick_corner_radius(point0, shadow.corner_radii);
 
+    // Sid: a shadow without a blur (the hairline ring round a card) is drawn as `shaders.metal` draws it. The samples
+    // below divide by the blur, so it was not seen at all.
+    if (shadow.blur_radius == 0.) {
+        float distance = quad_sdf(input.position.xy, shadow.bounds, shadow.corner_radii);
+        return input.color * float4(1., 1., 1., saturate(0.5 - distance));
+    }
+
     // The signal is only non-zero in a limited range, so don't waste samples
     float low = point0.y - half_size.y;
     float high = point0.y + half_size.y;

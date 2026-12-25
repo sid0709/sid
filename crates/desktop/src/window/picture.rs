@@ -101,7 +101,7 @@ impl BrowserWindow {
         let layer = div()
             .absolute()
             .inset_0()
-            .child(self.viewport.capture_overlay(0))
+            .child(self.viewport.capture_overlay(0, &[]))
             .child(shown.view.clone());
         Some(deferred(layer).with_priority(3))
     }

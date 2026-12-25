@@ -245,7 +245,8 @@ impl BrowserWindow {
                 .render(self, sidebar_width, sidebar_expanded, false, window, cx)
         });
         #[cfg(target_os = "windows")]
-        let panel_right = panel_right.map(|p| caption::under_buttons(buttons.height, sidebar_width, p));
+        let panel_right =
+            panel_right.map(|p| caption::under_buttons(buttons.height, layout, sidebar_width, p));
         let root = if toolbar_on_top {
             root.child(
                 div()

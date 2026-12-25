@@ -78,10 +78,7 @@ pub(in crate::window) fn page_overlay(
             palette,
             Some(room),
             [
-                browser
-                    .viewport
-                    .capture_overlay(popup::corner(popup) as i32)
-                    .into_any_element(),
+                popup::look::cut(&browser.viewport, popup, palette),
                 popup::panel(browser, popup, palette, Some(window), cx).into_any_element(),
             ],
         )

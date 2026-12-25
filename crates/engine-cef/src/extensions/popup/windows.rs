@@ -11,11 +11,12 @@ use std::{
 };
 
 use cef::*;
+use platform_windows::region::Rounded;
 use raw_window_handle::WindowHandle;
 
 use super::page::{PopupClient, State, auto_resize};
 use super::{DEFAULT_SIZE, clamp_size, popup_origin};
-use crate::host::windows::child::{ChildPage, Place, pointer_down};
+use crate::host::windows::child::{ChildPage, Corners, Place, pointer_down};
 
 /// How round the popup's corners are.
 const CORNER: f64 = 8.0;
@@ -88,13 +89,18 @@ impl ExtensionPopup {
         let size = self.state.size.get();
         let (width, height) = clamp_size(size.0, size.1);
         let (x, y) = popup_origin(self.page.room(), self.anchor, (width, height));
-        let place = Place {
+        let edges = self.page.edges(Place {
             x,
             y,
             width,
             height,
-        };
-        self.page.show_at(place, CORNER);
+        });
+        self.page.show_at(edges, Corners::All(CORNER));
+    }
+
+    /// The form the popup is seen in, in the pixels of Sid's window.
+    pub(crate) fn form(&self) -> Option<Rounded> {
+        self.page.form()
     }
 
     /// Keeps the popup in step with what its page said, and says whether it is still open.

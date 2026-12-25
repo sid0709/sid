@@ -8,7 +8,7 @@ use gpui::{
 };
 
 use super::BrowserWindow;
-use crate::{chrome, icons::icon, lively::Palette, locale::t};
+use crate::{chrome, icons::icon, lively::Palette, locale::t, viewport::points};
 
 /// How dark the page behind the preview is made, as the alpha of black over it.
 const SCRIM: u32 = 0x0000_0073;
@@ -30,13 +30,7 @@ impl BrowserWindow {
         let bounds = preview.bounds.clone();
         let surface = canvas(
             move |area, window, _| {
-                bounds.set(Some(Viewport {
-                    x: area.origin.x.to_f64().round() as i32,
-                    y: area.origin.y.to_f64().round() as i32,
-                    width: area.size.width.to_f64().round().max(1.) as i32,
-                    height: area.size.height.to_f64().round().max(1.) as i32,
-                    scale: window.scale_factor(),
-                }));
+                bounds.set(Some(Viewport::at(points(area), window.scale_factor())));
             },
             |_, _, _, _| {},
         )

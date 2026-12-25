@@ -1,10 +1,9 @@
 //! The panel's header, as the canvas draws it: the agent's mark, its name with what it sees or
 //! does under it, and the buttons. ⋯ holds what the canvas has no place for (`more.rs`).
 
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::time::Duration;
 
 use design_tokens::{Fills, Tokens, agent, text};
-use engine_cef::OverlayRect;
 use gpui::{
     AnyElement, Context, Div, FontWeight, Pixels, Rgba, SharedString, Stateful, Window, div,
     prelude::*, px,
@@ -26,6 +25,7 @@ use crate::{
     icons::icon,
     lively::Palette,
     locale::t,
+    viewport::Opening,
     window::BrowserWindow,
 };
 
@@ -175,7 +175,7 @@ struct Header<'a> {
     /// Where ⋯ says it is drawn.
     openers: &'a Openers,
     /// The opening of the page that the buttons' hints cut; none while a menu is open.
-    hints: Option<Rc<Cell<Option<OverlayRect>>>>,
+    hints: Option<Opening>,
 }
 
 /// A button of the header.

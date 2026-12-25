@@ -55,7 +55,7 @@ pub(super) fn render(
         .overflow_hidden()
         .bg(t.card)
         .shadow(shadow(t.shadow_pop))
-        .child(browser.viewport.capture_overlay(16))
+        .child(browser.viewport.capture_overlay(16, &shadow(t.shadow_pop)))
         .child(
             div()
                 .px(px(14.))
@@ -99,7 +99,7 @@ pub(super) fn render(
                 .child(format!("Memory usage · {mem}")),
         );
     }
-    // The card hangs over the page, which covers its shadow: its edge is drawn inside the cut, over
-    // its content, as every card over the page has it.
+    // The card hangs over the page, which would cover a ring round it: its edge is drawn inside the
+    // cut, over its content, as every card over the page has it.
     Some(card.child(page_edge(f32::from(radius::CARD), palette)))
 }

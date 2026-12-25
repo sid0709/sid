@@ -102,5 +102,7 @@ impl BrowserWindow {
         self.engine.retain_background(|tab| {
             runs.owns(tab) || agent_pages.contains(&tab) || self.sidebar.research_owns(tab)
         });
+        #[cfg(target_os = "windows")]
+        self.cast_shades(window);
     }
 }

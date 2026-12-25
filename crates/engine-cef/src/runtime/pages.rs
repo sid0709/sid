@@ -364,9 +364,13 @@ impl Engine {
 }
 
 fn parked_viewport(viewport: Viewport) -> Viewport {
+    #[cfg(target_os = "windows")]
+    let [left, top, right, bottom] = viewport.pixels;
     Viewport {
         x: -viewport.width.max(1) - 1,
         y: 0,
+        #[cfg(target_os = "windows")]
+        pixels: [left - right - 1, 0, -1, bottom - top],
         ..viewport
     }
 }
@@ -377,16 +381,12 @@ mod background_tests {
 
     #[test]
     fn a_parked_page_keeps_its_viewport_size_and_stays_outside_the_parent() {
-        let visible = Viewport {
-            x: 170,
-            y: 48,
-            width: 780,
-            height: 680,
-            scale: 2.,
-        };
+        let visible = Viewport::at([170., 48., 780., 680.], 2.);
         let parked = parked_viewport(visible);
         assert!(parked.x + parked.width < 0);
         assert_eq!(parked.y, 0);
         assert_eq!((parked.width, parked.height, parked.scale), (780, 680, 2.));
+        #[cfg(target_os = "windows")]
+        assert_eq!(parked.pixels, [-1561, 0, -1, 1360]);
     }
 }
