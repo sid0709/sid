@@ -235,7 +235,7 @@ impl BrowserWindow {
             .line_height(px(17.))
             .font_family(design_tokens::text::FAMILY);
         #[cfg(target_os = "windows")]
-        let root = root.pt(px(buttons.hidden));
+        let root = caption::on_plane(root, buttons.hidden, layout, palette.surf);
         let panel_left = (sidebar_width > 0. && self.profile.agent_panel_left).then(|| {
             self.sidebar
                 .render(self, sidebar_width, sidebar_expanded, true, window, cx)
@@ -424,14 +424,17 @@ impl BrowserWindow {
             }
         };
         // Under the strip of tabs, the toolbar, the bars and the page are on the surface the active
-        // tab flares into: the window's frame, mixed toward white.
+        // tab flares into: the window's frame, mixed toward white. On Windows the agent's panel is
+        // on it too, and the window draws it (`caption::on_plane`).
         let surface = div()
             .flex_1()
             .min_h_0()
             .w_full()
             .flex()
             .flex_col()
-            .when(strip, |plane| plane.bg(rgb(palette.surf)))
+            .when(strip && !cfg!(target_os = "windows"), |plane| {
+                plane.bg(rgb(palette.surf))
+            })
             .when(toolbar_here, |column| {
                 column.child(toolbar::render(
                     self,

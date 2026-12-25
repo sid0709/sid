@@ -3,7 +3,7 @@
 //! the system keeps its own title bar there is no room to leave. The buttons themselves are the
 //! system's to draw and to follow (`third_party/gpui/SID-PATCH.md`).
 
-use design_tokens::agent;
+use design_tokens::{agent, pane};
 use gpui::{AnyElement, Div, IntoElement, Window, div, prelude::*, px, rgb};
 
 use crate::{
@@ -90,19 +90,39 @@ pub(super) fn lowered(by: f32, content: impl IntoElement) -> Div {
         .child(content)
 }
 
+/// `root`, the whole of the window, clear of the `hidden` part of it above the screen, and under the
+/// strip of tabs with the plane, `surf`, that everything else stands on. As Chrome's does, the plane
+/// runs the window's whole width and is round at its top corners: the toolbar is on it, and the page
+/// and the agent's panel are two cards on it.
+pub(super) fn on_plane(root: Div, hidden: f32, layout: BarLayout, surf: u32) -> Div {
+    let root = root.pt(px(hidden));
+    if layout != BarLayout::Strip {
+        return root;
+    }
+    root.child(
+        div()
+            .absolute()
+            .top(px(hidden + horizontal_height()))
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .rounded_t(pane::RADIUS)
+            .bg(rgb(surf)),
+    )
+}
+
 /// How far down the agent's panel begins at the window's right edge, under buttons that reach
-/// `buttons` down: far enough for its card, which has a room round it, to stand level with what is
-/// under the window's top row beside it. That is the toolbar under the strip of tabs, or the page
-/// under the toolbar.
+/// `buttons` down. Its card has a room round it. Under the strip of tabs the panel begins with the
+/// plane (`on_plane`), so the card is as far from the plane's top as from the window's edge. Under
+/// the toolbar there is no plane, and the card stands level with the page.
 fn panel_top(buttons: f32, layout: BarLayout) -> f32 {
     if buttons <= 0. {
         return 0.;
     }
-    let row = match layout {
+    buttons.max(match layout {
         BarLayout::Strip => horizontal_height(),
-        BarLayout::Side | BarLayout::Row => toolbar::HEIGHT,
-    };
-    buttons.max(row - f32::from(agent::ROOM))
+        BarLayout::Side | BarLayout::Row => toolbar::HEIGHT - f32::from(agent::ROOM),
+    })
 }
 
 /// The agent's panel, `width` wide and the height of the window at its right edge, moved down under
@@ -144,13 +164,13 @@ pub(super) fn below(window: &Window, color: u32, dark: bool, content: AnyElement
 mod tests {
     use super::{BarLayout, agent, panel_top};
 
-    /// The panel's card begins where the toolbar does under the strip of tabs, and where the page
-    /// does under the toolbar. Buttons taller than that keep their room, and where the system has
-    /// its own title bar the panel is the window's height.
+    /// The panel's card has its room to the top of the plane under the strip of tabs, and begins
+    /// where the page does under the toolbar. Buttons taller than that keep their room, and where
+    /// the system has its own title bar the panel is the window's height.
     #[test]
-    fn the_agents_card_is_level_with_what_is_beside_it() {
+    fn the_agents_card_stands_on_the_plane_or_level_with_the_page() {
         let card = |buttons, layout| panel_top(buttons, layout) + f32::from(agent::ROOM);
-        assert_eq!(card(28.8, BarLayout::Strip), 50.);
+        assert_eq!(card(28.8, BarLayout::Strip), 58.);
         assert_eq!(card(28.8, BarLayout::Side), 48.);
         assert_eq!(card(28.8, BarLayout::Row), 48.);
         assert_eq!(panel_top(60., BarLayout::Strip), 60.);
